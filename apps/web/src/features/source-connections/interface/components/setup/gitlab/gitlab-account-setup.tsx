@@ -279,12 +279,22 @@ export function GitLabAccountSetup({
             "gitlab_project_permission_required",
             "gitlab_project_archived",
           ].includes(String(payload.error.code));
+        const workspaceDenied =
+          payload &&
+          typeof payload === "object" &&
+          "error" in payload &&
+          payload.error &&
+          typeof payload.error === "object" &&
+          "code" in payload.error &&
+          payload.error.code === "gitlab_workspace_admin_required";
         setError({
           projectId,
           workspaceId,
-          message: denied
-            ? "Access is unavailable. ReviewRouter paused managed reviews for this project if this account set them up."
-            : "Could not recheck access. Try again or reconnect GitLab.",
+          message: workspaceDenied
+            ? "Choose a workspace where you are an owner or administrator."
+            : denied
+              ? "Access is unavailable. ReviewRouter paused managed reviews for this project if this account set them up."
+              : "Could not recheck access. Try again or reconnect GitLab.",
         });
       }
     } catch {
@@ -333,6 +343,8 @@ export function GitLabAccountSetup({
         const messages: Record<string, string> = {
           gitlab_setup_consent_required:
             "Authorize GitLab setup on the repositories page first.",
+          gitlab_workspace_admin_required:
+            "Choose a workspace where you are an owner or administrator.",
           gitlab_project_permission_required:
             "GitLab requires Maintainer or Owner access to this project.",
           gitlab_project_archived:
@@ -401,6 +413,12 @@ export function GitLabAccountSetup({
           Choose a workspace you administer. ReviewRouter will configure only
           this project.
         </p>
+        {workspaces.length === 0 ? (
+          <p role="status" className="text-sm text-amber-100">
+            No workspaces are available. Ask a workspace owner to add you as an
+            administrator, then return to this page.
+          </p>
+        ) : null}
       </div>
       {project.kind === "loading" ? (
         <p role="status">Checking the selected GitLab project…</p>

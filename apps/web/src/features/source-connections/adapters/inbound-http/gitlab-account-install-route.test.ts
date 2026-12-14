@@ -172,6 +172,23 @@ describe("GitLab installation HTTP boundary", () => {
     expect(response.status).toBe(401);
     expect(mocks.install).not.toHaveBeenCalled();
   });
+  it.each(["insufficient_role", "missing_role"])(
+    "explains a workspace admin refusal (%s) without starting setup",
+    async (reason) => {
+      mocks.admin.mockRejectedValueOnce(
+        new Error(`workspace_admin_forbidden:${reason}`),
+      );
+      const response = await handleGitLabAccountInstallPost(
+        request({ workspaceId: "w", projectId: "42" }),
+      );
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({
+        error: { code: "gitlab_workspace_admin_required" },
+      });
+      expect(mocks.connection).not.toHaveBeenCalled();
+      expect(mocks.install).not.toHaveBeenCalled();
+    },
+  );
   it("rechecks access without provisioning or altering unrelated projects", async () => {
     const response = await handleGitLabAccountInstallPost(
       request({ workspaceId: "w", projectId: "42", operation: "check_access" }),

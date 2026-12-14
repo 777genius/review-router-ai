@@ -200,30 +200,36 @@ export async function handleGitLabAccountInstallPost(
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     const safe = [
-      "gitlab_setup_consent_required",
-      "gitlab_project_selection_unavailable",
-      "gitlab_project_permission_required",
-      "gitlab_project_archived",
-      "gitlab_project_variable_conflict",
-      "gitlab_project_setup_existing_or_repair_required",
-      "gitlab_project_setup_repair_required",
-      "gitlab_connection_reconnect_required",
-      "gitlab_connection_requires_sign_in",
-      "gitlab_project_setup_changed",
-      "gitlab_protected_runtime_unavailable",
-      "gitlab_publisher_custody_unavailable",
-      "gitlab_protected_branch_policy_invalid",
-      "gitlab_protected_ci_attestation_invalid",
-      "gitlab_protected_ci_lint_invalid",
-      "gitlab_webhook_setup_repair_required",
-      "gitlab_webhook_setup_busy",
+      "workspace_admin_forbidden:insufficient_role",
+      "workspace_admin_forbidden:missing_role",
     ].includes(message)
-      ? message
-      : "gitlab_project_setup_unavailable";
+      ? "gitlab_workspace_admin_required"
+      : [
+          "gitlab_setup_consent_required",
+          "gitlab_project_selection_unavailable",
+          "gitlab_project_permission_required",
+          "gitlab_project_archived",
+          "gitlab_project_variable_conflict",
+          "gitlab_project_setup_existing_or_repair_required",
+          "gitlab_project_setup_repair_required",
+          "gitlab_connection_reconnect_required",
+          "gitlab_connection_requires_sign_in",
+          "gitlab_project_setup_changed",
+          "gitlab_protected_runtime_unavailable",
+          "gitlab_publisher_custody_unavailable",
+          "gitlab_protected_branch_policy_invalid",
+          "gitlab_protected_ci_attestation_invalid",
+          "gitlab_protected_ci_lint_invalid",
+          "gitlab_webhook_setup_repair_required",
+          "gitlab_webhook_setup_busy",
+        ].includes(message)
+        ? message
+        : "gitlab_project_setup_unavailable";
     const status =
       safe === "gitlab_connection_requires_sign_in"
         ? 401
-        : safe === "gitlab_project_permission_required"
+        : safe === "gitlab_project_permission_required" ||
+            safe === "gitlab_workspace_admin_required"
           ? 403
           : [
                 "gitlab_project_setup_unavailable",

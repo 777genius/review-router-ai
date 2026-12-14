@@ -42,6 +42,35 @@ async function chooseWorkspace() {
   });
 }
 describe("selected GitLab project setup", () => {
+  it("explains how to proceed when no workspace is available", async () => {
+    vi.stubGlobal("fetch", setupFetch(Response.json({})));
+    render(<GitLabAccountSetup {...props} workspaces={[]} />);
+    expect(screen.getByText(/No workspaces are available/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Set up reviews" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    await screen.findByText("team/project");
+  });
+  it("explains which workspace role setup requires", async () => {
+    vi.stubGlobal(
+      "fetch",
+      setupFetch(
+        Response.json(
+          { error: { code: "gitlab_workspace_admin_required" } },
+          { status: 403 },
+        ),
+      ),
+    );
+    render(<GitLabAccountSetup {...props} />);
+    await chooseWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    expect(
+      await screen.findByText(
+        "Choose a workspace where you are an owner or administrator.",
+      ),
+    ).toBeTruthy();
+  });
   it("requires an explicit workspace and sends only the selected project and workspace", async () => {
     const fetch = setupFetch(
       Response.json({
