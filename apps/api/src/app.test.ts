@@ -2529,7 +2529,9 @@ describe("API app", () => {
     vi.stubEnv("REVIEW_ROUTER_GITLAB_STATIC_REPOSITORIES_JSON", "");
     const app = await createApiApp({
       actionSessionSecret: "s".repeat(32),
-      prisma: {} as NonNullable<Parameters<typeof createApiApp>[0]>["prisma"],
+      prisma: {} as NonNullable<
+        NonNullable<Parameters<typeof createApiApp>[0]>["prisma"]
+      >,
       reviewActionV2Env: {
         REVIEW_ROUTER_CODEX_ROTATING_ACTION_REF: `777genius/review-router@${"a".repeat(40)}`,
       },
