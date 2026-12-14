@@ -2530,7 +2530,9 @@ describe("API app", () => {
     const app = await createApiApp({
       actionSessionSecret: "s".repeat(32),
       prisma: {} as NonNullable<Parameters<typeof createApiApp>[0]>["prisma"],
-      reviewActionV2Env: {},
+      reviewActionV2Env: {
+        REVIEW_ROUTER_CODEX_ROTATING_ACTION_REF: `777genius/review-router@${"a".repeat(40)}`,
+      },
     });
     try {
       const status = await app.inject({
