@@ -57,6 +57,11 @@ describe("GitLab protected activation inventory", () => {
     const target = { projectId: "123", scmRepositoryIdentityId: "identity" };
     const first = await inventory.inspect(target);
     expect(first.inventoryHash).toMatch(/^[a-f0-9]{64}$/u);
+    expect(first).toMatchObject({
+      workspaceId: "workspace",
+      repositoryConnectionId: "repository",
+      scmRepositoryIdentityId: "identity",
+    });
     expect(acquireProject).toHaveBeenCalledWith(
       expect.objectContaining({ purpose: "inventory", projectId: "123" }),
     );

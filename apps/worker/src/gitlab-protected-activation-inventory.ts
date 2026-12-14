@@ -23,7 +23,12 @@ export class GitLabProtectedActivationInventory {
   async inspect(input: {
     readonly projectId: string;
     readonly scmRepositoryIdentityId: string;
-  }): Promise<{ readonly inventoryHash: string }> {
+  }): Promise<{
+    readonly inventoryHash: string;
+    readonly workspaceId: string;
+    readonly repositoryConnectionId: string;
+    readonly scmRepositoryIdentityId: string;
+  }> {
     const first = await this.scopes.read(input.projectId, this.clientId);
     if (first.scmRepositoryIdentityId !== input.scmRepositoryIdentityId)
       throw new Error("gitlab_activation_scope_changed");
@@ -89,6 +94,9 @@ export class GitLabProtectedActivationInventory {
       inventoryHash: createHash("sha256")
         .update(canonicalJson(inventory))
         .digest("hex"),
+      workspaceId: current.workspaceId,
+      repositoryConnectionId: current.repositoryConnectionId,
+      scmRepositoryIdentityId: current.scmRepositoryIdentityId,
     };
   }
 }
