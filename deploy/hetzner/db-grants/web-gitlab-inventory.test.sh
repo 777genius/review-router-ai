@@ -588,6 +588,10 @@ rotation_replacement='{"rotationAttemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f77
   fail "worker could not read the exact due publisher"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change(jsonb_set('$rotation_scope'::jsonb,'{bindingVersion}','2'::jsonb),'claim','$rotation_claim'::jsonb)")" = f ] ||
   fail "stale binding could claim publisher rotation"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change(jsonb_set('$rotation_scope'::jsonb,'{workspaceId}',to_jsonb('other-workspace'::text)),'claim','$rotation_claim'::jsonb)")" = f ] ||
+  fail "another workspace could claim publisher rotation"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change(jsonb_set('$rotation_scope'::jsonb,'{credentialHash}',to_jsonb('stale'::text)),'claim','$rotation_claim'::jsonb)")" = f ] ||
+  fail "a changed publisher credential could be rotated"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'claim','$rotation_claim'::jsonb)")" = t ] ||
   fail "worker could not claim publisher rotation"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'check','$rotation_claim'::jsonb)")" = t ] ||
