@@ -747,6 +747,14 @@ uncomposed until runtime grants, producer attestation, and dispatch are
 qualified together. This does not authorize a Gateway model. Those pieces
 remain release blockers.
 
+At `9229f6018`, GitLab CI job
+[18936008177](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936008177)
+passed four PostgreSQL 17 receipt tests and API/worker typechecks. The tests
+cover fenced capture, immutable receipt conflicts, revoked or expired intent,
+and an authorization bound to the exact run attempt. The test database contained
+an isolated minimal schema; it does not qualify runtime database grants or a
+production deployment.
+
 Protected dispatch and session admission accept the existing review-intent
 identities: `review-request-<delivery SHA-256>` for ingress and
 `review-request-<UUID>` for retries. Restricting the input to a bare UUID
