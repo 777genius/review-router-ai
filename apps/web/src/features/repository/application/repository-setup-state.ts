@@ -12,6 +12,7 @@ export type RepositorySetupState =
   | "setting_up"
   | "ready"
   | "not_set_up"
+  | "unverified"
   | "unavailable";
 
 /** The filter of the repository list; one owner for its URL form as well. */
@@ -19,7 +20,7 @@ export type RepositorySetupFilter =
   | "all"
   | "private"
   | "public"
-  | Exclude<RepositorySetupState, "unavailable">;
+  | Exclude<RepositorySetupState, "unavailable" | "unverified">;
 
 export const repositorySetupStateFilters = [
   "attention",
@@ -82,7 +83,8 @@ const stateOrder: Readonly<Record<RepositorySetupState, number>> = {
   setting_up: 1,
   ready: 2,
   not_set_up: 3,
-  unavailable: 4,
+  unverified: 4,
+  unavailable: 5,
 };
 
 /** Repositories that need you first, untouched ones after; then by name. */
@@ -148,6 +150,7 @@ export type RepositorySetupSummary = Readonly<{
   settingUp: number;
   attention: number;
   notSetUp: number;
+  unverified: number;
   label: string;
   tone: "success" | "warning" | "danger" | "neutral";
 }>;
@@ -156,12 +159,19 @@ export type RepositorySetupSummary = Readonly<{
 export function summarizeRepositorySetup(
   states: readonly RepositorySetupState[],
 ): RepositorySetupSummary {
-  const counts = { ready: 0, settingUp: 0, attention: 0, notSetUp: 0 };
+  const counts = {
+    ready: 0,
+    settingUp: 0,
+    attention: 0,
+    notSetUp: 0,
+    unverified: 0,
+  };
   for (const state of states) {
     if (state === "ready") counts.ready += 1;
     else if (state === "setting_up") counts.settingUp += 1;
     else if (state === "attention") counts.attention += 1;
     else if (state === "not_set_up") counts.notSetUp += 1;
+    else if (state === "unverified") counts.unverified += 1;
   }
   if (counts.attention > 0)
     return {
@@ -173,6 +183,12 @@ export function summarizeRepositorySetup(
     return {
       ...counts,
       label: `${counts.settingUp} setting up`,
+      tone: "warning",
+    };
+  if (counts.unverified > 0)
+    return {
+      ...counts,
+      label: `${counts.unverified} awaiting review verification`,
       tone: "warning",
     };
   if (counts.ready > 0)

@@ -51,6 +51,10 @@ import { repositoryProviderContext } from "./workspace-provider-summaries";
 import { RepositorySetupProgressPanel } from "./repository-setup-progress";
 import type { RepositoryTableProps } from "./repository-table-props";
 import { RepositoryListEmptyState } from "./repository-list-empty-state";
+import {
+  GitLabRepositoryDetails,
+  gitLabRepositoryStatus,
+} from "./gitlab-repository-details";
 
 const MAX_RENDERED_REPOSITORY_ROWS = 24;
 
@@ -161,6 +165,9 @@ export function RepositoryTable({
       visibility: row.repository.visibility,
       state: row.state,
       setupProgressStep: row.setupProgressStep,
+      ...(row.repository.provider === "gitlab"
+        ? { providerStatus: gitLabRepositoryStatus(row.repository) }
+        : {}),
       stargazersCount: row.repository.stargazersCount,
       archived: row.repository.archived,
     }),
@@ -343,7 +350,8 @@ export function RepositoryTable({
                         defaultChecked={isSelectedRepository}
                         className="repository-setup-disclosure peer sr-only"
                       />
-                      {repository.setupStatus === "setup_pr_open" ? (
+                      {repository.provider === "github" &&
+                      repository.setupStatus === "setup_pr_open" ? (
                         <RepositorySetupStatusRefresher
                           confirmSetupPullRequestMerged={
                             repositorySetupActions.confirmSetupPullRequestMerged
@@ -403,8 +411,7 @@ export function RepositoryTable({
                             </span>
                           ) : (
                             <span className="w-full text-xs text-slate-400">
-                              Choosing a provider for GitLab projects is not
-                              available yet.
+                              GitLab reviews run in the project's CI pipeline.
                             </span>
                           )}
                         </div>
@@ -419,19 +426,28 @@ export function RepositoryTable({
                           {repository.archived ? (
                             <Badge tone="warning">Archived</Badge>
                           ) : null}
-                          <RepositorySetupDisclosureToggle
-                            repositoryId={repository.id}
-                            disclosureId={setupDisclosureId}
-                            currentStep={setupProgressStep}
-                            runtimeCompatibility={runtimeCompatibility}
-                            runtimeVerificationNeeded={verificationNeeded}
-                            gatewayReviewV2Ready={isGatewayReviewV2RepositoryReady(
-                              gatewayReadiness.get(repository.id),
-                            )}
-                            expectedProviderAuthModes={reviewProviders.map(
-                              (provider) => provider.authMode,
-                            )}
-                          />
+                          {repository.provider === "gitlab" ? (
+                            <label
+                              htmlFor={setupDisclosureId}
+                              className="setup-toggle cursor-pointer rounded-full border border-cyan-300/25 px-3 py-1 text-xs text-cyan-50"
+                            >
+                              {gitLabRepositoryStatus(repository)}
+                            </label>
+                          ) : (
+                            <RepositorySetupDisclosureToggle
+                              repositoryId={repository.id}
+                              disclosureId={setupDisclosureId}
+                              currentStep={setupProgressStep}
+                              runtimeCompatibility={runtimeCompatibility}
+                              runtimeVerificationNeeded={verificationNeeded}
+                              gatewayReviewV2Ready={isGatewayReviewV2RepositoryReady(
+                                gatewayReadiness.get(repository.id),
+                              )}
+                              expectedProviderAuthModes={reviewProviders.map(
+                                (provider) => provider.authMode,
+                              )}
+                            />
+                          )}
                         </div>
                       </div>
 
@@ -439,119 +455,135 @@ export function RepositoryTable({
                         className="hidden peer-checked:block"
                         data-repository-setup-panel
                       >
-                        <div className="rounded-2xl border border-cyan-200/10 bg-slate-950/45 px-4 pb-1 pt-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] sm:px-5">
-                          {runtimeCompatibility === "update_required" ? (
-                            <p
-                              className="mb-3 text-sm leading-6 text-amber-200"
-                              role="status"
-                            >
-                              {repositoryWorkflowUpdateCopy.status}
-                            </p>
-                          ) : verificationNeeded &&
-                            !gatewayAuthorizationBlocked ? (
-                            <p
-                              className="mb-3 text-sm leading-6 text-slate-400"
-                              role="status"
-                            >
-                              {repositoryWorkflowVerificationCopy.status}
-                            </p>
-                          ) : null}
-                          <RepositorySetupProgressPanel
-                            workspace={workspace}
-                            workspaceKey={workspaceKey}
+                        {repository.provider === "gitlab" ? (
+                          <GitLabRepositoryDetails
                             repository={repository}
-                            setupPullRequestUrl={setupPullRequestUrl}
-                            setupIssue={setupIssue}
-                            workflowCurrent={workflowCurrent}
-                            runtimeCompatibility={runtimeCompatibility}
-                            mutationsEnabled={mutationsEnabled}
-                            providerDialog={providerDialog}
-                            providerSummary={summary}
-                            providerContext={providerContext}
-                            effectiveConfig={
-                              repositoryPolicy?.effective ?? null
+                            workspaceId={workspace.id}
+                            canManage={
+                              mutationsEnabled && canEditRepositorySettings
                             }
-                            currentStep={setupProgressStep}
-                            verificationNeeded={verificationNeeded}
-                            gatewayAuthorizationBlocked={
-                              gatewayAuthorizationBlocked
-                            }
-                            providerRequired={
-                              repositoryPolicy?.status ===
-                              "provider_selection_required"
-                            }
-                            gatewayReviewV2Readiness={gatewayReadiness.get(
-                              repository.id,
-                            )}
                           />
-                          {repository.provider === "github" ? (
-                            <ReviewPauseControl
+                        ) : (
+                          <div className="rounded-2xl border border-cyan-200/10 bg-slate-950/45 px-4 pb-1 pt-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] sm:px-5">
+                            {runtimeCompatibility === "update_required" ? (
+                              <p
+                                className="mb-3 text-sm leading-6 text-amber-200"
+                                role="status"
+                              >
+                                {repositoryWorkflowUpdateCopy.status}
+                              </p>
+                            ) : verificationNeeded &&
+                              !gatewayAuthorizationBlocked ? (
+                              <p
+                                className="mb-3 text-sm leading-6 text-slate-400"
+                                role="status"
+                              >
+                                {repositoryWorkflowVerificationCopy.status}
+                              </p>
+                            ) : null}
+                            <RepositorySetupProgressPanel
+                              workspace={workspace}
+                              workspaceKey={workspaceKey}
+                              repository={repository}
+                              setupPullRequestUrl={setupPullRequestUrl}
+                              setupIssue={setupIssue}
+                              workflowCurrent={workflowCurrent}
+                              runtimeCompatibility={runtimeCompatibility}
+                              mutationsEnabled={mutationsEnabled}
+                              providerDialog={providerDialog}
+                              providerSummary={summary}
+                              providerContext={providerContext}
+                              effectiveConfig={
+                                repositoryPolicy?.effective ?? null
+                              }
+                              currentStep={setupProgressStep}
+                              verificationNeeded={verificationNeeded}
+                              gatewayAuthorizationBlocked={
+                                gatewayAuthorizationBlocked
+                              }
+                              providerRequired={
+                                repositoryPolicy?.status ===
+                                "provider_selection_required"
+                              }
+                              gatewayReviewV2Readiness={gatewayReadiness.get(
+                                repository.id,
+                              )}
+                            />
+                            {repository.provider === "github" ? (
+                              <ReviewPauseControl
+                                workspaceId={workspace.id}
+                                repositoryId={repository.id}
+                                paused={repository.reviewsPaused === true}
+                                workspacePaused={workspacePaused}
+                                canEdit={
+                                  mutationsEnabled && canEditRepositorySettings
+                                }
+                              />
+                            ) : null}
+                          </div>
+                        )}
+                      </div>
+                      {repository.provider === "github" ? (
+                        <>
+                          <RepositorySetupReadyGate
+                            repositoryId={repository.id}
+                            currentStep={setupProgressStep}
+                            runtimeCompatibility={runtimeCompatibility}
+                            gatewayReviewV2Ready={isGatewayReviewV2RepositoryReady(
+                              gatewayReadiness.get(repository.id),
+                            )}
+                            expectedProviderAuthModes={reviewProviders.map(
+                              (provider) => provider.authMode,
+                            )}
+                          >
+                            <RepositoryPolicyEditor
+                              actions={repositoryPolicyActions}
                               workspaceId={workspace.id}
-                              repositoryId={repository.id}
-                              paused={repository.reviewsPaused === true}
-                              workspacePaused={workspacePaused}
-                              canEdit={
+                              repository={repository}
+                              settings={effectiveReviewSettings(
+                                workspaceDocument,
+                                repositoryPolicy?.policy ?? null,
+                              )}
+                              overrides={repositorySettingsOverrides(
+                                repositoryPolicy?.policy ?? null,
+                              )}
+                              legacy={legacy}
+                              expectedVersion={
+                                repositoryPolicy?.expectedVersion ?? null
+                              }
+                              providerCount={
+                                // A fallback roster runs one reviewer at a time.
+                                repositoryPolicy?.effective?.providerMode ===
+                                "fallback"
+                                  ? 1
+                                  : Math.max(reviewProviders.length, 1)
+                              }
+                              primaryAuthMode={reviewProviders[0]?.authMode}
+                              contextConnections={contextConnections}
+                              mutationsEnabled={
                                 mutationsEnabled && canEditRepositorySettings
+                              }
+                              editDisabledReason={
+                                canEditRepositorySettings
+                                  ? undefined
+                                  : "Maintain or admin access is required to change repo settings directly."
+                              }
+                            />
+                          </RepositorySetupReadyGate>
+                          {hostedPool.gate === "enabled" && hostedRepository ? (
+                            <RepositorySessionSourceSelector
+                              workspaceId={workspace.id}
+                              repository={hostedRepository}
+                              action={
+                                setHostedRepositorySessionSourceClientAction
+                              }
+                              mutationsEnabled={hostedPoolMutationsEnabled}
+                              hostedPoolReady={
+                                (hostedPool.pool?.healthyAccountCount ?? 0) > 0
                               }
                             />
                           ) : null}
-                        </div>
-                      </div>
-                      <RepositorySetupReadyGate
-                        repositoryId={repository.id}
-                        currentStep={setupProgressStep}
-                        runtimeCompatibility={runtimeCompatibility}
-                        gatewayReviewV2Ready={isGatewayReviewV2RepositoryReady(
-                          gatewayReadiness.get(repository.id),
-                        )}
-                        expectedProviderAuthModes={reviewProviders.map(
-                          (provider) => provider.authMode,
-                        )}
-                      >
-                        <RepositoryPolicyEditor
-                          actions={repositoryPolicyActions}
-                          workspaceId={workspace.id}
-                          repository={repository}
-                          settings={effectiveReviewSettings(
-                            workspaceDocument,
-                            repositoryPolicy?.policy ?? null,
-                          )}
-                          overrides={repositorySettingsOverrides(
-                            repositoryPolicy?.policy ?? null,
-                          )}
-                          legacy={legacy}
-                          expectedVersion={
-                            repositoryPolicy?.expectedVersion ?? null
-                          }
-                          providerCount={
-                            // A fallback roster runs one reviewer at a time.
-                            repositoryPolicy?.effective?.providerMode ===
-                            "fallback"
-                              ? 1
-                              : Math.max(reviewProviders.length, 1)
-                          }
-                          primaryAuthMode={reviewProviders[0]?.authMode}
-                          contextConnections={contextConnections}
-                          mutationsEnabled={
-                            mutationsEnabled && canEditRepositorySettings
-                          }
-                          editDisabledReason={
-                            canEditRepositorySettings
-                              ? undefined
-                              : "Maintain or admin access is required to change repo settings directly."
-                          }
-                        />
-                      </RepositorySetupReadyGate>
-                      {hostedPool.gate === "enabled" && hostedRepository ? (
-                        <RepositorySessionSourceSelector
-                          workspaceId={workspace.id}
-                          repository={hostedRepository}
-                          action={setHostedRepositorySessionSourceClientAction}
-                          mutationsEnabled={hostedPoolMutationsEnabled}
-                          hostedPoolReady={
-                            (hostedPool.pool?.healthyAccountCount ?? 0) > 0
-                          }
-                        />
+                        </>
                       ) : null}
                     </div>
                   );

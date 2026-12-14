@@ -61,6 +61,7 @@ export type RepositorySearchIndexItem = {
   readonly visibility: string;
   readonly state: RepositorySetupState;
   readonly setupProgressStep: SetupStep;
+  readonly providerStatus?: string;
   readonly stargazersCount: number;
   readonly archived: boolean;
 };
@@ -531,13 +532,16 @@ function RepositorySummaryRow({
             aria-label={`Open setup/settings for ${item.fullName}`}
             className={[
               repositorySetupStepPillClassName(
-                item.setupProgressStep === "ready",
+                item.provider === "github" &&
+                  item.setupProgressStep === "ready",
               ),
               "disabled:cursor-wait disabled:opacity-70",
             ].join(" ")}
           >
             {pending ? (
               "Opening..."
+            ) : item.provider === "gitlab" ? (
+              (item.providerStatus ?? "View GitLab setup")
             ) : (
               <RepositorySetupStepPillBody step={item.setupProgressStep} />
             )}

@@ -31,6 +31,35 @@ afterEach(() => {
 });
 
 describe("WorkspaceSourceConnectionPanel", () => {
+  it("links existing GitLab sources to account repository management", () => {
+    render(
+      <WorkspaceSourceConnectionPanel
+        workspaceId="workspace-1"
+        workspaceKey="team"
+        hasWorkspaceWideAccess
+        mutationsEnabled
+        repositories={[]}
+        installations={[]}
+        gitLabInstallations={[
+          {
+            id: "g1",
+            namespacePath: "team/project",
+            sourceKind: "project",
+            status: "active",
+            selectedProjects: 1,
+          },
+        ]}
+      />,
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "Manage GitLab repositories" })
+        .getAttribute("href"),
+    ).toBe("/account/repositories");
+    expect(
+      screen.queryByText(/GitLab token and Codex auth are not stored/),
+    ).toBeNull();
+  });
   it("explains that GitHub is the repository source, not ChatGPT accounts", () => {
     render(
       <WorkspaceSourceConnectionPanel

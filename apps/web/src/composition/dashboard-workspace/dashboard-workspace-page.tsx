@@ -341,16 +341,23 @@ export function WorkspaceCard({
       );
       return {
         ...repository,
-        setupStatus: projectRepositorySetupStatus({
-          workflowProvisioningStatus: repositoryProvisioning?.status ?? null,
-          legacySetupStatus: repository.setupStatus,
-        }),
-        setupNeedsAttention: isSetupRecoveryIssue(
-          repositoryProvisioning?.errorMessage ?? null,
-        ),
+        setupStatus:
+          repository.provider === "gitlab"
+            ? repository.setupStatus
+            : projectRepositorySetupStatus({
+                workflowProvisioningStatus:
+                  repositoryProvisioning?.status ?? null,
+                legacySetupStatus: repository.setupStatus,
+              }),
+        setupNeedsAttention:
+          repository.provider === "github" &&
+          isSetupRecoveryIssue(repositoryProvisioning?.errorMessage ?? null),
         installedWorkflowRequirement:
           repositoryProvisioning?.installedWorkflowRequirement ?? null,
-        workflowProvisioning: repositoryProvisioning ?? null,
+        workflowProvisioning:
+          repository.provider === "github"
+            ? (repositoryProvisioning ?? null)
+            : null,
       };
     }),
     health,

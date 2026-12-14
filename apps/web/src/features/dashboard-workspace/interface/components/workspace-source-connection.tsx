@@ -1,4 +1,4 @@
-import { Badge } from "@reviewrouter/ui";
+import { Badge, LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "../../../site-chrome/ui";
 import { GitLabBetaConnectButton } from "../../../source-connections/ui";
 import {
@@ -313,15 +313,19 @@ function GitLabInstallCard({
         </p>
         <p className="mt-2 text-xs leading-5 text-slate-300">
           {installation.selectedProjects} project
-          {installation.selectedProjects === 1 ? "" : "s"} selected. GitLab
-          token and Codex auth are not stored in ReviewRouter.
+          {installation.selectedProjects === 1 ? "" : "s"} selected. Manage your
+          GitLab account and browse its current projects in repository
+          connections.
         </p>
       </div>
-      <GitLabBetaConnectButton
-        label="Add GitLab repos"
+      <LinkButton
+        href="/account/repositories"
+        variant="outline"
         size="sm"
         className="w-fit rounded-xl"
-      />
+      >
+        Manage GitLab repositories
+      </LinkButton>
     </div>
   );
 }
