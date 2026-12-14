@@ -258,7 +258,7 @@ describe.skipIf(!adminUrl)(
       };
       await database.prisma.gitLabUserAuthorization.update({
         where: { id: old.authorizationId },
-        data: { status: "revoked" },
+        data: { revision: { increment: 1 } },
       });
       await expect(inventory.record(args)).rejects.toThrow(
         "gitlab_connection_changed",
@@ -275,7 +275,7 @@ describe.skipIf(!adminUrl)(
       ).toMatchObject({ fullName: old.fullName });
       await database.prisma.gitLabUserAuthorization.update({
         where: { id: old.authorizationId },
-        data: { status: "active" },
+        data: { revision: old.authorizationRevision },
       });
       await inventory.record(args);
       expect(
