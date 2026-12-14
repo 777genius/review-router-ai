@@ -34,6 +34,8 @@ was attempted. No release is authorized by this record alone.
   arbitrary project-defined jobs can receive an unprotected masked variable,
   so the existing encrypted publisher file and key do not isolate the bot
   credential from other jobs. The model path also needs a trusted run boundary.
+  A protected-branch pipeline with typed inputs is a qualified provider
+  capability, not yet an implemented or release-ready replacement.
 - Reconcile the predecessor handoff and migrations `000175` through `000178`,
   their runtime grants, and the target database ownership before rollout.
 - Configure the GitLab.com product OAuth client separately from sign-in:

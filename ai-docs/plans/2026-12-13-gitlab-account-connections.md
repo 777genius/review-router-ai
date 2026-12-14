@@ -666,6 +666,42 @@ valid against an altered MR pipeline, or explicitly resolve the architecture
 trade-off with the owner. Do not bypass the existing review-run admission or
 send the account OAuth credential to CI.
 
+#### Candidate: protected-branch review job
+
+On GitLab.com Free, a disposable project qualified a possible way to retain
+CI-local publication without making the decryption key available to an
+unprotected MR pipeline. Its default branch was protected, and its test key
+was a protected, masked variable. Both the ordinary MR job and an additional
+job introduced by the MR reported that the key was absent
+([18935235192](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-trusted-pipeline-mxmrorf1/-/jobs/18935235192),
+[18935235193](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-trusted-pipeline-mxmrorf1/-/jobs/18935235193)).
+An API-triggered pipeline on protected `main` received the test key and a
+typed MR input ([18935238586](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-trusted-pipeline-mxmrorf1/-/jobs/18935238586)).
+A disposable project Developer service-account token was refused permission to
+start that pipeline; the project Owner could start it. The test token was
+revoked, the synthetic variable and account were removed, and deletion of the
+disposable project was accepted.
+
+The first Owner trigger using pipeline variables was refused by the project's
+variable-override policy; GitLab pipeline inputs succeeded. A viable design
+must therefore use typed, validated inputs, not rely on arbitrary variables.
+The existing API would authenticate an MR event, resolve its current project,
+IID and head on GitLab, and start a narrowly identified review job on a
+protected trusted configuration. The job must fetch the exact MR revision as
+data, not execute MR-controlled configuration or code with the publisher key.
+The existing publisher can remain in CI. This requires a protected default
+branch, a suitable managed trigger with explicit revocation and unattended
+OAuth lifecycle, replay and stale-head fences, and a protected-variable
+installation/repair path. Projects lacking these prerequisites must not be
+silently modified or reported ready. Review the model subprocess isolation,
+all jobs that can access protected variables, pipeline-input authority and
+the existing pipeline before adopting this design.
+
+This is provider capability evidence, not an implementation or production
+qualification. In particular, the existing MR-event token exchange rejects an
+API-triggered default-branch pipeline, and the workspace AI gateway path is
+still missing. Both must be redesigned and tested together before rollout.
+
 An oversized GitLab diff must fail before model invocation rather than be
 silently truncated. Full review of larger changes still needs a bounded,
 complete chunking strategy; a refused review is not a completed review.
