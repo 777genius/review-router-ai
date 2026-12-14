@@ -20,6 +20,7 @@ export * from "./infrastructure/gitlab/gitlab-project-service-accounts";
 export * from "./infrastructure/gitlab/gitlab-merge-request-gateway";
 export * from "./infrastructure/gitlab/gitlab-protected-review-pipeline-gateway";
 export * from "./infrastructure/gitlab/gitlab-protected-ci-merge";
+export * from "./infrastructure/gitlab/gitlab-protected-ci-attestation";
 export * from "./infrastructure/memory/static-gitlab-repository-registry";
 export * from "./infrastructure/oidc/jose-gitlab-ci-id-token-verifier";
 export * from "./infrastructure/session/jose-gitlab-action-session-token-service";

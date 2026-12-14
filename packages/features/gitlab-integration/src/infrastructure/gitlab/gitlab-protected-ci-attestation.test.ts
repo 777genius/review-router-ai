@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protected-review-config";
+import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
+import { attestGitLabProtectedReviewJob } from "./gitlab-protected-ci-attestation";
+
+const runtimeImage = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`;
+const rootContent = mergeGitLabProtectedReviewCi({
+  runtimeImage,
+  existingContent: "build:\n  script: echo build\n",
+}).content;
+const mergedYaml = renderGitLabProtectedReviewCiConfig({ runtimeImage })
+  .split("\n---\n")[1]!
+  .replace(
+    /\$\[\[ inputs\.(?:reviewrouter_mr_iid|reviewrouter_head_sha|reviewrouter_request_id) \]\]/gu,
+    "",
+  );
+
+describe("protected GitLab job attestation", () => {
+  it("accepts only the exact root and effective job with default inputs", () => {
+    expect(() =>
+      attestGitLabProtectedReviewJob({ rootContent, mergedYaml, runtimeImage }),
+    ).not.toThrow();
+  });
+  it.each([
+    {
+      rootContent: rootContent.replace(
+        "reviewrouter_head_sha:",
+        "reviewrouter_other_sha:",
+      ),
+    },
+    {
+      mergedYaml: mergedYaml.replace(
+        "reviewrouter-gitlab-review",
+        "untrusted-command",
+      ),
+    },
+    {
+      mergedYaml: mergedYaml.replace(
+        "  dependencies: []",
+        "  dependencies: [untrusted-job]",
+      ),
+    },
+    {
+      mergedYaml: mergedYaml.replace(
+        "    variables: false",
+        "    variables: true",
+      ),
+    },
+    { mergedYaml: `${mergedYaml}\nreviewrouter:review:\n  script: unsafe\n` },
+    {
+      mergedYaml: `${mergedYaml}\nreviewrouter:protected-review:\n  script: unsafe\n`,
+    },
+    { runtimeImage: "ghcr.io/777genius/review-router-gitlab-runtime:v1" },
+  ])("rejects a changed or ambiguous job", (change) => {
+    expect(() =>
+      attestGitLabProtectedReviewJob({
+        rootContent,
+        mergedYaml,
+        runtimeImage,
+        ...change,
+      }),
+    ).toThrow("gitlab_protected_ci_attestation_invalid");
+  });
+});

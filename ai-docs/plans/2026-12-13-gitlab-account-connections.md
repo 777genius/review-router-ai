@@ -756,6 +756,22 @@ GitLab CI lint accepted a merged fixture with an existing pipeline input and
 job. This prepares the installer change but is not wired into provisioning;
 effective-job attestation and safe credential migration remain required.
 
+The candidate protected job now opts out of inherited YAML defaults and global
+YAML variables, downloads no prior job artifacts, and uses a dedicated GitLab
+environment for the future scoped credential. A real protected job
+([18936221849](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936221849))
+confirmed that a synthetic global YAML variable was excluded while a protected
+project variable scoped to the job's environment remained available. That
+fixture used a Node image and script; it is not a live review. The variable,
+temporary branch and protection were removed.
+
+An attestation helper checks the exact root job and GitLab CI lint's merged
+job against the digest-pinned template. The real GitLab lint output for a
+merged fixture was accepted. The helper does not establish branch protection,
+image provenance, pipeline-variable restrictions, credential scope, or safety
+of other jobs sharing that environment. Those checks and the trust binding to
+the dispatch remain required before it can authorize any production run.
+
 The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and
 rechecks the repository and dispatch before issuing a session. The HTTP route

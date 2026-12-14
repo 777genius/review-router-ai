@@ -22,7 +22,9 @@ describe("protected GitLab review CI", () => {
     );
     expect(pipeline["reviewrouter:protected-review"]).toMatchObject({
       image: runtimeImage,
-      inherit: { default: false },
+      inherit: { default: false, variables: false },
+      environment: { name: "reviewrouter-protected" },
+      dependencies: [],
       before_script: [],
       after_script: [],
       script: [
