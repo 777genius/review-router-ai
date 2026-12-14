@@ -6,6 +6,7 @@ import { Button, LinkButton } from "@reviewrouter/ui";
 type Outcome =
   | { readonly mode: "skipped" }
   | { readonly mode: "ci_config_path" | "already_configured" }
+  | { readonly mode: "protected_setup_ready" }
   | { readonly mode: "setup_merge_request"; readonly mergeRequestUrl: string };
 
 type ProjectError =
@@ -43,7 +44,14 @@ function parseOutcome(payload: unknown, fullName: string): Outcome {
       throw new Error("invalid_result");
     return { mode: "skipped" };
   }
-  if (
+  if (result.mode === "setup_merge_request") {
+    if (
+      !("installationId" in payload) ||
+      (payload.installationId !== null &&
+        (typeof payload.installationId !== "string" || !payload.installationId))
+    )
+      throw new Error("invalid_result");
+  } else if (
     !("installationId" in payload) ||
     typeof payload.installationId !== "string" ||
     !payload.installationId
@@ -51,6 +59,7 @@ function parseOutcome(payload: unknown, fullName: string): Outcome {
     throw new Error("invalid_result");
   if (result.mode === "ci_config_path" || result.mode === "already_configured")
     return { mode: result.mode };
+  if (result.mode === "protected_setup_ready") return { mode: result.mode };
   if (
     result.mode !== "setup_merge_request" ||
     !("mergeRequestUrl" in result) ||
@@ -271,6 +280,16 @@ export function GitLabAccountSetup({
             "This project already has a setup or needs repair. No duplicate was created.",
           gitlab_project_setup_repair_required:
             "Setup needs repair before it can be retried. No automatic retry was attempted.",
+          gitlab_protected_runtime_unavailable:
+            "Protected GitLab reviews are not available yet. Try again later.",
+          gitlab_publisher_custody_unavailable:
+            "GitLab review setup is temporarily unavailable. Try again later.",
+          gitlab_protected_branch_policy_invalid:
+            "Protect the default branch for Maintainers and disable pipeline variable overrides before setup.",
+          gitlab_protected_ci_attestation_invalid:
+            "This project's CI configuration cannot be safely prepared for protected reviews.",
+          gitlab_protected_ci_lint_invalid:
+            "GitLab could not validate the proposed CI configuration. Check your project pipeline settings.",
           gitlab_connection_reconnect_required:
             "Reconnect GitLab and try again.",
           gitlab_connection_requires_sign_in: "Sign in again and retry.",
@@ -412,11 +431,17 @@ export function GitLabAccountSetup({
           to AI model credentials before running a review.
         </p>
       ) : null}
+      {currentOutcome?.mode === "protected_setup_ready" ? (
+        <p role="status">
+          Protected GitLab setup is connected. Automatic reviews are not
+          available until the review service is ready.
+        </p>
+      ) : null}
       {currentOutcome?.mode === "setup_merge_request" ? (
         <>
           <p role="status">
             Open and merge the setup merge request, then return here and select
-            “Check merge and finish setup” to enable reviews.
+            “Check merge and finish setup”.
           </p>
           <LinkButton href={currentOutcome.mergeRequestUrl}>
             Open setup merge request

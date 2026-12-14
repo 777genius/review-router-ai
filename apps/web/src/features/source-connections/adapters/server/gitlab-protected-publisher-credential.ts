@@ -1,5 +1,7 @@
 import {
+  decryptGitLabPublisherCredential,
   encryptGitLabPublisherCredential,
+  getTokenEncryptionStatus,
   type GitLabPublisherCredentialIdentity,
 } from "@reviewrouter/features-auth";
 import type { PrismaClient } from "@prisma/client";
@@ -12,6 +14,51 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
       Record<string, string | undefined>
     > = process.env,
   ) {}
+
+  assertConfigured(): void {
+    if (!getTokenEncryptionStatus(this.env).configured)
+      throw new Error("gitlab_publisher_custody_unavailable");
+  }
+
+  /** Reconcile only the existing owner's live protected publisher. */
+  async readForSetup(input: {
+    readonly provisioningId: string;
+    readonly projectId: string;
+    readonly workspaceId: string;
+    readonly userId: string;
+    readonly authorizationId: string;
+    readonly authorizationRevision: number;
+    readonly accountId: string;
+    readonly tokenId: string;
+  }): Promise<{ readonly token: string; readonly expiresAt: Date }> {
+    const rows = await this.prisma.$queryRaw<
+      Array<{ ciphertext: string; expiresAt: Date }>
+    >`
+      SELECT c."ciphertext", c."expiresAt"
+      FROM "GitLabProjectProvisioning" p
+      JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
+      JOIN "GitLabProjectPublisherCredential" c ON c."provisioningId" = p."id"
+        AND c."accountId" = p."accountId" AND c."tokenId" = p."tokenId"
+      WHERE p."id" = ${input.provisioningId}::uuid AND p."projectId" = ${input.projectId}
+        AND p."workspaceId" = ${input.workspaceId} AND p."userId" = ${input.userId}
+        AND p."authorizationId" = ${input.authorizationId} AND p."accountId" = ${input.accountId}
+        AND p."tokenId" = ${input.tokenId} AND p."phase" IN ('completed', 'suspended')
+        AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
+        AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
+        AND c."expiresAt" > clock_timestamp()
+    `;
+    if (rows.length !== 1)
+      throw new Error("gitlab_project_setup_repair_required");
+    const { ciphertext, expiresAt } = rows[0]!;
+    return {
+      token: decryptGitLabPublisherCredential(
+        { ...input, expiresAt },
+        ciphertext,
+        this.env,
+      ),
+      expiresAt,
+    };
+  }
 
   async save(
     input: GitLabPublisherCredentialIdentity & {

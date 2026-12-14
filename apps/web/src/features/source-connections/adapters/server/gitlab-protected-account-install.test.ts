@@ -1,0 +1,194 @@
+import { describe, expect, it, vi } from "vitest";
+import { installProtectedGitLabAccountProject } from "./gitlab-protected-account-install";
+
+function fixture() {
+  const project = {
+    projectId: "42",
+    fullName: "team/project",
+    name: "project",
+    defaultBranch: "main",
+    webUrl: "https://gitlab.com/team/project",
+    visibility: "private" as const,
+    archived: false,
+  };
+  const candidate = {
+    changed: false,
+    protectedBranch: "main",
+    configSha: "a".repeat(40),
+    configRefUri: "gitlab.com/team/project//.gitlab-ci.yml@refs/heads/main",
+    prepared: {
+      baseSha: "a".repeat(40),
+      files: [
+        { path: ".gitlab-ci.yml", action: "update" as const, content: "safe" },
+      ],
+    },
+  };
+  const gateway = {
+    resolveSelectedAccountProject: vi.fn().mockResolvedValue(project),
+    prepareProtectedReviewSetup: vi.fn().mockResolvedValue(candidate),
+    createSetupMergeRequest: vi
+      .fn()
+      .mockResolvedValue({
+        iid: "5",
+        webUrl: "https://gitlab.com/team/project/-/merge_requests/5",
+      }),
+    assertProjectReviewVariablesAbsent: vi.fn(),
+    createProjectReviewVariable: vi.fn(),
+    assertProtectedProjectPublisher: vi.fn(),
+  };
+  const accounts = {
+    createAccount: vi.fn().mockResolvedValue({ accountId: "57" }),
+    addDeveloper: vi.fn(),
+    createToken: vi
+      .fn()
+      .mockResolvedValue({ tokenId: "88", token: "synthetic-bot-token" }),
+  };
+  const journal = {
+    capturePermissionReceipt: vi.fn().mockResolvedValue(null),
+    suspendForPermissionLoss: vi.fn(),
+    findReusable: vi.fn().mockResolvedValue(null),
+    begin: vi
+      .fn()
+      .mockResolvedValue({
+        attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+        username: "reviewrouter_147f7ae7416642449dcc3306d1e77f76",
+      }),
+    transition: vi.fn(),
+    requireRepair: vi.fn(),
+    resume: vi.fn(),
+    completeInstallation: vi.fn(),
+  };
+  const credentials = {
+    assertConfigured: vi.fn(),
+    save: vi.fn(),
+    readForSetup: vi.fn(),
+  };
+  const inventory = {
+    requestStartedAt: vi
+      .fn()
+      .mockResolvedValue(new Date("2026-12-14T12:00:00Z")),
+    assertProjectsNotOwned: vi.fn(),
+    record: vi.fn(async (value) => {
+      await value.finalize?.({}, "installation");
+      return { installationId: "installation" };
+    }),
+  };
+  const input = {
+    projectId: "42",
+    workspaceId: "workspace",
+    runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
+    apiBaseUrl: "https://api.example",
+    audience: "reviewrouter",
+    lease: {
+      kind: "lease" as const,
+      userId: "user",
+      authorizationId: "auth",
+      revision: 3,
+      externalUserId: "7",
+      scope: "api" as const,
+      accessToken: "user-oauth",
+    },
+  };
+  const dependencies = {
+    gateway,
+    accounts,
+    journal,
+    credentials,
+    inventory,
+    assertCurrent: vi.fn(),
+    now: () => new Date("2026-12-14T12:00:00Z"),
+  };
+  const run = () =>
+    installProtectedGitLabAccountProject(
+      input as Parameters<typeof installProtectedGitLabAccountProject>[0],
+      dependencies as unknown as Parameters<
+        typeof installProtectedGitLabAccountProject
+      >[1],
+    );
+  return {
+    run,
+    gateway,
+    accounts,
+    journal,
+    credentials,
+    inventory,
+    candidate,
+    input,
+  };
+}
+describe("protected GitLab account installation", () => {
+  it("opens setup MR without creating a bot or claiming inventory", async () => {
+    const f = fixture();
+    f.gateway.prepareProtectedReviewSetup.mockResolvedValue({
+      ...f.candidate,
+      changed: true,
+    });
+    const result = await f.run();
+    expect(result).toMatchObject({
+      installationId: null,
+      result: { mode: "setup_merge_request", mergeRequestIid: "5" },
+    });
+    expect(f.accounts.createAccount).not.toHaveBeenCalled();
+    expect(f.credentials.save).not.toHaveBeenCalled();
+    expect(f.inventory.record).not.toHaveBeenCalled();
+  });
+  it("after merge creates one project bot, stores its token server-side, and writes only nonsecret variables", async () => {
+    const f = fixture();
+    const result = await f.run();
+    expect(result).toEqual({
+      installationId: "installation",
+      result: { mode: "protected_setup_ready" },
+    });
+    expect(f.credentials.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        token: "synthetic-bot-token",
+        projectId: "42",
+        accountId: "57",
+      }),
+    );
+    expect(
+      f.gateway.createProjectReviewVariable.mock.calls.map(
+        ([value]) => value.key,
+      ),
+    ).toEqual(["REVIEWROUTER_API_URL", "REVIEWROUTER_ID_TOKEN_AUDIENCE"]);
+    expect(
+      JSON.stringify(f.gateway.createProjectReviewVariable.mock.calls),
+    ).not.toContain("synthetic-bot-token");
+    expect(JSON.stringify(result)).not.toContain("synthetic-bot-token");
+    expect(f.journal.completeInstallation).toHaveBeenCalledOnce();
+  });
+  it("revalidates and reuses a previously completed publisher", async () => {
+    const f = fixture();
+    f.journal.findReusable.mockResolvedValue({
+      attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+      accountId: "57",
+      tokenId: "88",
+      installationId: "installation",
+      phase: "completed",
+    });
+    f.credentials.readForSetup.mockResolvedValue({
+      token: "synthetic-bot-token",
+      expiresAt: new Date("2027-01-01T00:00:00Z"),
+    });
+    expect(await f.run()).toMatchObject({
+      installationId: "installation",
+      result: { mode: "protected_setup_ready" },
+    });
+    expect(f.accounts.createAccount).not.toHaveBeenCalled();
+    expect(f.gateway.createProjectReviewVariable).not.toHaveBeenCalled();
+    expect(f.gateway.assertProtectedProjectPublisher).toHaveBeenCalledOnce();
+    expect(f.journal.resume).toHaveBeenCalledOnce();
+  });
+  it("marks the attempt for repair and does not expose the token when custody fails", async () => {
+    const f = fixture();
+    f.credentials.save.mockRejectedValueOnce(
+      new Error("sensitive-provider-detail"),
+    );
+    await expect(f.run()).rejects.toThrow(
+      "gitlab_project_setup_repair_required",
+    );
+    expect(f.journal.requireRepair).toHaveBeenCalledOnce();
+    expect(f.gateway.createProjectReviewVariable).not.toHaveBeenCalled();
+    expect(f.inventory.record).not.toHaveBeenCalled();
+  });
+});

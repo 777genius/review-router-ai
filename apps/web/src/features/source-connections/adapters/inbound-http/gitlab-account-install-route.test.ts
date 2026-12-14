@@ -34,8 +34,13 @@ vi.mock("../server/gitlab-account-connection", () => ({
   createGitLabAccountConnectionDependencies: mocks.deps,
 }));
 vi.mock("../server/gitlab-account-install", () => ({
-  installGitLabAccountProject: mocks.install,
   checkGitLabAccountProjectAccess: mocks.check,
+}));
+vi.mock("../server/gitlab-protected-account-install", () => ({
+  installProtectedGitLabAccountProject: mocks.install,
+}));
+vi.mock("../server/gitlab-protected-publisher-credential", () => ({
+  PrismaGitLabProtectedPublisherCredentialWriter: class {},
 }));
 vi.mock("../server/gitlab-installation-inventory", () => ({
   PrismaGitLabInstallationInventory: class {},
@@ -58,6 +63,10 @@ beforeEach(() => {
   vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH", "");
   vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_CONFIG_PATH", "");
   vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_REF", "");
+  vi.stubEnv(
+    "REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE",
+    `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
+  );
   mocks.admin.mockResolvedValue({ userId: "owner" });
   mocks.selected.mockResolvedValue({
     projectId: "42",
@@ -170,29 +179,25 @@ describe("GitLab installation HTTP boundary", () => {
     );
     expect(mocks.install).not.toHaveBeenCalled();
   });
-  it("uses the public repository template by default, with legacy revalidation", async () => {
+  it("uses the configured immutable runtime for protected setup", async () => {
     const response = await handleGitLabAccountInstallPost(
       request({ workspaceId: "w", projectId: "42" }),
     );
     expect(response.status).toBe(200);
     expect(mocks.install).toHaveBeenCalledWith(
       expect.objectContaining({
-        controlProjectPath:
-          "https://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml",
-        legacyControlProjectPath: "777genius/review-router",
+        runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
       }),
       expect.anything(),
     );
   });
-  it("keeps an explicitly configured control project", async () => {
-    vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH", "custom/control");
+  it("does not fall back to the legacy installer without a protected runtime", async () => {
+    vi.stubEnv("REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE", "");
     const response = await handleGitLabAccountInstallPost(
       request({ workspaceId: "w", projectId: "42" }),
     );
-    expect(response.status).toBe(200);
-    const input = mocks.install.mock.calls[0]?.[0];
-    expect(input).toMatchObject({ controlProjectPath: "custom/control" });
-    expect(input.legacyControlProjectPath).toBeUndefined();
+    expect(response.status).toBe(503);
+    expect(mocks.install).not.toHaveBeenCalled();
   });
   it("does not disclose unexpected provider failures", async () => {
     mocks.install.mockRejectedValue(new Error("PRIVATE_TOKEN"));

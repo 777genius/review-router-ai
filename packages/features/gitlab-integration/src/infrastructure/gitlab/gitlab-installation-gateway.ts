@@ -872,6 +872,111 @@ export class GitLabInstallationGateway
   }
 
   /** Read-only reconciliation of a previously completed project-owned publisher. */
+  async assertProtectedProjectPublisher(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly tokenId: string;
+    readonly token: string;
+    readonly expiresAt: Date;
+    readonly apiBaseUrl: string;
+    readonly audience: string;
+  }): Promise<void> {
+    this.assertProductOAuthProject(input.projectId);
+    if (
+      ![input.accountId, input.tokenId].every(
+        (id) =>
+          /^[1-9][0-9]{0,15}$/u.test(id) && Number.isSafeInteger(Number(id)),
+      ) ||
+      !input.token ||
+      input.token !== input.token.trim() ||
+      input.token.length > 16_384 ||
+      !(input.expiresAt instanceof Date) ||
+      !Number.isFinite(input.expiresAt.getTime())
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    const specs = buildGitLabReviewRouterVariables({
+      target: { kind: "project", id: input.projectId },
+      apiBaseUrl: input.apiBaseUrl,
+      idTokenAudience: input.audience,
+    });
+    for (const spec of specs) {
+      const response = await this.request({
+        method: "GET",
+        path: `/projects/${input.projectId}/variables/${spec.key}`,
+      });
+      if (!response.ok) throw new Error("gitlab_project_setup_repair_required");
+      const value = z
+        .object({
+          key: z.literal(spec.key),
+          value: z.string(),
+          environment_scope: z.literal("*"),
+          masked: z.literal(false),
+          protected: z.literal(false),
+          raw: z.literal(true),
+          variable_type: z.literal("env_var"),
+        })
+        .safeParse(await response.json());
+      if (!value.success || value.data.value !== spec.value)
+        throw new Error("gitlab_project_setup_repair_required");
+    }
+    for (const key of [
+      "REVIEWROUTER_GITLAB_TOKEN",
+      "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+    ])
+      if (await this.readPublisherSecretVariable(input.projectId, key))
+        throw new Error("gitlab_project_setup_repair_required");
+    const memberResponse = await this.request({
+      method: "GET",
+      path: `/projects/${input.projectId}/members/all/${input.accountId}`,
+    });
+    if (!memberResponse.ok)
+      throw new Error("gitlab_project_setup_repair_required");
+    const member = z
+      .object({ id: z.number().int().positive(), access_level: z.literal(30) })
+      .safeParse(await memberResponse.json());
+    if (!member.success || String(member.data.id) !== input.accountId)
+      throw new Error("gitlab_project_setup_repair_required");
+    let response: Response;
+    try {
+      await this.assertCurrent?.();
+      response = await this.fetchImpl(
+        `${defaultGitLabApiBaseUrl}/personal_access_tokens/self`,
+        {
+          method: "GET",
+          headers: { Accept: "application/json", "PRIVATE-TOKEN": input.token },
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+      await this.assertCurrent?.();
+    } catch {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    if (!response.ok) throw new Error("gitlab_project_setup_repair_required");
+    const token = z
+      .object({
+        id: z.number().int().positive(),
+        user_id: z.number().int().positive(),
+        active: z.literal(true),
+        revoked: z.literal(false),
+        scopes: z.array(z.string()),
+        expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+      })
+      .safeParse(await response.json());
+    if (
+      !token.success ||
+      String(token.data.id) !== input.tokenId ||
+      String(token.data.user_id) !== input.accountId ||
+      token.data.scopes.length !== 1 ||
+      token.data.scopes[0] !== "api" ||
+      `${token.data.expires_at}T00:00:00.000Z` !==
+        input.expiresAt.toISOString() ||
+      input.expiresAt.getTime() <= Date.now()
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+  }
+
+  /** Read-only reconciliation of a previously completed legacy publisher. */
   async assertExistingProjectPublisher(input: {
     readonly projectId: string;
     readonly accountId: string;

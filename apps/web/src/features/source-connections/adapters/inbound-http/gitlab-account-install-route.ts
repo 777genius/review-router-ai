@@ -4,7 +4,6 @@ import { withGitLabConnection } from "@reviewrouter/features-auth/gitlab-connect
 import {
   GitLabInstallationGateway,
   GitLabProjectServiceAccounts,
-  defaultReviewRouterRemoteCiConfig,
 } from "@reviewrouter/features-gitlab-integration";
 import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../workspace-access/server";
 import {
@@ -14,10 +13,9 @@ import {
 import { getPrisma } from "../../../../platform/database/prisma";
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 import { createGitLabAccountConnectionDependencies } from "../server/gitlab-account-connection";
-import {
-  checkGitLabAccountProjectAccess,
-  installGitLabAccountProject,
-} from "../server/gitlab-account-install";
+import { checkGitLabAccountProjectAccess } from "../server/gitlab-account-install";
+import { installProtectedGitLabAccountProject } from "../server/gitlab-protected-account-install";
+import { PrismaGitLabProtectedPublisherCredentialWriter } from "../server/gitlab-protected-publisher-credential";
 import { PrismaGitLabInstallationInventory } from "../server/gitlab-installation-inventory";
 import { PrismaGitLabPublisherJournal } from "../server/gitlab-project-publisher-journal";
 
@@ -152,32 +150,16 @@ export async function handleGitLabAccountInstallPost(
           );
           return { result: { mode: "access_available" as const } };
         }
-        const controlProjectPath =
-          process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH?.trim() ||
-          undefined;
-        const controlProjectConfigPath =
-          process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_CONFIG_PATH?.trim() ||
-          undefined;
-        const controlProjectRef =
-          process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_REF?.trim() ||
-          undefined;
-        const legacyConfigured =
-          controlProjectPath || controlProjectConfigPath || controlProjectRef;
-        return installGitLabAccountProject(
+        const runtimeImage =
+          process.env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE?.trim();
+        if (!runtimeImage)
+          throw new Error("gitlab_protected_runtime_unavailable");
+        return installProtectedGitLabAccountProject(
           {
             projectId: body.projectId,
             workspaceId: body.workspaceId,
             lease,
-            controlProjectPath:
-              controlProjectPath ??
-              (legacyConfigured
-                ? "777genius/review-router"
-                : defaultReviewRouterRemoteCiConfig),
-            ...(!legacyConfigured
-              ? { legacyControlProjectPath: "777genius/review-router" }
-              : {}),
-            controlProjectConfigPath,
-            controlProjectRef,
+            runtimeImage,
             apiBaseUrl: resolveWorkflowPublicApiUrl(),
             audience:
               process.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter",
@@ -186,6 +168,9 @@ export async function handleGitLabAccountInstallPost(
             gateway,
             accounts: new GitLabProjectServiceAccounts(lease.accessToken),
             journal,
+            credentials: new PrismaGitLabProtectedPublisherCredentialWriter(
+              prisma,
+            ),
             inventory: new PrismaGitLabInstallationInventory(prisma),
             assertCurrent,
             now: () => new Date(),
@@ -207,6 +192,11 @@ export async function handleGitLabAccountInstallPost(
       "gitlab_connection_reconnect_required",
       "gitlab_connection_requires_sign_in",
       "gitlab_project_setup_changed",
+      "gitlab_protected_runtime_unavailable",
+      "gitlab_publisher_custody_unavailable",
+      "gitlab_protected_branch_policy_invalid",
+      "gitlab_protected_ci_attestation_invalid",
+      "gitlab_protected_ci_lint_invalid",
     ].includes(message)
       ? message
       : "gitlab_project_setup_unavailable";
@@ -215,7 +205,11 @@ export async function handleGitLabAccountInstallPost(
         ? 401
         : safe === "gitlab_project_permission_required"
           ? 403
-          : safe === "gitlab_project_setup_unavailable"
+          : [
+                "gitlab_project_setup_unavailable",
+                "gitlab_protected_runtime_unavailable",
+                "gitlab_publisher_custody_unavailable",
+              ].includes(safe)
             ? 503
             : 409;
     return Response.json({ error: { code: safe } }, { status, headers });

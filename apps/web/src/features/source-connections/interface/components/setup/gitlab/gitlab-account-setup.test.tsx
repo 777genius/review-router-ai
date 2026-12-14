@@ -64,7 +64,7 @@ describe("selected GitLab project setup", () => {
       "fetch",
       setupFetch(
         Response.json({
-          installationId: "install",
+          installationId: null,
           result: {
             mode: "setup_merge_request",
             mergeRequestUrl:
@@ -87,6 +87,23 @@ describe("selected GitLab project setup", () => {
     expect(
       screen.getByRole("button", { name: "Check merge and finish setup" }),
     ).toBeTruthy();
+  });
+  it("explains that protected setup is connected while automatic reviews are still unavailable", async () => {
+    vi.stubGlobal(
+      "fetch",
+      setupFetch(
+        Response.json({
+          installationId: "install",
+          result: { mode: "protected_setup_ready" },
+        }),
+      ),
+    );
+    render(<GitLabAccountSetup {...props} />);
+    await chooseWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "Automatic reviews are not available",
+    );
   });
   it("finishes setup after the merge and does not show its result in another workspace", async () => {
     let postCount = 0;

@@ -115,6 +115,13 @@ describe.skipIf(!databaseUrl)(
       await client.query(
         `UPDATE "GitLabProjectProvisioning" SET "phase"='completed'`,
       );
+      expect(await writer.readForSetup(input)).toEqual({
+        token: input.token,
+        expiresAt: input.expiresAt,
+      });
+      await expect(
+        writer.readForSetup({ ...input, userId: "another" }),
+      ).rejects.toThrow("gitlab_project_setup_repair_required");
       await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
         input.token,
       );
