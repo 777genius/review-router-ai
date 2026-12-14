@@ -41,6 +41,54 @@ function fixture(
 }
 
 describe("protected GitLab review revision", () => {
+  it("reads a stable MR and its actual author's bot status for event ingress", async () => {
+    const current = {
+      ...mr,
+      draft: false,
+      title: "Fix bug",
+      author: { id: 8 },
+    };
+    const { gateway, fetchImpl } = fixture([
+      current,
+      { id: 8, bot: false },
+      current,
+    ]);
+    await expect(gateway.readForIngress(input)).resolves.toEqual({
+      state: "opened",
+      draft: false,
+      authorIsBot: false,
+      headSha: head,
+      targetBranch: "release/next",
+      title: "Fix bug",
+    });
+    expect(fetchImpl.mock.calls[1]![0]).toBe(
+      "https://gitlab.com/api/v4/users/8",
+    );
+    const merged = { ...current, state: "merged" };
+    await expect(
+      fixture([merged, { id: 8, bot: true }, merged]).gateway.readForIngress(
+        input,
+      ),
+    ).resolves.toMatchObject({ state: "closed", authorIsBot: true });
+  });
+  it("fails closed on missing author type and moving MR state", async () => {
+    const current = {
+      ...mr,
+      draft: false,
+      title: "Fix bug",
+      author: { id: 8 },
+    };
+    await expect(
+      fixture([current, { id: 8 }]).gateway.readForIngress(input),
+    ).rejects.toThrow("gitlab_review_revision_unavailable");
+    await expect(
+      fixture([
+        current,
+        { id: 8, bot: false },
+        { ...current, draft: true },
+      ]).gateway.readForIngress(input),
+    ).rejects.toThrow("gitlab_review_revision_stale");
+  });
   it.each([false, true])("reads the stable draft state %s", async (draft) => {
     const { gateway } = fixture([
       { ...mr, draft },
