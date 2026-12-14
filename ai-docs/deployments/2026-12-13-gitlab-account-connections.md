@@ -70,6 +70,14 @@ was attempted. No release is authorized by this record alone.
   tested worker composition, provider routing, draft admission and PostgreSQL
   fixtures on `630c3e6fe`: 112 tests passed, one live-provider test was skipped,
   and worker and auth typechecks passed. This is not production E2E evidence.
+- The draft account-gateway authorization route additionally requires an
+  operator-owned `REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON` array
+  binding the exact immutable `image`, `sourceCommitSha`, and registered
+  `producerReleaseId`. This mapping is trusted configuration, not a signature
+  verifier: create it only from a successfully verified image provenance and a
+  separately qualified GitLab producer implementing that exact protocol. The
+  current GitLab runtime does not yet implement the V2 producer, so do not
+  populate the mapping or enable the route for this draft.
 - The GitLab diff-size reader was exercised against a disposable real merge
   request and a temporary project service account in [job 18949742737](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/jobs/18949742737).
   It reported the expected two additions and zero deletions. The temporary

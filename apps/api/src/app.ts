@@ -101,6 +101,7 @@ import {
   registerGitLabIntegrationRoutes,
   StaticGitLabRepositoryRegistry,
   normalizeGitLabSourceBaseUrl,
+  defaultGitLabAudience,
   type GitLabRepositoryContext,
   type RegisterGitLabIntegrationRoutesDependencies,
 } from "@reviewrouter/features-gitlab-integration";
@@ -166,6 +167,7 @@ import { FallbackGitLabRepositoryRegistry } from "./gitlab/fallback-gitlab-repos
 import { PrismaGitLabRepositoryRegistry } from "./gitlab/prisma-gitlab-repository-registry.js";
 import { createGitLabProtectedReviewStores } from "./gitlab/protected-review-composition.js";
 import { GitLabReviewSizeAdmission } from "./gitlab/gitlab-review-size-admission.js";
+import { registerGitLabReviewRunAuthorizationRoute } from "./gitlab/gitlab-review-run-authorization-route.js";
 import { registerGitLabWebhookRoute } from "./gitlab/gitlab-webhook-route.js";
 import { PrismaGitLabWebhookInbox } from "./gitlab/prisma-gitlab-webhook-inbox.js";
 import { PrismaHealthDependency } from "./prisma-health-dependency.js";
@@ -1028,6 +1030,18 @@ export async function createApiApp(
     disabledReviewActionV2RuntimeDependencies
       ? composeReviewActionV2ProductionRoutes({
           enabled: true,
+          ...(gitLabIntegrationDependencies?.exchange &&
+          gitLabIntegrationDependencies.protectedDispatches &&
+          gitLabIntegrationDependencies.protectedPublisherCredentials
+            ? {
+                gitlab: {
+                  exchange: gitLabIntegrationDependencies.exchange,
+                  dispatches: gitLabIntegrationDependencies.protectedDispatches,
+                  credentials:
+                    gitLabIntegrationDependencies.protectedPublisherCredentials,
+                },
+              }
+            : {}),
           ...(historyFeature ? { historyWriter: historyFeature.writer } : {}),
           ...(memoryRuntime
             ? {
@@ -1068,6 +1082,13 @@ export async function createApiApp(
           logger,
         })
       : undefined;
+  if (productionReviewActionV2Dependencies?.gitlabReviewAuthorization) {
+    await registerGitLabReviewRunAuthorizationRoute(app, {
+      service: productionReviewActionV2Dependencies.gitlabReviewAuthorization,
+      audience:
+        gitLabIntegrationDependencies?.defaultAudience ?? defaultGitLabAudience,
+    });
+  }
   const standaloneUsagePrivateKey =
     !productionReviewActionV2Dependencies?.providerUsage &&
     prisma &&

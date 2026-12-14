@@ -10,6 +10,13 @@ export {
 } from "./review-v2-intent-rollout-configuration.js";
 import { createReviewRunGatewayTerminalRunReader } from "./review-run-gateway-terminal-run.js";
 import { GitLabCurrentReviewRevision } from "./gitlab/gitlab-current-review-revision.js";
+import { GitLabReviewRunAuthorization } from "./gitlab/gitlab-review-run-authorization.js";
+import { GitLabReviewSizeAdmission } from "./gitlab/gitlab-review-size-admission.js";
+import {
+  GitLabRuntimeReleaseResolver,
+  gitLabRuntimeReleaseBindingsEnv,
+} from "./gitlab/gitlab-runtime-release.js";
+import type { RegisterGitLabIntegrationRoutesDependencies } from "@reviewrouter/features-gitlab-integration";
 import type { HistoryCapture } from "@reviewrouter/features-review-history/composition";
 import type { Logger } from "@reviewrouter/platform-logger";
 import { attestCompiledReviewActionV2ProducerContract } from "./review-action-v2-producer-contract-attestation.js";
@@ -353,6 +360,7 @@ type ReviewActionV2RouteRuntime = Pick<
 >;
 
 export type ReviewActionV2ProductionRoutes = Readonly<{
+  gitlabReviewAuthorization?: GitLabReviewRunAuthorization;
   reviewSkills?: ReturnType<typeof createReviewRunSkillsReader>;
   providerUsage?: ProviderUsageApi;
   providerUsageActionSession?: ReturnType<
@@ -574,6 +582,17 @@ export function composeReviewActionV2ProductionRunControl(input: {
 }
 
 export function composeReviewActionV2ProductionRoutes(input: {
+  readonly gitlab?: {
+    readonly exchange: NonNullable<
+      RegisterGitLabIntegrationRoutesDependencies["exchange"]
+    >;
+    readonly dispatches: NonNullable<
+      RegisterGitLabIntegrationRoutesDependencies["protectedDispatches"]
+    >;
+    readonly credentials: NonNullable<
+      RegisterGitLabIntegrationRoutesDependencies["protectedPublisherCredentials"]
+    >;
+  };
   readonly nativeGatewayCatalog?: ProviderConnectionCapabilitiesV3 | undefined;
   readonly historyWriter?: HistoryCapture;
   readonly memoryInputAdmission?: ReviewExecutionInputAdmissionPort;
@@ -1750,7 +1769,47 @@ export function composeReviewActionV2ProductionRoutes(input: {
       privateKey: githubAppPrivateKey,
     }),
   });
+  const gitlabBindings = input.env[gitLabRuntimeReleaseBindingsEnv];
+  const gitlabReviewAuthorization =
+    input.gitlab &&
+    accountGatewayRelay &&
+    input.env.REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED === "true" &&
+    gitlabBindings
+      ? (() => {
+          const facts = {
+            ...input.gitlab!.exchange,
+            dispatches: input.gitlab!.dispatches,
+            identities: repositories.repositoryIdentities,
+            clock,
+          };
+          return new GitLabReviewRunAuthorization({
+            facts,
+            admission: new GitLabReviewSizeAdmission({
+              ...facts,
+              intents: requestedIntentStore,
+              commands: requestedIntentStore,
+              credentials: input.gitlab!.credentials,
+              maxChangedLines: readHostedReviewMaxChangedLines(
+                input.env.REVIEW_ROUTER_HOSTED_MAX_CHANGED_LINES,
+              ),
+            }),
+            intents: requestedIntentStore,
+            releases: new GitLabRuntimeReleaseResolver(
+              gitlabBindings,
+              prerequisites.releaseAttestations,
+              runControlHandlers.trustedProducerReleaseMaterializer,
+            ),
+            authorizations: runControl.authorizations,
+            providerVoteLanes,
+            authorizationTtlMs: productionTiming.authorizationTtlMs,
+            maxAuthorizationLifetimeMs: readMaxAuthorizationLifetimeMs(
+              input.env,
+            ),
+          });
+        })()
+      : undefined;
   return Object.freeze({
+    ...(gitlabReviewAuthorization ? { gitlabReviewAuthorization } : {}),
     providerUsage,
     providerUsageNative: createProviderUsageGatewayReconciliation(
       prisma,
