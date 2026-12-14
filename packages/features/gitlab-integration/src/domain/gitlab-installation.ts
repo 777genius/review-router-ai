@@ -1,3 +1,5 @@
+import { gitLabProtectedReviewEnvironment } from "./gitlab-protected-review-config";
+
 export const defaultReviewRouterControlProjectConfigPath =
   ".gitlab/reviewrouter.yml";
 export const defaultReviewRouterSetupBranchPrefix = "reviewrouter/setup";
@@ -62,6 +64,7 @@ export type GitLabCiVariableSpec = {
   readonly protected?: boolean | undefined;
   readonly raw?: boolean | undefined;
   readonly variableType?: "env_var" | "file" | undefined;
+  readonly environmentScope?: string | undefined;
 };
 
 export type GitLabSetupMergeRequestFile = {
@@ -278,6 +281,28 @@ export function buildGitLabReviewRouterVariables(input: {
     });
   }
   return variables;
+}
+
+/** Create-only managed credentials for the qualified protected job. */
+export function buildGitLabProtectedReviewRouterVariables(input: {
+  readonly target: GitLabCiVariableTarget;
+  readonly apiBaseUrl: string;
+  readonly idTokenAudience: string;
+  readonly credentialKey: string;
+}): readonly GitLabCiVariableSpec[] {
+  if (input.target.kind !== "project")
+    throw new Error("gitlab_protected_variable_target_invalid");
+  if (!/^[A-Za-z0-9_-]{43}$/u.test(input.credentialKey))
+    throw new Error("gitlab_credential_key_invalid");
+  return buildGitLabReviewRouterVariables(input).map((variable) =>
+    variable.key === "REVIEWROUTER_GITLAB_CREDENTIAL_KEY"
+      ? {
+          ...variable,
+          protected: true,
+          environmentScope: gitLabProtectedReviewEnvironment,
+        }
+      : variable,
+  );
 }
 
 export function buildGitLabInstallPlan(input: {

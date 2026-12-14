@@ -3,6 +3,8 @@
  * header and job with the project's existing CI, then attest the effective
  * job before allowing a protected dispatch. This renderer does not do that.
  */
+export const gitLabProtectedReviewEnvironment = "reviewrouter-protected";
+
 export function renderGitLabProtectedReviewCiConfig(input: {
   readonly runtimeImage: string;
 }): string {
@@ -34,7 +36,7 @@ export function renderGitLabProtectedReviewCiConfig(input: {
     "    default: false",
     "    variables: false",
     "  environment:",
-    "    name: reviewrouter-protected",
+    `    name: ${gitLabProtectedReviewEnvironment}`,
     "  dependencies: []",
     "  timeout: 30m",
     '  resource_group: "reviewrouter-review-$[[ inputs.reviewrouter_mr_iid ]]"',

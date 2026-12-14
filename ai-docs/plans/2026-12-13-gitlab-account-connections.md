@@ -765,6 +765,14 @@ project variable scoped to the job's environment remained available. That
 fixture used a Node image and script; it is not a live review. The variable,
 temporary branch and protection were removed.
 
+The protected-variable specification sets the encrypted publisher key as
+masked, protected, and scoped to `reviewrouter-protected`; it rejects a
+malformed key or a weaker scoped specification before provider I/O. On the
+disposable GitLab project, two synthetic variables with the same key and
+different scopes caused an unfiltered lookup to return 409, which existing
+create-only preflight rejects. Both variables were removed. This new
+specification is not yet wired to installation or migration of existing keys.
+
 An attestation helper checks the exact root job and GitLab CI lint's merged
 job against the digest-pinned template. The real GitLab lint output for a
 merged fixture was accepted. The helper does not establish branch protection,

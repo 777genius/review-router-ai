@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
+import { buildGitLabProtectedReviewRouterVariables } from "../../domain/gitlab-installation";
 
 const variable = {
   target: { kind: "project" as const, id: "42" },
@@ -11,6 +12,78 @@ const variable = {
 };
 
 describe("automatic GitLab project variables", () => {
+  it("creates the encrypted publisher key only as a protected environment-scoped variable", async () => {
+    const variables = buildGitLabProtectedReviewRouterVariables({
+      target: { kind: "project", id: "42" },
+      apiBaseUrl: "https://reviewrouter.example",
+      idTokenAudience: "reviewrouter",
+      credentialKey: "a".repeat(43),
+    });
+    const key = variables.find(
+      (entry) => entry.key === "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+    );
+    expect(key).toMatchObject({
+      protected: true,
+      masked: true,
+      raw: true,
+      environmentScope: "reviewrouter-protected",
+    });
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json({}));
+    const gateway = new GitLabInstallationGateway({
+      token: "test",
+      tokenAuthMode: "bearer",
+      fetchImpl,
+    });
+    await gateway.createProjectReviewVariable(key!);
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1].body))).toEqual({
+      key: "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+      value: "a".repeat(43),
+      protected: true,
+      masked: true,
+      raw: true,
+      variable_type: "env_var",
+      environment_scope: "reviewrouter-protected",
+    });
+  });
+
+  it("rejects a missing or malformed key and unsafe scoped variables before provider I/O", async () => {
+    const make = (credentialKey: string) =>
+      buildGitLabProtectedReviewRouterVariables({
+        target: { kind: "project", id: "42" },
+        apiBaseUrl: "https://reviewrouter.example",
+        idTokenAudience: "reviewrouter",
+        credentialKey,
+      });
+    for (const value of ["", "short", "a".repeat(42) + "\n"])
+      expect(() => make(value)).toThrow("gitlab_credential_key_invalid");
+    expect(() =>
+      buildGitLabProtectedReviewRouterVariables({
+        target: { kind: "group", id: "42" },
+        apiBaseUrl: "https://reviewrouter.example",
+        idTokenAudience: "reviewrouter",
+        credentialKey: "a".repeat(43),
+      }),
+    ).toThrow("gitlab_protected_variable_target_invalid");
+    const fetchImpl = vi.fn();
+    const gateway = new GitLabInstallationGateway({
+      token: "test",
+      tokenAuthMode: "bearer",
+      fetchImpl,
+    });
+    const key = make("a".repeat(43)).find(
+      (entry) => entry.key === "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+    )!;
+    for (const change of [
+      { protected: false },
+      { masked: false },
+      { environmentScope: "*" },
+      { raw: false },
+    ])
+      await expect(
+        gateway.createProjectReviewVariable({ ...key, ...change }),
+      ).rejects.toThrow("gitlab_protected_variable_invalid");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it("refuses an existing variable without reading its value or writing anything", async () => {
     const response = new Response("user-owned secret", { status: 200 });
     const text = vi.spyOn(response, "text");
@@ -26,6 +99,21 @@ describe("automatic GitLab project variables", () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
     expect(fetchImpl.mock.calls[0]![1].method).toBe("GET");
     expect(text).not.toHaveBeenCalled();
+  });
+
+  it("refuses an ambiguous key that exists in multiple environment scopes", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 409 }));
+    const gateway = new GitLabInstallationGateway({
+      token: "test",
+      tokenAuthMode: "bearer",
+      fetchImpl,
+    });
+    await expect(
+      gateway.assertProjectReviewVariablesAbsent("42"),
+    ).rejects.toThrow("gitlab_api_error_409");
+    expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
   it("creates project variables with POST only and fails on a concurrent conflict", async () => {

@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { GitLabAccountProjectsPort } from "../../application/ports/gitlab-account-projects-port";
 import { mapGitLabAccountProjects } from "./gitlab-account-projects";
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
+import { gitLabProtectedReviewEnvironment } from "../../domain/gitlab-protected-review-config";
 import type {
   GitLabInstallationPort,
   GitLabPreparedSetup,
@@ -446,12 +447,13 @@ export class GitLabInstallationGateway
     ) {
       throw new Error("gitlab_project_variable_key_invalid");
     }
+    const body = variableBody(variable);
     let response: Response;
     try {
       response = await this.request({
         method: "POST",
         path: `/projects/${variable.target.id}/variables`,
-        body: { key: variable.key, ...variableBody(variable) },
+        body: { key: variable.key, ...body },
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
       });
@@ -1545,12 +1547,26 @@ function variableEndpoint(variable: GitLabCiVariableSpec): string {
 }
 
 function variableBody(variable: GitLabCiVariableSpec): Record<string, unknown> {
+  if (
+    variable.environmentScope !== undefined &&
+    (variable.target.kind !== "project" ||
+      variable.key !== "REVIEWROUTER_GITLAB_CREDENTIAL_KEY" ||
+      variable.environmentScope !== gitLabProtectedReviewEnvironment ||
+      variable.protected !== true ||
+      variable.masked !== true ||
+      variable.raw !== true ||
+      (variable.variableType ?? "env_var") !== "env_var")
+  )
+    throw new Error("gitlab_protected_variable_invalid");
   return {
     value: variable.value,
     protected: variable.protected ?? false,
     masked: variable.masked ?? false,
     raw: variable.raw ?? true,
     variable_type: variable.variableType ?? "env_var",
+    ...(variable.environmentScope !== undefined
+      ? { environment_scope: variable.environmentScope }
+      : {}),
   };
 }
 
