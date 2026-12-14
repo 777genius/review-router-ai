@@ -646,6 +646,14 @@ top-level MR pipeline file, not an immutable ReviewRouter job. GitLab also
 documents that [local configuration can override included jobs](https://docs.gitlab.com/ci/yaml/includes/).
 The synthetic variable and test branch were removed and the test MR closed.
 
+A second disposable MR job
+[18935174204](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18935174204)
+directly received the synthetic masked key and downloaded a synthetic secure
+file in the same unrelated job using its job token. This confirms that the
+two pieces are simultaneously available outside the review job, without
+using or exposing a real publisher credential. Both synthetic resources and
+the test branch were removed and the MR closed.
+
 The current managed installer makes the publisher decryption key an
 unprotected project variable while the encrypted publisher file can be read
 with a job token. Consequently a project-defined MR job with access to both
