@@ -133,25 +133,59 @@ describe("GitLab publication lifecycle inventory", () => {
     expect(JSON.stringify(result.targets)).not.toContain(target.token);
   });
   it("provides only bot-owned parent text and a verified position to the review run", async () => {
-    const parent = { ...note, position: { old_path: "old.ts", new_path: "new.ts", old_line: null, new_line: 12, head_sha: head } };
-    const human = { ...note, id: 102, author: { id: 88, username: "human" }, body: "private reply" };
-    const spoof = { id: "d".repeat(40), notes: [{ ...human, id: 103, body: note.body }] };
-    const result = await fixture({ first: [{ ...discussion, notes: [parent, human] }, spoof] }).adapter.resolveForReview(scope);
+    const parent = {
+      ...note,
+      position: {
+        old_path: "old.ts",
+        new_path: "new.ts",
+        old_line: null,
+        new_line: 12,
+        head_sha: head,
+      },
+    };
+    const human = {
+      ...note,
+      id: 102,
+      author: { id: 88, username: "human" },
+      body: "private reply",
+    };
+    const spoof = {
+      id: "d".repeat(40),
+      notes: [{ ...human, id: 103, body: note.body }],
+    };
+    const result = await fixture({
+      first: [{ ...discussion, notes: [parent, human] }, spoof],
+    }).adapter.resolveForReview(scope);
     if (result.status !== "available") throw new Error();
     expect(result.targets).toHaveLength(1);
-    expect(result.observations).toEqual([expect.objectContaining({
-      targetId: result.targets[0]?.targetId,
-      body: note.body,
-      hasHumanReply: true,
-      threadCommentCount: 2,
-      position: { oldPath: "old.ts", newPath: "new.ts", oldLine: null, newLine: 12, headSha: head },
-    })]);
+    expect(result.observations).toEqual([
+      expect.objectContaining({
+        targetId: result.targets[0]?.targetId,
+        body: note.body,
+        hasHumanReply: true,
+        threadCommentCount: 2,
+        position: {
+          oldPath: "old.ts",
+          newPath: "new.ts",
+          oldLine: null,
+          newLine: 12,
+          headSha: head,
+        },
+      }),
+    ]);
     expect(JSON.stringify(result.observations)).not.toContain("private reply");
     expect(JSON.stringify(result.observations)).not.toContain(target.token);
   });
   it("treats system activity in a bot discussion as relevant interaction", async () => {
-    const system = { ...note, id: 102, system: true, body: "changed discussion" };
-    const result = await fixture({ first: [{ ...discussion, notes: [note, system] }] }).adapter.resolveForReview(scope);
+    const system = {
+      ...note,
+      id: 102,
+      system: true,
+      body: "changed discussion",
+    };
+    const result = await fixture({
+      first: [{ ...discussion, notes: [note, system] }],
+    }).adapter.resolveForReview(scope);
     if (result.status !== "available") throw new Error();
     expect(result.observations[0]?.hasHumanReply).toBe(true);
   });
@@ -182,7 +216,9 @@ describe("GitLab publication lifecycle inventory", () => {
       body: gitLabVerifiedFixThreadReply(original.targetId).body,
     };
     const read = async (reply: typeof acknowledgement) =>
-      fixture({ first: [{ ...discussion, notes: [note, reply] }] }).adapter.resolve(scope);
+      fixture({
+        first: [{ ...discussion, notes: [note, reply] }],
+      }).adapter.resolve(scope);
     const confirmed = await read(acknowledgement);
     if (confirmed.status !== "available") throw new Error();
     expect(confirmed.targets[0]?.verifiedReplyPrefixHashes).toEqual([
@@ -204,7 +240,9 @@ describe("GitLab publication lifecycle inventory", () => {
       const changed = await read(reply);
       if (changed.status !== "available") throw new Error();
       expect(changed.targets[0]?.verifiedReplyPrefixHashes).toBeUndefined();
-      expect(changed.targets[0]?.threadStateHash).not.toBe(original.threadStateHash);
+      expect(changed.targets[0]?.threadStateHash).not.toBe(
+        original.threadStateHash,
+      );
     }
   });
   it.each([

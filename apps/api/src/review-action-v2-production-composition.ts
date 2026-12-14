@@ -1944,15 +1944,26 @@ export function composeReviewActionV2ProductionRoutes(input: {
         })
       : undefined;
   const gitlabReviewLifecycle =
-    gitlabReviewAuthorization && gitlabLiveLifecycle && accountGatewayRelayPolicy
+    gitlabReviewAuthorization &&
+    gitlabLiveLifecycle &&
+    accountGatewayRelayPolicy
       ? createGitLabReviewLifecycleAccess({
           authorizations: runControl.authorizations,
-          readTarget: (authorization) => readGitLabRuntimeTarget(prisma, authorization),
+          readTarget: (authorization) =>
+            readGitLabRuntimeTarget(prisma, authorization),
           confirmAuthority: (token, authorization, target) =>
-            confirmAccountGatewayAuthority(token, authorization, undefined, target),
+            confirmAccountGatewayAuthority(
+              token,
+              authorization,
+              undefined,
+              target,
+            ),
           readInventory: (scope) => gitlabLiveLifecycle.resolveForReview(scope),
           maxInFlight: Math.min(4, accountGatewayRelayPolicy.maxInFlight),
-          timeoutMs: Math.min(30_000, accountGatewayRelayPolicy.requestTimeoutMs),
+          timeoutMs: Math.min(
+            30_000,
+            accountGatewayRelayPolicy.requestTimeoutMs,
+          ),
         })
       : undefined;
   return Object.freeze({

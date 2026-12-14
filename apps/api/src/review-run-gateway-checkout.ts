@@ -940,13 +940,13 @@ export async function registerReviewRunCheckoutRoute(
         ? "/api/gitlab/action/v1/review-run/metadata"
         : checkout.modelTransport === "gitlab_lifecycle"
           ? "/api/gitlab/action/v1/review-run/lifecycle"
-        : checkout.modelTransport === "gitlab_gateway"
-          ? "/api/gitlab/action/v1/review-run/runtime-config"
-          : checkout.modelTransport === "provider_api"
-            ? providerApiCheckoutCompanionContract.path
-            : checkout.modelTransport === "model_route"
-              ? "/api/action/v2/model-route/checkout"
-              : "/api/action/v2/account-gateway/checkout",
+          : checkout.modelTransport === "gitlab_gateway"
+            ? "/api/gitlab/action/v1/review-run/runtime-config"
+            : checkout.modelTransport === "provider_api"
+              ? providerApiCheckoutCompanionContract.path
+              : checkout.modelTransport === "model_route"
+                ? "/api/action/v2/model-route/checkout"
+                : "/api/action/v2/account-gateway/checkout",
       { bodyLimit: 512 },
       async (request, reply) => {
         const reservation = reservations.get(request);

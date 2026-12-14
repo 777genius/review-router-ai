@@ -5,14 +5,20 @@ import {
   verifiedFixThreadReply,
   type CanonicalReviewPublicationRenderingPrimitives,
 } from "./canonical-review-publication-renderer";
-import { ReviewPublicationInlineReviewDelivery, ReviewPublicationLifecycleSemantic } from "./review-publication-operation-planning";
+import {
+  ReviewPublicationInlineReviewDelivery,
+  ReviewPublicationLifecycleSemantic,
+} from "./review-publication-operation-planning";
 
 /** Use GitLab's terminology while retaining the shared stable reply marker. */
 export function gitLabVerifiedFixThreadReply(targetId: string) {
   const reply = verifiedFixThreadReply(targetId);
   return {
     ...reply,
-    body: reply.body.replace("GitHub thread resolution", "GitLab discussion resolution"),
+    body: reply.body.replace(
+      "GitHub thread resolution",
+      "GitLab discussion resolution",
+    ),
   };
 }
 

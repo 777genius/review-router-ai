@@ -70,7 +70,9 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
     try {
       const target = await this.input.resolveTarget(scope);
       if (!target)
-        return { status: LiveReviewPublicationLifecycleStatus.Unavailable as const };
+        return {
+          status: LiveReviewPublicationLifecycleStatus.Unavailable as const,
+        };
       if (
         !positiveId(target.projectId) ||
         !positiveId(target.botUserId) ||
@@ -197,9 +199,9 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
           body: parent.body,
           parentUpdatedAt: parent.updatedAt,
           threadCommentCount: thread.notes.length,
-          hasHumanReply: thread.notes.slice(1).some(
-            (note) => note.system || note.authorId !== target.botUserId,
-          ),
+          hasHumanReply: thread.notes
+            .slice(1)
+            .some((note) => note.system || note.authorId !== target.botUserId),
           resolvable: parent.resolvable,
           position: parent.position,
         });
@@ -219,10 +221,14 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
         reviewedHeadSha: head,
         commandLedgerWatermark: 0n,
         targets: Object.freeze(targets),
-        observations: Object.freeze(observations.sort((a, b) => a.targetId.localeCompare(b.targetId))),
+        observations: Object.freeze(
+          observations.sort((a, b) => a.targetId.localeCompare(b.targetId)),
+        ),
       };
     } catch {
-      return { status: LiveReviewPublicationLifecycleStatus.Unavailable as const };
+      return {
+        status: LiveReviewPublicationLifecycleStatus.Unavailable as const,
+      };
     }
   }
 
@@ -344,15 +350,31 @@ function parsePosition(value: unknown): GitLabNote["position"] {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const position = value as Record<string, unknown>;
   const validPath = (path: unknown): path is string =>
-    typeof path === "string" && path.length > 0 && path.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(path);
+    typeof path === "string" &&
+    path.length > 0 &&
+    path.length <= 4096 &&
+    !/[\u0000-\u001f\u007f]/u.test(path);
   const line = (number: unknown) =>
-    typeof number === "number" && Number.isSafeInteger(number) && number > 0 ? number : null;
-  if (!validPath(position.old_path) || !validPath(position.new_path)) return null;
-  const oldLine = line(position.old_line), newLine = line(position.new_line);
+    typeof number === "number" && Number.isSafeInteger(number) && number > 0
+      ? number
+      : null;
+  if (!validPath(position.old_path) || !validPath(position.new_path))
+    return null;
+  const oldLine = line(position.old_line),
+    newLine = line(position.new_line);
   if (oldLine === null && newLine === null) return null;
-  const headSha = typeof position.head_sha === "string" && /^[a-f0-9]{40}$/u.test(position.head_sha)
-    ? position.head_sha : null;
-  return { oldPath: position.old_path, newPath: position.new_path, oldLine, newLine, headSha };
+  const headSha =
+    typeof position.head_sha === "string" &&
+    /^[a-f0-9]{40}$/u.test(position.head_sha)
+      ? position.head_sha
+      : null;
+  return {
+    oldPath: position.old_path,
+    newPath: position.new_path,
+    oldLine,
+    newLine,
+    headSha,
+  };
 }
 function positiveId(value: string): boolean {
   return (
