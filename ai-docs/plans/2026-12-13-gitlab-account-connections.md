@@ -880,6 +880,16 @@ journey, and the protected review dispatch and workspace model gateway remain
 unconnected. Projects with includes or unsupported branch policies still fail
 closed; unattended refresh, bot-token rotation and repair need completion.
 
+The protected review job currently fetches the default branch as its diff
+base. Session admission therefore now rejects a merge request targeting another
+branch (or one with an absent target) instead of reviewing the wrong diff.
+Supporting non-default targets remains required. At `98fdc735f`, disposable
+protected GitLab job [18938118176](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-target-check-mxmy019r/-/jobs/18938118176)
+used its real signed ID and job tokens to confirm admission for an MR targeting
+`main` and rejection for an MR targeting `release`. It also passed 44 tests
+(two unrelated integration cases skipped) and the integration typecheck. Its
+dispatch and repository stores were fixtures, and project deletion was requested.
+
 An archived selected project is now distinguished from an ambiguous provider
 response. When its workspace administrator explicitly rechecks it, the existing
 fenced receipt is suspended and the setup UI explains the archived state; an
