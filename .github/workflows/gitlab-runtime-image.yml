@@ -18,7 +18,9 @@ on:
 
 permissions:
   actions: read
+  attestations: write
   contents: read
+  id-token: write
   packages: write
 
 concurrency:
@@ -59,6 +61,13 @@ jobs:
           fi
 
           SHA="${WORKFLOW_RUN_SHA:-$GITHUB_SHA}"
+          # GitHub attests the triggering workflow's source SHA. A delayed
+          # workflow_run may point at an older completed CI commit, which must
+          # not be mislabeled as the newer attested source.
+          if [[ "$SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::CI commit differs from the attesting workflow commit; wait for current main CI"
+            exit 1
+          fi
           SHORT_SHA="${SHA:0:12}"
           TAG="${DISPATCH_TAG:-v1}"
 
@@ -99,6 +108,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
+        id: image
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
         with:
           context: .
@@ -116,8 +126,44 @@ jobs:
             org.opencontainers.image.revision=${{ steps.target.outputs.sha }}
             org.opencontainers.image.version=${{ steps.target.outputs.tag }}
           tags: |
-            ${{ env.IMAGE_NAME }}:${{ steps.target.outputs.tag }}
-            ${{ env.IMAGE_NAME }}:sha-${{ steps.target.outputs.short_sha }}
+            ${{ env.IMAGE_NAME }}:candidate-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Attest immutable runtime image
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+        with:
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+
+      - name: Verify runtime image attestation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          SOURCE_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          gh attestation verify "oci://${IMAGE_NAME}@${IMAGE_DIGEST}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/gitlab-runtime-image.yml" \
+            --source-ref refs/heads/main --source-digest "$SOURCE_SHA" \
+            --deny-self-hosted-runners
+
+      - name: Promote verified image
+        shell: bash
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          RELEASE_TAG: ${{ steps.target.outputs.tag }}
+          SHORT_SHA: ${{ steps.target.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create \
+            --metadata-file "$RUNNER_TEMP/gitlab-runtime-promotion.json" \
+            --tag "$IMAGE_NAME:$RELEASE_TAG" --tag "$IMAGE_NAME:sha-$SHORT_SHA" \
+            "$IMAGE_NAME@$IMAGE_DIGEST"
+          node -e 'const m=require(process.argv[1]); if(m["containerimage.descriptor"]?.digest!==process.argv[2]) process.exit(1)' \
+            "$RUNNER_TEMP/gitlab-runtime-promotion.json" "$IMAGE_DIGEST"
 
       - name: Verify anonymous pull
         shell: bash
@@ -140,5 +186,6 @@ jobs:
             echo "- Stable tag: \`${{ env.IMAGE_NAME }}:${{ steps.target.outputs.tag }}\`"
             echo "- Commit tag: \`${{ env.IMAGE_NAME }}:sha-${{ steps.target.outputs.short_sha }}\`"
             echo "- Source SHA: \`${{ steps.target.outputs.sha }}\`"
+            echo "- Attested image digest: \`${{ steps.image.outputs.digest }}\`"
             echo "- Anonymous pull verified"
           } >> "$GITHUB_STEP_SUMMARY"

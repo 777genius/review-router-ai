@@ -25,8 +25,11 @@ The workflow publishes:
 - `ghcr.io/777genius/review-router-gitlab-runtime:v1`
 - `ghcr.io/777genius/review-router-gitlab-runtime:sha-<short_sha>`
 
-It uses the workflow `GITHUB_TOKEN` with `packages: write`. Maintainer personal
-tokens are not needed for release publishing.
+The workflow signs the candidate image digest, verifies its GitHub provenance
+and source revision, and only then promotes the stable and commit tags. It
+uses the workflow `GITHUB_TOKEN` for packages and attestations; maintainer
+personal tokens are not needed. A delayed CI completion for an older commit
+does not publish an image under a newer workflow's source identity.
 
 After pushing, the workflow logs out from GHCR and pulls the stable tag without
 credentials. If this anonymous pull check fails, make the GHCR package public in

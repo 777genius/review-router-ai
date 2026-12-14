@@ -87,7 +87,10 @@ was attempted. No release is authorized by this record alone.
    migrations and grants before starting dependent Web and API code.
 2. Publish and verify the corresponding GitLab runtime image and include;
    reconcile the actual image digest and source revision rather than assuming
-   the mutable `v1` tag is current.
+   the mutable `v1` tag is current. Require a successful image workflow that
+   verifies its signed provenance for that exact source and digest. The draft
+   workflow change itself has not yet run on a merged release and does not
+   establish that the model-run admission or full review is qualified.
 3. Configure the product OAuth registration and verify its callback and
    encryption prerequisites without exposing credentials.
 4. On a disposable GitLab project, connect a real account, discover and select
