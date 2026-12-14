@@ -792,6 +792,35 @@ passed 26 attestation and merge tests and the GitLab integration typecheck.
 The disposable branches used for the experiment and tests were removed. This
 does not resolve the separate branch-change race or credential custody.
 
+Model-process isolation needs a filesystem boundary as well as a separate
+UID. In disposable GitLab job
+[18936853609](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936853609),
+a process with UID/GID 65534, cleared supplementary groups and no new
+privileges could not read the root-owned process environments, but could read
+the real job token from the runner-created Git remote configuration. The
+checkout directory was mode 0777 and `.git/config` was mode 0666 in that job.
+In [18936886498](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936886498),
+making the checkout private blocked that access, but the same unprivileged
+process could still read a synthetic GitLab file variable from the sibling
+runner temporary directory (mode 0777; file mode 0666). The synthetic variable
+and both branches were removed. These observations are from GitLab's hosted
+runner and do not establish the behavior of other runners. Dropping privileges
+alone must not be treated as a model sandbox or sufficient to release a bot key.
+
+As a candidate filesystem boundary, disposable GitLab job
+[18936989117](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18936989117)
+ran the actual pinned Codex 0.135.0 Linux executable as an unprivileged user in
+a minimal chroot and observed one request to a synthetic local provider. The
+provider intentionally returned an error; there was no live model review. The
+statically linked executable required a synthetic `/proc/self/exe` link inside
+the jail. Earlier qualification attempts failed first because the slim base
+image lacked CA certificates and then because that executable link was absent;
+the successful fixture installed the same CA package used by the runtime image.
+The temporary branches were removed. This is capability evidence only: process
+isolation, network and file-descriptor boundaries, child cleanup, image
+provenance, and integration with the model gateway still need implementation
+and adversarial qualification before any secret may be released to the job.
+
 An archived selected project is now distinguished from an ambiguous provider
 response. When its workspace administrator explicitly rechecks it, the existing
 fenced receipt is suspended and the setup UI explains the archived state; an
