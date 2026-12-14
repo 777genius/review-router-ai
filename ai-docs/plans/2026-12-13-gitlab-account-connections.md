@@ -353,6 +353,18 @@ test accounts and their active tokens, all five test variables, the encrypted
 file and the test branch were removed and their absence verified. A live
 model review, production admission and unattended renewal remain open.
 
+On candidate `8966e20`, disposable GitLab job
+[18931682622](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18931682622)
+also exercised recovery with a genuinely expired token. The actual gateway
+confirmed its inactive, unrevoked identity through GitLab, then the actual
+rotation adapters issued a new active token for the same bot and revoked the
+old one. The fixture substituted a Maintainer test token, CI settings/lint
+and an in-memory journal; it did not exercise the browser OAuth flow, the
+deployed service or a model. The test variables and encrypted file were
+removed, both active tokens revoked, and both test accounts removed from the
+project. GitLab accepted account-deletion requests; account records were still
+visible immediately afterward, with no project membership or active token.
+
 In the same disposable project with its default root CI configuration, a
 schedule pointed to a separate temporary branch containing only a schedule
 fixture. Manually playing it produced a `schedule` pipeline with only the
