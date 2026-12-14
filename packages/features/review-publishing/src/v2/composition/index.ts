@@ -37,6 +37,7 @@ export { HmacReviewCommandLedgerVerifier } from "../infrastructure/hmac-review-c
 export { resolveReviewCommandLedgerHmacSecret } from "../infrastructure/review-command-ledger-configuration";
 export { trustedReviewCommandLedgerAuthorsFromEnv } from "../infrastructure/github/github-review-publication-lifecycle";
 export { reviewLifecycleThreadStateHash } from "../infrastructure/review-lifecycle-thread-state-witness";
+export { GitLabReviewPublicationLifecycleAdapter } from "../infrastructure/gitlab/gitlab-review-publication-lifecycle";
 export {
   GitHubReviewPublicationLifecycleAdapter,
   OctokitGitHubInstallationGraphqlClientFactory,

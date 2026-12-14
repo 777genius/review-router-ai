@@ -1,0 +1,291 @@
+import { createHash } from "node:crypto";
+import {
+  LiveReviewPublicationLifecycleStatus,
+  type LiveReviewPublicationLifecycleDecision,
+  type LiveReviewPublicationLifecyclePort,
+  type LiveReviewPublicationLifecycleTargetIdentity,
+} from "../../application/ports/review-publication-ports";
+import type { ReviewPublicationScope } from "../../domain/review-publication-attempt";
+import { extractUniqueReviewFindingFingerprint } from "../../domain/review-finding-marker";
+import { reviewLifecycleThreadStateHash } from "../review-lifecycle-thread-state-witness";
+
+type GitLabLifecycleTarget = Readonly<{
+  projectId: string;
+  botUserId: string;
+  token: string;
+}>;
+type GitLabNote = Readonly<{
+  id: string;
+  authorId: string | null;
+  authorLogin: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+  system: boolean;
+  resolvable: boolean;
+  resolved: boolean;
+}>;
+type GitLabThread = Readonly<{ id: string; notes: readonly GitLabNote[] }>;
+
+/** Fresh, bot-owned GitLab discussion witnesses for the existing publication gate. */
+export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublicationLifecyclePort {
+  constructor(
+    private readonly input: {
+      readonly resolveTarget: (
+        scope: ReviewPublicationScope,
+      ) => Promise<GitLabLifecycleTarget | null>;
+      /** Must verify live MR, target branch and merge-base under the same scope. */
+      readonly resolveCurrentHead: (
+        scope: ReviewPublicationScope,
+      ) => Promise<string | null>;
+      readonly fetchImpl?: typeof fetch;
+    },
+  ) {}
+
+  async resolve(
+    scope: ReviewPublicationScope,
+  ): Promise<LiveReviewPublicationLifecycleDecision> {
+    try {
+      const target = await this.input.resolveTarget(scope);
+      if (!target)
+        return { status: LiveReviewPublicationLifecycleStatus.Missing };
+      if (
+        !positiveId(target.projectId) ||
+        !positiveId(target.botUserId) ||
+        !target.token ||
+        target.token !== target.token.trim() ||
+        /[\r\n]/u.test(target.token) ||
+        !Number.isSafeInteger(scope.pullRequestNumber) ||
+        scope.pullRequestNumber < 1
+      )
+        throw new Error();
+      const head = await this.input.resolveCurrentHead(scope);
+      if (!head || !/^[a-f0-9]{40}$/u.test(head)) throw new Error();
+      await this.assertBot(target);
+      const before = await this.readThreads(target, scope.pullRequestNumber);
+      const after = await this.readThreads(target, scope.pullRequestNumber);
+      if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error();
+      const current = await this.input.resolveTarget(scope);
+      if (
+        !current ||
+        current.projectId !== target.projectId ||
+        current.botUserId !== target.botUserId ||
+        current.token !== target.token ||
+        (await this.input.resolveCurrentHead(scope)) !== head
+      )
+        throw new Error();
+      await this.assertBot(target);
+      const targets: LiveReviewPublicationLifecycleTargetIdentity[] = [];
+      for (const thread of after) {
+        for (const note of thread.notes) {
+          // GitLab command-ledger support is not qualified yet. A trusted marker
+          // must not be silently interpreted as an empty ledger.
+          if (
+            note.authorId === target.botUserId &&
+            /<!--\s*reviewrouter-ledger:v1\b/u.test(note.body)
+          )
+            throw new Error();
+        }
+        const parent = thread.notes[0]!;
+        if (parent.system || parent.authorId !== target.botUserId) continue;
+        const fingerprint = extractUniqueReviewFindingFingerprint(parent.body);
+        if (!fingerprint) continue;
+        const parentCreatedAt = timestamp(parent.createdAt);
+        const parentUpdatedAt = timestamp(parent.updatedAt);
+        let lastRelevantChangeAt = parentUpdatedAt;
+        for (const note of thread.notes.slice(1)) {
+          const changed = timestamp(note.updatedAt);
+          if (changed > lastRelevantChangeAt) lastRelevantChangeAt = changed;
+        }
+        const threadId = thread.id;
+        const parentCommentId = parent.id;
+        targets.push({
+          targetId: `rrt_${sha256(`${threadId}\n${parentCommentId}\n${fingerprint}`).slice(0, 16)}`,
+          threadId,
+          markerFingerprint: fingerprint,
+          threadStateHash: reviewLifecycleThreadStateHash({
+            threadId,
+            comments: thread.notes.map((note) => ({
+              id: note.id,
+              authorLogin: note.authorLogin,
+              body: note.body,
+              createdAt: note.createdAt,
+              updatedAt: note.updatedAt,
+            })),
+          }),
+          isResolved: parent.resolvable && parent.resolved,
+          parentOwnedByIntegration: true,
+          hasRelevantInteractionAfterParent:
+            !parent.resolvable ||
+            thread.notes.length > 1 ||
+            parentUpdatedAt.getTime() !== parentCreatedAt.getTime(),
+          parentCreatedAt,
+          parentCommentId,
+          parentBodyHash: sha256(parent.body),
+          lastRelevantChangeAt,
+        });
+      }
+      targets.sort(
+        (a, b) =>
+          a.targetId.localeCompare(b.targetId) ||
+          a.threadId.localeCompare(b.threadId),
+      );
+      if (
+        new Set(targets.map((entry) => `${entry.targetId}\n${entry.threadId}`))
+          .size !== targets.length
+      )
+        throw new Error();
+      return {
+        status: LiveReviewPublicationLifecycleStatus.Available,
+        reviewedHeadSha: head,
+        commandLedgerWatermark: 0n,
+        targets: Object.freeze(targets),
+      };
+    } catch {
+      return { status: LiveReviewPublicationLifecycleStatus.Unavailable };
+    }
+  }
+
+  private async assertBot(target: GitLabLifecycleTarget) {
+    const response = await this.request(target, "/user");
+    const user = object(await boundedJson(response));
+    if (String(user.id) !== target.botUserId) throw new Error();
+  }
+
+  private async readThreads(
+    target: GitLabLifecycleTarget,
+    iid: number,
+  ): Promise<readonly GitLabThread[]> {
+    const threads: GitLabThread[] = [];
+    const ids = new Set<string>();
+    let noteCount = 0;
+    for (let page = 1; page <= 10; page++) {
+      const response = await this.request(
+        target,
+        `/projects/${target.projectId}/merge_requests/${iid}/discussions?per_page=100&page=${page}`,
+      );
+      const values = await boundedJson(response);
+      if (!Array.isArray(values) || values.length > 100) throw new Error();
+      for (const value of values) {
+        const discussion = object(value);
+        if (
+          typeof discussion.id !== "string" ||
+          !/^[a-f0-9]{40}$/u.test(discussion.id) ||
+          ids.has(discussion.id) ||
+          !Array.isArray(discussion.notes) ||
+          discussion.notes.length < 1 ||
+          discussion.notes.length > 1000
+        )
+          throw new Error();
+        ids.add(discussion.id);
+        const notes = discussion.notes.map(parseNote);
+        noteCount += notes.length;
+        if (
+          noteCount > 10_000 ||
+          new Set(notes.map((note) => note.id)).size !== notes.length
+        )
+          throw new Error();
+        threads.push({ id: discussion.id, notes });
+      }
+      const next = response.headers.get("x-next-page")?.trim() ?? "";
+      if (next && next !== String(page + 1)) throw new Error();
+      if (!next && values.length < 100)
+        return threads.sort((a, b) => a.id.localeCompare(b.id));
+    }
+    throw new Error();
+  }
+
+  private async request(
+    target: GitLabLifecycleTarget,
+    path: string,
+  ): Promise<Response> {
+    const response = await (this.input.fetchImpl ?? fetch)(
+      `https://gitlab.com/api/v4${path}`,
+      {
+        method: "GET",
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+        headers: { accept: "application/json", "PRIVATE-TOKEN": target.token },
+      },
+    );
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error();
+    }
+    return response;
+  }
+}
+
+function parseNote(value: unknown): GitLabNote {
+  const note = object(value);
+  const author = note.author === null ? null : object(note.author);
+  if (
+    !positiveId(String(note.id)) ||
+    typeof note.body !== "string" ||
+    note.body.length > 1_000_000 ||
+    typeof note.system !== "boolean" ||
+    typeof note.created_at !== "string" ||
+    typeof note.updated_at !== "string" ||
+    (author !== null &&
+      (!positiveId(String(author.id)) ||
+        typeof author.username !== "string" ||
+        !author.username ||
+        author.username.length > 255)) ||
+    (note.resolvable !== undefined && typeof note.resolvable !== "boolean") ||
+    (note.resolved !== undefined && typeof note.resolved !== "boolean") ||
+    (note.resolvable === true && typeof note.resolved !== "boolean")
+  )
+    throw new Error();
+  const createdAt = timestamp(note.created_at).toISOString(),
+    updatedAt = timestamp(note.updated_at).toISOString();
+  if (Date.parse(updatedAt) < Date.parse(createdAt)) throw new Error();
+  return {
+    id: String(note.id),
+    authorId: author ? String(author.id) : null,
+    authorLogin: author ? String(author.username) : null,
+    body: note.body,
+    createdAt,
+    updatedAt,
+    system: note.system,
+    resolvable: note.resolvable === true,
+    resolved: note.resolved === true,
+  };
+}
+function positiveId(value: string): boolean {
+  return (
+    /^[1-9][0-9]{0,15}$/u.test(value) && Number.isSafeInteger(Number(value))
+  );
+}
+function sha256(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+function timestamp(value: string): Date {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new Error();
+  return date;
+}
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error();
+  return value as Record<string, unknown>;
+}
+async function boundedJson(response: Response): Promise<unknown> {
+  if (!response.body) throw new Error();
+  const reader = response.body.getReader(),
+    decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "",
+    size = 0;
+  try {
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > 4_000_000) throw new Error();
+      text += decoder.decode(part.value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  return JSON.parse(text) as unknown;
+}
