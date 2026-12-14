@@ -6,6 +6,7 @@ RUN npm install --no-save --no-package-lock --ignore-scripts esbuild@0.28.0 zod@
 
 COPY tsconfig.base.json tsconfig.base.json
 COPY packages/shared packages/shared
+COPY packages/protocol-review-action-v2 packages/protocol-review-action-v2
 COPY packages/features/review-publishing packages/features/review-publishing
 
 RUN ./node_modules/.bin/esbuild packages/features/review-publishing/src/interface/cli/reviewrouter-gitlab-review.ts \
@@ -14,6 +15,7 @@ RUN ./node_modules/.bin/esbuild packages/features/review-publishing/src/interfac
     --format=esm \
     --target=node26 \
     --alias:@reviewrouter/shared=/build/packages/shared/src/index.ts \
+    --alias:@reviewrouter/protocol-review-action-v2=/build/packages/protocol-review-action-v2/src/index.ts \
     --outfile=/build/reviewrouter-gitlab-review.mjs
 
 FROM node:26.11.1-bookworm-slim
