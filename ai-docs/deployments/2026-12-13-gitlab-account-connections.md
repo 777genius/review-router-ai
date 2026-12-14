@@ -43,8 +43,9 @@ was attempted. No release is authorized by this record alone.
   and qualified before either adapter can be composed in a deployed runtime.
 - Migration `000180` introduces server-encrypted project bot credentials. Review
   its Web write and API read privileges against the actual deployment role
-  bootstrap and renewal procedure before activation; the protected installer,
-  release endpoint and unattended rotation are not yet composed. The API and Web
+  bootstrap and renewal procedure before activation; the protected installer is
+  connected in the draft but release endpoint and unattended rotation are not
+  yet composed. The API and Web
   must use the same existing server token encryption key, without exposing it to CI.
 - Configure the GitLab.com product OAuth client separately from sign-in:
   `GITLAB_CONNECTION_CLIENT_ID`, `GITLAB_CONNECTION_CLIENT_SECRET`,

@@ -863,8 +863,22 @@ reused it on a repeated request. After the MR was merged,
 confirmed the preflight returned ready on the merged protected branch. These
 live calls used a disposable Maintainer service-account token, not a human OAuth
 session, and a synthetic image digest. The test token was revoked, the CI
-variable and branch removed, and project deletion requested. The preflight is
-not yet connected to the user-facing installer or review dispatch.
+variable and branch removed, and project deletion requested.
+
+At `9cc6ad4e4`, the account installation route uses this protected setup
+instead of the former unprotected-key installer. The first action opens a setup
+MR without provisioning a bot; after a merged configuration is attested it
+creates a project service account, stores its credential server-side and writes
+only the API URL and audience to project variables. Repeated setup revalidates
+the existing bot and encrypted credential instead of creating another. The UI
+explicitly says automatic reviews are not yet available. [GitLab job
+18937927689](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18937927689)
+passed 60 installation, route, UI, provider and PostgreSQL fixture tests and
+three typechecks; those installation tests use simulated GitLab provider calls.
+The protected installer is not deployed or qualified through a real OAuth user
+journey, and the protected review dispatch and workspace model gateway remain
+unconnected. Projects with includes or unsupported branch policies still fail
+closed; unattended refresh, bot-token rotation and repair need completion.
 
 An archived selected project is now distinguished from an ambiguous provider
 response. When its workspace administrator explicitly rechecks it, the existing
