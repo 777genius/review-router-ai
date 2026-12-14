@@ -15,6 +15,7 @@ import {
 } from "@reviewrouter/features-gitlab-integration";
 import { createConnectionTestDatabase } from "../../../../../../../packages/features/auth/src/tests/github-connection-postgres-fixture";
 import { connectionTestEnvironment } from "../../../../../../../packages/features/auth/src/tests/github-connection-oauth-fixture";
+import { qualifyLiveGitLabRepositorySync } from "./gitlab-live-sync.fixture";
 
 const enabled = process.env.GITLAB_PRODUCT_CONSENT_LIVE === "1";
 const adminUrl = process.env.AUTH_TEST_POSTGRES_ADMIN_URL;
@@ -191,6 +192,21 @@ describe.skipIf(!enabled)(
         const refreshed = await store.read(actor.userId, configuration);
         expect(refreshed.state).toBe("connected");
         expect(refreshed.revision).toBeGreaterThan(before.revision);
+        if (
+          process.env.GITLAB_LIVE_SYNC_WORKER_URL ||
+          process.env.GITLAB_LIVE_SYNC_ADMIN_URL
+        )
+          await withGitLabConnection(
+            dependencies,
+            async (lease, assertCurrent) =>
+              qualifyLiveGitLabRepositorySync({
+                lease,
+                assertCurrent,
+                oauth,
+                configuration,
+                env: connectionTestEnvironment,
+              }),
+          );
         await disconnectGitLabConnection(refreshed.revision, dependencies);
         const revoked =
           await database.prisma.gitLabUserAuthorization.findUniqueOrThrow({
