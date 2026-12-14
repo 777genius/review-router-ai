@@ -78,24 +78,25 @@ describe.skipIf(!databaseUrl)("GitLab activation on PostgreSQL", () => {
         rolloutMode: ReviewSafetyRolloutMode.Enabled,
         updatedBy: "fixture",
       });
+    const globalScope = { scope: ReviewSafetyPolicyScope.Global } as const;
+    const existingEmergency =
+      await safetyStore.findReviewSafetyEmergencyControl(globalScope);
     await safetyControls.setReviewSafetyEmergencyStop({
-      expectedVersion: 0,
-      scope: { scope: ReviewSafetyPolicyScope.Global },
+      expectedVersion: existingEmergency?.version ?? 0,
+      scope: globalScope,
       stopped: false,
       reason: "fixture",
       updatedBy: "fixture",
     });
     const inventory = {
-      inspect: vi
-        .fn()
-        .mockResolvedValue({
-          inventoryHash: "a".repeat(64),
-          workspaceId: "scope-workspace",
-          repositoryConnectionId: "scope-repository",
-          scmRepositoryIdentityId: "scope-identity",
-          userId: "scope-user",
-          assertCurrent: vi.fn(),
-        }),
+      inspect: vi.fn().mockResolvedValue({
+        inventoryHash: "a".repeat(64),
+        workspaceId: "scope-workspace",
+        repositoryConnectionId: "scope-repository",
+        scmRepositoryIdentityId: "scope-identity",
+        userId: "scope-user",
+        assertCurrent: vi.fn(),
+      }),
     };
     const release = {
       inspect: vi
@@ -145,12 +146,40 @@ describe.skipIf(!databaseUrl)("GitLab activation on PostgreSQL", () => {
       clock,
       digest,
     });
-    await expect(
-      activation.activate({
-        projectId: "7654321",
+    const outcome = await activation.activate({
+      projectId: "7654321",
+      scmRepositoryIdentityId: "scope-identity",
+    });
+    if (outcome !== "created") {
+      const target = {
+        workspaceId: "scope-workspace",
+        repositoryConnectionId: "scope-repository",
         scmRepositoryIdentityId: "scope-identity",
-      }),
-    ).resolves.toBe("created");
+      };
+      throw new Error(
+        JSON.stringify({
+          outcome,
+          facts: await facts.inspectDirectV2InitializationFacts({
+            scmRepositoryIdentityId: "scope-identity",
+            laneKind: ReviewMutationLaneKind.HostedReviewRouterApp,
+          }),
+          policies: await safetyStore.findApplicableReviewSafetyPolicies({
+            target,
+            capabilities: [
+              ReviewSafetyCapability.MutationEpochV2,
+              ReviewSafetyCapability.RunAuthorizationV2,
+              ReviewSafetyCapability.EvidenceWritesV2,
+              ReviewSafetyCapability.EvidenceReuseV2,
+              ReviewSafetyCapability.PublicationOperationsV2,
+            ],
+          }),
+          controls:
+            await safetyStore.findApplicableReviewSafetyEmergencyControls(
+              target,
+            ),
+        }),
+      );
+    }
     const authority = await authorities.findReviewMutationAuthority({
       scmRepositoryIdentityId: "scope-identity",
       laneKind: ReviewMutationLaneKind.HostedReviewRouterApp,
