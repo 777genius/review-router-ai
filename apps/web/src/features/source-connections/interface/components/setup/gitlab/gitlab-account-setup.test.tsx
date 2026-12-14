@@ -22,11 +22,18 @@ const props = {
   ],
 };
 function setupFetch(post: Response) {
-  return vi.fn(async (_url: string, init?: RequestInit) =>
-    init?.method === "GET"
-      ? Response.json({ projectId: "42", fullName: "team/project" })
-      : post,
-  );
+  return vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === "GET")
+      return Response.json({ projectId: "42", fullName: "team/project" });
+    if (
+      typeof init?.body === "string" &&
+      JSON.parse(init.body).operation === "check_status"
+    )
+      return Response.json({
+        result: { mode: "review_status", status: "pending" },
+      });
+    return post;
+  });
 }
 async function chooseWorkspace() {
   await screen.findByText("team/project");
@@ -104,6 +111,36 @@ describe("selected GitLab project setup", () => {
     expect((await screen.findByRole("status")).textContent).toContain(
       "ReviewRouter enables automatic reviews",
     );
+  });
+  it.each([
+    ["active", "GitLab review setup is active"],
+    ["paused", "GitLab reviews are paused"],
+    ["needs_attention", "GitLab review setup needs attention"],
+  ])("shows the scoped review status %s", async (status, message) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "GET")
+          return Response.json({ projectId: "42", fullName: "team/project" });
+        if (
+          typeof init?.body === "string" &&
+          JSON.parse(init.body).operation === "check_status"
+        )
+          return Response.json({ result: { mode: "review_status", status } });
+        return Response.json({
+          installationId: "install",
+          result: { mode: "protected_setup_ready" },
+        });
+      }),
+    );
+    render(<GitLabAccountSetup {...props} />);
+    await chooseWorkspace();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    expect(await screen.findByText(message, { exact: false })).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
+      target: { value: "w1" },
+    });
+    expect(screen.queryByText(message, { exact: false })).toBeNull();
   });
   it("finishes setup after the merge and does not show its result in another workspace", async () => {
     let postCount = 0;

@@ -20,12 +20,13 @@ import { PrismaGitLabProtectedPublisherCredentialWriter } from "../server/gitlab
 import { PrismaGitLabInstallationInventory } from "../server/gitlab-installation-inventory";
 import { PrismaGitLabPublisherJournal } from "../server/gitlab-project-publisher-journal";
 import { PrismaGitLabProjectWebhookProvisioner } from "../server/gitlab-project-webhook-provisioner";
+import { readGitLabReviewSetupStatus } from "../server/gitlab-review-setup-status";
 
 const bodySchema = z
   .object({
     workspaceId: z.string().min(1).max(256),
     projectId: z.string().regex(/^[1-9][0-9]{0,15}$/u),
-    operation: z.literal("check_access").optional(),
+    operation: z.enum(["check_access", "check_status"]).optional(),
   })
   .strict();
 const headers = {
@@ -139,6 +140,17 @@ export async function handleGitLabAccountInstallPost(
           await assertLease();
         };
         const prisma = getPrisma();
+        if (body.operation === "check_status") {
+          await assertCurrent();
+          const status = await readGitLabReviewSetupStatus(prisma, {
+            projectId: body.projectId,
+            workspaceId: body.workspaceId,
+            userId: lease.userId,
+            authorizationId: lease.authorizationId,
+          });
+          await assertCurrent();
+          return { result: { mode: "review_status" as const, status } };
+        }
         const gateway = new GitLabInstallationGateway({
           token: lease.accessToken,
           tokenAuthMode: "bearer",

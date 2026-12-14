@@ -178,6 +178,70 @@ export function GitLabAccountSetup({
     outcome?.projectId === projectId && outcome.workspaceId === workspaceId
       ? outcome.value
       : null;
+  const [reviewStatus, setReviewStatus] = useState<{
+    projectId: string;
+    workspaceId: string;
+    status: "active" | "pending" | "paused" | "needs_attention" | "unavailable";
+  } | null>(null);
+  const [statusAttempt, setStatusAttempt] = useState(0);
+  useEffect(() => {
+    if (currentOutcome?.mode !== "protected_setup_ready" || !workspaceId)
+      return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      try {
+        const response = await fetch("/api/connections/gitlab/install", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            projectId,
+            workspaceId,
+            operation: "check_status",
+          }),
+          signal: controller.signal,
+        });
+        const payload: unknown = await response.json();
+        if (
+          !response.ok ||
+          !payload ||
+          typeof payload !== "object" ||
+          !("result" in payload) ||
+          !payload.result ||
+          typeof payload.result !== "object" ||
+          !("mode" in payload.result) ||
+          payload.result.mode !== "review_status" ||
+          !("status" in payload.result) ||
+          !["active", "pending", "paused", "needs_attention"].includes(
+            String(payload.result.status),
+          )
+        )
+          throw new Error("status_unavailable");
+        if (controller.signal.aborted) return;
+        const status = payload.result.status as
+          | "active"
+          | "pending"
+          | "paused"
+          | "needs_attention";
+        setReviewStatus({ projectId, workspaceId, status });
+        if (status === "pending") timer = setTimeout(() => void check(), 5000);
+      } catch {
+        if (!controller.signal.aborted)
+          setReviewStatus({ projectId, workspaceId, status: "unavailable" });
+      }
+    };
+    void check();
+    return () => {
+      controller.abort();
+      if (timer) clearTimeout(timer);
+    };
+  }, [currentOutcome?.mode, projectId, workspaceId, statusAttempt]);
+  const currentReviewStatus =
+    reviewStatus?.projectId === projectId &&
+    reviewStatus.workspaceId === workspaceId
+      ? reviewStatus.status
+      : "pending";
   async function checkAccess(): Promise<void> {
     if (
       !workspaceId ||
@@ -246,6 +310,7 @@ export function GitLabAccountSetup({
     setPending(true);
     setError(null);
     setOutcome(null);
+    setReviewStatus(null);
     try {
       const response = await fetch("/api/connections/gitlab/install", {
         method: "POST",
@@ -436,10 +501,28 @@ export function GitLabAccountSetup({
         </p>
       ) : null}
       {currentOutcome?.mode === "protected_setup_ready" ? (
-        <p role="status">
-          Protected GitLab setup is connected. ReviewRouter enables automatic
-          reviews when the review service is ready.
-        </p>
+        <div>
+          <p role="status">
+            {currentReviewStatus === "active"
+              ? "GitLab review setup is active."
+              : currentReviewStatus === "paused"
+                ? "GitLab reviews are paused for this workspace or repository."
+                : currentReviewStatus === "needs_attention"
+                  ? "GitLab review setup needs attention. Reconnect the account or check project access."
+                  : currentReviewStatus === "unavailable"
+                    ? "Could not check GitLab review readiness."
+                    : "Protected GitLab setup is connected. ReviewRouter enables automatic reviews when the review service is ready."}
+          </p>
+          {currentReviewStatus === "unavailable" ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStatusAttempt((value) => value + 1)}
+            >
+              Check status again
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {currentOutcome?.mode === "setup_merge_request" ? (
         <>

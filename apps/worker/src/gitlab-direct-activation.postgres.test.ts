@@ -21,6 +21,7 @@ import {
 import { GitLabDirectActivation } from "./gitlab-direct-activation";
 import { GitLabDirectActivationFacts } from "./gitlab-direct-activation-facts";
 import { GitLabDirectActivationSweep } from "./gitlab-direct-activation-sweep";
+import { readGitLabReviewSetupStatus } from "../../web/src/features/source-connections/adapters/server/gitlab-review-setup-status";
 
 const databaseUrl = process.env.GITLAB_ACTIVATION_TEST_DATABASE_URL;
 if (databaseUrl) {
@@ -202,5 +203,30 @@ describe.skipIf(!databaseUrl)("GitLab activation on PostgreSQL", () => {
       mode: ReviewMutationMode.V2Active,
       managedWorkflowInventoryHash: "a".repeat(64),
     });
+    const webUrl = new URL(databaseUrl!);
+    webUrl.username = "reviewrouter_web";
+    const web = createPrismaClient({
+      databaseUrl: webUrl.toString(),
+      poolMax: 1,
+    });
+    try {
+      const statusScope = {
+        workspaceId: "scope-workspace",
+        projectId: "7654321",
+        userId: "scope-user",
+        authorizationId: "scope-auth",
+      };
+      await expect(readGitLabReviewSetupStatus(web, statusScope)).resolves.toBe(
+        "active",
+      );
+      await expect(
+        readGitLabReviewSetupStatus(web, {
+          ...statusScope,
+          userId: "other-user",
+        }),
+      ).resolves.toBe("needs_attention");
+    } finally {
+      await web.$disconnect();
+    }
   });
 });

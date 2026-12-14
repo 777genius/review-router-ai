@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   check: vi.fn(),
   deps: vi.fn(),
   selected: vi.fn(),
+  status: vi.fn(),
 }));
 vi.mock("../../../workspace-access/server", () => ({
   assertDashboardWorkspaceAdminMutationAllowed: mocks.admin,
@@ -36,6 +37,9 @@ vi.mock("../server/gitlab-account-connection", () => ({
 }));
 vi.mock("../server/gitlab-account-install", () => ({
   checkGitLabAccountProjectAccess: mocks.check,
+}));
+vi.mock("../server/gitlab-review-setup-status", () => ({
+  readGitLabReviewSetupStatus: mocks.status,
 }));
 vi.mock("../server/gitlab-protected-account-install", () => ({
   installProtectedGitLabAccountProject: mocks.install,
@@ -81,6 +85,7 @@ beforeEach(() => {
         accessToken: "secret",
         scope: "api",
         externalUserId: "7",
+        authorizationId: "grant",
       },
       async () => {},
     ),
@@ -90,6 +95,7 @@ beforeEach(() => {
     result: { mode: "ci_config_path" },
   });
   mocks.check.mockResolvedValue({ projectId: "42", fullName: "team/project" });
+  mocks.status.mockResolvedValue("active");
 });
 afterEach(() => vi.unstubAllEnvs());
 describe("GitLab installation HTTP boundary", () => {
@@ -178,6 +184,21 @@ describe("GitLab installation HTTP boundary", () => {
       expect.objectContaining({ projectId: "42", workspaceId: "w" }),
       expect.anything(),
     );
+    expect(mocks.install).not.toHaveBeenCalled();
+  });
+  it("checks only the authenticated owner's workspace status without provisioning", async () => {
+    const response = await handleGitLabAccountInstallPost(
+      request({ workspaceId: "w", projectId: "42", operation: "check_status" }),
+    );
+    expect(await response.json()).toEqual({
+      result: { mode: "review_status", status: "active" },
+    });
+    expect(mocks.status).toHaveBeenCalledWith(expect.anything(), {
+      workspaceId: "w",
+      projectId: "42",
+      userId: "owner",
+      authorizationId: "grant",
+    });
     expect(mocks.install).not.toHaveBeenCalled();
   });
   it("uses the configured immutable runtime for protected setup", async () => {
