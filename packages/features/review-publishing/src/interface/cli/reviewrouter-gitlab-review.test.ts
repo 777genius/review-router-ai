@@ -10,6 +10,28 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
+  it.skipIf(process.env.RUN_GITLAB_REAL_DIFF_INTEGRATION !== "1")(
+    "reads a real git diff before invoking the configured model command",
+    async () => {
+      const { CI_PROJECT_DIR, CI_COMMIT_SHA, CI_COMMIT_BEFORE_SHA } =
+        process.env;
+      if (!CI_PROJECT_DIR || !CI_COMMIT_SHA || !CI_COMMIT_BEFORE_SHA)
+        throw new Error("gitlab_real_diff_fixture_missing");
+      await expect(
+        runGitLabReviewCli({
+          argv: ["--skip-publish"],
+          cwd: CI_PROJECT_DIR,
+          env: {
+            CI_COMMIT_SHA,
+            CI_MERGE_REQUEST_DIFF_BASE_SHA: CI_COMMIT_BEFORE_SHA,
+            REVIEWROUTER_CODEX_COMMAND: "/bin/false",
+          },
+          stdout: { write: () => undefined },
+        }),
+      ).rejects.toThrow("gitlab_review_command_failed:/bin/false:");
+    },
+  );
+
   it("rejects an oversized diff before sending a partial review to the model", async () => {
     const runCommand = vi.fn(async (input) => {
       if (input.command !== "git") throw new Error("unexpected_model_call");
