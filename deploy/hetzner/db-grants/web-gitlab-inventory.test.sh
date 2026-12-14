@@ -238,6 +238,21 @@ fi
 database -c 'ALTER FUNCTION public.rr_gitlab_automation_transition(jsonb,text,jsonb) SET search_path = pg_catalog, pg_temp' > /dev/null
 database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-recovery.log" 2>&1 ||
   fail "GitLab automation custody grant did not recover after tamper repair"
+database -c 'ALTER FUNCTION public.rr_gitlab_automation_lock(jsonb) OWNER TO reviewrouter_worker' > /dev/null
+if database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-owner-tamper.log" 2>&1; then
+  fail "untrusted GitLab automation custody owner was accepted"
+fi
+[ "$(scalar "SELECT NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_lock(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_transition(jsonb,text,jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_fail(text,integer,text,uuid)','EXECUTE')")" = t ] ||
+  fail "untrusted worker owner retained custody access after denial"
+database -c 'ALTER FUNCTION public.rr_gitlab_automation_lock(jsonb) OWNER TO reviewrouter' > /dev/null
+database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-owner-recovery.log" 2>&1 ||
+  fail "GitLab automation custody grant did not recover after owner repair"
+database -v gitlab_automation_deny_only=true < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-pre-deny.log" 2>&1 ||
+  fail "GitLab automation custody pre-denial failed"
+[ "$(scalar "SELECT NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_automation_lock(jsonb)','EXECUTE')")" = t ] ||
+  fail "pre-denial retained worker custody access"
+database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-post-deny.log" 2>&1 ||
+  fail "GitLab automation custody grant did not recover after pre-denial"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_api','public.rr_gitlab_webhook_scope(text)','EXECUTE') AND NOT has_function_privilege('reviewrouter_worker','public.rr_gitlab_webhook_scope(text)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_webhook_scope(text)','EXECUTE')")" = t ] ||
   fail "GitLab webhook scope routine granted to an unexpected role"
 [ "$(database -U reviewrouter_api -qAt -c "SELECT state FROM public.rr_gitlab_webhook_scope('123')")" = absent ] ||
