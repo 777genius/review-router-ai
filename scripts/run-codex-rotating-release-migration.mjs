@@ -2782,7 +2782,7 @@ BEGIN
       JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace
       JOIN pg_attribute attribute ON attribute.attrelid=relation.oid
       WHERE namespace.nspname='public' AND relation.relname IN (
-        'RepositoryConnection','CodexOAuthChildIdentityQuarantine','CodexOAuthLease',
+        'RepositoryConnection','GitLabProjectPublisherCredential','CodexOAuthChildIdentityQuarantine','CodexOAuthLease',
         'CodexOAuthProviderIdentityQuarantine','CodexOAuthProviderInstance','CodexOAuthSecretNamespace',
         'CodexOAuthSetupDispatchAttempt','CodexOAuthSetupManifest','CodexOAuthSetupPayloadClaim',
         'CodexOAuthSetupRecoveryRequest','CodexOAuthWritebackIntent','CodexOAuthWorkflowCompatibility',
@@ -2834,6 +2834,7 @@ BEGIN
        OR EXISTS (SELECT 1 FROM table_facts WHERE
          can_select IS DISTINCT FROM (CASE
          WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent') THEN role_kind='web'
+         WHEN relname='GitLabProjectPublisherCredential' THEN role_kind IN ('api','web')
          WHEN relname='GitLabProjectProvisioning' THEN role_kind IN ('api','web')
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','web','worker')
@@ -2850,7 +2851,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind IN ('api','web'))
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_insert IS DISTINCT FROM (CASE
-         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning') THEN role_kind='web'
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning','GitLabProjectPublisherCredential') THEN role_kind='web'
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','worker')
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan',${reviewSkillsRuntimeTables.map((name) => `'${name}'`).join(",")}) THEN role_kind='web'
@@ -2867,6 +2868,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind = 'web')
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_update IS DISTINCT FROM (CASE
+         WHEN relname='GitLabProjectPublisherCredential' THEN false
          WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning') THEN role_kind='web'
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','web','worker')
@@ -2884,7 +2886,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind = 'web')
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_delete IS DISTINCT FROM (CASE
-         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning') THEN role_kind='web'
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning','GitLabProjectPublisherCredential') THEN role_kind='web'
          WHEN relname IN ('${conversationMetadataTable}',${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN false
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan') THEN role_kind='worker'
          WHEN relname IN (${reviewSkillsRuntimeTables.map((name) => `'${name}'`).join(",")}) THEN role_kind='web' AND relname='ReviewSkillBinding'
@@ -5215,6 +5217,7 @@ export function runtimeGrantStatements(
     .join(",");
   const staleColumnAclLiterals = [
     "RepositoryConnection",
+    "GitLabProjectPublisherCredential",
     ...rotatingEvidenceTables,
     ...fullyProtectedRuntimeTables,
     ...runtimeAuthorityReadOnlyTables,
@@ -5500,6 +5503,17 @@ BEGIN
   END LOOP;
 END
 $gitlab_account_connection_acl$;
+-- Migration 180 protects the encrypted bot credential, but the blanket grant
+-- above is reapplied on every release. Restore its dedicated custody ACL.
+DO $gitlab_publisher_credential_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."GitLabProjectPublisherCredential"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public."GitLabProjectPublisherCredential" FROM ${username};
+    ${role === "web" ? `GRANT SELECT, INSERT, DELETE ON TABLE public."GitLabProjectPublisherCredential" TO ${username};` : ""}
+    ${role === "api" ? `GRANT SELECT ON TABLE public."GitLabProjectPublisherCredential" TO ${username};` : ""}
+  END IF;
+END
+$gitlab_publisher_credential_acl$;
 DO $runtime_acl$
 DECLARE protected_column record;
 BEGIN

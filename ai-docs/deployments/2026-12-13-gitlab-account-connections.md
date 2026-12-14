@@ -58,6 +58,9 @@ was attempted. No release is authorized by this record alone.
   bootstrap and renewal procedure before activation; the protected installer is
   connected in the draft but unattended rotation is not yet complete. The API and Web
   must use the same existing server token encryption key, without exposing it to CI.
+  The canonical runtime grant must restore the migration's restricted custody
+  ACL after its blanket grant; its production-like PostgreSQL contract checks
+  that worker cannot read or write this table.
 - The worker's protected dispatcher uses the existing protected-review setting,
   GitLab OAuth client configuration and a pinned GitLab runtime image. Keep the
   setting disabled until event ingress, model authority, database grants and a

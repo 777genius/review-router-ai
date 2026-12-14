@@ -221,6 +221,9 @@ echo "ok - migration installs the routine for the schema owner, without runtime 
   > "$WORK/canonical-runtime-acl.sql" || fail "canonical runtime ACL generation failed"
 canonical_acl
 worker_grant
+# Migration 180's custody ACL must survive the canonical blanket regrant.
+[ "$(scalar "SELECT has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','SELECT,INSERT,DELETE') AND NOT has_table_privilege('reviewrouter_web','public.\"GitLabProjectPublisherCredential\"','UPDATE') AND has_table_privilege('reviewrouter_api','public.\"GitLabProjectPublisherCredential\"','SELECT') AND NOT has_table_privilege('reviewrouter_api','public.\"GitLabProjectPublisherCredential\"','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','SELECT,INSERT,UPDATE,DELETE')")" = t ] ||
+  fail "canonical ACL widened encrypted GitLab publisher credential access"
 # This grant must never change the schema; the canonical ACL owns its USAGE.
 schema_before="$(schema_acl)"
 case "$schema_before" in *'|false') ;; *) fail "fixture owner kept schema CREATE ($schema_before)" ;; esac

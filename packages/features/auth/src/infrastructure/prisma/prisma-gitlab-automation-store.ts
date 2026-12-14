@@ -229,9 +229,9 @@ export class PrismaGitLabAutomationStore {
       throw new Error("gitlab_automation_scope_invalid");
     await lockExternalIdentityOwner(tx, "gitlab", identity.externalUserId);
     await lockConnectionUser(tx, identity.userId);
-    const rows =
-      identity.purpose === "ingress" || identity.purpose === "inventory"
-        ? await tx.$queryRaw<Array<{ id: string }>>`
+    const intent = "requestId" in identity ? identity : null;
+    const rows = !intent
+      ? await tx.$queryRaw<Array<{ id: string }>>`
       SELECT u."id" FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
       JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
@@ -246,17 +246,17 @@ export class PrismaGitLabAutomationStore {
         AND m."role" IN ('owner', 'admin')
       FOR SHARE OF r, g, p, m
     `
-        : await tx.$queryRaw<Array<{ id: string }>>`
+      : await tx.$queryRaw<Array<{ id: string }>>`
       SELECT u."id" FROM "ReviewRequestedIntent" i
       JOIN "RepositoryConnection" r ON r."id" = i."repositoryConnectionId" AND r."workspaceId" = i."workspaceId" AND r."scmRepositoryIdentityId" = i."scmRepositoryIdentityId"
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
       JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
       JOIN "WorkspaceMember" m ON m."workspaceId" = i."workspaceId" AND m."userId" = p."userId"
-      WHERE i."requestId" = ${identity.requestId} AND i."workspaceId" = ${identity.workspaceId}
+      WHERE i."requestId" = ${intent.requestId} AND i."workspaceId" = ${identity.workspaceId}
         AND i."repositoryConnectionId" = ${identity.repositoryConnectionId} AND i."scmRepositoryIdentityId" = ${identity.scmRepositoryIdentityId}
         AND ((${identity.purpose} = 'active' AND i."state"::text IN ('dispatching', 'reconciling_dispatch', 'awaiting_authorization', 'dispatched') AND i."supersededByRequestId" IS NULL)
-          OR (${identity.purpose} = 'cleanup' AND i."state"::text = ${identity.intentState} AND i."version" = ${identity.intentVersion} AND i."state"::text IN ('superseded', 'terminal')))
+          OR (${identity.purpose} = 'cleanup' AND i."state"::text = ${intent.intentState} AND i."version" = ${intent.intentVersion} AND i."state"::text IN ('superseded', 'terminal')))
         AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."externalRepositoryId" = ${identity.projectId}
         AND r."selected" AND NOT r."archived" AND g."status" = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL AND p."userId" = ${identity.userId} AND p."authorizationId" = ${identity.authorizationId}
