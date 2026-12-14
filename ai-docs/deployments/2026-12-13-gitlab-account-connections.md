@@ -30,6 +30,10 @@ was attempted. No release is authorized by this record alone.
   required checks for the exact release revision, and qualify one complete
   disposable-project user journey. Do not substitute a fixture model or a
   manually supplied token for that acceptance.
+- Resolve the [CI credential custody hold](../plans/2026-12-13-gitlab-account-connections.md#gitlab-ci-custody-and-model-authority-qualification):
+  arbitrary project-defined jobs can receive an unprotected masked variable,
+  so the existing encrypted publisher file and key do not isolate the bot
+  credential from other jobs. The model path also needs a trusted run boundary.
 - Reconcile the predecessor handoff and migrations `000175` through `000178`,
   their runtime grants, and the target database ownership before rollout.
 - Configure the GitLab.com product OAuth client separately from sign-in:

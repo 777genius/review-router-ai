@@ -633,6 +633,31 @@ model review for a user who has configured their provider only in ReviewRouter.
 Integrating the existing provider authority safely, or explicitly qualifying
 another accepted model credential path, remains part of the end-to-end gate.
 
+### GitLab CI custody and model authority qualification
+
+In disposable GitLab MR job
+[18935147215](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18935147215),
+an ordinary project-defined MR job received both an unprotected masked test
+variable and an ID token for an audience it selected. No real credential was
+used. The previous job
+[18935120858](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18935120858)
+showed that `ci_config_ref_uri` and `ci_config_sha` identify the project's
+top-level MR pipeline file, not an immutable ReviewRouter job. GitLab also
+documents that [local configuration can override included jobs](https://docs.gitlab.com/ci/yaml/includes/).
+The synthetic variable and test branch were removed and the test MR closed.
+
+The current managed installer makes the publisher decryption key an
+unprotected project variable while the encrypted publisher file can be read
+with a job token. Consequently a project-defined MR job with access to both
+can recover the project bot token; masking does not confine it to the review
+job. The model gateway must likewise not treat a project/audience-bound ID
+token as proof that an immutable ReviewRouter runtime is executing. These are
+release holds for the requested no-manual-token journey. Before activation,
+establish and test a custody and model-run authority boundary that remains
+valid against an altered MR pipeline, or explicitly resolve the architecture
+trade-off with the owner. Do not bypass the existing review-run admission or
+send the account OAuth credential to CI.
+
 An oversized GitLab diff must fail before model invocation rather than be
 silently truncated. Full review of larger changes still needs a bounded,
 complete chunking strategy; a refused review is not a completed review.
