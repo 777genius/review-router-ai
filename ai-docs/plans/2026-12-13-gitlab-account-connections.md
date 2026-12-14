@@ -1199,6 +1199,18 @@ fixture and a synthetic secret; the production grants, worker dispatch and
 deployed review were not exercised. The temporary hook and CI branch were
 removed and project deletion was requested.
 
+GitLab CI [pipeline 3199085491](https://gitlab.com/quantjumppro/rr-custody-ci-1797247056162/-/pipelines/3199085491)
+connected a real private-project MR webhook to the actual authenticated route,
+Prisma inbox and PostgreSQL outbox, then invoked the worker's actual ingress
+handler and registered the current GitLab revision as a durable pending review
+intent. GitLab reads used a real temporary project service-account token via
+the worker's encrypted lease; API and worker used the restricted release
+roles on a fully migrated disposable database. The workspace, authorization and
+active review authority were seeded fixtures, the handler was invoked by the
+test rather than the scheduler, and no model or pipeline dispatch ran. The
+token was revoked, account deletion accepted, hook and CI branch removed, and
+project deletion requested.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
