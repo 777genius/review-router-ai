@@ -54,6 +54,8 @@ const mergeRequest: GitLabMergeRequestIdentity = {
   headSha,
   sourceProjectId: "123",
   targetProjectId: "123",
+  sourceBranch: "feature",
+  headPipelineId: "1001",
   state: "opened",
 };
 
@@ -118,6 +120,40 @@ class StaticSessions implements GitLabActionSessionTokenServicePort {
 }
 
 describe("exchangeGitLabCiIdToken", () => {
+  it.each([
+    { headPipelineId: "1002" },
+    { headPipelineId: undefined },
+    { sourceBranch: "other" },
+  ])(
+    "rejects managed sessions whose MR does not match the signed pipeline",
+    async (changes) => {
+      const repositories = new InMemoryRepositories();
+      repositories.repository = { ...repository, requiresJobToken: true };
+      const sessions = new StaticSessions();
+      await expect(
+        exchangeGitLabCiIdToken(
+          {
+            idToken: "id-token",
+            jobToken: "ci-job-token",
+            audience: "reviewrouter",
+            mergeRequestIid: "5",
+            headSha,
+          },
+          {
+            verifier: new StaticVerifier(),
+            repositories,
+            mergeRequests: new StaticMergeRequests({
+              ...mergeRequest,
+              ...changes,
+            }),
+            sessions,
+            clock,
+          },
+        ),
+      ).rejects.toThrow("gitlab_merge_request_pipeline_mismatch");
+      expect(sessions.signedClaims).toBeNull();
+    },
+  );
   it("requires a live job token for a managed account installation", async () => {
     const repositories = new InMemoryRepositories();
     repositories.repository = {

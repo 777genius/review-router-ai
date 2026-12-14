@@ -79,6 +79,7 @@ export async function exchangeGitLabCiIdToken(
     repository,
     mergeRequestIid: input.mergeRequestIid,
     headSha: input.headSha,
+    claims,
   });
 
   // Provider revalidation can take time. Observe the current product
@@ -103,6 +104,13 @@ export async function exchangeGitLabCiIdToken(
   if (current.requiresJobToken && !input.jobToken?.trim()) {
     throw new Error("gitlab_job_token_required");
   }
+  validateGitLabMergeRequestForSession({
+    mergeRequest,
+    repository: current,
+    mergeRequestIid: input.mergeRequestIid,
+    headSha: input.headSha,
+    claims,
+  });
 
   const issuedAt = dependencies.clock.now();
   const session = await dependencies.sessions.sign({

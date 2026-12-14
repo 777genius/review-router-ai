@@ -1,7 +1,33 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabMergeRequestGateway } from "./gitlab-merge-request-gateway";
+import { JoseGitLabCiIdTokenVerifier } from "../oidc/jose-gitlab-ci-id-token-verifier";
 
 describe("GitLab CI job identity for MR access", () => {
+  it.skipIf(process.env.RUN_GITLAB_MR_BINDING_INTEGRATION !== "1")(
+    "reads the current MR pipeline and branch with a real signed GitLab job identity",
+    async () => {
+      const env = process.env;
+      if (
+        !env.REVIEWROUTER_TEST_ID_TOKEN ||
+        !env.CI_JOB_TOKEN ||
+        !env.CI_PROJECT_ID ||
+        !env.CI_MERGE_REQUEST_IID
+      )
+        throw new Error("gitlab_binding_fixture_missing");
+      const claims = await new JoseGitLabCiIdTokenVerifier().verify({
+        token: env.REVIEWROUTER_TEST_ID_TOKEN,
+        audience: "reviewrouter-fixture",
+      });
+      const mr = await new GitLabMergeRequestGateway({}).getMergeRequest({
+        projectId: env.CI_PROJECT_ID,
+        mergeRequestIid: env.CI_MERGE_REQUEST_IID,
+        jobToken: env.CI_JOB_TOKEN,
+        jobId: claims.job_id,
+      });
+      expect(mr.headPipelineId).toBe(claims.pipeline_id);
+      expect(mr.sourceBranch).toBe(claims.ref);
+    },
+  );
   it("uses the job token only after matching the signed job id", async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
@@ -13,6 +39,8 @@ describe("GitLab CI job identity for MR access", () => {
           sha: "a".repeat(40),
           source_project_id: 42,
           target_project_id: 42,
+          source_branch: "feature",
+          head_pipeline: { id: 1001 },
           state: "opened",
         }),
       );
@@ -23,7 +51,12 @@ describe("GitLab CI job identity for MR access", () => {
       jobId: "2002",
       jobToken: "test-token",
     });
-    expect(result).toMatchObject({ projectId: "42", mergeRequestIid: "5" });
+    expect(result).toMatchObject({
+      projectId: "42",
+      mergeRequestIid: "5",
+      sourceBranch: "feature",
+      headPipelineId: "1001",
+    });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://gitlab.com/api/v4/job");
     expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({
