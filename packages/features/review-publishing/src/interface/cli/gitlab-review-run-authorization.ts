@@ -27,6 +27,91 @@ export type GitLabReviewRunAuthorization = Readonly<{
   readonly protocolLimitsCanonicalJson: string;
 }>;
 
+export type GitLabReviewRuntimeConfig = Readonly<{
+  protocolVersion: 1;
+  configVersion: number;
+  runtimeEnv: Readonly<Record<string, string>>;
+}>;
+
+/** Read the frozen run configuration using only the scoped run capability. */
+export async function fetchGitLabReviewRuntimeConfig(input: {
+  readonly apiUrl: string;
+  readonly authorizationToken: string;
+  readonly fetchImpl?: typeof fetch;
+}): Promise<GitLabReviewRuntimeConfig> {
+  const origin = apiOrigin(input.apiUrl);
+  if (!/^[A-Za-z0-9._~-]{1,16377}$/u.test(input.authorizationToken))
+    throw new Error("gitlab_review_runtime_config_invalid");
+  let response: Response;
+  try {
+    response = await (input.fetchImpl ?? fetch)(
+      `${origin}/api/gitlab/action/v1/review-run/runtime-config`,
+      {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json",
+          authorization: `Bearer ${input.authorizationToken}`,
+        },
+        body: "{}",
+      },
+    );
+  } catch {
+    throw new Error("gitlab_review_runtime_config_unavailable");
+  }
+  if (response.status !== 200) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error("gitlab_review_runtime_config_unavailable");
+  }
+  let value: unknown;
+  try {
+    value = await boundedJson(response);
+  } catch {
+    throw new Error("gitlab_review_runtime_config_invalid");
+  }
+  if (
+    !isRecord(value) ||
+    Object.keys(value).sort().join(",") !==
+      "configVersion,protocolVersion,runtimeEnv" ||
+    value.protocolVersion !== 1 ||
+    !Number.isSafeInteger(value.configVersion) ||
+    Number(value.configVersion) < 1 ||
+    !isRecord(value.runtimeEnv)
+  )
+    throw new Error("gitlab_review_runtime_config_invalid");
+  const entries = Object.entries(value.runtimeEnv);
+  if (
+    entries.length > 256 ||
+    entries.some(
+      ([key, item]) =>
+        !/^[A-Z_][A-Z0-9_]{0,127}$/u.test(key) ||
+        (key !== "TARGET_TOKENS_PER_BATCH" &&
+          /TOKEN|SECRET|PASSWORD|PRIVATE_KEY|API_KEY|AUTH_JSON/u.test(key)) ||
+        typeof item !== "string" ||
+        item.includes("\u0000"),
+    )
+  )
+    throw new Error("gitlab_review_runtime_config_invalid");
+  const runtimeEnv = Object.fromEntries(entries) as Record<string, string>;
+  const profile = runtimeEnv.REVIEW_ROUTER_AGENT_PROFILE_JSON;
+  const digest = runtimeEnv.REVIEW_ROUTER_AGENT_PROFILE_DIGEST;
+  if (
+    !profile ||
+    !digest ||
+    !/^[a-f0-9]{64}$/u.test(digest) ||
+    createHash("sha256").update(profile, "utf8").digest("hex") !== digest ||
+    !parseCanonicalObject(profile)
+  )
+    throw new Error("gitlab_review_runtime_config_invalid");
+  return Object.freeze({
+    protocolVersion: 1,
+    configVersion: Number(value.configVersion),
+    runtimeEnv: Object.freeze(runtimeEnv),
+  });
+}
+
 /** Exchange protected-job identity for an exact-run capability kept in the parent process. */
 export async function authorizeGitLabReviewRun(input: {
   readonly apiUrl: string;

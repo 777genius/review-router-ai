@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import Fastify from "fastify";
+import { createHash } from "node:crypto";
+import { fetchGitLabReviewRuntimeConfig } from "../../../packages/features/review-publishing/src/interface/cli/gitlab-review-run-authorization";
 import {
   parseReviewReviewerPlan,
   reviewerPlanContract,
@@ -97,7 +99,9 @@ function fixture(
       agenticContext: true,
       fastMode: false,
       agentProfile,
-      agentProfileDigest: "b".repeat(64),
+      agentProfileDigest: createHash("sha256")
+        .update(canonicalJson(agentProfile))
+        .digest("hex"),
       concurrencyGroupId: `allocation-${sharedAllocation ? 0 : providerIndex}`,
       investigationGrant: null,
     })),
@@ -271,6 +275,20 @@ describe("multi-reviewer checkout projection", () => {
       expect(response.json()).toEqual(await f.issueGitLab());
       expect(response.body).not.toContain("private-account");
       expect(response.body).not.toContain("verified-parent-token");
+      const config = await fetchGitLabReviewRuntimeConfig({
+        apiUrl: "https://reviewrouter.example",
+        authorizationToken: "verified-parent-token",
+        fetchImpl: async (_url, request) => {
+          const reply = await app.inject({
+            method: "POST",
+            url: "/api/gitlab/action/v1/review-run/runtime-config",
+            headers: request?.headers as Record<string, string>,
+            payload: request?.body as string,
+          });
+          return new Response(reply.body, { status: reply.statusCode });
+        },
+      });
+      expect(config).toEqual(response.json());
       const invalid = await app.inject({
         method: "POST",
         url: "/api/gitlab/action/v1/review-run/runtime-config",

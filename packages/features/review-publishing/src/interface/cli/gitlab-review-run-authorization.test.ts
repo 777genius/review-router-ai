@@ -4,7 +4,10 @@ import {
   reviewActionV2PublishedProtocolVersion,
   reviewActionV2PublishedSchemaDigest,
 } from "@reviewrouter/protocol-review-action-v2";
-import { authorizeGitLabReviewRun } from "./gitlab-review-run-authorization";
+import {
+  authorizeGitLabReviewRun,
+  fetchGitLabReviewRuntimeConfig,
+} from "./gitlab-review-run-authorization";
 
 const revision = {
   mergeRequestIid: "5",
@@ -106,6 +109,64 @@ function response() {
 }
 
 describe("protected GitLab review-run client", () => {
+  it("reads the admitted runtime config without passing the GitLab job or OAuth token", async () => {
+    const profile = canonical({ agentKind: "codex", profileRef: "approved" });
+    const runtimeEnv = {
+      REVIEW_ROUTER_AGENT_PROFILE_JSON: profile,
+      REVIEW_ROUTER_AGENT_PROFILE_DIGEST: createHash("sha256")
+        .update(profile)
+        .digest("hex"),
+      TARGET_TOKENS_PER_BATCH: "5000",
+    };
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({ protocolVersion: 1, configVersion: 7, runtimeEnv }),
+      );
+    await expect(
+      fetchGitLabReviewRuntimeConfig({
+        apiUrl: input.apiUrl,
+        authorizationToken: "run-capability",
+        fetchImpl,
+      }),
+    ).resolves.toEqual({ protocolVersion: 1, configVersion: 7, runtimeEnv });
+    const [url, options] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe(
+      "https://reviewrouter.example/api/gitlab/action/v1/review-run/runtime-config",
+    );
+    expect(options?.headers).toMatchObject({
+      authorization: "Bearer run-capability",
+    });
+    expect(options?.body).toBe("{}");
+    expect(JSON.stringify(options)).not.toContain(input.jobToken);
+  });
+  it.each([
+    { CODEX_AUTH_JSON: "credential" },
+    { "BAD-KEY": "value" },
+    { REVIEW_ROUTER_AGENT_PROFILE_DIGEST: "a".repeat(64) },
+  ])("rejects unsafe or changed admitted configuration", async (changes) => {
+    const profile = canonical({ agentKind: "codex", profileRef: "approved" });
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        protocolVersion: 1,
+        configVersion: 1,
+        runtimeEnv: {
+          REVIEW_ROUTER_AGENT_PROFILE_JSON: profile,
+          REVIEW_ROUTER_AGENT_PROFILE_DIGEST: createHash("sha256")
+            .update(profile)
+            .digest("hex"),
+          ...changes,
+        },
+      }),
+    );
+    await expect(
+      fetchGitLabReviewRuntimeConfig({
+        apiUrl: input.apiUrl,
+        authorizationToken: "run-capability",
+        fetchImpl,
+      }),
+    ).rejects.toThrow("gitlab_review_runtime_config_invalid");
+  });
   it("binds a server capability to the exact job and review revision", async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
