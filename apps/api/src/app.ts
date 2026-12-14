@@ -162,6 +162,8 @@ import { ReviewV2RequestIngressOutbox } from "./review-v2-request-ingress-outbox
 import { FallbackGitLabRepositoryRegistry } from "./gitlab/fallback-gitlab-repository-registry.js";
 import { PrismaGitLabRepositoryRegistry } from "./gitlab/prisma-gitlab-repository-registry.js";
 import { createGitLabProtectedReviewStores } from "./gitlab/protected-review-composition.js";
+import { registerGitLabWebhookRoute } from "./gitlab/gitlab-webhook-route.js";
+import { PrismaGitLabWebhookInbox } from "./gitlab/prisma-gitlab-webhook-inbox.js";
 import { PrismaHealthDependency } from "./prisma-health-dependency.js";
 import {
   registerActionMemoryRoutes,
@@ -654,6 +656,16 @@ export async function createApiApp(
 
   if (gitLabIntegrationDependencies) {
     await registerGitLabIntegrationRoutes(app, gitLabIntegrationDependencies);
+  }
+  if (
+    prisma &&
+    process.env.REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED === "true"
+  ) {
+    await registerGitLabWebhookRoute(app, {
+      inbox: new PrismaGitLabWebhookInbox(prisma),
+      env: process.env,
+      now: () => clock.now(),
+    });
   }
 
   const actionControlPlaneDependencies =

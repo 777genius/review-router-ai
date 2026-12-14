@@ -26,6 +26,7 @@ import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
 import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
 import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
+import { PrismaGitLabWebhookInbox } from "../../api/src/gitlab/prisma-gitlab-webhook-inbox";
 import { PrismaGitLabAutomationStore } from "@reviewrouter/features-auth/gitlab-connection";
 import { encryptServerToken } from "@reviewrouter/features-auth";
 
@@ -110,7 +111,7 @@ describe.skipIf(!databaseUrl)(
     });
     beforeEach(async () => {
       await prisma.$executeRawUnsafe(
-        'TRUNCATE "ReviewRequestedIntent", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization", "WorkspaceMember", "User", "UserExternalIdentity", "ScmRepositoryIdentity", "ReviewSchedulingPause", "ReviewMutationAuthority" CASCADE',
+        'TRUNCATE "ReviewRequestedIntent", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization", "WorkspaceMember", "User", "UserExternalIdentity", "ScmRepositoryIdentity", "ReviewSchedulingPause", "ReviewMutationAuthority", "OutboxEvent" CASCADE',
       );
       for (const sql of [
         `INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active')`,
@@ -323,6 +324,50 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
       await expect(renewed.assertCurrent()).rejects.toThrow(
         "gitlab_automation_scope_unavailable",
+      );
+    });
+
+    it("persists scoped webhook delivery once and refuses mismatched retries or deselection", async () => {
+      const inbox = new PrismaGitLabWebhookInbox(prisma);
+      const input = {
+        projectId: "123",
+        occurredAt: new Date(),
+        payload: {
+          protocolVersion: 1 as const,
+          deliveryIdentityHash: "e".repeat(64),
+          hint: {
+            command: "request" as const,
+            projectId: "123",
+            mergeRequestIid: 5,
+            trigger: "opened" as const,
+            expectedHeadSha: "a".repeat(40),
+            draftAtIngress: false,
+          },
+        },
+      };
+      await inbox.enqueue(input);
+      await inbox.enqueue(input);
+      const events = await prisma.outboxEvent.findMany({
+        select: { workspaceId: true, repositoryId: true, payload: true },
+      });
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        workspaceId: "workspace",
+        repositoryId: "repository",
+        payload: { scmRepositoryIdentityId: "identity" },
+      });
+      await expect(
+        inbox.enqueue({
+          ...input,
+          payload: {
+            ...input.payload,
+            hint: { ...input.payload.hint, expectedHeadSha: "b".repeat(40) },
+          },
+        }),
+      ).rejects.toThrow("outbox_idempotency_conflict");
+      await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "selected" = false`;
+      await expect(inbox.enqueue(input)).rejects.toThrow(
+        "gitlab_webhook_scope_unavailable",
       );
     });
 
@@ -662,6 +707,7 @@ describe.skipIf(!databaseUrl)(
 
 const schema = [
   `CREATE TYPE "ScmProvider" AS ENUM ('github', 'gitlab')`,
+  `CREATE TYPE "OutboxEventStatus" AS ENUM ('pending','processing','retry_wait','processed','dead_letter')`,
   `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text, "sourceRunAttempt" text, "baseSha" text, "mergeBaseSha" text)`,
   `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean)`,
   `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text)`,
@@ -673,5 +719,6 @@ const schema = [
   `CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text primary key, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "version" integer, "boundAt" timestamptz, "unboundAt" timestamptz)`,
   `CREATE TABLE "ReviewSchedulingPause" ("workspaceId" text, "scopeKey" text, "repositoryConnectionId" text, "paused" boolean)`,
   `CREATE TABLE "ReviewMutationAuthority" ("scmRepositoryIdentityId" text, "laneKind" text, "mode" text)`,
+  `CREATE TABLE "OutboxEvent" (id TEXT PRIMARY KEY, type TEXT NOT NULL, version INT NOT NULL, "idempotencyKey" TEXT UNIQUE NOT NULL, "workspaceId" TEXT, "repositoryId" TEXT, "aggregateId" TEXT, payload JSONB NOT NULL, status "OutboxEventStatus" DEFAULT 'pending', attempts INT DEFAULT 0, "maxAttempts" INT DEFAULT 5, "nextAttemptAt" TIMESTAMP(3), "claimId" TEXT, "claimVersion" BIGINT, "claimOwnerHash" TEXT, "claimUntil" TIMESTAMP(3), "processedAt" TIMESTAMP(3), "deadLetteredAt" TIMESTAMP(3), "lastErrorCode" TEXT, "safeLastErrorSummary" TEXT, "occurredAt" TIMESTAMP(3) NOT NULL, "createdAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "state" text, "expiresAt" timestamp)`,
 ];
