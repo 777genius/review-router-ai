@@ -685,6 +685,10 @@ disposable project was accepted.
 The first Owner trigger using pipeline variables was refused by the project's
 variable-override policy; GitLab pipeline inputs succeeded. A viable design
 must therefore use typed, validated inputs, not rely on arbitrary variables.
+GitLab evaluates pipeline inputs from the main configuration header, not
+from an included template. The installer must preserve an existing header and
+negotiate compatible ReviewRouter input names before adding them; simply
+declaring inputs in the remote include does not provide pipeline-level inputs.
 The existing API would authenticate an MR event, resolve its current project,
 IID and head on GitLab, and start a narrowly identified review job on a
 protected trusted configuration. The job must fetch the exact MR revision as
