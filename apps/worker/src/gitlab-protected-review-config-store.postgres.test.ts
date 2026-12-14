@@ -48,6 +48,8 @@ describe.skipIf(!databaseUrl)(
     let reader: PrismaGitLabProtectedReviewDispatch;
     const requestId = `review-request-${"d".repeat(64)}`;
     const headSha = "a".repeat(40);
+    const baseSha = "c".repeat(40);
+    const mergeBaseSha = "d".repeat(40);
     const configSha = "b".repeat(40);
     const configRefUri =
       "gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main";
@@ -1332,12 +1334,18 @@ describe.skipIf(!databaseUrl)(
     it("requires an active authorization for the exact dispatched attempt", async () => {
       await store.capture(capture);
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'dispatched', "sourceRunId" = '100', "sourceRunAttempt" = '200', "authorizationId" = 'auth' WHERE "requestId" = ${requestId}`;
-      await prisma.$executeRaw`INSERT INTO "ReviewRunAuthorization" VALUES ('auth','workspace','repository','identity',5,'100','wrong',${headSha},'active',clock_timestamp()+interval '1 hour')`;
+      await prisma.$executeRaw`INSERT INTO "ReviewRunAuthorization" VALUES ('auth','workspace','repository','identity',5,'100','wrong',${headSha},'active',clock_timestamp()+interval '1 hour',${baseSha},${mergeBaseSha})`;
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
       await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "sourceRunAttempt" = '200' WHERE "authorizationId" = 'auth'`;
       await expect(reader.findActive({ requestId })).resolves.toMatchObject({
         pipelineId: "100",
       });
+      await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "baseSha" = ${headSha} WHERE "authorizationId" = 'auth'`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "baseSha" = ${baseSha}, "mergeBaseSha" = ${headSha} WHERE "authorizationId" = 'auth'`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "mergeBaseSha" = ${mergeBaseSha} WHERE "authorizationId" = 'auth'`;
+      await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
       await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "state" = 'revoked' WHERE "authorizationId" = 'auth'`;
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
     });
@@ -1364,5 +1372,5 @@ const schema = [
   `CREATE TABLE "ReviewSchedulingPause" ("workspaceId" text, "scopeKey" text, "repositoryConnectionId" text, "paused" boolean)`,
   `CREATE TABLE "ReviewMutationAuthority" ("scmRepositoryIdentityId" text, "laneKind" text, "mode" text)`,
   `CREATE TABLE "OutboxEvent" (id TEXT PRIMARY KEY, type TEXT NOT NULL, version INT NOT NULL, "idempotencyKey" TEXT UNIQUE NOT NULL, "workspaceId" TEXT, "repositoryId" TEXT, "aggregateId" TEXT, payload JSONB NOT NULL, status "OutboxEventStatus" DEFAULT 'pending', attempts INT DEFAULT 0, "maxAttempts" INT DEFAULT 5, "nextAttemptAt" TIMESTAMP(3), "claimId" TEXT, "claimVersion" BIGINT, "claimOwnerHash" TEXT, "claimUntil" TIMESTAMP(3), "processedAt" TIMESTAMP(3), "deadLetteredAt" TIMESTAMP(3), "lastErrorCode" TEXT, "safeLastErrorSummary" TEXT, "occurredAt" TIMESTAMP(3) NOT NULL, "createdAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP)`,
-  `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "state" text, "expiresAt" timestamp)`,
+  `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "state" text, "expiresAt" timestamp, "baseSha" text, "mergeBaseSha" text)`,
 ];

@@ -57,6 +57,8 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         AND a."sourceRunId" = i."sourceRunId"
         AND a."sourceRunAttempt" = i."sourceRunAttempt"
         AND a."headSha" = i."headSha"
+        AND a."baseSha" = i."baseSha"
+        AND a."mergeBaseSha" = i."mergeBaseSha"
       WHERE i."requestId" = ${input.requestId}
         AND i."supersededByRequestId" IS NULL
         AND i."sourceRunId" ~ '^[1-9][0-9]*$'
