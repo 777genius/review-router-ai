@@ -19,6 +19,7 @@ import {
 
 const exec = promisify(execFile);
 const enginePath = "/usr/local/lib/reviewrouter-gitlab-engine.cjs";
+const privilegeDropper = "/usr/bin/setpriv";
 const engineUid = 65534;
 const maxRuntimeMs = 28 * 60_000;
 
@@ -53,8 +54,15 @@ export async function runGitLabManagedReviewProcess(input: {
     !/^[a-f0-9]{40}$/u.test(input.revision.mergeBaseSha)
   )
     throw new Error("gitlab_review_engine_isolation_unavailable");
-  const binary = await stat(enginePath).catch(() => null);
-  if (!binary?.isFile() || binary.uid !== 0 || (binary.mode & 0o022) !== 0)
+  const binaries = await Promise.all(
+    [enginePath, privilegeDropper].map((path) => stat(path).catch(() => null)),
+  );
+  if (
+    binaries.some(
+      (binary) =>
+        !binary?.isFile() || binary.uid !== 0 || (binary.mode & 0o022) !== 0,
+    )
+  )
     throw new Error("gitlab_review_engine_unavailable");
   // GitLab's checkout and its sibling file-variable directory can both be
   // world-readable. Keep the whole runner builds directory private while
@@ -179,8 +187,15 @@ async function runChild(
 ) {
   const child = fork(enginePath, [], {
     cwd: paths.workspace,
-    uid: engineUid,
-    gid: engineUid,
+    execPath: privilegeDropper,
+    execArgv: [
+      `--reuid=${engineUid}`,
+      `--regid=${engineUid}`,
+      "--clear-groups",
+      "--no-new-privs",
+      "--",
+      process.execPath,
+    ],
     detached: true,
     env: {
       PATH: "/usr/local/bin:/usr/bin:/bin",

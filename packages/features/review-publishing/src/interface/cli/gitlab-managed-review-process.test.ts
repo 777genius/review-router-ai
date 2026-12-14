@@ -51,6 +51,7 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
         if (message.type === 'start') {
           if (process.getuid() !== 65534 || process.getgid() !== 65534 ||
               process.getgroups().some(group => group !== 65534)) fail('identity-or-groups');
+          if (!/^NoNewPrivs:\\s+1$/m.test(require('fs').readFileSync('/proc/self/status', 'utf8'))) fail('no-new-privileges');
           if (process.env.CI_JOB_TOKEN || JSON.stringify(message).includes('synthetic-job-secret') ||
               JSON.stringify(message).includes('synthetic-oidc-secret')) fail('secret-in-message');
           if (require('fs').readFileSync('file.txt', 'utf8') !== 'head') fail('checkout');

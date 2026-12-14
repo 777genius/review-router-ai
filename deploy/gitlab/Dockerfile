@@ -47,7 +47,7 @@ LABEL io.reviewrouter.gitlab.engine.revision="${REVIEW_ENGINE_REVISION}"
 WORKDIR /app
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates git \
+  && apt-get install -y --no-install-recommends ca-certificates git util-linux \
   && rm -rf /var/lib/apt/lists/*
 
 RUN npm install -g @openai/codex@0.135.0
