@@ -111,6 +111,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
         parentUpdatedAt: string;
         threadCommentCount: number;
         hasHumanReply: boolean;
+        resolvable: boolean;
         position: GitLabNote["position"];
       }> = [];
       for (const thread of after) {
@@ -198,6 +199,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
           hasHumanReply: thread.notes.slice(1).some(
             (note) => !note.system && note.authorId !== target.botUserId,
           ),
+          resolvable: parent.resolvable,
           position: parent.position,
         });
       }
