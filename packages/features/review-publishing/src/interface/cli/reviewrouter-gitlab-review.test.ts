@@ -10,6 +10,46 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
+  it.skipIf(process.env.RUN_GITLAB_ISOLATION_PROBE !== "1")(
+    "blocks a synthetic model from host secrets and rejects a symlink output",
+    async () => {
+      const cwd = await mkdtemp(
+        join(tmpdir(), "reviewrouter-isolation-probe-"),
+      );
+      const hostSecret = join(cwd, "host-secret");
+      try {
+        await chmod(cwd, 0o755);
+        await writeFile(hostSecret, "synthetic-host-secret", { mode: 0o644 });
+        await chmod(hostSecret, 0o644);
+        await writeFile(join(cwd, "diff.patch"), "+synthetic change\n");
+        const run = (apiKey: string) =>
+          runGitLabReviewCli({
+            argv: ["--diff-file", "diff.patch", "--skip-publish"],
+            cwd,
+            env: {
+              REVIEWROUTER_REQUEST_ID:
+                "review-request-147f7ae7-4166-4244-9dcc-3306d1e77f76",
+              REVIEWROUTER_HEAD_SHA: headSha,
+              REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
+              CI_PROJECT_PATH: "team/project",
+              CI_JOB_TOKEN: "synthetic-job-secret",
+              OPENAI_API_KEY: apiKey,
+            },
+            stdout: { write: () => undefined },
+          });
+        await run(`probe:${hostSecret}`);
+        expect(
+          await readFile(join(cwd, "reviewrouter-findings.json"), "utf8"),
+        ).toContain("Isolated probe");
+        await expect(run(`symlink:${hostSecret}`)).rejects.toMatchObject({
+          code: "ELOOP",
+        });
+      } finally {
+        await rm(hostSecret, { force: true });
+        await rm(cwd, { recursive: true, force: true });
+      }
+    },
+  );
   it.skipIf(process.env.RUN_GITLAB_ISOLATED_CODEX_INTEGRATION !== "1")(
     "runs the pinned Codex against a fixture provider inside the protected job jail",
     async () => {
