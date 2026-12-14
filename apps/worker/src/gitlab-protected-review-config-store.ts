@@ -1,0 +1,103 @@
+import type { PrismaClient } from "@reviewrouter/platform-db";
+
+/**
+ * Persists already-attested configuration under the existing dispatch claim.
+ * This adapter does not inspect GitLab or attest the producer; callers must
+ * establish those facts before capture and recheck them before submission.
+ */
+export class GitLabProtectedReviewConfigStore {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async capture(input: {
+    readonly requestId: string;
+    readonly expectedVersion: bigint;
+    readonly claimId: string;
+    readonly ownerIdHash: string;
+    readonly fencingToken: bigint;
+    readonly projectId: string;
+    readonly headSha: string;
+    readonly protectedBranch: string;
+    readonly configSha: string;
+    readonly configRefUri: string;
+  }): Promise<void> {
+    if (
+      !/^[1-9][0-9]{0,15}$/u.test(input.projectId) ||
+      !/^[a-f0-9]{40}$/u.test(input.headSha) ||
+      !/^[a-f0-9]{40}$/u.test(input.configSha) ||
+      !isSafeBranch(input.protectedBranch)
+    )
+      throw new Error("gitlab_protected_config_invalid");
+
+    await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ fullName: string }>>`
+        SELECT r."fullName"
+        FROM "ReviewRequestedIntent" i
+        JOIN "RepositoryConnection" r ON r."id" = i."repositoryConnectionId"
+          AND r."workspaceId" = i."workspaceId"
+          AND r."scmRepositoryIdentityId" = i."scmRepositoryIdentityId"
+        JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId"
+          AND g."workspaceId" = r."workspaceId"
+        JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId"
+          AND p."workspaceId" = r."workspaceId"
+        JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId"
+          AND u."userId" = p."userId"
+        WHERE i."requestId" = ${input.requestId} AND i."version" = ${input.expectedVersion}
+          AND i."state" = 'dispatching' AND i."submissionStartedAt" IS NULL
+          AND i."claimId" = ${input.claimId} AND i."claimOwnerIdHash" = ${input.ownerIdHash}
+          AND i."claimFencingToken" = ${input.fencingToken} AND i."claimUntil" > clock_timestamp()
+          AND i."headSha" = ${input.headSha} AND i."supersededByRequestId" IS NULL
+          AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
+          AND r."externalRepositoryId" = ${input.projectId}
+          AND r."defaultBranch" = ${input.protectedBranch}
+          AND r."selected" AND NOT r."archived" AND g."status" = 'active'
+          AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
+          AND u."status" = 'active' AND u."scope" = 'api'
+        FOR UPDATE OF i
+      `;
+      const row = rows[0];
+      if (
+        !row ||
+        input.configRefUri !==
+          `gitlab.com/${row.fullName}//.gitlab-ci.yml@refs/heads/${input.protectedBranch}`
+      )
+        throw new Error("gitlab_protected_config_claim_stale");
+      await tx.$executeRaw`
+        INSERT INTO "GitLabProtectedReviewConfig" ("requestId", "protectedBranch", "configSha", "configRefUri")
+        VALUES (${input.requestId}, ${input.protectedBranch}, ${input.configSha}, ${input.configRefUri})
+        ON CONFLICT ("requestId") DO NOTHING
+      `;
+      const existing = await tx.$queryRaw<
+        Array<{
+          protectedBranch: string;
+          configSha: string;
+          configRefUri: string;
+        }>
+      >`
+        SELECT "protectedBranch", "configSha", "configRefUri"
+        FROM "GitLabProtectedReviewConfig" WHERE "requestId" = ${input.requestId}
+      `;
+      if (
+        existing.length !== 1 ||
+        existing[0]?.protectedBranch !== input.protectedBranch ||
+        existing[0]?.configSha !== input.configSha ||
+        existing[0]?.configRefUri !== input.configRefUri
+      )
+        throw new Error("gitlab_protected_config_conflict");
+    });
+  }
+}
+
+function isSafeBranch(value: string): boolean {
+  return (
+    value.length > 0 &&
+    value.length <= 255 &&
+    !value.startsWith("-") &&
+    !/[\u0000-\u0020\u007f~^:?*\[\\]/u.test(value) &&
+    !value.endsWith(".") &&
+    !value.includes("..") &&
+    !value.includes("@{") &&
+    !value
+      .split("/")
+      .some((part) => !part || part.startsWith(".") || part.endsWith(".lock"))
+  );
+}

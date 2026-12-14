@@ -1,0 +1,65 @@
+import type { PrismaClient } from "@reviewrouter/platform-db";
+import type { GitLabProtectedReviewDispatchPort } from "@reviewrouter/features-gitlab-integration";
+
+/** Read the existing review-request lifecycle and its immutable CI receipt. */
+export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedReviewDispatchPort {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async findActive(input: { readonly requestId: string }) {
+    const rows = await this.prisma.$queryRaw<
+      Array<{
+        requestId: string;
+        workspaceId: string;
+        repositoryId: string;
+        projectId: string;
+        pipelineId: string;
+        mergeRequestIid: string;
+        headSha: string;
+        protectedBranch: string;
+        configSha: string;
+        configRefUri: string;
+        expiresAt: Date;
+      }>
+    >`
+      SELECT i."requestId", i."workspaceId",
+        i."repositoryConnectionId" AS "repositoryId",
+        r."externalRepositoryId" AS "projectId", i."sourceRunId" AS "pipelineId",
+        i."pullRequestNumber"::text AS "mergeRequestIid", i."headSha",
+        c."protectedBranch", c."configSha", c."configRefUri",
+        CASE WHEN i."state" = 'awaiting_authorization'
+          THEN i."resolutionDeadlineAt" ELSE a."expiresAt" END AS "expiresAt"
+      FROM "ReviewRequestedIntent" i
+      JOIN "GitLabProtectedReviewConfig" c ON c."requestId" = i."requestId"
+      JOIN "RepositoryConnection" r ON r."id" = i."repositoryConnectionId"
+        AND r."workspaceId" = i."workspaceId"
+        AND r."scmRepositoryIdentityId" = i."scmRepositoryIdentityId"
+      JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId"
+        AND g."workspaceId" = r."workspaceId"
+      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId"
+        AND p."workspaceId" = r."workspaceId"
+      JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId"
+        AND u."userId" = p."userId"
+      LEFT JOIN "ReviewRunAuthorization" a ON a."authorizationId" = i."authorizationId"
+        AND a."workspaceId" = i."workspaceId"
+        AND a."repositoryConnectionId" = i."repositoryConnectionId"
+        AND a."sourceRunId" = i."sourceRunId"
+        AND a."headSha" = i."headSha"
+      WHERE i."requestId" = ${input.requestId}
+        AND i."supersededByRequestId" IS NULL
+        AND i."sourceRunId" ~ '^[1-9][0-9]*$'
+        AND i."headSha" ~ '^[a-f0-9]{40}$'
+        AND i."pullRequestNumber" > 0
+        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
+        AND r."selected" AND NOT r."archived" AND g."status" = 'active'
+        AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
+        AND u."status" = 'active' AND u."scope" = 'api'
+        AND r."defaultBranch" = c."protectedBranch"
+        AND c."configRefUri" = 'gitlab.com/' || r."fullName" || '//.gitlab-ci.yml@refs/heads/' || c."protectedBranch"
+        AND (
+          (i."state" = 'awaiting_authorization' AND i."resolutionDeadlineAt" > clock_timestamp())
+          OR (i."state" = 'dispatched' AND a."state" = 'active' AND a."expiresAt" > clock_timestamp())
+        )
+    `;
+    return rows[0] ?? null;
+  }
+}

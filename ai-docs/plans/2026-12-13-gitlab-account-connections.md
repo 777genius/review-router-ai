@@ -741,8 +741,11 @@ The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and
 rechecks the repository and dispatch before issuing a session. The HTTP route
 fails closed unless a durable dispatch store is supplied; no such production
-store is wired yet. This does not attest the producer or authorize a Gateway
-model. Those pieces remain release blockers.
+store is wired yet. An additive database receipt and adapters bind a protected
+configuration to the existing fenced review-request lifecycle; they remain
+uncomposed until runtime grants, producer attestation, and dispatch are
+qualified together. This does not authorize a Gateway model. Those pieces
+remain release blockers.
 
 Protected dispatch and session admission accept the existing review-intent
 identities: `review-request-<delivery SHA-256>` for ingress and

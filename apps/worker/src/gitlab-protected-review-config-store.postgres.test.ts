@@ -1,0 +1,136 @@
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  createPrismaClient,
+  type PrismaClient,
+} from "@reviewrouter/platform-db";
+import { PrismaGitLabProtectedReviewDispatch } from "../../api/src/gitlab/prisma-gitlab-protected-review-dispatch";
+import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
+
+const databaseUrl = process.env.GITLAB_PROTECTED_REVIEW_TEST_DATABASE_URL;
+if (
+  process.env.GITLAB_PROTECTED_REVIEW_REQUIRE_POSTGRES === "1" &&
+  !databaseUrl
+)
+  throw new Error("gitlab_protected_test_database_required");
+
+describe.skipIf(!databaseUrl)(
+  "protected GitLab review receipt on PostgreSQL",
+  () => {
+    let prisma: PrismaClient;
+    let store: GitLabProtectedReviewConfigStore;
+    let reader: PrismaGitLabProtectedReviewDispatch;
+    const requestId = `review-request-${"d".repeat(64)}`;
+    const headSha = "a".repeat(40);
+    const configSha = "b".repeat(40);
+    const configRefUri =
+      "gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main";
+    const capture = {
+      requestId,
+      expectedVersion: 3n,
+      claimId: "claim",
+      ownerIdHash: "owner",
+      fencingToken: 7n,
+      projectId: "123",
+      headSha,
+      protectedBranch: "main",
+      configSha,
+      configRefUri,
+    };
+
+    beforeAll(async () => {
+      const url = new URL(databaseUrl!);
+      if (
+        process.env.CI !== "true" ||
+        url.hostname !== "postgres" ||
+        url.pathname !== "/TEST_gitlab_protected"
+      )
+        throw new Error("disposable_gitlab_postgres_required");
+      prisma = createPrismaClient({ databaseUrl: databaseUrl!, poolMax: 4 });
+      const existing = await prisma.$queryRaw<
+        Array<{ value: string | null }>
+      >`SELECT to_regclass('public."ReviewRequestedIntent"')::text AS value`;
+      if (existing[0]?.value !== null)
+        throw new Error("gitlab_protected_test_database_not_empty");
+      for (const sql of schema) await prisma.$executeRawUnsafe(sql);
+      const migration = readFileSync(
+        "packages/platform/db/prisma/migrations/000179_gitlab_protected_review_config/migration.sql",
+        "utf8",
+      );
+      for (const statement of migration
+        .split(";")
+        .map((value) => value.trim())
+        .filter(Boolean))
+        await prisma.$executeRawUnsafe(statement);
+      store = new GitLabProtectedReviewConfigStore(prisma);
+      reader = new PrismaGitLabProtectedReviewDispatch(prisma);
+    });
+    beforeEach(async () => {
+      await prisma.$executeRawUnsafe(
+        'TRUNCATE "ReviewRequestedIntent", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization" CASCADE',
+      );
+      for (const sql of [
+        `INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active')`,
+        `INSERT INTO "GitLabUserAuthorization" VALUES ('authorization','user','active','api')`,
+        `INSERT INTO "GitLabProjectProvisioning" VALUES ('123','workspace','authorization','user','completed','57')`,
+        `INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false)`,
+        `INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}',3,'workspace','repository','identity',5,'${headSha}','dispatching','claim','owner',7,clock_timestamp()+interval '1 hour',NULL,NULL,NULL,NULL,NULL)`,
+      ])
+        await prisma.$executeRawUnsafe(sql);
+    });
+    afterAll(async () => {
+      await prisma?.$disconnect();
+    });
+
+    it("captures once under the dispatch claim and reads only the matching active run", async () => {
+      await store.capture(capture);
+      await store.capture(capture);
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
+      await expect(reader.findActive({ requestId })).resolves.toMatchObject({
+        requestId,
+        workspaceId: "workspace",
+        repositoryId: "repository",
+        projectId: "123",
+        pipelineId: "100",
+        mergeRequestIid: "5",
+        headSha,
+        configSha,
+        configRefUri,
+      });
+      await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "status" = 'revoked'`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+    });
+    it("refuses a stale claim and never overwrites a captured configuration", async () => {
+      await expect(
+        store.capture({ ...capture, fencingToken: 8n }),
+      ).rejects.toThrow("gitlab_protected_config_claim_stale");
+      await store.capture(capture);
+      await expect(
+        store.capture({ ...capture, configSha: "c".repeat(40) }),
+      ).rejects.toThrow("gitlab_protected_config_conflict");
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "submissionStartedAt" = clock_timestamp() WHERE "requestId" = ${requestId}`;
+      await expect(store.capture(capture)).rejects.toThrow(
+        "gitlab_protected_config_claim_stale",
+      );
+    });
+    it("denies superseded, expired and unbound requests", async () => {
+      await store.capture(capture);
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "resolutionDeadlineAt" = clock_timestamp()-interval '1 second' WHERE "requestId" = ${requestId}`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour', "supersededByRequestId" = 'new' WHERE "requestId" = ${requestId}`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "supersededByRequestId" = NULL, "sourceRunId" = NULL WHERE "requestId" = ${requestId}`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+    });
+  },
+);
+
+const schema = [
+  `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text)`,
+  `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean)`,
+  `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text)`,
+  `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text)`,
+  `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text)`,
+  `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "sourceRunId" text, "headSha" text, "state" text, "expiresAt" timestamp)`,
+];

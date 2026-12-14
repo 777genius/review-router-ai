@@ -1821,6 +1821,16 @@ model ReviewRequestedIntent {
   @@index([claimUntil, requestId])
 }
 
+// Trusted protected-pipeline configuration captured under the existing
+// review-request dispatch claim. No credential material is stored here.
+model GitLabProtectedReviewConfig {
+  requestId       String   @id
+  protectedBranch String
+  configSha       String
+  configRefUri    String
+  capturedAt      DateTime @default(now())
+}
+
 model ReviewExecutionStreamV2 {
   workspaceId               String
   repositoryConnectionId    String
