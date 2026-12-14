@@ -11,6 +11,7 @@ import {
 import {
   ReviewRequestedDispatchLookupStatus,
   ReviewRequestedDispatchSubmissionStatus,
+  ReviewRequestedIntentState,
   type ReviewRequestedIntent,
 } from "@reviewrouter/features-review-executions";
 import {
@@ -21,6 +22,7 @@ import { PrismaGitLabProtectedReviewDispatch } from "../../api/src/gitlab/prisma
 import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
 import { prepareGitLabProtectedReview } from "./gitlab-protected-review-preparation";
 import { reconcileGitLabProtectedReview } from "./gitlab-protected-review-reconciliation";
+import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 
 const databaseUrl = process.env.GITLAB_PROTECTED_REVIEW_TEST_DATABASE_URL;
 if (
@@ -103,11 +105,12 @@ describe.skipIf(!databaseUrl)(
     });
     beforeEach(async () => {
       await prisma.$executeRawUnsafe(
-        'TRUNCATE "ReviewRequestedIntent", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization" CASCADE',
+        'TRUNCATE "ReviewRequestedIntent", "RepositoryConnection", "GitLabInstallation", "GitLabProjectProvisioning", "GitLabUserAuthorization", "ReviewRunAuthorization", "WorkspaceMember" CASCADE',
       );
       for (const sql of [
         `INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active')`,
-        `INSERT INTO "GitLabUserAuthorization" VALUES ('authorization','user','active','api')`,
+        `INSERT INTO "GitLabUserAuthorization" VALUES ('authorization','user','active','api','https://gitlab.com','client','12',4)`,
+        `INSERT INTO "WorkspaceMember" VALUES ('workspace','user','admin')`,
         `INSERT INTO "GitLabProjectProvisioning" VALUES ('123','workspace','authorization','user','completed','57')`,
         `INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false)`,
         `INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}',3,'workspace','repository','identity',5,'${headSha}','dispatching','claim','owner',7,clock_timestamp()+interval '1 hour',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)`,
@@ -187,6 +190,39 @@ describe.skipIf(!databaseUrl)(
       );
     });
 
+    it("resolves the exact selected GitLab scope without returning a credential", async () => {
+      const scope = new GitLabReviewDispatchScope(prisma);
+      const intent = {
+        requestId,
+        version: 3n,
+        state: ReviewRequestedIntentState.Dispatching,
+        workspaceId: "workspace",
+        repositoryConnectionId: "repository",
+        scmRepositoryIdentityId: "identity",
+        pullRequestNumber: 5,
+      } as ReviewRequestedIntent;
+      const read = () => scope.read({ intent, clientId: "client" });
+      await expect(read()).resolves.toEqual({
+        projectId: "123",
+        fullName: "group/project",
+        userId: "user",
+        authorizationId: "authorization",
+        authorizationRevision: 4,
+        externalUserId: "12",
+        targetBranch: null,
+      });
+      await store.capture(capture);
+      await expect(read()).resolves.toMatchObject({ targetBranch: "release" });
+      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+      await expect(read()).rejects.toThrow("gitlab_review_scope_unavailable");
+      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'admin'`;
+      await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "selected" = false`;
+      await expect(read()).rejects.toThrow("gitlab_review_scope_unavailable");
+      await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "selected" = true`;
+      await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "status" = 'revoked'`;
+      await expect(read()).rejects.toThrow("gitlab_review_scope_unavailable");
+    });
+
     it("carries the real receipt through submission, job lookup and admission", async () => {
       const revision = {
         headSha,
@@ -207,15 +243,13 @@ describe.skipIf(!databaseUrl)(
         },
       } as unknown as ReviewRequestedIntent;
       const pipelines = {
-        start: vi
-          .fn()
-          .mockResolvedValue({
-            pipelineId: "100",
-            projectId: "123",
-            ref: "main",
-            sha: configSha,
-            status: "pending",
-          }),
+        start: vi.fn().mockResolvedValue({
+          pipelineId: "100",
+          projectId: "123",
+          ref: "main",
+          sha: configSha,
+          status: "pending",
+        }),
         findReviewJob: vi.fn().mockResolvedValue("200"),
       };
       const assertCurrent = vi.fn().mockResolvedValue(undefined);
@@ -228,15 +262,13 @@ describe.skipIf(!databaseUrl)(
         },
         {
           installation: {
-            prepareProtectedReviewSetup: vi
-              .fn()
-              .mockResolvedValue({
-                changed: false,
-                protectedBranch: "main",
-                configSha,
-                configRefUri,
-                prepared: { baseSha: configSha, files: [] },
-              }),
+            prepareProtectedReviewSetup: vi.fn().mockResolvedValue({
+              changed: false,
+              protectedBranch: "main",
+              configSha,
+              configRefUri,
+              prepared: { baseSha: configSha, files: [] },
+            }),
           },
           revisions: { read: vi.fn().mockResolvedValue(revision) },
           receipts: store,
@@ -298,6 +330,7 @@ const schema = [
   `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean)`,
   `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text)`,
   `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text)`,
-  `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text)`,
+  `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "clientId" text, "externalUserId" text, "revision" int)`,
+  `CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text)`,
   `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "state" text, "expiresAt" timestamp)`,
 ];
