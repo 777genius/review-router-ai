@@ -482,6 +482,15 @@ secure-file reader. The current draft installer therefore cannot be rolled
 out with that image; an image containing the qualified PR revision and its
 release gates is required before enabling the integration.
 
+As a build qualification, the actual `deploy/gitlab/Dockerfile` from candidate
+`9213c285` was built for amd64 in disposable GitLab job
+[18931941468](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18931941468).
+The resulting image ran in GitLab CI, exposed the encrypted-file reader and
+produced a findings artifact from fixed fixture output in
+[18931980154](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18931980154).
+This did not call a model or publish a review and is not the released `v1`
+image. The temporary image tag, source artifacts and test branch were deleted.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
