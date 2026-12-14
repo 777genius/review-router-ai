@@ -74,7 +74,7 @@ describe.skipIf(!databaseUrl)(
         `INSERT INTO "GitLabUserAuthorization" VALUES ('authorization','user','active','api')`,
         `INSERT INTO "GitLabProjectProvisioning" VALUES ('123','workspace','authorization','user','completed','57')`,
         `INSERT INTO "RepositoryConnection" VALUES ('repository','workspace','identity','installation','123','group/project','main','gitlab','https://gitlab.com',true,false)`,
-        `INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}',3,'workspace','repository','identity',5,'${headSha}','dispatching','claim','owner',7,clock_timestamp()+interval '1 hour',NULL,NULL,NULL,NULL,NULL)`,
+        `INSERT INTO "ReviewRequestedIntent" VALUES ('${requestId}',3,'workspace','repository','identity',5,'${headSha}','dispatching','claim','owner',7,clock_timestamp()+interval '1 hour',NULL,NULL,NULL,NULL,NULL,NULL)`,
       ])
         await prisma.$executeRawUnsafe(sql);
     });
@@ -123,14 +123,27 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "supersededByRequestId" = NULL, "sourceRunId" = NULL WHERE "requestId" = ${requestId}`;
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
     });
+
+    it("requires an active authorization for the exact dispatched attempt", async () => {
+      await store.capture(capture);
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'dispatched', "sourceRunId" = '100', "sourceRunAttempt" = '200', "authorizationId" = 'auth' WHERE "requestId" = ${requestId}`;
+      await prisma.$executeRaw`INSERT INTO "ReviewRunAuthorization" VALUES ('auth','workspace','repository','identity',5,'100','wrong',${headSha},'active',clock_timestamp()+interval '1 hour')`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "sourceRunAttempt" = '200' WHERE "authorizationId" = 'auth'`;
+      await expect(reader.findActive({ requestId })).resolves.toMatchObject({
+        pipelineId: "100",
+      });
+      await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "state" = 'revoked' WHERE "authorizationId" = 'auth'`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+    });
   },
 );
 
 const schema = [
-  `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text)`,
+  `CREATE TABLE "ReviewRequestedIntent" ("requestId" text primary key, "version" bigint, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "headSha" text, "state" text, "claimId" text, "claimOwnerIdHash" text, "claimFencingToken" bigint, "claimUntil" timestamp, "submissionStartedAt" timestamp, "sourceRunId" text, "resolutionDeadlineAt" timestamp, "supersededByRequestId" text, "authorizationId" text, "sourceRunAttempt" text)`,
   `CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean)`,
   `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text)`,
   `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text)`,
   `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text)`,
-  `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "sourceRunId" text, "headSha" text, "state" text, "expiresAt" timestamp)`,
+  `CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text primary key, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" integer, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "state" text, "expiresAt" timestamp)`,
 ];

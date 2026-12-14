@@ -42,7 +42,10 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
       LEFT JOIN "ReviewRunAuthorization" a ON a."authorizationId" = i."authorizationId"
         AND a."workspaceId" = i."workspaceId"
         AND a."repositoryConnectionId" = i."repositoryConnectionId"
+        AND a."scmRepositoryIdentityId" = i."scmRepositoryIdentityId"
+        AND a."pullRequestNumber" = i."pullRequestNumber"
         AND a."sourceRunId" = i."sourceRunId"
+        AND a."sourceRunAttempt" = i."sourceRunAttempt"
         AND a."headSha" = i."headSha"
       WHERE i."requestId" = ${input.requestId}
         AND i."supersededByRequestId" IS NULL
