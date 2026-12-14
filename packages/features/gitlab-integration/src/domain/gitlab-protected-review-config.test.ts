@@ -49,6 +49,21 @@ describe("protected GitLab review CI", () => {
     expect(config).toContain('$CI_PIPELINE_SOURCE == "api"');
   });
 
+  it("accepts bounded encoded branch names with GitLab-compatible repetition limits", () => {
+    const header = parseAllDocuments(
+      renderGitLabProtectedReviewCiConfig({ runtimeImage }),
+    )[0]!.toJS();
+    const expression: string =
+      header.spec.inputs.reviewrouter_target_branch_b64.regex;
+    const pattern = new RegExp(expression, "u");
+    expect(pattern.test("")).toBe(true);
+    expect(pattern.test("a")).toBe(true);
+    expect(pattern.test("a".repeat(1366))).toBe(true);
+    expect(pattern.test("a".repeat(1367))).toBe(false);
+    expect(pattern.test("branch/name")).toBe(false);
+    expect(expression).not.toContain("{1,1366}");
+  });
+
   it.each([
     "ghcr.io/777genius/review-router-gitlab-runtime:v1",
     `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"A".repeat(64)}`,

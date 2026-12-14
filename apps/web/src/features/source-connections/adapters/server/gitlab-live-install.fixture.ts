@@ -92,6 +92,20 @@ export async function qualifyLiveGitLabInstallation(input: {
       token: lease.accessToken,
       tokenAuthMode: "bearer",
       assertCurrent: input.assertCurrent,
+      fetchImpl: async (url, init) => {
+        const response = await fetch(url, init);
+        if (String(url).includes("/ci/lint") && response.ok) {
+          const result = (await response.clone().json()) as {
+            valid?: boolean;
+            errors?: unknown;
+          };
+          if (result.valid === false)
+            process.stdout.write(
+              `GITLAB_LIVE_LINT_DIAGNOSTIC ${JSON.stringify({ errors: result.errors })}\n`,
+            );
+        }
+        return response;
+      },
     });
     const apiBaseUrl = "https://reviewrouter-live-test.invalid";
     const dependencies = {
@@ -163,7 +177,7 @@ export async function qualifyLiveGitLabInstallation(input: {
     )
       throw new Error("disposable_gitlab_setup_not_idempotent");
     const saved = await db.query(
-      `SELECT p.phase, p."accountId", p."tokenId", c.ciphertext, r."fullName", r.selected FROM "GitLabProjectProvisioning" p JOIN "GitLabProjectPublisherCredential" c ON c."provisioningId"=p.id JOIN "RepositoryConnection" r ON r."externalRepositoryId"=p."projectId" AND r."workspaceId"=p."workspaceId" WHERE p."projectId"=$1`,
+      `SELECT p.id, p.phase, p."accountId", p."tokenId", c.ciphertext, r."fullName", r.selected FROM "GitLabProjectProvisioning" p JOIN "GitLabProjectPublisherCredential" c ON c."provisioningId"=p.id JOIN "RepositoryConnection" r ON r."externalRepositoryId"=p."projectId" AND r."workspaceId"=p."workspaceId" WHERE p."projectId"=$1`,
       [projectId],
     );
     if (
@@ -177,6 +191,21 @@ export async function qualifyLiveGitLabInstallation(input: {
       saved.rows[0].ciphertext.includes(lease.accessToken)
     )
       throw new Error("disposable_gitlab_setup_receipt_invalid");
+    const credential = await dependencies.credentials.readForSetup({
+      provisioningId: saved.rows[0].id,
+      projectId,
+      workspaceId: setup.workspaceId,
+      userId: lease.userId,
+      authorizationId: lease.authorizationId,
+      authorizationRevision: lease.revision,
+      accountId: saved.rows[0].accountId,
+      tokenId: saved.rows[0].tokenId,
+    });
+    if (
+      !credential.token ||
+      saved.rows[0].ciphertext.includes(credential.token)
+    )
+      throw new Error("disposable_gitlab_setup_credential_invalid");
     await input.assertCurrent();
   } finally {
     await prisma.$disconnect();

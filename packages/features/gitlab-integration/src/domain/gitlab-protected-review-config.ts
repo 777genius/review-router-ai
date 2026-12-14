@@ -29,7 +29,7 @@ export function renderGitLabProtectedReviewCiConfig(input: {
     "    reviewrouter_target_branch_b64:",
     "      type: string",
     "      default: ''",
-    "      regex: '^$|^[A-Za-z0-9_-]{1,1366}$'",
+    "      regex: '^$|^[A-Za-z0-9_-]{1,1000}[A-Za-z0-9_-]{0,366}$'",
     "    reviewrouter_target_sha:",
     "      type: string",
     "      default: ''",
