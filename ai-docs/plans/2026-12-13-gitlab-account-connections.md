@@ -28,13 +28,16 @@ repository. Treat this as one product goal with independently qualified slices.
 | Explicit selected projects, workspace admin checks, actual provider permissions                       | Org-wide implicit install, automatic onboarding of new projects                          |
 | Reuse existing safe installer/inventory and per-project outcome                                       | Rewrite GitHub installation, Prisma or the review runtime                                |
 | First same-project MR review and repeat without duplicates                                            | Forks, GitLab-specific new review features, enterprise SSO/SCIM                          |
-| On-demand refresh and accurate permission/installation status                                         | New always-on sync worker, webhooks, event bus, polling fleet                            |
+| Repository discovery, synchronization and accurate permission/installation status                    | A separate synchronization service or unnecessary infrastructure                        |
+| Automatic MR review initiation using existing infrastructure                                          | A separate review-publishing service                                                     |
 | Existing browser and DB harnesses, one disposable real GitLab.com project/group                       | Unrelated E2E projects, paid-model calls not needed for proof, flags to bypass readiness |
 
 Advanced manual setup remains supported until the token-free path is actually
-qualified. No automatic background sync or webhook work is needed to satisfy
-this first release. Listing again is the refresh mechanism for the catalogue.
-A selected catalogue row grants no workspace or repository authority by itself.
+qualified. The current catalogue can be refreshed on demand, but that alone
+does not prove that selected repository inventory stays synchronized or that
+MRs initiate reviews automatically. Implement and qualify those behaviors
+using existing infrastructure. A catalogue row grants no workspace or
+repository authority by itself.
 
 ## 2. Concrete owners and constraints
 
