@@ -41,10 +41,10 @@ was attempted. No release is authorized by this record alone.
   Migration `000179` adds an immutable, non-secret protected-CI receipt; the
   API read and worker capture grants and their ownership checks must be
   qualified against actual deployment roles before activation.
-- The canonical Hetzner ACL reserves OAuth ciphertext for Web and denies the
-  worker access to both `GitLabUserAuthorization` and
-  `GitLabProjectProvisioning`. The API receives only the six non-secret
-  authorization-state columns needed for admission. The webhook inbox uses a
+- The canonical Hetzner ACL reserves OAuth ciphertext for Web. API and worker
+  receive only the non-secret authorization and provisioning columns needed
+  to resolve a scope; the worker's scoped credential lease and refresh path
+  still require a separately qualified custody mechanism. The webhook inbox uses a
   narrow owner-controlled routine to take its row locks without direct API
   UPDATE access; qualify its post-ACL grant on the target. Consequently the superuser PostgreSQL fixtures do **not** establish
   that this path works under production roles. Implement and qualify narrowly

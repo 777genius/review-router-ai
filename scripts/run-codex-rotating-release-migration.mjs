@@ -2782,7 +2782,7 @@ BEGIN
       JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace
       JOIN pg_attribute attribute ON attribute.attrelid=relation.oid
       WHERE namespace.nspname='public' AND relation.relname IN (
-        'RepositoryConnection','GitLabUserAuthorization','GitLabProjectPublisherCredential','CodexOAuthChildIdentityQuarantine','CodexOAuthLease',
+        'RepositoryConnection','GitLabUserAuthorization','GitLabProjectProvisioning','GitLabProjectPublisherCredential','CodexOAuthChildIdentityQuarantine','CodexOAuthLease',
         'CodexOAuthProviderIdentityQuarantine','CodexOAuthProviderInstance','CodexOAuthSecretNamespace',
         'CodexOAuthSetupDispatchAttempt','CodexOAuthSetupManifest','CodexOAuthSetupPayloadClaim',
         'CodexOAuthSetupRecoveryRequest','CodexOAuthWritebackIntent','CodexOAuthWorkflowCompatibility',
@@ -2910,6 +2910,10 @@ BEGIN
          WHERE column_facts.can_select IS DISTINCT FROM CASE
            WHEN column_facts.role_kind='api' AND column_facts.relname='GitLabUserAuthorization'
              AND column_facts.attname IN ('id','userId','status','scope','sourceBaseUrl','accessTokenExpiresAt') THEN true
+           WHEN column_facts.role_kind='worker' AND column_facts.relname='GitLabUserAuthorization'
+             AND column_facts.attname IN ('id','userId','status','scope','sourceBaseUrl','accessTokenExpiresAt','clientId','externalUserId','revision') THEN true
+           WHEN column_facts.role_kind='worker' AND column_facts.relname='GitLabProjectProvisioning'
+             AND column_facts.attname IN ('projectId','workspaceId','authorizationId','userId','phase','accountId') THEN true
            ELSE table_facts.can_select END
            OR column_facts.can_insert IS DISTINCT FROM table_facts.can_insert
            OR column_facts.can_reference IS DISTINCT FROM table_facts.can_reference
@@ -5222,6 +5226,7 @@ export function runtimeGrantStatements(
   const staleColumnAclLiterals = [
     "RepositoryConnection",
     "GitLabUserAuthorization",
+    "GitLabProjectProvisioning",
     "GitLabProjectPublisherCredential",
     ...rotatingEvidenceTables,
     ...fullyProtectedRuntimeTables,
@@ -5553,6 +5558,22 @@ BEGIN
   END IF;
 END
 $gitlab_authorization_status_acl$;`
+    : ""
+}
+${
+  role === "worker"
+    ? `DO $gitlab_worker_scope_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."GitLabUserAuthorization"') IS NOT NULL THEN
+    GRANT SELECT ("id", "userId", "status", "scope", "sourceBaseUrl", "accessTokenExpiresAt", "clientId", "externalUserId", "revision")
+      ON TABLE public."GitLabUserAuthorization" TO ${username};
+  END IF;
+  IF pg_catalog.to_regclass('public."GitLabProjectProvisioning"') IS NOT NULL THEN
+    GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId")
+      ON TABLE public."GitLabProjectProvisioning" TO ${username};
+  END IF;
+END
+$gitlab_worker_scope_acl$;`
     : ""
 }
 REVOKE INSERT, UPDATE, DELETE ON TABLE public."RepositoryConnection" FROM ${username};

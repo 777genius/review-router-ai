@@ -585,6 +585,46 @@ describe.skipIf(!databaseUrl)(
       );
     });
 
+    it("resolves GitLab inventory scope with worker metadata grants and no OAuth ciphertext", async () => {
+      await prisma.$executeRawUnsafe(
+        `DO $$ BEGIN CREATE ROLE gitlab_scope_worker NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT USAGE ON SCHEMA public TO gitlab_scope_worker`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT SELECT ON "RepositoryConnection", "GitLabInstallation", "WorkspaceMember", "ScmRepositoryIdentity" TO gitlab_scope_worker`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId") ON "GitLabProjectProvisioning" TO gitlab_scope_worker`,
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT SELECT ("id", "userId", "status", "scope", "sourceBaseUrl", "accessTokenExpiresAt", "clientId", "externalUserId", "revision") ON "GitLabUserAuthorization" TO gitlab_scope_worker`,
+      );
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`SET LOCAL ROLE gitlab_scope_worker`);
+        await expect(
+          new GitLabReviewIngressScopes(tx).read("123", "client"),
+        ).resolves.toMatchObject({
+          projectId: "123",
+          workspaceId: "workspace",
+          authorizationRevision: 4,
+        });
+        const rights = await tx.$queryRaw<
+          Array<{ access: boolean; refresh: boolean; canUpdate: boolean }>
+        >`
+          SELECT has_column_privilege(current_user, 'public."GitLabUserAuthorization"', 'encryptedAccessToken', 'SELECT') AS access,
+            has_column_privilege(current_user, 'public."GitLabUserAuthorization"', 'encryptedRefreshToken', 'SELECT') AS refresh,
+            has_any_column_privilege(current_user, 'public."GitLabProjectProvisioning"', 'UPDATE') AS "canUpdate"
+        `;
+        expect(rights[0]).toEqual({
+          access: false,
+          refresh: false,
+          canUpdate: false,
+        });
+      });
+    });
+
     it("leases the selected project before its first intent and fences revocation", async () => {
       const env = {
         REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
