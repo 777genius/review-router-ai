@@ -559,7 +559,7 @@ before the inventory update. The existing installation ID and publisher are
 preserved. Old and new inventory names are locked in deterministic order,
 and the rename and current-grant receipt transition share one transaction.
 The PostgreSQL tests exercise stale grant rollback and conflicting snapshots.
-In [18933347416](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18933347416),
+In [18933400788](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18933400788),
 the real GitLab project was renamed and the real installer, encrypted
 publisher reconciliation, inventory routine and PostgreSQL journal updated
 the existing selected row and receipt. The job used a disposable Maintainer
@@ -578,6 +578,17 @@ is an explicit check, not automatic detection of permission changes.
 [18933550704](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18933550704)
 passed 83 focused tests including PostgreSQL, HTTP and UI tests, plus web
 typecheck and architecture checks. This does not establish a deployed E2E.
+
+In disposable GitLab job
+[18933613176](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18933613176),
+removing a project's Maintainer service-account membership caused the real
+provider check to suspend its matching PostgreSQL receipt; the real repository
+registry then denied selection. Restoring membership and running the real
+installer resumed the same publisher and made the registry select the project
+again. This used disposable service-account tokens and a synthetic consent
+lease, not a human OAuth session or the deployed API. Test credentials,
+secure file, variables, accounts and branch were removed; deletion of the
+disposable project was accepted.
 
 ## 7. References
 
