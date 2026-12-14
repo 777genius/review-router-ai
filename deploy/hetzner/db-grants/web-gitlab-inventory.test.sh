@@ -607,6 +607,10 @@ rotation_cipher=$(database -qAt -c "SELECT jsonb_build_object('rotationAttemptId
 [ "$(scalar "SELECT p.phase || '|' || p.\"tokenId\" || '|' || c.\"tokenId\" FROM public.\"GitLabProjectProvisioning\" p JOIN public.\"GitLabProjectPublisherCredential\" c ON c.\"provisioningId\"=p.id WHERE p.\"projectId\"='7654321'")" = 'completed|89|89' ] ||
   fail "publisher rotation did not commit the matching identity"
 database -c "UPDATE public.\"GitLabProjectProvisioning\" SET \"tokenId\"='88' WHERE \"projectId\"='7654321'; UPDATE public.\"GitLabProjectPublisherCredential\" SET \"tokenId\"='88', ciphertext='synthetic-fixture-ciphertext', \"expiresAt\"=now()+interval '1 hour'" > /dev/null
+if [ -n "${GITLAB_ROTATION_TEST_WORKER_URL:-}" ] || [ -n "${GITLAB_ROTATION_TEST_ADMIN_URL:-}" ]; then
+  (cd "$ROOT" && pnpm exec vitest run apps/worker/src/gitlab-publisher-rotation.postgres.test.ts) ||
+    fail "automatic publisher rotation failed under the real worker role"
+fi
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready('$activation_scope'::jsonb)")" = t ] ||
   fail "worker could not verify the scoped publisher is present"
 database -c 'UPDATE public."GitLabProjectPublisherCredential" SET "expiresAt" = now()' > /dev/null
