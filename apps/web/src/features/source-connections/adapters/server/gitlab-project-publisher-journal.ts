@@ -47,7 +47,16 @@ export type GitLabPublisherRotationIdentity = GitLabPublisherResumeIdentity &
     tokenId: string;
     installationId: string;
   }>;
+type PermissionReceipt = Readonly<{ id: string; version: string }>;
 export interface GitLabPublisherResumeJournal {
+  capturePermissionReceipt(
+    input: Omit<GitLabPublisherResumeIdentity, "fullName">,
+  ): Promise<PermissionReceipt | null>;
+  suspendForPermissionLoss(
+    input: Omit<GitLabPublisherResumeIdentity, "fullName"> & {
+      readonly receipt: PermissionReceipt | null;
+    },
+  ): Promise<void>;
   findReusable(
     input: GitLabPublisherResumeIdentity,
   ): Promise<GitLabReusablePublisher | null>;
@@ -68,6 +77,54 @@ export class PrismaGitLabPublisherJournal
   implements GitLabPublisherJournal, GitLabPublisherResumeJournal
 {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async capturePermissionReceipt(
+    input: Omit<GitLabPublisherResumeIdentity, "fullName">,
+  ): Promise<PermissionReceipt | null> {
+    const rows = await this.prisma.$queryRaw<PermissionReceipt[]>`
+      SELECT "id"::text AS id, xmin::text AS version
+      FROM "GitLabProjectProvisioning"
+      WHERE "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
+        AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId}
+    `;
+    return rows[0] ?? null;
+  }
+
+  /** Deny future CI sessions when the grant owner loses this project's access. */
+  async suspendForPermissionLoss(
+    input: Omit<GitLabPublisherResumeIdentity, "fullName"> & {
+      readonly receipt: PermissionReceipt | null;
+    },
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockCurrentAuthorization(tx, input);
+      if (!input.receipt) {
+        const rows = await tx.gitLabProjectProvisioning.findMany({
+          where: {
+            projectId: input.projectId,
+            workspaceId: input.workspaceId,
+            userId: input.userId,
+            authorizationId: input.authorizationId,
+          },
+          select: { id: true },
+          take: 1,
+        });
+        if (rows.length) throw new Error("gitlab_project_setup_changed");
+        return;
+      }
+      // xmin is the database's row version, so even same-millisecond receipt
+      // updates cannot be overwritten by an older provider response.
+      const changed = await tx.$executeRaw`
+        UPDATE "GitLabProjectProvisioning"
+        SET "phase" = CASE WHEN "phase" IN ('completed', 'suspended') THEN 'suspended' ELSE 'repair_required' END,
+            "updatedAt" = clock_timestamp()
+        WHERE "id" = ${input.receipt.id}::uuid AND xmin::text = ${input.receipt.version}
+          AND "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
+          AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId}
+      `;
+      if (changed !== 1) throw new Error("gitlab_project_setup_changed");
+    });
+  }
 
   async begin(input: {
     readonly projectId: string;

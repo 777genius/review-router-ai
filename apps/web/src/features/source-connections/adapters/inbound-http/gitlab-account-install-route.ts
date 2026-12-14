@@ -14,7 +14,10 @@ import {
 import { getPrisma } from "../../../../platform/database/prisma";
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 import { createGitLabAccountConnectionDependencies } from "../server/gitlab-account-connection";
-import { installGitLabAccountProject } from "../server/gitlab-account-install";
+import {
+  checkGitLabAccountProjectAccess,
+  installGitLabAccountProject,
+} from "../server/gitlab-account-install";
 import { PrismaGitLabInstallationInventory } from "../server/gitlab-installation-inventory";
 import { PrismaGitLabPublisherJournal } from "../server/gitlab-project-publisher-journal";
 
@@ -22,6 +25,7 @@ const bodySchema = z
   .object({
     workspaceId: z.string().min(1).max(256),
     projectId: z.string().regex(/^[1-9][0-9]{0,15}$/u),
+    operation: z.literal("check_access").optional(),
   })
   .strict();
 const headers = {
@@ -76,7 +80,9 @@ export async function handleGitLabAccountSelectedProjectGet(
         ? "sign-in"
         : message === "gitlab_connection_reconnect_required"
           ? "reconnect-required"
-          : message === "gitlab_project_permission_required"
+          : message === "gitlab_project_permission_required" ||
+              message === "gitlab_api_error_403" ||
+              message === "gitlab_api_error_404"
             ? "permission-required"
             : message === "gitlab_setup_consent_required"
               ? "consent-required"
@@ -136,6 +142,14 @@ export async function handleGitLabAccountInstallPost(
           tokenAuthMode: "bearer",
           assertCurrent,
         });
+        const journal = new PrismaGitLabPublisherJournal(prisma);
+        if (body.operation === "check_access") {
+          await checkGitLabAccountProjectAccess(
+            { projectId: body.projectId, workspaceId: body.workspaceId, lease },
+            { gateway, journal, assertCurrent },
+          );
+          return { result: { mode: "access_available" as const } };
+        }
         const controlProjectPath =
           process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH?.trim() ||
           undefined;
@@ -149,7 +163,8 @@ export async function handleGitLabAccountInstallPost(
           controlProjectPath || controlProjectConfigPath || controlProjectRef;
         return installGitLabAccountProject(
           {
-            ...body,
+            projectId: body.projectId,
+            workspaceId: body.workspaceId,
             lease,
             controlProjectPath:
               controlProjectPath ??
@@ -168,7 +183,7 @@ export async function handleGitLabAccountInstallPost(
           {
             gateway,
             accounts: new GitLabProjectServiceAccounts(lease.accessToken),
-            journal: new PrismaGitLabPublisherJournal(prisma),
+            journal,
             inventory: new PrismaGitLabInstallationInventory(prisma),
             assertCurrent,
             now: () => new Date(),
@@ -188,6 +203,7 @@ export async function handleGitLabAccountInstallPost(
       "gitlab_project_setup_repair_required",
       "gitlab_connection_reconnect_required",
       "gitlab_connection_requires_sign_in",
+      "gitlab_project_setup_changed",
     ].includes(message)
       ? message
       : "gitlab_project_setup_unavailable";

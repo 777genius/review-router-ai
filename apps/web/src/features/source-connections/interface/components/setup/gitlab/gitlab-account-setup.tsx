@@ -148,6 +148,7 @@ export function GitLabAccountSetup({
   }, [projectId, projectAttempt]);
   const [workspaceId, setWorkspaceId] = useState(initialWorkspaceId);
   const [pending, setPending] = useState(false);
+  const [checkingAccess, setCheckingAccess] = useState(false);
   const [error, setError] = useState<{
     projectId: string;
     message: string;
@@ -159,10 +160,61 @@ export function GitLabAccountSetup({
   const currentError = error?.projectId === projectId ? error.message : null;
   const currentOutcome =
     outcome?.projectId === projectId ? outcome.value : null;
+  async function checkAccess(): Promise<void> {
+    if (
+      !workspaceId ||
+      pending ||
+      checkingAccess ||
+      project.kind !== "error" ||
+      project.code !== "permission-required"
+    )
+      return;
+    setCheckingAccess(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/connections/gitlab/install", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          workspaceId,
+          operation: "check_access",
+        }),
+      });
+      if (response.ok) {
+        setProjectAttempt((value) => value + 1);
+      } else {
+        const payload: unknown = await response.json();
+        const denied =
+          payload &&
+          typeof payload === "object" &&
+          "error" in payload &&
+          payload.error &&
+          typeof payload.error === "object" &&
+          "code" in payload.error &&
+          payload.error.code === "gitlab_project_permission_required";
+        setError({
+          projectId,
+          message: denied
+            ? "Access is unavailable. ReviewRouter paused managed reviews for this project if this account set them up."
+            : "Could not recheck access. Try again or reconnect GitLab.",
+        });
+      }
+    } catch {
+      setError({
+        projectId,
+        message: "Could not recheck access. Try again or reconnect GitLab.",
+      });
+    } finally {
+      setCheckingAccess(false);
+    }
+  }
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (
       pending ||
+      checkingAccess ||
       !workspaceId ||
       project.kind !== "ready" ||
       project.projectId !== projectId
@@ -279,7 +331,7 @@ export function GitLabAccountSetup({
               workspaces.find((workspace) => workspace.id === workspaceId)?.name
             }
             onChange={(event) => setWorkspaceId(event.target.value)}
-            disabled={pending}
+            disabled={pending || checkingAccess}
             className="min-h-10 w-full max-w-full rounded-xl border border-cyan-200/15 bg-slate-950 px-3 text-cyan-50"
           >
             <option value="">Choose workspace</option>
@@ -294,6 +346,7 @@ export function GitLabAccountSetup({
           type="submit"
           disabled={
             pending ||
+            checkingAccess ||
             !workspaceId ||
             project.kind !== "ready" ||
             project.projectId !== projectId
@@ -301,6 +354,18 @@ export function GitLabAccountSetup({
         >
           {pending ? "Setting up…" : "Set up reviews"}
         </Button>
+        {project.kind === "error" && project.code === "permission-required" ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!workspaceId || pending || checkingAccess}
+            onClick={() => void checkAccess()}
+          >
+            {checkingAccess
+              ? "Checking access…"
+              : "Recheck access and pause unavailable reviews"}
+          </Button>
+        ) : null}
       </form>
       {currentError ? (
         <p role="alert" className="text-sm text-amber-100">

@@ -69,6 +69,11 @@ function fixture() {
     revokeToken: vi.fn(async () => {}),
   };
   const journal = {
+    capturePermissionReceipt: vi.fn(async () => ({
+      id: "receipt",
+      version: "123",
+    })),
+    suspendForPermissionLoss: vi.fn(async () => {}),
     findReusable: vi.fn(
       async (): Promise<{
         attemptId: string;
@@ -134,6 +139,45 @@ function fixture() {
 }
 
 describe("automatic GitLab account project install", () => {
+  it.each([
+    "gitlab_project_permission_required",
+    "gitlab_api_error_403",
+    "gitlab_api_error_404",
+  ])(
+    "suspends only the grant owner's managed project after %s",
+    async (code) => {
+      const f = fixture();
+      f.gateway.resolveSelectedAccountProject.mockRejectedValueOnce(
+        new Error(code),
+      );
+      await expect(
+        installGitLabAccountProject(f.input, f.dependencies),
+      ).rejects.toThrow("gitlab_project_permission_required");
+      expect(f.journal.suspendForPermissionLoss).toHaveBeenCalledWith({
+        projectId: "42",
+        workspaceId: "workspace",
+        userId: "user",
+        authorizationId: "auth",
+        authorizationRevision: 3,
+        receipt: { id: "receipt", version: "123" },
+      });
+      expect(f.inventory.record).not.toHaveBeenCalled();
+      expect(f.accounts.createAccount).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["gitlab_api_error_401", "gitlab_api_error_500", "network_timeout"])(
+    "does not infer a permission loss from %s",
+    async (code) => {
+      const f = fixture();
+      f.gateway.resolveSelectedAccountProject.mockRejectedValueOnce(
+        new Error(code),
+      );
+      await expect(
+        installGitLabAccountProject(f.input, f.dependencies),
+      ).rejects.toThrow(code);
+      expect(f.journal.suspendForPermissionLoss).not.toHaveBeenCalled();
+    },
+  );
   it("revalidates a renamed project and atomically requests inventory reconciliation", async () => {
     const f = fixture();
     f.journal.findReusable.mockResolvedValueOnce({

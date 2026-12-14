@@ -179,6 +179,73 @@ describe("selected GitLab project setup", () => {
     ).toHaveProperty("disabled", true);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+  it("lets the workspace admin recheck lost access and pause managed reviews", async () => {
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? Response.json(
+            { error: { code: "gitlab_project_permission_required" } },
+            { status: 403 },
+          )
+        : Response.json(
+            { error: { code: "permission-required" } },
+            { status: 403 },
+          ),
+    );
+    vi.stubGlobal("fetch", fetch);
+    render(<GitLabAccountSetup {...props} />);
+    expect(await screen.findByText(/Maintainer or Owner/)).toBeTruthy();
+    const button = screen.getByRole("button", {
+      name: "Recheck access and pause unavailable reviews",
+    });
+    expect(button).toHaveProperty("disabled", true);
+    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
+      target: { value: "w2" },
+    });
+    fireEvent.click(button);
+    expect(await screen.findByText(/paused managed reviews/)).toBeTruthy();
+    expect(fetch).toHaveBeenLastCalledWith(
+      "/api/connections/gitlab/install",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          projectId: "42",
+          workspaceId: "w2",
+          operation: "check_access",
+        }),
+      }),
+    );
+  });
+  it("returns to setup when a recheck finds that access was restored", async () => {
+    let reads = 0;
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST")
+        return Response.json({ result: { mode: "access_available" } });
+      return ++reads === 1
+        ? Response.json(
+            { error: { code: "permission-required" } },
+            { status: 403 },
+          )
+        : Response.json({ projectId: "42", fullName: "team/project" });
+    });
+    vi.stubGlobal("fetch", fetch);
+    render(<GitLabAccountSetup {...props} />);
+    await screen.findByText(/Maintainer or Owner/);
+    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
+      target: { value: "w2" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Recheck access and pause unavailable reviews",
+      }),
+    );
+    expect(await screen.findByText("team/project")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Set up reviews" }),
+    ).toHaveProperty("disabled", false);
+    expect(
+      fetch.mock.calls.filter(([, init]) => init?.method === "POST"),
+    ).toHaveLength(1);
+  });
   it.each([
     ["permission-required", "Maintainer or Owner", false],
     ["reconnect-required", "Reconnect your GitLab account", true],

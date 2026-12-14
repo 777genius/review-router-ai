@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   admin: vi.fn(),
   connection: vi.fn(),
   install: vi.fn(),
+  check: vi.fn(),
   deps: vi.fn(),
   selected: vi.fn(),
 }));
@@ -34,6 +35,7 @@ vi.mock("../server/gitlab-account-connection", () => ({
 }));
 vi.mock("../server/gitlab-account-install", () => ({
   installGitLabAccountProject: mocks.install,
+  checkGitLabAccountProjectAccess: mocks.check,
 }));
 vi.mock("../server/gitlab-installation-inventory", () => ({
   PrismaGitLabInstallationInventory: class {},
@@ -77,6 +79,7 @@ beforeEach(() => {
     installationId: "id",
     result: { mode: "ci_config_path" },
   });
+  mocks.check.mockResolvedValue({ projectId: "42", fullName: "team/project" });
 });
 afterEach(() => vi.unstubAllEnvs());
 describe("GitLab installation HTTP boundary", () => {
@@ -141,6 +144,20 @@ describe("GitLab installation HTTP boundary", () => {
       request({ workspaceId: "w", projectId: "42" }),
     );
     expect(response.status).toBe(401);
+    expect(mocks.install).not.toHaveBeenCalled();
+  });
+  it("rechecks access without provisioning or altering unrelated projects", async () => {
+    const response = await handleGitLabAccountInstallPost(
+      request({ workspaceId: "w", projectId: "42", operation: "check_access" }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      result: { mode: "access_available" },
+    });
+    expect(mocks.check).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "42", workspaceId: "w" }),
+      expect.anything(),
+    );
     expect(mocks.install).not.toHaveBeenCalled();
   });
   it("uses the public repository template by default, with legacy revalidation", async () => {

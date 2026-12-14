@@ -203,6 +203,95 @@ describe.skipIf(!adminUrl)(
       );
     });
 
+    it("suspends only the matching project on confirmed permission loss and allows validated recovery", async () => {
+      const identity = await suspendedFixture();
+      await database.prisma.gitLabProjectProvisioning.update({
+        where: { projectId: identity.projectId },
+        data: { phase: "completed" },
+      });
+      await journal.suspendForPermissionLoss({
+        ...identity,
+        workspaceId: "other",
+        receipt: null,
+      });
+      expect(
+        (
+          await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+            where: { projectId: identity.projectId },
+          })
+        ).phase,
+      ).toBe("completed");
+      const permissionReceipt =
+        await journal.capturePermissionReceipt(identity);
+      await expect(
+        journal.suspendForPermissionLoss({
+          ...identity,
+          authorizationRevision: identity.authorizationRevision + 1,
+          receipt: permissionReceipt,
+        }),
+      ).rejects.toThrow("gitlab_connection_changed");
+      await journal.suspendForPermissionLoss({
+        ...identity,
+        receipt: permissionReceipt,
+      });
+      expect(
+        (
+          await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+            where: { projectId: identity.projectId },
+          })
+        ).phase,
+      ).toBe("suspended");
+      const receipt = await journal.findReusable(identity);
+      if (!receipt) throw new Error("receipt_missing");
+      await journal.resume({ ...identity, receipt });
+      expect(
+        (
+          await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+            where: { projectId: identity.projectId },
+          })
+        ).phase,
+      ).toBe("completed");
+    });
+
+    it("requires repair instead of replaying an in-flight rotation after permission loss", async () => {
+      const identity = await suspendedFixture();
+      const rotationAttemptId = randomUUID();
+      await database.prisma.gitLabProjectProvisioning.update({
+        where: { projectId: identity.projectId },
+        data: { phase: "rotation_create_pending", rotationAttemptId },
+      });
+      const receipt = await journal.capturePermissionReceipt(identity);
+      await journal.suspendForPermissionLoss({ ...identity, receipt });
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { projectId: identity.projectId },
+        }),
+      ).toMatchObject({ phase: "repair_required", rotationAttemptId });
+    });
+
+    it("does not suspend a receipt changed after the permission check began", async () => {
+      const identity = await suspendedFixture();
+      await database.prisma.gitLabProjectProvisioning.update({
+        where: { projectId: identity.projectId },
+        data: { phase: "completed" },
+      });
+      const receipt = await journal.capturePermissionReceipt(identity);
+      await database.prisma.gitLabProjectProvisioning.update({
+        where: { projectId: identity.projectId },
+        data: { phase: "completed" },
+      });
+      await expect(
+        journal.suspendForPermissionLoss({ ...identity, receipt }),
+      ).rejects.toThrow("gitlab_project_setup_changed");
+      expect(
+        (
+          await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+            where: { projectId: identity.projectId },
+          })
+        ).phase,
+      ).toBe("completed");
+    });
+
     it("commits renamed inventory and resumed receipt together under the current grant", async () => {
       const old = await suspendedFixture();
       const renamed = { ...old, fullName: "team/renamed" };

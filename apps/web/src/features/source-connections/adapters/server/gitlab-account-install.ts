@@ -17,6 +17,63 @@ type Inventory = Pick<
   "requestStartedAt" | "assertProjectsNotOwned" | "record"
 >;
 
+/** Recheck the selected ID and suspend only this owner's receipt on a definitive denial. */
+export async function checkGitLabAccountProjectAccess(
+  input: {
+    readonly projectId: string;
+    readonly workspaceId: string;
+    readonly lease: GitLabConnectionLease;
+  },
+  dependencies: {
+    readonly gateway: Pick<
+      GitLabInstallationGateway,
+      "resolveSelectedAccountProject"
+    >;
+    readonly journal: Pick<
+      GitLabPublisherResumeJournal,
+      "capturePermissionReceipt" | "suspendForPermissionLoss"
+    >;
+    readonly assertCurrent: () => Promise<void>;
+  },
+) {
+  const { lease } = input;
+  if (lease.scope !== "api") throw new Error("gitlab_setup_consent_required");
+  await dependencies.assertCurrent();
+  const identity = {
+    projectId: input.projectId,
+    workspaceId: input.workspaceId,
+    userId: lease.userId,
+    authorizationId: lease.authorizationId,
+    authorizationRevision: lease.revision,
+  };
+  const receipt = await dependencies.journal.capturePermissionReceipt(identity);
+  try {
+    const selected = await dependencies.gateway.resolveSelectedAccountProject({
+      projectId: input.projectId,
+      externalUserId: lease.externalUserId,
+    });
+    await dependencies.assertCurrent();
+    return selected;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      [
+        "gitlab_project_permission_required",
+        "gitlab_api_error_403",
+        "gitlab_api_error_404",
+      ].includes(error.message)
+    ) {
+      await dependencies.assertCurrent();
+      await dependencies.journal.suspendForPermissionLoss({
+        ...identity,
+        receipt,
+      });
+      throw new Error("gitlab_project_permission_required");
+    }
+    throw error;
+  }
+}
+
 /** One selected project, one project-owned publisher and no group variables. */
 export async function installGitLabAccountProject(
   input: {
@@ -48,13 +105,7 @@ export async function installGitLabAccountProject(
   },
 ) {
   const { lease } = input;
-  if (lease.scope !== "api") throw new Error("gitlab_setup_consent_required");
-  await dependencies.assertCurrent();
-  const selected = await dependencies.gateway.resolveSelectedAccountProject({
-    projectId: input.projectId,
-    externalUserId: lease.externalUserId,
-  });
-  await dependencies.assertCurrent();
+  const selected = await checkGitLabAccountProjectAccess(input, dependencies);
   const requestedAt = await dependencies.inventory.requestStartedAt();
   // Use a project-specific installation key. The existing snapshot routine
   // therefore cannot deselect projects installed by another selection.
