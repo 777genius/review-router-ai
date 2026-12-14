@@ -32,6 +32,12 @@ describe("mergeReviewRouterInclude", () => {
     ).toThrow(/gitlab_ci_unparseable/);
     expect(() =>
       mergeReviewRouterInclude(
+        'include:\n  - project: "custom/control"\n    file: "/.gitlab/reviewrouter.yml"\n',
+        desired,
+      ),
+    ).toThrow(/gitlab_ci_unparseable/);
+    expect(() =>
+      mergeReviewRouterInclude(
         desired + "    rules: [{ when: never }]\n",
         desired,
       ),

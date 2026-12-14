@@ -73,7 +73,10 @@ export function mergeReviewRouterInclude(
 
   const included = effective?.include;
   const items = Array.isArray(included) ? included : [included];
-  if (ours.kind === "remote" && items.some(isLegacyDefaultInclude)) {
+  if (
+    ours.kind === "remote" &&
+    items.some(isExistingProjectReviewRouterInclude)
+  ) {
     throw unparseable(
       "the existing ReviewRouter include uses a different control source",
     );
@@ -163,13 +166,12 @@ function isReviewRouterRemote(value: string): boolean {
   }
 }
 
-function isLegacyDefaultInclude(item: unknown): boolean {
+function isExistingProjectReviewRouterInclude(item: unknown): boolean {
   if (!item || typeof item !== "object") return false;
   const record = item as Record<string, unknown>;
   const files = Array.isArray(record.file) ? record.file : [record.file];
   return (
     typeof record.project === "string" &&
-    record.project.toLowerCase() === "777genius/review-router" &&
     files.some(
       (file) =>
         typeof file === "string" &&

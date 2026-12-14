@@ -482,7 +482,7 @@ exact-head CI and deployment checks. Existing production previously returned
 not treat the temporary test handler or successful isolated provider calls as
 production E2E. Keep the PR draft until the open gates are satisfied.
 
-The default control project `777genius/review-router` returned 404 to an
+The previous default control project `777genius/review-router` returned 404 to an
 anonymous GitLab API lookup on 2026-12-13. A private project may also return
 404, so this does not establish that it is absent; it does establish that a
 public installation cannot rely on anonymous access without further provider
@@ -530,6 +530,27 @@ limited to $1 and one day, used $0.06, and revoked; GitLab variables,
 ciphertext, bot token, comments, test branches and image tags were removed.
 The focused CLI tests and publishing typecheck passed in
 [18932515297](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18932515297).
+
+The account installer now defaults to the repository-hosted CI template, so
+it does not depend on the inaccessible `777genius/review-router` GitLab
+control project. The template is checked against the generated default in
+tests. In a disposable GitLab.com project, a pinned candidate URL used as a
+custom CI path created a real MR pipeline and review job; the job deliberately
+failed at an unreachable localhost exchange endpoint, without running a
+model. The actual installer and GitLab gateway then set that remote CI path
+in a separate disposable project in
+[18933086531](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18933086531).
+In another project with existing CI and a local include, the installer
+created a setup MR preserving the original pipeline and project settings in
+[18933107648](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18933107648).
+Both installer experiments used disposable Maintainer service-account tokens,
+not the user's OAuth grant, and did not run a model. Tokens, accounts and
+test branches were removed; disposable projects were scheduled for deletion.
+The candidate passed 174 focused tests, web and GitLab integration typechecks,
+and web architecture in
+[18933071364](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18933071364).
+The `main` template and updated runtime image must be released before this
+default is usable in production; this is not a production E2E qualification.
 
 ## 7. References
 
