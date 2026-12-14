@@ -10,6 +10,99 @@ const baseSha = "b".repeat(40);
 const startSha = "c".repeat(40);
 
 describe("reviewrouter-gitlab-review CLI", () => {
+  it.skipIf(process.env.RUN_GITLAB_ISOLATED_CODEX_INTEGRATION !== "1")(
+    "runs the pinned Codex against a fixture provider inside the protected job jail",
+    async () => {
+      const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-isolated-test-"));
+      const requests: string[] = [];
+      const text = JSON.stringify({
+        protocolVersion: 1,
+        summaryMarkdown: "Synthetic review",
+        findings: [],
+      });
+      const message = {
+        id: "msg_1",
+        type: "message",
+        role: "assistant",
+        status: "completed",
+        content: [{ type: "output_text", text, annotations: [] }],
+      };
+      const server = createServer((request, response) => {
+        let body = "";
+        request.on("data", (chunk) => {
+          body += String(chunk);
+        });
+        request.on("end", () => {
+          requests.push(body);
+          response.writeHead(200, { "content-type": "text/event-stream" });
+          for (const event of [
+            {
+              type: "response.created",
+              response: { id: "resp_1", output: [] },
+            },
+            {
+              type: "response.output_item.done",
+              output_index: 0,
+              item: message,
+            },
+            {
+              type: "response.completed",
+              response: {
+                id: "resp_1",
+                status: "completed",
+                output: [message],
+                usage: { input_tokens: 1, output_tokens: 1 },
+              },
+            },
+          ])
+            response.write(`data: ${JSON.stringify(event)}\n\n`);
+          response.end();
+        });
+      });
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+      });
+      try {
+        const address = server.address();
+        if (!address || typeof address === "string") throw new Error("no_port");
+        await writeFile(join(cwd, "diff.patch"), "+synthetic change\n");
+        await runGitLabReviewCli({
+          argv: ["--diff-file", "diff.patch", "--skip-publish"],
+          cwd,
+          env: {
+            REVIEWROUTER_REQUEST_ID:
+              "review-request-147f7ae7-4166-4244-9dcc-3306d1e77f76",
+            REVIEWROUTER_HEAD_SHA: headSha,
+            REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
+            CI_PROJECT_PATH: "team/project",
+            CI_JOB_TOKEN: "synthetic-job-secret",
+            CODEX_MODEL: "fixture-model",
+            REVIEWROUTER_CODEX_TIMEOUT_MS: "20000",
+            CODEX_CONFIG_TOML: [
+              "model_provider = 'fixture'",
+              "[model_providers.fixture]",
+              "name = 'Fixture'",
+              `base_url = 'http://127.0.0.1:${address.port}/v1'`,
+              "wire_api = 'responses'",
+              "requires_openai_auth = false",
+            ].join("\n"),
+          },
+          stdout: { write: () => undefined },
+        });
+        expect(requests.length).toBeGreaterThan(0);
+        expect(requests.join("\n")).not.toContain("synthetic-job-secret");
+        expect(
+          await readFile(join(cwd, "reviewrouter-findings.json"), "utf8"),
+        ).toContain("Synthetic review");
+      } finally {
+        await new Promise<void>((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve())),
+        );
+        await rm(cwd, { recursive: true, force: true });
+      }
+    },
+  );
   it("sends the requested MR head and dispatch identity for a protected pipeline", async () => {
     const requestId = "147f7ae7-4166-4244-9dcc-3306d1e77f76";
     const fetchImpl = vi.fn(async (_url: string | URL, init?: RequestInit) => {

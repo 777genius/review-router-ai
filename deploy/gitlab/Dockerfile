@@ -35,6 +35,11 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 RUN npm install -g @openai/codex@0.135.0
+RUN set -eu; \
+  binary="$(find /usr/local/lib/node_modules/@openai/codex/node_modules -path '*/bin/codex' -type f)"; \
+  test -n "$binary"; \
+  cp "$binary" /usr/local/lib/reviewrouter-codex; \
+  chmod 0555 /usr/local/lib/reviewrouter-codex
 
 COPY --from=builder /build/reviewrouter-gitlab-review.mjs /usr/local/lib/reviewrouter-gitlab-review.mjs
 COPY deploy/gitlab/reviewrouter-gitlab-fetch-merge-request.sh /usr/local/bin/reviewrouter-gitlab-fetch-merge-request

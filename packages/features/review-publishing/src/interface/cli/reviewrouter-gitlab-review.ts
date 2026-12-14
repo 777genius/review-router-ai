@@ -1,12 +1,17 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { constants as fsConstants } from "node:fs";
 import {
   chmod,
+  chown,
+  copyFile,
   mkdir,
   mkdtemp,
+  open,
   readFile,
   rm,
   stat,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -381,6 +386,9 @@ async function runCodexReview(input: {
   readonly runCommand: CommandRunner;
   readonly diff: string;
 }): Promise<unknown> {
+  if (readOptionalEnv(input.env, "REVIEWROUTER_REQUEST_ID")) {
+    return runIsolatedCodexReview(input);
+  }
   const tempDir = await input.fs.mkdtemp(
     join(tmpdir(), "reviewrouter-gitlab-"),
   );
@@ -434,6 +442,161 @@ async function runCodexReview(input: {
     return JSON.parse(await input.fs.readFile(outputFile, "utf8"));
   } finally {
     await input.fs.rm(tempDir, { recursive: true, force: true });
+  }
+}
+
+/** The protected job feeds only the diff to an unprivileged, empty filesystem. */
+async function runIsolatedCodexReview(input: {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly runCommand: CommandRunner;
+  readonly diff: string;
+}): Promise<unknown> {
+  if (process.platform !== "linux" || process.getuid?.() !== 0)
+    throw new Error("gitlab_review_isolation_unavailable");
+  if (readOptionalEnv(input.env, "REVIEWROUTER_CODEX_COMMAND"))
+    throw new Error("gitlab_review_isolation_command_invalid");
+  const root = await mkdtemp(join(tmpdir(), "reviewrouter-model-jail-"));
+  try {
+    await chmod(root, 0o755);
+    for (const path of [
+      "bin",
+      "etc/ssl/certs",
+      "proc/self",
+      "dev",
+      "home/codex",
+      "work",
+      "tmp",
+    ])
+      await mkdir(join(root, path), { recursive: true, mode: 0o755 });
+    for (const path of [
+      "bin",
+      "etc",
+      "etc/ssl",
+      "etc/ssl/certs",
+      "proc",
+      "proc/self",
+      "dev",
+      "home",
+    ])
+      await chmod(join(root, path), 0o755);
+    await copyFile(
+      "/usr/local/lib/reviewrouter-codex",
+      join(root, "bin/codex"),
+    );
+    await chmod(join(root, "bin/codex"), 0o555);
+    await copyFile(
+      "/etc/ssl/certs/ca-certificates.crt",
+      join(root, "etc/ssl/certs/ca-certificates.crt"),
+    );
+    await copyFile("/etc/resolv.conf", join(root, "etc/resolv.conf"));
+    await copyFile("/etc/hosts", join(root, "etc/hosts"));
+    for (const path of [
+      "etc/ssl/certs/ca-certificates.crt",
+      "etc/resolv.conf",
+      "etc/hosts",
+    ])
+      await chmod(join(root, path), 0o444);
+    await symlink("/bin/codex", join(root, "proc/self/exe"));
+    await writeFile(join(root, "dev/null"), "", { mode: 0o666 });
+    await chmod(join(root, "dev/null"), 0o666);
+    await writeFile(
+      join(root, "schema.json"),
+      JSON.stringify(modelOutputJsonSchema),
+      { mode: 0o444 },
+    );
+    await chmod(join(root, "schema.json"), 0o444);
+    for (const path of ["home/codex", "work", "tmp"]) {
+      await chown(join(root, path), 65534, 65534);
+      await chmod(join(root, path), 0o700);
+    }
+    const home = join(root, "home/codex");
+    for (const [name, key] of [
+      ["auth.json", "CODEX_AUTH_JSON"],
+      ["config.toml", "CODEX_CONFIG_TOML"],
+    ] as const) {
+      const value = readOptionalEnv(input.env, key);
+      if (value) {
+        const path = join(home, name);
+        await writeFile(path, value, { mode: 0o600 });
+        await chown(path, 65534, 65534);
+        await chmod(path, 0o600);
+      }
+    }
+    const config = !!readOptionalEnv(input.env, "CODEX_CONFIG_TOML");
+    const args = buildCodexExecArgs({
+      model: readOptionalEnv(input.env, "CODEX_MODEL") ?? defaultCodexModel,
+      reasoningEffort: readOptionalEnv(input.env, "CODEX_REASONING_EFFORT"),
+      hasExplicitConfig: config,
+      schemaFile: "/schema.json",
+      outputFile: "/work/review-model-output.json",
+      workspace: "/work",
+    });
+    // Chroot is the filesystem boundary. The Codex inner sandbox cannot use
+    // /proc in this minimal filesystem, so it must not be mistaken for one.
+    const sandbox = args.indexOf("--sandbox");
+    const isolatedArgs = [...args];
+    isolatedArgs[sandbox + 1] = "danger-full-access";
+    isolatedArgs.splice(
+      isolatedArgs.indexOf("exec") + 1,
+      0,
+      "--skip-git-repo-check",
+    );
+    try {
+      await input.runCommand({
+        command: "/usr/sbin/chroot",
+        args: [
+          "--userspec=65534:65534",
+          "--groups=65534",
+          root,
+          "/bin/codex",
+          ...isolatedArgs,
+        ],
+        cwd: root,
+        env: {
+          PATH: "/bin",
+          HOME: "/home/codex",
+          CODEX_HOME: "/home/codex",
+          TMPDIR: "/tmp",
+          LANG: "C.UTF-8",
+          CI: "true",
+          OPENAI_API_KEY: input.env.OPENAI_API_KEY,
+          CODEX_API_KEY: readOptionalEnv(input.env, "CODEX_AUTH_JSON")
+            ? undefined
+            : input.env.OPENAI_API_KEY,
+        },
+        stdin: buildGitLabReviewPrompt({ env: input.env, diff: input.diff }),
+        timeoutMs: readPositiveIntegerEnv(
+          input.env,
+          "REVIEWROUTER_CODEX_TIMEOUT_MS",
+          defaultTimeoutMs,
+        ),
+        maxStdoutBytes: 128_000,
+        maxStderrBytes: 128_000,
+      });
+    } catch (error) {
+      if (config) throw new Error("gitlab_review_configured_model_failed");
+      throw error;
+    }
+    // The jailed process owns its output directory. Refuse symlinks, devices,
+    // pipes and oversized output before reading anything as the privileged job.
+    const file = await open(
+      join(root, "work/review-model-output.json"),
+      fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK,
+    );
+    try {
+      const metadata = await file.stat();
+      if (!metadata.isFile() || metadata.size > 2_000_000)
+        throw new Error("gitlab_review_model_output_invalid");
+      const bytes = Buffer.alloc(2_000_001);
+      const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
+      if (bytesRead > 2_000_000)
+        throw new Error("gitlab_review_model_output_invalid");
+      return JSON.parse(bytes.subarray(0, bytesRead).toString("utf8"));
+    } finally {
+      await file.close();
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 }
 
