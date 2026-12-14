@@ -124,6 +124,7 @@ describe("protected GitLab review session admission", () => {
       mergeRequestIid: "5",
       jobToken: "job",
       jobId: "200",
+      expectedJob: { name: "reviewrouter:protected-review", pipelineId: "100" },
     });
     expect(f.dispatches.findActive).toHaveBeenCalledTimes(2);
     expect(f.sessions.sign).toHaveBeenCalledWith(

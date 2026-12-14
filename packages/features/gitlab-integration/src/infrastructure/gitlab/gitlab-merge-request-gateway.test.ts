@@ -3,6 +3,104 @@ import { GitLabMergeRequestGateway } from "./gitlab-merge-request-gateway";
 import { JoseGitLabCiIdTokenVerifier } from "../oidc/jose-gitlab-ci-id-token-verifier";
 
 describe("GitLab CI job identity for MR access", () => {
+  it.skipIf(process.env.RUN_GITLAB_PROTECTED_JOB_IDENTITY !== "1")(
+    "checks the real GitLab job name and signed pipeline before MR access",
+    async () => {
+      const env = process.env;
+      if (
+        !env.REVIEWROUTER_TEST_ID_TOKEN ||
+        !env.CI_JOB_TOKEN ||
+        !env.CI_PROJECT_ID ||
+        !env.CI_JOB_NAME ||
+        !env.RR_TEST_MR_IID
+      )
+        throw new Error("gitlab_protected_job_fixture_missing");
+      const claims = await new JoseGitLabCiIdTokenVerifier().verify({
+        token: env.REVIEWROUTER_TEST_ID_TOKEN,
+        audience: "reviewrouter-fixture",
+      });
+      const mr = await new GitLabMergeRequestGateway({}).getMergeRequest({
+        projectId: env.CI_PROJECT_ID,
+        mergeRequestIid: env.RR_TEST_MR_IID,
+        jobToken: env.CI_JOB_TOKEN,
+        jobId: claims.job_id,
+        expectedJob: { name: env.CI_JOB_NAME, pipelineId: claims.pipeline_id },
+      });
+      expect(mr.mergeRequestIid).toBe(env.RR_TEST_MR_IID);
+    },
+  );
+  it("verifies the protected job name and pipeline before reading the MR", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          id: 2002,
+          name: "reviewrouter:protected-review",
+          status: "running",
+          pipeline: { id: 1001 },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          project_id: 42,
+          iid: 5,
+          sha: "a".repeat(40),
+          source_project_id: 42,
+          target_project_id: 42,
+          state: "opened",
+        }),
+      );
+    const result = await new GitLabMergeRequestGateway({
+      fetchImpl,
+    }).getMergeRequest({
+      projectId: "42",
+      mergeRequestIid: "5",
+      jobId: "2002",
+      jobToken: "test-token",
+      expectedJob: {
+        name: "reviewrouter:protected-review",
+        pipelineId: "1001",
+      },
+    });
+    expect(result.mergeRequestIid).toBe("5");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    { name: "other-job" },
+    { status: "canceled" },
+    { pipeline: { id: 1002 } },
+    { pipeline: null },
+    { id: 2003 },
+  ])(
+    "refuses a different, stopped or malformed protected job: %j",
+    async (change) => {
+      const fetchImpl = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          Response.json({
+            id: 2002,
+            name: "reviewrouter:protected-review",
+            status: "running",
+            pipeline: { id: 1001 },
+            ...change,
+          }),
+        );
+      await expect(
+        new GitLabMergeRequestGateway({ fetchImpl }).getMergeRequest({
+          projectId: "42",
+          mergeRequestIid: "5",
+          jobId: "2002",
+          jobToken: "test-token",
+          expectedJob: {
+            name: "reviewrouter:protected-review",
+            pipelineId: "1001",
+          },
+        }),
+      ).rejects.toThrow("gitlab_job_identity_invalid");
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    },
+  );
   it.skipIf(process.env.RUN_GITLAB_MR_BINDING_INTEGRATION !== "1")(
     "reads the current MR pipeline and branch with a real signed GitLab job identity",
     async () => {

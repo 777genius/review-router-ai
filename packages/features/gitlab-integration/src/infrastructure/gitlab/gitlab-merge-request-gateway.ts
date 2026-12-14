@@ -46,17 +46,32 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
     readonly mergeRequestIid: string;
     readonly jobToken?: string | undefined;
     readonly jobId?: string | undefined;
+    readonly expectedJob?:
+      | { readonly name: string; readonly pipelineId: string }
+      | undefined;
   }): Promise<GitLabMergeRequestIdentity> {
     let headers: Record<string, string>;
+    if (input.expectedJob && !input.jobToken)
+      throw new Error("gitlab_job_token_required");
     if (input.jobToken) {
       if (!input.jobId || !/^[1-9][0-9]*$/.test(input.jobId))
         throw new Error("gitlab_job_identity_invalid");
       headers = { "JOB-TOKEN": input.jobToken };
-      const job = await this.requestJson<{ readonly id?: unknown }>(
-        "/job",
-        headers,
-      );
-      if (String(job.id) !== input.jobId)
+      const job = await this.requestJson<{
+        readonly id?: unknown;
+        readonly name?: unknown;
+        readonly status?: unknown;
+        readonly pipeline?: { readonly id?: unknown } | null;
+      }>("/job", headers);
+      if (
+        !job ||
+        String(job.id) !== input.jobId ||
+        (input.expectedJob &&
+          (!/^[1-9][0-9]*$/u.test(input.expectedJob.pipelineId) ||
+            job.name !== input.expectedJob.name ||
+            job.status !== "running" ||
+            String(job.pipeline?.id) !== input.expectedJob.pipelineId))
+      )
         throw new Error("gitlab_job_identity_invalid");
     } else {
       if (!this.token) throw new Error("gitlab_job_token_required");
@@ -90,6 +105,7 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
   ): Promise<T> {
     const response = await this.fetchImpl(`${this.apiBaseUrl}${path}`, {
       redirect: "error",
+      signal: AbortSignal.timeout(10_000),
       headers: {
         Accept: "application/json",
         ...headers,

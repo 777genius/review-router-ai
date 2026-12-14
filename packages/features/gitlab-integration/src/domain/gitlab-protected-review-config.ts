@@ -4,6 +4,7 @@
  * job before allowing a protected dispatch. This renderer does not do that.
  */
 export const gitLabProtectedReviewEnvironment = "reviewrouter-protected";
+export const gitLabProtectedReviewJobName = "reviewrouter:protected-review";
 
 export function renderGitLabProtectedReviewCiConfig(input: {
   readonly runtimeImage: string;
@@ -30,7 +31,7 @@ export function renderGitLabProtectedReviewCiConfig(input: {
     "      default: ''",
     "      regex: '^$|^review-request-[a-f0-9]{64}$|^(review-request-)?[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'",
     "---",
-    "reviewrouter:protected-review:",
+    `${gitLabProtectedReviewJobName}:`,
     `  image: '${input.runtimeImage}'`,
     "  inherit:",
     "    default: false",

@@ -8,6 +8,7 @@ import {
 } from "../../domain/gitlab-ci-identity";
 import { normalizeGitLabSourceBaseUrl } from "../../domain/gitlab-source-url";
 import { gitLabReviewRequestIdPattern } from "../../domain/gitlab-review-request-id";
+import { gitLabProtectedReviewJobName } from "../../domain/gitlab-protected-review-config";
 import type { GitLabActionSessionTokenServicePort } from "../ports/gitlab-action-session-token-service-port";
 import type { GitLabCiIdTokenVerifierPort } from "../ports/gitlab-ci-id-token-verifier-port";
 import type { GitLabProtectedReviewDispatchPort } from "../ports/gitlab-protected-review-dispatch-port";
@@ -78,6 +79,10 @@ export async function exchangeProtectedGitLabCiIdToken(
     mergeRequestIid: input.mergeRequestIid,
     jobToken: input.jobToken,
     jobId: claims.job_id,
+    expectedJob: {
+      name: gitLabProtectedReviewJobName,
+      pipelineId: claims.pipeline_id,
+    },
   });
   validateGitLabMergeRequestCurrent({
     mergeRequest,
