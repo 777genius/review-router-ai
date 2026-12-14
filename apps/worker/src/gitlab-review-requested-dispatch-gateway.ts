@@ -30,7 +30,10 @@ export interface GitLabReviewDispatchAuthority {
       GitLabInstallationGateway,
       "prepareProtectedReviewSetup"
     >;
-    readonly revisions: Pick<GitLabProtectedReviewRevisionGateway, "read">;
+    readonly revisions: Pick<
+      GitLabProtectedReviewRevisionGateway,
+      "read" | "readDraft"
+    >;
     readonly pipelines: GitLabProtectedReviewPipelinePort;
     readonly jobs: Pick<GitLabProtectedReviewJobGateway, "inspect" | "cancel">;
     readonly assertCurrent: () => Promise<void>;
@@ -48,6 +51,35 @@ export class GitLabReviewRequestedDispatchGateway implements ReviewRequestedDisp
     >,
     private readonly runtimeImage: string,
   ) {}
+
+  /** Honor workspace draft policy using the same scoped server-side grant. */
+  async canDispatchNonDraft(input: {
+    readonly intent: ReviewRequestedIntent;
+    readonly signal?: AbortSignal | undefined;
+  }): Promise<boolean> {
+    const context = await this.open(input);
+    await context.assertCurrent();
+    let current: Awaited<ReturnType<typeof context.revisions.readDraft>>;
+    try {
+      current = await context.revisions.readDraft({
+        projectId: context.projectId,
+        mergeRequestIid: String(input.intent.pullRequestNumber),
+      });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === "gitlab_review_revision_stale"
+      ) {
+        await context.assertCurrent();
+        input.signal?.throwIfAborted();
+        return false;
+      }
+      throw error;
+    }
+    await context.assertCurrent();
+    input.signal?.throwIfAborted();
+    return !current.draft && current.headSha === input.intent.revision.headSha;
+  }
 
   async prepare(input: {
     readonly intent: ReviewRequestedIntent;

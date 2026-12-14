@@ -53,6 +53,33 @@ export class GitLabProtectedReviewRevisionGateway {
     };
   }
 
+  /** Check draft state against the same project and head used by the intent. */
+  async readDraft(input: {
+    readonly projectId: string;
+    readonly mergeRequestIid: string;
+  }) {
+    if (!positiveId(input.projectId) || !positiveId(input.mergeRequestIid))
+      throw new Error("gitlab_review_revision_input_invalid");
+    const path = `/projects/${input.projectId}/merge_requests/${input.mergeRequestIid}`;
+    const firstRaw = await this.json(path);
+    const first = mergeRequest(firstRaw, input);
+    const firstDraft = object(firstRaw).draft;
+    if (typeof firstDraft !== "boolean")
+      throw new Error("gitlab_review_revision_unavailable");
+    const lastRaw = await this.json(path);
+    const last = mergeRequest(lastRaw, input);
+    const lastDraft = object(lastRaw).draft;
+    if (typeof lastDraft !== "boolean")
+      throw new Error("gitlab_review_revision_unavailable");
+    if (
+      first.headSha !== last.headSha ||
+      first.targetBranch !== last.targetBranch ||
+      firstDraft !== lastDraft
+    )
+      throw new Error("gitlab_review_revision_stale");
+    return { ...last, draft: lastDraft };
+  }
+
   private async json(path: string): Promise<unknown> {
     let response: Response;
     try {

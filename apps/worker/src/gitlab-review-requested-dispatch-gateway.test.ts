@@ -31,7 +31,10 @@ function fixture() {
     fullName: "group/project",
     expectedTargetBranch: "release",
     installation: { prepareProtectedReviewSetup: vi.fn() },
-    revisions: { read: vi.fn().mockResolvedValue(revision) },
+    revisions: {
+      read: vi.fn().mockResolvedValue(revision),
+      readDraft: vi.fn().mockResolvedValue({ ...revision, draft: false }),
+    },
     pipelines: {
       start: vi.fn(),
       findReviewJob: vi.fn().mockResolvedValue("200"),
@@ -64,6 +67,48 @@ function fixture() {
   };
 }
 describe("GitLab review dispatch adapter", () => {
+  it("checks draft status and current head under scoped authority", async () => {
+    const f = fixture();
+    await expect(f.gateway.canDispatchNonDraft({ intent })).resolves.toBe(true);
+    expect(f.context.revisions.readDraft).toHaveBeenCalledWith({
+      projectId: "42",
+      mergeRequestIid: "5",
+    });
+    expect(f.context.assertCurrent).toHaveBeenCalledTimes(2);
+    f.context.revisions.readDraft.mockResolvedValueOnce({
+      ...revision,
+      draft: true,
+    });
+    await expect(f.gateway.canDispatchNonDraft({ intent })).resolves.toBe(
+      false,
+    );
+    f.context.revisions.readDraft.mockResolvedValueOnce({
+      ...revision,
+      headSha: "e".repeat(40),
+      draft: false,
+    });
+    await expect(f.gateway.canDispatchNonDraft({ intent })).resolves.toBe(
+      false,
+    );
+  });
+  it("retries unavailable draft state and respects revoked authority", async () => {
+    const f = fixture();
+    f.context.revisions.readDraft.mockRejectedValueOnce(
+      new Error("gitlab_review_revision_unavailable"),
+    );
+    await expect(f.gateway.canDispatchNonDraft({ intent })).rejects.toThrow(
+      "gitlab_review_revision_unavailable",
+    );
+    f.context.revisions.readDraft.mockRejectedValueOnce(
+      new Error("gitlab_review_revision_stale"),
+    );
+    f.context.assertCurrent
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("grant revoked"));
+    await expect(f.gateway.canDispatchNonDraft({ intent })).rejects.toThrow(
+      "grant revoked",
+    );
+  });
   it("reconciles a returned pipeline to its exact job", async () => {
     const f = fixture();
     await expect(f.gateway.findByRequestIdentity({ intent })).resolves.toEqual({

@@ -48,6 +48,15 @@ export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGa
     readonly intent: ReviewRequestedIntent;
     readonly signal?: AbortSignal;
   }) {
+    return (await this.provider(input)) === "github"
+      ? this.github
+      : this.gitlab;
+  }
+
+  async provider(input: {
+    readonly intent: ReviewRequestedIntent;
+    readonly signal?: AbortSignal;
+  }): Promise<"github" | "gitlab"> {
     input.signal?.throwIfAborted();
     const repository = await this.prisma.repositoryConnection.findUnique({
       where: { id: input.intent.repositoryConnectionId },
@@ -66,12 +75,12 @@ export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGa
         input.intent.scmRepositoryIdentityId
     )
       throw new Error("review_requested_dispatch_repository_unavailable");
-    if (repository.provider === "github") return this.github;
+    if (repository.provider === "github") return "github";
     if (
       repository.provider === "gitlab" &&
       repository.sourceBaseUrl === "https://gitlab.com"
     )
-      return this.gitlab;
+      return "gitlab";
     throw new Error("review_requested_dispatch_provider_unsupported");
   }
 }

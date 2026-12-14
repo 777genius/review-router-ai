@@ -41,6 +41,30 @@ function fixture(
 }
 
 describe("protected GitLab review revision", () => {
+  it.each([false, true])("reads the stable draft state %s", async (draft) => {
+    const { gateway } = fixture([
+      { ...mr, draft },
+      { ...mr, draft },
+    ]);
+    await expect(gateway.readDraft(input)).resolves.toEqual({
+      draft,
+      headSha: head,
+      targetBranch: "release/next",
+    });
+  });
+  it("rejects a changed or missing draft status", async () => {
+    const changed = fixture([
+      { ...mr, draft: false },
+      { ...mr, draft: true },
+    ]);
+    await expect(changed.gateway.readDraft(input)).rejects.toThrow(
+      "gitlab_review_revision_stale",
+    );
+    const missing = fixture([mr]);
+    await expect(missing.gateway.readDraft(input)).rejects.toThrow(
+      "gitlab_review_revision_unavailable",
+    );
+  });
   it.skipIf(process.env.RUN_GITLAB_REVISION_INTEGRATION !== "1")(
     "resolves a real GitLab merge request using a disposable credential",
     async () => {
