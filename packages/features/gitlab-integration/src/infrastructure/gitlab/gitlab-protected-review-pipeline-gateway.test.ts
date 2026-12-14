@@ -13,6 +13,97 @@ const input = {
 };
 
 describe("protected GitLab review pipeline dispatch", () => {
+  it.skipIf(process.env.RUN_GITLAB_JOB_LOOKUP_INTEGRATION !== "1")(
+    "finds the currently running protected job in a real pipeline",
+    async () => {
+      const {
+        RR_REVISION_TEST_TOKEN,
+        CI_PROJECT_ID,
+        CI_PIPELINE_ID,
+        CI_JOB_ID,
+      } = process.env;
+      if (
+        !RR_REVISION_TEST_TOKEN ||
+        !CI_PROJECT_ID ||
+        !CI_PIPELINE_ID ||
+        !CI_JOB_ID
+      )
+        throw new Error("gitlab_job_lookup_fixture_missing");
+      await expect(
+        new GitLabProtectedReviewPipelineGateway(
+          RR_REVISION_TEST_TOKEN,
+        ).findReviewJob({
+          projectId: CI_PROJECT_ID,
+          pipelineId: CI_PIPELINE_ID,
+        }),
+      ).resolves.toBe(CI_JOB_ID);
+    },
+  );
+  it("finds the unique job from the exact pipeline and includes retries in the check", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 200,
+          name: "reviewrouter:protected-review",
+          pipeline: { id: 100 },
+        },
+        { id: 201, name: "other", pipeline: { id: 100 } },
+      ]),
+    );
+    const gateway = new GitLabProtectedReviewPipelineGateway(
+      "oauth-secret",
+      fetchImpl,
+    );
+    await expect(
+      gateway.findReviewJob({ projectId: "42", pipelineId: "100" }),
+    ).resolves.toBe("200");
+    expect(String(fetchImpl.mock.calls[0]![0])).toContain(
+      "include_retried=true",
+    );
+    expect(fetchImpl.mock.calls[0]![1]?.redirect).toBe("error");
+  });
+
+  it("does not guess when jobs are absent, retried or belong to another pipeline", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(
+        Response.json([
+          {
+            id: 200,
+            name: "reviewrouter:protected-review",
+            pipeline: { id: 100 },
+          },
+          {
+            id: 201,
+            name: "reviewrouter:protected-review",
+            pipeline: { id: 100 },
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        Response.json([
+          {
+            id: 200,
+            name: "reviewrouter:protected-review",
+            pipeline: { id: 101 },
+          },
+        ]),
+      );
+    const gateway = new GitLabProtectedReviewPipelineGateway(
+      "oauth-secret",
+      fetchImpl,
+    );
+    const identity = { projectId: "42", pipelineId: "100" };
+    await expect(gateway.findReviewJob(identity)).resolves.toBeNull();
+    await expect(gateway.findReviewJob(identity)).rejects.toThrow(
+      "gitlab_review_pipeline_job_ambiguous",
+    );
+    await expect(gateway.findReviewJob(identity)).rejects.toThrow(
+      "gitlab_review_pipeline_job_unavailable",
+    );
+  });
+
   it.each([
     `review-request-${"d".repeat(64)}`,
     `review-request-${input.requestId}`,

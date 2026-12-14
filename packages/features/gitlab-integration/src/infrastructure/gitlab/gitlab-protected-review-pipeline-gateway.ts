@@ -1,5 +1,6 @@
 import type { GitLabProtectedReviewPipelinePort } from "../../application/ports/gitlab-protected-review-pipeline-port";
 import { gitLabReviewRequestIdPattern } from "../../domain/gitlab-review-request-id";
+import { gitLabProtectedReviewJobName } from "../../domain/gitlab-protected-review-config";
 
 /**
  * This adapter does not establish branch trust or authorize a review. The
@@ -91,6 +92,64 @@ export class GitLabProtectedReviewPipelineGateway implements GitLabProtectedRevi
     } catch {
       throw new Error("gitlab_review_pipeline_outcome_unknown");
     }
+  }
+
+  /** Read the exact job identity for a known pipeline without creating or
+   * retrying anything. A missing job may mean GitLab is still scheduling it. */
+  async findReviewJob(input: {
+    readonly projectId: string;
+    readonly pipelineId: string;
+  }): Promise<string | null> {
+    if (!isPositiveId(input.projectId) || !isPositiveId(input.pipelineId))
+      throw new Error("gitlab_review_pipeline_input_invalid");
+    const matches: string[] = [];
+    for (let page = 1; page <= 10; page += 1) {
+      let response: Response;
+      try {
+        response = await this.fetchImpl(
+          `https://gitlab.com/api/v4/projects/${input.projectId}/pipelines/${input.pipelineId}/jobs?include_retried=true&per_page=100&page=${page}`,
+          {
+            redirect: "error",
+            signal: AbortSignal.timeout(10_000),
+            headers: {
+              Authorization: `Bearer ${this.oauthToken}`,
+              Accept: "application/json",
+            },
+          },
+        );
+        if (!response.ok) throw new Error();
+        const raw = await response.text();
+        if (!raw || raw.length > 2_000_000) throw new Error();
+        const rows: unknown = JSON.parse(raw);
+        if (!Array.isArray(rows) || rows.length > 100) throw new Error();
+        for (const value of rows) {
+          if (!value || typeof value !== "object" || Array.isArray(value))
+            throw new Error();
+          const row = value as Record<string, unknown>;
+          if (row.name !== gitLabProtectedReviewJobName) continue;
+          if (
+            !Number.isSafeInteger(row.id) ||
+            !isPositiveId(String(row.id)) ||
+            !row.pipeline ||
+            typeof row.pipeline !== "object" ||
+            Array.isArray(row.pipeline) ||
+            String((row.pipeline as Record<string, unknown>).id) !==
+              input.pipelineId
+          )
+            throw new Error();
+          matches.push(String(row.id));
+        }
+        const next = response.headers.get("x-next-page");
+        if (next && next !== String(page + 1)) throw new Error();
+        if (next === "" || (next === null && rows.length < 100)) break;
+        if (page === 10) throw new Error();
+      } catch {
+        throw new Error("gitlab_review_pipeline_job_unavailable");
+      }
+    }
+    if (matches.length > 1)
+      throw new Error("gitlab_review_pipeline_job_ambiguous");
+    return matches[0] ?? null;
   }
 }
 
