@@ -16,6 +16,7 @@ import {
 import { createConnectionTestDatabase } from "../../../../../../../packages/features/auth/src/tests/github-connection-postgres-fixture";
 import { connectionTestEnvironment } from "../../../../../../../packages/features/auth/src/tests/github-connection-oauth-fixture";
 import { qualifyLiveGitLabRepositorySync } from "./gitlab-live-sync.fixture";
+import { qualifyLiveGitLabInstallation } from "./gitlab-live-install.fixture";
 
 const enabled = process.env.GITLAB_PRODUCT_CONSENT_LIVE === "1";
 const adminUrl = process.env.AUTH_TEST_POSTGRES_ADMIN_URL;
@@ -204,6 +205,17 @@ describe.skipIf(!enabled)(
                 assertCurrent,
                 oauth,
                 configuration,
+                env: connectionTestEnvironment,
+              }),
+          );
+        if (process.env.GITLAB_LIVE_INSTALL_PROJECT_ID)
+          await withGitLabConnection(
+            dependencies,
+            async (lease, assertCurrent) =>
+              qualifyLiveGitLabInstallation({
+                lease,
+                assertCurrent,
+                clientId: configuration.clientId,
                 env: connectionTestEnvironment,
               }),
           );
