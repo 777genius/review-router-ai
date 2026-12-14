@@ -371,6 +371,7 @@ async function runCodexReview(input: {
       args: buildCodexExecArgs({
         model: readOptionalEnv(input.env, "CODEX_MODEL") ?? defaultCodexModel,
         reasoningEffort: readOptionalEnv(input.env, "CODEX_REASONING_EFFORT"),
+        hasExplicitConfig: !!readOptionalEnv(input.env, "CODEX_CONFIG_TOML"),
         schemaFile,
         outputFile,
         workspace: input.cwd,
@@ -395,6 +396,7 @@ async function runCodexReview(input: {
 function buildCodexExecArgs(input: {
   readonly model: string;
   readonly reasoningEffort?: string | undefined;
+  readonly hasExplicitConfig: boolean;
   readonly schemaFile: string;
   readonly outputFile: string;
   readonly workspace: string;
@@ -408,7 +410,6 @@ function buildCodexExecArgs(input: {
     "--config",
     'approval_policy="never"',
     "--ephemeral",
-    "--ignore-user-config",
     "--ignore-rules",
     "--color",
     "never",
@@ -420,6 +421,10 @@ function buildCodexExecArgs(input: {
     input.outputFile,
     "-",
   ];
+  // The home is a fresh private directory containing only explicitly supplied
+  // files. Ignoring its config would also ignore CODEX_CONFIG_TOML.
+  if (!input.hasExplicitConfig)
+    args.splice(args.indexOf("--ephemeral"), 0, "--ignore-user-config");
   if (input.reasoningEffort?.trim()) {
     args.splice(
       args.indexOf("--ephemeral"),

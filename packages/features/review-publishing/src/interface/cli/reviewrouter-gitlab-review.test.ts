@@ -28,6 +28,10 @@ describe("reviewrouter-gitlab-review CLI", () => {
     try {
       await writeFile(join(cwd, "diff.patch"), "+example\n");
       const runCommand = vi.fn(async (input) => {
+        expect(input.args).not.toContain("--ignore-user-config");
+        expect(
+          await readFile(join(input.env.CODEX_HOME, "config.toml"), "utf8"),
+        ).toBe("model_provider = 'custom'");
         const output =
           input.args[input.args.indexOf("--output-last-message") + 1];
         if (!output) throw new Error("missing_output");
@@ -59,6 +63,33 @@ describe("reviewrouter-gitlab-review CLI", () => {
       await rm(cwd, { recursive: true, force: true });
     }
   });
+
+  it.skipIf(process.env.RUN_GITLAB_CODEX_CONFIG_INTEGRATION !== "1")(
+    "loads the explicit provider config in the real pinned Codex process",
+    async () => {
+      const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-gitlab-review-"));
+      try {
+        await writeFile(join(cwd, "diff.patch"), "+example\n");
+        await expect(
+          runGitLabReviewCli({
+            argv: ["--diff-file", "diff.patch", "--skip-publish"],
+            cwd,
+            env: {
+              PATH: process.env.PATH,
+              CODEX_CONFIG_TOML: "model_provider = [",
+              CODEX_API_KEY: "fixture-only",
+              REVIEWROUTER_CODEX_TIMEOUT_MS: "10000",
+              CI_PROJECT_PATH: "group/project",
+              CI_COMMIT_SHA: headSha,
+            },
+            stdout: { write: () => undefined },
+          }),
+        ).rejects.toThrow(/TOML parse error|invalid.*config|failed to parse/i);
+      } finally {
+        await rm(cwd, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("does not forward GitLab job credentials through a redirect", async () => {
     let requests = 0;
@@ -121,6 +152,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
         };
       }
       if (input.command === "codex") {
+        expect(input.args).toContain("--ignore-user-config");
         expect(input.stdin).toContain("const added = true");
         expect(input.env.CODEX_API_KEY).toBe("openai-test-api-key");
         expect(input.env.CI_JOB_TOKEN).toBeUndefined();
