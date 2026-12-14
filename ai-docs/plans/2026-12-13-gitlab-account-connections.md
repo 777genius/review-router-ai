@@ -730,8 +730,12 @@ used its job token to verify the live job and MR through GitLab's API, fetched
 the default branch and MR head without checking out MR files, and compared the
 fetched head to the expected revision. The temporary MR was closed and both
 branches and the temporary protection were removed. The runtime image now
-contains a fetch helper for this purpose; its use in a managed pipeline remains
-to be wired and qualified.
+contains a fetch helper for this purpose. At `c88f07e7d`, a second protected
+job ([18935749250](https://gitlab.com/quantjumppro-group/rr-e2e-20261213/rr-e2e-mr-20261213/-/jobs/18935749250))
+executed that helper against a real MR, confirmed the protected checkout stayed
+in place, and rejected a stale SHA, unprotected ref and malformed IID. That MR
+and its temporary branches and branch protection were cleaned up. Its use in a
+managed pipeline remains to be wired and qualified.
 
 The protected-session admission use case checks these signed facts against a
 durable dispatch identity, revalidates the live job and current MR head, and
