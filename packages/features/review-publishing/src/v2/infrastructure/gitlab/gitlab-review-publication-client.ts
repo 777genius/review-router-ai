@@ -232,7 +232,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       operation.targetCommitId !== this.input.permit.reviewedHeadSha
     )
       throw new Error("gitlab_publication_payload_unavailable");
-    return payload;
+    return payload as DiscussionPayload;
   }
 
   private object(
