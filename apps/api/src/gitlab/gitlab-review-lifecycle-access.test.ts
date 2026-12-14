@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
 import { createGitLabReviewLifecycleAccess } from "./gitlab-review-lifecycle-access";
 import { registerReviewRunCheckoutRoute } from "../review-run-gateway-checkout";
+import { GitLabReviewPublicationLifecycleAdapter } from "@reviewrouter/features-review-publishing/v2/composition";
 
 const auth = {
   authorizationId: "run", version: 1, runtimeSnapshotCanonicalJson: "snapshot",
@@ -60,5 +61,34 @@ describe("GitLab protected review lifecycle access", () => {
     await expect(f.service.issue("run-token", new AbortController().signal)).rejects.toThrow("gitlab_review_lifecycle_unavailable");
     f.readInventory.mockResolvedValueOnce({ ...inventory, observations: [] });
     await expect(f.service.issue("run-token", new AbortController().signal)).rejects.toThrow("gitlab_review_lifecycle_unavailable");
+  });
+  it("passes a real GitLab discussion adapter through the protected route", async () => {
+    const f = fixture(), app = Fastify();
+    const note = { id: 101, author: { id: 57, username: "reviewbot" },
+      body: `Finding\n<!-- review-router-finding:${"f".repeat(64)} -->`,
+      created_at: "2026-12-14T00:00:00.000Z", updated_at: "2026-12-14T00:00:00.000Z",
+      system: false, resolvable: true, resolved: false,
+      position: { old_path: "old.ts", new_path: "new.ts", old_line: null, new_line: 7 } };
+    const adapter = new GitLabReviewPublicationLifecycleAdapter({
+      resolveTarget: async () => ({ projectId: "123", botUserId: "57", token: "bot-secret" }),
+      resolveCurrentHead: async () => auth.headSha,
+      fetchImpl: async (url) => String(url).endsWith("/user")
+        ? Response.json({ id: 57 })
+        : Response.json([{ id: "b".repeat(40), notes: [note] }]),
+    });
+    const service = createGitLabReviewLifecycleAccess({
+      authorizations: { resolveReviewRunAuthorizationToken: f.resolve } as never,
+      readTarget: f.readTarget as never, confirmAuthority: f.confirm,
+      readInventory: (scope) => adapter.resolveForReview(scope), maxInFlight: 2, timeoutMs: 10_000,
+    });
+    await registerReviewRunCheckoutRoute(app, service);
+    try {
+      const response = await app.inject({ method: "POST", url: "/api/gitlab/action/v1/review-run/lifecycle",
+        headers: { authorization: "Bearer run-token", "content-type": "application/json" }, payload: "{}" });
+      expect(response.statusCode).toBe(200);
+      expect(response.json().targets).toMatchObject([{ body: note.body, parentCommentId: "101", resolvable: true,
+        position: { oldPath: "old.ts", newPath: "new.ts", oldLine: null, newLine: 7 } }]);
+      expect(response.body).not.toContain("bot-secret");
+    } finally { await app.close(); }
   });
 });
