@@ -91,10 +91,23 @@ export class GitLabPublicationLifecycleAuthority {
     await assertCurrent();
     const readCurrentRevision = async () => {
       await assertCurrent();
-      const revision = await new GitLabProtectedReviewRevisionGateway(
+      const gateway = new GitLabProtectedReviewRevisionGateway(
         lease.accessToken,
         this.fetchImpl,
-      ).read({ projectId, mergeRequestIid: String(scope.pullRequestNumber) });
+      );
+      const request = {
+        projectId,
+        mergeRequestIid: String(scope.pullRequestNumber),
+      };
+      const revision = await gateway.read(request);
+      const current = await gateway.read(request);
+      if (
+        revision.targetBranch !== current.targetBranch ||
+        revision.targetSha !== current.targetSha ||
+        revision.mergeBaseSha !== current.mergeBaseSha ||
+        revision.headSha !== current.headSha
+      )
+        throw new Error("gitlab_publication_revision_changed");
       await assertCurrent();
       return revision;
     };

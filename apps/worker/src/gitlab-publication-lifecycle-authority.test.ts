@@ -18,19 +18,17 @@ const identity = {
   externalUserId: "88",
   bindingVersion: 1,
 };
-function fixture() {
+function fixture(fetchImpl?: typeof fetch) {
   const readScope = vi.fn().mockResolvedValue(identity);
   const assertLease = vi.fn().mockResolvedValue(undefined);
-  const acquireProject = vi
-    .fn()
-    .mockResolvedValue({
-      userId: "user",
-      authorizationId: "auth",
-      revision: 4,
-      externalUserId: "88",
-      accessToken: "server-oauth",
-      assertCurrent: assertLease,
-    });
+  const acquireProject = vi.fn().mockResolvedValue({
+    userId: "user",
+    authorizationId: "auth",
+    revision: 4,
+    externalUserId: "88",
+    accessToken: "server-oauth",
+    assertCurrent: assertLease,
+  });
   const query = vi.fn().mockResolvedValue([{ accountId: "57" }]);
   const prisma = {
     repositoryConnection: {
@@ -43,6 +41,7 @@ function fixture() {
     { read: readScope },
     { acquireProject },
     "client",
+    fetchImpl,
   );
   return { authority, readScope, acquireProject, assertLease, query };
 }
@@ -79,6 +78,43 @@ describe("GitLab publication lifecycle authority", () => {
       .mockResolvedValueOnce({ ...identity, bindingVersion: 2 });
     await expect(changed.authority.open(scope)).rejects.toThrow(
       "gitlab_publication_scope_unavailable",
+    );
+  });
+  it("rejects a target branch that changes between revision reads", async () => {
+    const head = "a".repeat(40),
+      base = "b".repeat(40);
+    let branchReads = 0;
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      const path = String(url);
+      if (path.includes("/versions?"))
+        return Response.json([
+          {
+            state: "collected",
+            head_commit_sha: head,
+            base_commit_sha: base,
+            start_commit_sha: base,
+          },
+        ]);
+      if (path.includes("/repository/branches/"))
+        return Response.json({
+          name: "main",
+          commit: { id: (++branchReads === 1 ? "c" : "d").repeat(40) },
+        });
+      return Response.json({
+        project_id: 123,
+        iid: 5,
+        source_project_id: 123,
+        target_project_id: 123,
+        state: "opened",
+        sha: head,
+        target_branch: "main",
+      });
+    });
+    const target = await fixture(fetchImpl as typeof fetch).authority.open(
+      scope,
+    );
+    await expect(target.readCurrentRevision()).rejects.toThrow(
+      "gitlab_publication_revision_changed",
     );
   });
 });
