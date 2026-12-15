@@ -19,6 +19,7 @@ export async function readGitLabReviewSetupStatus(
       installationActive: boolean;
       publisherReady: boolean;
       webhookReady: boolean;
+      managedBranchReady: boolean;
       sentinel: boolean;
       paused: boolean;
       mode: string | null;
@@ -26,6 +27,7 @@ export async function readGitLabReviewSetupStatus(
   >`
     SELECT p."phase", r."selected", r."archived", (g."status"::text = 'active') AS "installationActive",
       (p."webhookVerifiedAt" IS NOT NULL AND NOT p."webhookCreatePending" AND p."webhookConfigDigest" = ${scope.webhookConfigDigest}) AS "webhookReady",
+      (p."managedBranchState" IS NULL OR p."managedBranchState" = 'ready') AS "managedBranchReady",
       EXISTS (SELECT 1 FROM "GitLabProjectPublisherCredential" c WHERE c."provisioningId" = p."id"
         AND c."accountId" = p."accountId" AND c."tokenId" = p."tokenId" AND c."expiresAt" > clock_timestamp()) AS "publisherReady",
       EXISTS (SELECT 1 FROM "ReviewSchedulingPause" s WHERE s."workspaceId" = r."workspaceId" AND s."scopeKey" = 'workspace') AS sentinel,
@@ -48,7 +50,8 @@ export async function readGitLabReviewSetupStatus(
     row.archived ||
     !row.installationActive ||
     !row.publisherReady ||
-    !row.webhookReady
+    !row.webhookReady ||
+    !row.managedBranchReady
   )
     return "needs_attention";
   if (row.paused || row.mode === "paused") return "paused";

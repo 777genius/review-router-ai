@@ -2913,7 +2913,7 @@ BEGIN
            WHEN column_facts.role_kind='worker' AND column_facts.relname='GitLabUserAuthorization'
              AND column_facts.attname IN ('id','userId','status','scope','sourceBaseUrl','accessTokenExpiresAt','clientId','externalUserId','revision') THEN true
            WHEN column_facts.role_kind='worker' AND column_facts.relname='GitLabProjectProvisioning'
-             AND column_facts.attname IN ('projectId','workspaceId','authorizationId','userId','phase','accountId') THEN true
+             AND column_facts.attname IN ('projectId','workspaceId','authorizationId','userId','phase','accountId','managedBranchName','managedBranchCommitSha','managedBranchState') THEN true
            ELSE table_facts.can_select END
            OR column_facts.can_insert IS DISTINCT FROM table_facts.can_insert
            OR column_facts.can_reference IS DISTINCT FROM table_facts.can_reference
@@ -5579,7 +5579,7 @@ BEGIN
       ON TABLE public."GitLabUserAuthorization" TO ${username};
   END IF;
   IF pg_catalog.to_regclass('public."GitLabProjectProvisioning"') IS NOT NULL THEN
-    GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId")
+    GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId", "managedBranchName", "managedBranchCommitSha", "managedBranchState")
       ON TABLE public."GitLabProjectProvisioning" TO ${username};
   END IF;
 END

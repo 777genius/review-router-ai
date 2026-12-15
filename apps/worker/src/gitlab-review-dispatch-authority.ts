@@ -10,6 +10,7 @@ import {
 } from "@reviewrouter/features-review-executions";
 import type { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import type { GitLabReviewDispatchAuthority } from "./gitlab-review-requested-dispatch-gateway";
+import { resolveGitLabManagedBranch } from "./gitlab-managed-branch-scope";
 
 type Scope = Awaited<ReturnType<GitLabReviewDispatchScope["read"]>>;
 
@@ -77,10 +78,12 @@ export class GitLabReviewDispatchAuthorityAdapter implements GitLabReviewDispatc
       signal?.throwIfAborted();
     };
     await assertCurrent();
+    const managedBranch = resolveGitLabManagedBranch(scope);
     return {
       projectId: scope.projectId,
       fullName: scope.fullName,
       expectedTargetBranch: scope.targetBranch ?? undefined,
+      ...(managedBranch ? { managedBranch } : {}),
       installation: new GitLabInstallationGateway({
         token: lease.accessToken,
         tokenAuthMode: "bearer",

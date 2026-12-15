@@ -7,6 +7,7 @@ import type {
   GitLabReviewIngressScope,
   GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
+import { resolveGitLabManagedBranch } from "./gitlab-managed-branch-scope";
 
 /** Evidence for direct V2 initialization, captured from the protected project. */
 export class GitLabProtectedActivationInventory {
@@ -78,10 +79,12 @@ export class GitLabProtectedActivationInventory {
       assertCurrent,
       fetchImpl: this.fetchImpl,
     });
+    const managedBranch = resolveGitLabManagedBranch(current);
     const setup = await gateway.prepareProtectedReviewSetup({
       projectId: current.projectId,
       fullName: current.fullName,
       runtimeImage: this.runtimeImage,
+      ...(managedBranch ? { managedBranch } : {}),
     });
     if (setup.changed) throw new Error("gitlab_activation_setup_not_merged");
     await assertCurrent();
@@ -144,6 +147,9 @@ function sameIdentity(
     a.archived === b.archived &&
     a.userId === b.userId &&
     a.authorizationId === b.authorizationId &&
-    a.externalUserId === b.externalUserId
+    a.externalUserId === b.externalUserId &&
+    a.managedBranchName === b.managedBranchName &&
+    a.managedBranchCommitSha === b.managedBranchCommitSha &&
+    a.managedBranchState === b.managedBranchState
   );
 }

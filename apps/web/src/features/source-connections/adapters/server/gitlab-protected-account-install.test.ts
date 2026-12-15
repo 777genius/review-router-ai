@@ -3,6 +3,15 @@ import { installProtectedGitLabAccountProject } from "./gitlab-protected-account
 import { PrismaGitLabProjectWebhookProvisioner } from "./gitlab-project-webhook-provisioner";
 
 function fixture() {
+  let completed = false;
+  const managedName = `reviewrouter/managed-${"a".repeat(32)}`;
+  const publisher = {
+    attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+    accountId: "57",
+    tokenId: "88",
+    installationId: "installation",
+    phase: "completed" as const,
+  };
   const project = {
     projectId: "42",
     fullName: "team/project",
@@ -14,7 +23,7 @@ function fixture() {
   };
   const candidate = {
     changed: false,
-    protectedBranch: "main",
+    protectedBranch: managedName,
     configSha: "a".repeat(40),
     configRefUri: "gitlab.com/team/project//.gitlab-ci.yml@refs/heads/main",
     prepared: {
@@ -26,6 +35,9 @@ function fixture() {
   };
   const gateway = {
     resolveSelectedAccountProject: vi.fn().mockResolvedValue(project),
+    inspectManagedReviewBranchBase: vi
+      .fn()
+      .mockResolvedValue({ baseSha: "b".repeat(40), baseHasRootCi: true }),
     prepareProtectedReviewSetup: vi.fn().mockResolvedValue(candidate),
     createSetupMergeRequest: vi.fn().mockResolvedValue({
       iid: "5",
@@ -46,7 +58,9 @@ function fixture() {
   const journal = {
     capturePermissionReceipt: vi.fn().mockResolvedValue(null),
     suspendForPermissionLoss: vi.fn(),
-    findReusable: vi.fn().mockResolvedValue(null),
+    findReusable: vi
+      .fn()
+      .mockImplementation(async () => (completed ? publisher : null)),
     begin: vi.fn().mockResolvedValue({
       attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
       username: "reviewrouter_147f7ae7416642449dcc3306d1e77f76",
@@ -54,7 +68,19 @@ function fixture() {
     transition: vi.fn(),
     requireRepair: vi.fn(),
     resume: vi.fn(),
-    completeInstallation: vi.fn(),
+    completeInstallation: vi.fn().mockImplementation(async () => {
+      completed = true;
+    }),
+    readManagedBranch: vi.fn().mockResolvedValue({
+      name: managedName,
+      baseSha: "b".repeat(40),
+      commitSha: "a".repeat(40),
+      runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
+      baseHasRootCi: true,
+      state: "ready",
+    }),
+    claimManagedBranch: vi.fn(),
+    advanceManagedBranch: vi.fn(),
     beginRotation: vi
       .fn()
       .mockResolvedValue("147f7ae7-4166-4244-9dcc-3306d1e77f77"),
@@ -98,6 +124,7 @@ function fixture() {
   const dependencies = {
     gateway,
     accounts,
+    branch: { create: vi.fn(), protect: vi.fn() },
     journal,
     credentials,
     inventory,
@@ -116,6 +143,7 @@ function fixture() {
     run,
     gateway,
     accounts,
+    branch: dependencies.branch,
     journal,
     credentials,
     inventory,
@@ -203,23 +231,41 @@ describe("protected GitLab account installation", () => {
     expect(f.accounts.createToken).toHaveBeenCalledOnce();
     expect(f.webhook.ensure).toHaveBeenCalledTimes(2);
   });
-  it("opens setup MR without creating a bot or claiming inventory", async () => {
+  it("does not provision a bot when managed branch preflight fails", async () => {
     const f = fixture();
-    f.gateway.prepareProtectedReviewSetup.mockResolvedValue({
-      ...f.candidate,
-      changed: true,
-    });
-    const result = await f.run();
-    expect(result).toMatchObject({
-      installationId: null,
-      result: { mode: "setup_merge_request", mergeRequestIid: "5" },
-    });
+    f.gateway.inspectManagedReviewBranchBase.mockRejectedValueOnce(
+      new Error("gitlab_protected_ci_lint_invalid"),
+    );
+    await expect(f.run()).rejects.toThrow("gitlab_protected_ci_lint_invalid");
     expect(f.accounts.createAccount).not.toHaveBeenCalled();
     expect(f.credentials.save).not.toHaveBeenCalled();
     expect(f.inventory.record).not.toHaveBeenCalled();
     expect(f.webhook.ensure).not.toHaveBeenCalled();
   });
-  it("after merge creates one project bot, stores its token server-side, and writes only nonsecret variables", async () => {
+  it("creates and attests the managed branch before enabling its webhook", async () => {
+    const f = fixture();
+    const name = `reviewrouter/managed-${"a".repeat(32)}`;
+    f.journal.readManagedBranch.mockResolvedValue(null);
+    f.journal.claimManagedBranch.mockResolvedValue({
+      name,
+      baseSha: "b".repeat(40),
+      commitSha: null,
+      runtimeImage: f.input.runtimeImage,
+      baseHasRootCi: true,
+      state: "create_pending",
+    });
+    f.branch.create.mockResolvedValue({ commitSha: "a".repeat(40) });
+    await expect(f.run()).resolves.toMatchObject({
+      result: { mode: "protected_setup_ready" },
+    });
+    expect(f.branch.create).toHaveBeenCalledOnce();
+    expect(f.branch.protect).toHaveBeenCalledOnce();
+    expect(f.journal.advanceManagedBranch).toHaveBeenCalledTimes(2);
+    expect(
+      f.journal.advanceManagedBranch.mock.invocationCallOrder[1],
+    ).toBeLessThan(f.webhook.ensure.mock.invocationCallOrder[0]!);
+  });
+  it("creates one project bot, stores its token server-side, and writes only nonsecret variables", async () => {
     const f = fixture();
     const result = await f.run();
     expect(result).toEqual({

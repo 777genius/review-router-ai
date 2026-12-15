@@ -72,6 +72,7 @@ describe.skipIf(!databaseUrl)(
       await client.query(`
       CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "revision" int, "accessTokenExpiresAt" timestamptz);
       CREATE TABLE "GitLabProjectProvisioning" ("id" uuid primary key, "projectId" text, "workspaceId" text, "userId" text, "authorizationId" text, "authorizationRevision" int, "phase" text, "accountId" text, "tokenId" text);
+      ALTER TABLE "GitLabProjectProvisioning" ADD COLUMN "managedBranchName" text, ADD COLUMN "managedBranchCommitSha" text, ADD COLUMN "managedBranchState" text;
       CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text, "sourceKind" text DEFAULT 'project');
       CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text);
       CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text primary key, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "boundAt" timestamptz, "unboundAt" timestamptz);
@@ -240,6 +241,40 @@ describe.skipIf(!databaseUrl)(
       );
       await expect(writer.readForSetup(expired)).rejects.toThrow(
         "gitlab_project_setup_repair_required",
+      );
+    });
+
+    it("releases a publisher only for the ready managed branch and exact commit", async () => {
+      await writer.save(input);
+      const branch = `reviewrouter/managed-${"a".repeat(32)}`;
+      const sha = "e".repeat(40);
+      await client.query(
+        `UPDATE "GitLabProjectProvisioning" SET "phase"='completed', "managedBranchState"='protect_pending', "managedBranchName"=$1, "managedBranchCommitSha"=$2`,
+        [branch, sha],
+      );
+      await client.query(
+        `UPDATE "GitLabProtectedReviewConfig" SET "protectedBranch"=$1, "configSha"=$2, "configRefUri"=$3`,
+        [
+          branch,
+          sha,
+          `gitlab.com/group/project//.gitlab-ci.yml@refs/heads/${branch}`,
+        ],
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
+      );
+      await client.query(
+        `UPDATE "GitLabProjectProvisioning" SET "managedBranchState"='ready'`,
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
+        input.token,
+      );
+      await client.query(
+        `UPDATE "GitLabProtectedReviewConfig" SET "configSha"=$1`,
+        ["f".repeat(40)],
+      );
+      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
+        "gitlab_publisher_credential_unavailable",
       );
     });
 

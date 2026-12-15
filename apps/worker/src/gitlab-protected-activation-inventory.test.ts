@@ -56,6 +56,42 @@ function fixture() {
 describe("GitLab protected activation inventory", () => {
   beforeEach(() => prepare.mockReset().mockResolvedValue({ ...setup }));
 
+  it("attests only a ready managed branch before activation", async () => {
+    const f = fixture();
+    const managedBranchName = `reviewrouter/managed-${"a".repeat(32)}`;
+    const managedBranchCommitSha = "b".repeat(40);
+    f.read.mockResolvedValue({
+      ...scope,
+      managedBranchName,
+      managedBranchCommitSha,
+      managedBranchState: "ready",
+    });
+    await f.inventory.inspect({
+      projectId: "123",
+      scmRepositoryIdentityId: "identity",
+    });
+    expect(prepare).toHaveBeenCalledWith(
+      expect.objectContaining({
+        managedBranch: {
+          name: managedBranchName,
+          commitSha: managedBranchCommitSha,
+        },
+      }),
+    );
+    f.read.mockResolvedValue({
+      ...scope,
+      managedBranchName,
+      managedBranchCommitSha,
+      managedBranchState: "protect_pending",
+    });
+    await expect(
+      f.inventory.inspect({
+        projectId: "123",
+        scmRepositoryIdentityId: "identity",
+      }),
+    ).rejects.toThrow("gitlab_managed_branch_not_ready");
+  });
+
   it("rechecks webhook readiness before activation if setup changes", async () => {
     const { inventory, queryRaw } = fixture();
     const activation = await inventory.inspect({

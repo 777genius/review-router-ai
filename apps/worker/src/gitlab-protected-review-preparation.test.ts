@@ -61,6 +61,42 @@ function fixture() {
 }
 
 describe("protected GitLab review preparation", () => {
+  it("binds dispatch to the exact recorded managed branch", async () => {
+    const f = fixture();
+    const managedBranch = {
+      name: `reviewrouter/managed-${"a".repeat(32)}`,
+      commitSha: setup.configSha,
+    };
+    f.installation.prepareProtectedReviewSetup.mockResolvedValue({
+      ...setup,
+      protectedBranch: managedBranch.name,
+      configRefUri: `gitlab.com/group/project//.gitlab-ci.yml@refs/heads/${managedBranch.name}`,
+    });
+    f.pipelines.start.mockResolvedValue({
+      pipelineId: "100",
+      projectId: "42",
+      ref: managedBranch.name,
+      sha: managedBranch.commitSha,
+      status: "pending",
+    });
+    const prepared = await prepareGitLabProtectedReview(
+      { ...input, managedBranch },
+      f,
+    );
+    await prepared.submit();
+    expect(f.installation.prepareProtectedReviewSetup).toHaveBeenCalledWith(
+      expect.objectContaining({ managedBranch }),
+    );
+    expect(f.pipelines.start).toHaveBeenCalledWith(
+      expect.objectContaining({ protectedBranch: managedBranch.name }),
+    );
+    expect(f.receipts.capture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        protectedBranch: managedBranch.name,
+        configSha: managedBranch.commitSha,
+      }),
+    );
+  });
   it("captures the fenced revision and submits only once after rechecking", async () => {
     const f = fixture();
     const prepared = await prepareGitLabProtectedReview(input, f);

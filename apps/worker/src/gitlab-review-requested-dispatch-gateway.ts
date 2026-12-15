@@ -26,6 +26,9 @@ export interface GitLabReviewDispatchAuthority {
     readonly fullName: string;
     /** The immutable target from the dispatch receipt, required on recovery. */
     readonly expectedTargetBranch?: string | undefined;
+    readonly managedBranch?:
+      | Readonly<{ name: string; commitSha: string }>
+      | undefined;
     readonly installation: Pick<
       GitLabInstallationGateway,
       "prepareProtectedReviewSetup"
@@ -91,6 +94,9 @@ export class GitLabReviewRequestedDispatchGateway implements ReviewRequestedDisp
         projectId: context.projectId,
         fullName: context.fullName,
         runtimeImage: this.runtimeImage,
+        ...(context.managedBranch
+          ? { managedBranch: context.managedBranch }
+          : {}),
       },
       {
         installation: context.installation,

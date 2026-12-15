@@ -1,10 +1,10 @@
 import {
   buildGitLabReviewRouterVariables,
   prepareProtectedGitLabPublisher,
-  prepareProtectedGitLabReviewSetup,
   rotateProtectedGitLabPublisher,
   type GitLabInstallationGateway,
   type GitLabProjectServiceAccounts,
+  type GitLabManagedReviewBranchGateway,
   type GitLabPublisherJournal,
 } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabConnectionLease } from "@reviewrouter/features-auth/gitlab-connection";
@@ -16,6 +16,7 @@ import type {
 } from "./gitlab-project-publisher-journal";
 import type { PrismaGitLabProtectedPublisherCredentialWriter } from "./gitlab-protected-publisher-credential";
 import type { PrismaGitLabProjectWebhookProvisioner } from "./gitlab-project-webhook-provisioner";
+import { ensureGitLabManagedReviewBranch } from "./gitlab-managed-review-branch";
 
 /** A protected root job and server-held project bot; never writes a token to CI. */
 export async function installProtectedGitLabAccountProject(
@@ -31,6 +32,7 @@ export async function installProtectedGitLabAccountProject(
   dependencies: {
     readonly gateway: GitLabInstallationGateway;
     readonly accounts: GitLabProjectServiceAccounts;
+    readonly branch: GitLabManagedReviewBranchGateway;
     readonly journal: GitLabPublisherJournal &
       GitLabPublisherResumeJournal &
       Pick<
@@ -39,6 +41,9 @@ export async function installProtectedGitLabAccountProject(
         | "recordRotationToken"
         | "recordRotationFile"
         | "completeRotation"
+        | "readManagedBranch"
+        | "claimManagedBranch"
+        | "advanceManagedBranch"
       >;
     readonly credentials: Pick<
       PrismaGitLabProtectedPublisherCredentialWriter,
@@ -92,31 +97,24 @@ export async function installProtectedGitLabAccountProject(
       ? { expectedInstallationId: reusable.installationId }
       : {}),
   });
-  const setup = await prepareProtectedGitLabReviewSetup(
-    {
-      projectId: selected.projectId,
-      fullName: selected.fullName,
-      runtimeImage: input.runtimeImage,
-      ...(input.trustedRuntimeImages
-        ? { trustedRuntimeImages: input.trustedRuntimeImages }
-        : {}),
-      now: dependencies.now(),
-    },
-    {
-      gateway: dependencies.gateway,
-      assertCurrent: dependencies.assertCurrent,
-    },
-  );
-  if (setup.mode === "setup_merge_request") {
-    return {
-      installationId: null,
-      result: {
-        mode: "setup_merge_request" as const,
-        mergeRequestIid: setup.mergeRequestIid,
-        mergeRequestUrl: setup.mergeRequestUrl,
+  const base = await dependencies.gateway.inspectManagedReviewBranchBase({
+    projectId: selected.projectId,
+    fullName: selected.fullName,
+    runtimeImage: input.runtimeImage,
+  });
+  const ensureBranch = async () => {
+    const publisher = await dependencies.journal.findReusable(identity);
+    if (!publisher) throw new Error("gitlab_project_setup_repair_required");
+    await ensureGitLabManagedReviewBranch(
+      { ...identity, ...publisher, runtimeImage: input.runtimeImage, ...base },
+      {
+        journal: dependencies.journal,
+        branch: dependencies.branch,
+        installation: dependencies.gateway,
+        assertCurrent: dependencies.assertCurrent,
       },
-    };
-  }
+    );
+  };
   const result = {
     mode: "already_configured" as const,
     variablesConfigured: 2,
@@ -203,6 +201,7 @@ export async function installProtectedGitLabAccountProject(
         dependencies,
       );
     }
+    await ensureBranch();
     await dependencies.webhook.ensure({
       projectId: selected.projectId,
       apiBaseUrl: input.apiBaseUrl,
@@ -251,6 +250,7 @@ export async function installProtectedGitLabAccountProject(
       ),
     );
     installationCompleted = true;
+    await ensureBranch();
     await dependencies.webhook.ensure({
       projectId: selected.projectId,
       apiBaseUrl: input.apiBaseUrl,

@@ -44,6 +44,32 @@ function fixture() {
   };
 }
 describe("GitLab dispatch authority composition", () => {
+  it("uses only a ready managed branch and fails closed for pending receipts", async () => {
+    const f = fixture();
+    const managedBranchName = `reviewrouter/managed-${"a".repeat(32)}`;
+    const managedBranchCommitSha = "b".repeat(40);
+    f.scopes.read.mockResolvedValue({
+      ...scope,
+      managedBranchName,
+      managedBranchCommitSha,
+      managedBranchState: "ready",
+    });
+    await expect(f.authority.open(intent)).resolves.toMatchObject({
+      managedBranch: {
+        name: managedBranchName,
+        commitSha: managedBranchCommitSha,
+      },
+    });
+    f.scopes.read.mockResolvedValue({
+      ...scope,
+      managedBranchName,
+      managedBranchCommitSha,
+      managedBranchState: "protect_pending",
+    });
+    await expect(f.authority.open(intent)).rejects.toThrow(
+      "gitlab_managed_branch_not_ready",
+    );
+  });
   it("binds the provider adapters to the exact durable scope and rechecks both authorities", async () => {
     const f = fixture();
     const context = await f.authority.open(intent);

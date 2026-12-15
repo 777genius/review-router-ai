@@ -4,6 +4,7 @@ import { encryptServerToken } from "@reviewrouter/features-auth";
 import type { GitLabConnectionLease } from "@reviewrouter/features-auth/gitlab-connection";
 import {
   GitLabInstallationGateway,
+  GitLabManagedReviewBranchGateway,
   GitLabProjectReviewWebhook,
   GitLabProjectServiceAccounts,
 } from "@reviewrouter/features-gitlab-integration";
@@ -112,6 +113,10 @@ export async function qualifyLiveGitLabInstallation(input: {
     const dependencies = {
       gateway,
       accounts: new GitLabProjectServiceAccounts(lease.accessToken),
+      branch: new GitLabManagedReviewBranchGateway(
+        lease.accessToken,
+        input.assertCurrent,
+      ),
       journal: new PrismaGitLabPublisherJournal(prisma),
       credentials: new PrismaGitLabProtectedPublisherCredentialWriter(
         prisma,
@@ -134,31 +139,6 @@ export async function qualifyLiveGitLabInstallation(input: {
       apiBaseUrl,
       audience: "reviewrouter",
     };
-    const first = await installProtectedGitLabAccountProject(setup, dependencies);
-    if (first.result.mode !== "setup_merge_request" || first.installationId)
-      throw new Error("disposable_gitlab_setup_mr_missing");
-    const mrUrl = `${root}/merge_requests/${first.result.mergeRequestIid}`;
-    let merged = false;
-    for (let attempt = 0; attempt < 20; attempt++) {
-      await input.assertCurrent();
-      const response = await fetch(`${mrUrl}/merge`, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({ should_remove_source_branch: true }),
-        redirect: "error",
-      });
-      if (response.ok) {
-        const value = (await response.json()) as { state?: string };
-        if (value.state === "merged") {
-          merged = true;
-          break;
-        }
-      } else if (![405, 409].includes(response.status)) {
-        throw new Error(`disposable_gitlab_setup_merge_${response.status}`);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
-    }
-    if (!merged) throw new Error("disposable_gitlab_setup_merge_unavailable");
     const installed = await installProtectedGitLabAccountProject(
       setup,
       dependencies,
@@ -168,6 +148,10 @@ export async function qualifyLiveGitLabInstallation(input: {
       !installed.installationId
     )
       throw new Error("disposable_gitlab_setup_incomplete");
+    const firstReceipt = await db.query(
+      `SELECT "accountId", "tokenId", "managedBranchName", "managedBranchCommitSha", "managedBranchState" FROM "GitLabProjectProvisioning" WHERE "projectId"=$1`,
+      [projectId],
+    );
     const repeated = await installProtectedGitLabAccountProject(
       setup,
       dependencies,
@@ -177,6 +161,38 @@ export async function qualifyLiveGitLabInstallation(input: {
       repeated.installationId !== installed.installationId
     )
       throw new Error("disposable_gitlab_setup_not_idempotent");
+    const repeatedReceipt = await db.query(
+      `SELECT "accountId", "tokenId", "managedBranchName", "managedBranchCommitSha", "managedBranchState" FROM "GitLabProjectProvisioning" WHERE "projectId"=$1`,
+      [projectId],
+    );
+    const branchReceipt = firstReceipt.rows[0];
+    if (
+      firstReceipt.rows.length !== 1 ||
+      repeatedReceipt.rows.length !== 1 ||
+      JSON.stringify(branchReceipt) !==
+        JSON.stringify(repeatedReceipt.rows[0]) ||
+      branchReceipt.managedBranchState !== "ready" ||
+      !/^reviewrouter\/managed-[a-f0-9]{32}$/u.test(
+        branchReceipt.managedBranchName,
+      ) ||
+      !/^[a-f0-9]{40}$/u.test(branchReceipt.managedBranchCommitSha)
+    )
+      throw new Error("disposable_gitlab_managed_branch_receipt_invalid");
+    const branchResponse = await fetch(
+      `${root}/repository/branches/${encodeURIComponent(branchReceipt.managedBranchName)}`,
+      { headers, redirect: "error" },
+    );
+    if (!branchResponse.ok)
+      throw new Error("disposable_gitlab_managed_branch_missing");
+    const branch = (await branchResponse.json()) as {
+      protected?: boolean;
+      commit?: { id?: string };
+    };
+    if (
+      !branch.protected ||
+      branch.commit?.id !== branchReceipt.managedBranchCommitSha
+    )
+      throw new Error("disposable_gitlab_managed_branch_changed");
     const saved = await db.query(
       `SELECT p.id, p.phase, p."accountId", p."tokenId", c.ciphertext, r."fullName", r.selected FROM "GitLabProjectProvisioning" p JOIN "GitLabProjectPublisherCredential" c ON c."provisioningId"=p.id JOIN "RepositoryConnection" r ON r."externalRepositoryId"=p."projectId" AND r."workspaceId"=p."workspaceId" WHERE p."projectId"=$1`,
       [projectId],

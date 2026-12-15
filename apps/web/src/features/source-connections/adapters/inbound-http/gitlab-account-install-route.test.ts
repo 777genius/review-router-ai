@@ -27,6 +27,7 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
   GitLabInstallationGateway: class {
     resolveSelectedAccountProject = mocks.selected;
   },
+  GitLabManagedReviewBranchGateway: class {},
   GitLabProjectServiceAccounts: class {},
   GitLabProjectReviewWebhook: class {},
   parseGitLabRuntimeReleaseBindings: (raw: string) =>

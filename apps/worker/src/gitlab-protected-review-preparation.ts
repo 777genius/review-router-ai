@@ -19,6 +19,9 @@ export async function prepareGitLabProtectedReview(
     readonly projectId: string;
     readonly fullName: string;
     readonly runtimeImage: string;
+    readonly managedBranch?:
+      | Readonly<{ name: string; commitSha: string }>
+      | undefined;
     readonly signal?: AbortSignal | undefined;
   },
   dependencies: {
@@ -43,6 +46,7 @@ export async function prepareGitLabProtectedReview(
     projectId: input.projectId,
     fullName: input.fullName,
     runtimeImage: input.runtimeImage,
+    ...(input.managedBranch ? { managedBranch: input.managedBranch } : {}),
   };
   const mr = {
     projectId: input.projectId,

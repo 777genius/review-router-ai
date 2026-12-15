@@ -15,6 +15,7 @@ const ready = {
   installationActive: true,
   publisherReady: true,
   webhookReady: true,
+  managedBranchReady: true,
   sentinel: true,
   paused: false,
   mode: "v2_active",
@@ -28,6 +29,7 @@ describe("GitLab review setup status", () => {
     [{ ...ready, mode: "paused" }, "paused"],
     [{ ...ready, publisherReady: false }, "needs_attention"],
     [{ ...ready, webhookReady: false }, "needs_attention"],
+    [{ ...ready, managedBranchReady: false }, "needs_attention"],
     [{ ...ready, phase: "suspended" }, "needs_attention"],
   ])(
     "returns a safe status from the scoped projection",

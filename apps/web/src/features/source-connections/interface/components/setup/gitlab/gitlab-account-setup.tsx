@@ -375,6 +375,10 @@ export function GitLabAccountSetup({
             "The existing ReviewRouter CI configuration cannot be updated safely. Check the managed job and its runtime image, then retry setup.",
           gitlab_protected_ci_changed:
             "The protected branch changed during setup. Retry to use its current CI configuration.",
+          gitlab_managed_branch_repair_required:
+            "The ReviewRouter review branch needs repair before setup can continue.",
+          gitlab_managed_branch_update_required:
+            "The ReviewRouter review branch needs a runtime update before setup can continue.",
           gitlab_connection_reconnect_required:
             "Reconnect GitLab and try again.",
           gitlab_connection_requires_sign_in: "Sign in again and retry.",

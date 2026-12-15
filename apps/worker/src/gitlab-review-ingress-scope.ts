@@ -12,6 +12,9 @@ export type GitLabReviewIngressScope = Readonly<{
   authorizationRevision: number;
   externalUserId: string;
   bindingVersion: number;
+  managedBranchName?: string | null;
+  managedBranchCommitSha?: string | null;
+  managedBranchState?: string | null;
 }>;
 
 /** Resolve a selected project's owner and current canonical SCM binding. */
@@ -32,7 +35,8 @@ export class GitLabReviewIngressScopes {
     const rows = await this.prisma.$queryRaw<GitLabReviewIngressScope[]>`
       SELECT r."externalRepositoryId" AS "projectId", r."workspaceId", r."id" AS "repositoryConnectionId",
         r."scmRepositoryIdentityId", r."fullName", r."archived", p."userId", u."id" AS "authorizationId",
-        u."revision" AS "authorizationRevision", u."externalUserId", s."version" AS "bindingVersion"
+        u."revision" AS "authorizationRevision", u."externalUserId", s."version" AS "bindingVersion",
+        p."managedBranchName", p."managedBranchCommitSha", p."managedBranchState"
       FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
       JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"

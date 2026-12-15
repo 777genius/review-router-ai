@@ -6,6 +6,7 @@ import {
 } from "@reviewrouter/features-auth/gitlab-connection";
 import {
   GitLabInstallationGateway,
+  GitLabManagedReviewBranchGateway,
   GitLabProjectServiceAccounts,
   GitLabProjectReviewWebhook,
   parseGitLabRuntimeReleaseBindings,
@@ -200,6 +201,10 @@ export async function handleGitLabAccountInstallPost(
           {
             gateway,
             accounts: new GitLabProjectServiceAccounts(lease.accessToken),
+            branch: new GitLabManagedReviewBranchGateway(
+              lease.accessToken,
+              assertCurrent,
+            ),
             journal,
             credentials: new PrismaGitLabProtectedPublisherCredentialWriter(
               prisma,
@@ -241,6 +246,8 @@ export async function handleGitLabAccountInstallPost(
             "gitlab_protected_ci_lint_invalid",
             "gitlab_protected_ci_merge_conflict",
             "gitlab_protected_ci_changed",
+            "gitlab_managed_branch_repair_required",
+            "gitlab_managed_branch_update_required",
             "gitlab_webhook_setup_repair_required",
             "gitlab_webhook_setup_busy",
           ].includes(message)

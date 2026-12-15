@@ -51,7 +51,9 @@ export class PrismaGitLabProtectedPublisherCredentialReader {
         AND g."status" = 'active' AND p."phase" = 'completed' AND p."accountId" = ${input.accountId}
         AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
         AND u."accessTokenExpiresAt" > clock_timestamp() AND c."expiresAt" > clock_timestamp()
-        AND r."defaultBranch" = cfg."protectedBranch"
+        AND ((p."managedBranchState" IS NULL AND r."defaultBranch" = cfg."protectedBranch")
+          OR (p."managedBranchState" = 'ready' AND p."managedBranchName" = cfg."protectedBranch"
+            AND p."managedBranchCommitSha" = cfg."configSha"))
         AND cfg."runtimeImage" ~ '^ghcr[.]io/777genius/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$'
         AND cfg."configRefUri" = 'gitlab.com/' || r."fullName" || '//.gitlab-ci.yml@refs/heads/' || cfg."protectedBranch"
         AND ((i."state" = 'awaiting_authorization' AND i."resolutionDeadlineAt" > clock_timestamp())

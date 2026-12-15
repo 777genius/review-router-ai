@@ -73,7 +73,9 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         AND r."selected" AND NOT r."archived" AND g."status" = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
         AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
-        AND r."defaultBranch" = c."protectedBranch"
+        AND ((p."managedBranchState" IS NULL AND r."defaultBranch" = c."protectedBranch")
+          OR (p."managedBranchState" = 'ready' AND p."managedBranchName" = c."protectedBranch"
+            AND p."managedBranchCommitSha" = c."configSha"))
         AND c."configRefUri" = 'gitlab.com/' || r."fullName" || '//.gitlab-ci.yml@refs/heads/' || c."protectedBranch"
         AND (
           (i."state" = 'awaiting_authorization' AND i."resolutionDeadlineAt" > clock_timestamp())
