@@ -48,6 +48,19 @@ payload. Redacting only the final projection or moving only the publisher to
 CI would therefore leave the same violation. A CI-local design must address
 both observation and projection flows, including recovery and idempotency.
 
+The hosted model route is another boundary to resolve, independently of the
+observation and publication stores. At engine `74bb47fc`, the account-gateway
+transport sends the model request body to the SaaS `hosted-responses` endpoint
+for the hosted-pool route. The API validates that body, forwards it to the
+native relay, buffers the model response and returns it to the engine. Model
+requests may contain repository content and model responses may contain findings;
+this is incompatible with the D1 requirement that such content not cross into
+SaaS. This trace establishes transit and in-memory buffering, not database
+retention or logging. Do not assume that removing stored observations and the
+server publisher alone meets D1: qualification must trace the chosen model
+route, including errors, logs and retention, or obtain an explicit amended
+privacy decision before using a route that crosses the boundary.
+
 ### D2 — identity sign-in versus repository consent
 Inspect actual landing CTA, /auth/signin, Identity configuration and callbacks. GitLab repository OAuth is not proof of GitLab login. If shared Identity already supports GitLab, expose existing sign-in method using existing configuration and return URL handling. Otherwise record a separate Identity dependency; do not implement a local parallel login or show a nonfunctional button. GitHub/email options must reflect actual configured methods. Existing signed-in users can connect either SCM regardless of login method. Explicit linking, state/nonce/PKCE as supported by existing Identity, no email-based merging. GitLab login not required to finish SCM integration unless owner explicitly makes it release-blocking.
 
