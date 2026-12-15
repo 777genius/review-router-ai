@@ -417,6 +417,11 @@ export function GitLabAccountSetup({
           Choose a workspace you administer. ReviewRouter will configure only
           this project.
         </p>
+        <p className="text-sm text-slate-300">
+          For managed reviews, requests to your configured AI provider may pass
+          through ReviewRouter and include repository content. ReviewRouter
+          stores review findings and uses them to publish comments to GitLab.
+        </p>
         {workspaces.length === 0 ? (
           <p role="status" className="text-sm text-amber-100">
             No workspaces are available. Ask a workspace owner to add you as an

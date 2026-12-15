@@ -47,8 +47,8 @@ export function SiteFooter(): React.ReactElement {
             </a>
             <p className="mt-5 max-w-xl text-base leading-7 text-slate-300">
               Open-source setup, routing, health, and audit for AI code review.
-              Source code, provider credentials, and PR diffs stay in customer
-              GitHub Actions by default.
+              Managed reviews use your configured provider and may process
+              repository content through ReviewRouter.
             </p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <a

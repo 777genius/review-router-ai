@@ -15,6 +15,7 @@ Non-goals: self-managed GitLab, forks, arbitrary CI layouts, new SCMs, universal
 ## 1.1 Second-pass source review (2026-12-15)
 
 Confirmed against the current branch, not a proposed architecture:
+
 - deploy/gitlab/Dockerfile already builds the managed engine entrypoint, context gateway and pinned managed Codex binary; util-linux is installed. Inspect the actual engine implementation and existing deploy/gitlab/tests/isolated-model-probe.c before adding anything. Keep legacy manual-token path unchanged.
 - gitlab-protected-ci-attestation.ts compares the merged managed job and rejects ambiguous credential environments/includes; it does not prove other jobs cannot run.
 - gitlab-protected-review-config.ts already disables inherited defaults/variables, dependencies, before_script and after_script for the managed job. Keep these protections; they do not constrain unrelated jobs.
@@ -24,6 +25,14 @@ Confirmed against the current branch, not a proposed architecture:
 ## 2. Decision gates before implementation
 
 ### D1 — privacy and publication (P0)
+
+Owner decision, 2026-12-15: use the existing managed ReviewRouter model and
+publication mechanism for GitLab. ADR-027 is amended with the resulting data
+flow, known retention limits and migration consequences. The earlier
+CI-local-only gate below is retained as historical analysis, not a current
+requirement for this managed path. User-facing privacy disclosures and the
+remaining isolation, access, retention and release checks still apply.
+
 ADR-027 and original plan require findings CI-local. Current server-held publisher and worker publication payload appear to contradict that contract. Trace actual payloads from runtime through API/outbox to publisher, including logs and error bodies. Default to original contract: no source/diff/findings in SaaS; metadata/opaque receipts only. Reuse existing CI-local publication path and scoped credential custody if feasible. Human OAuth token never enters CI; publisher token never enters model process. Do not add a second publication pipeline. If server-side publication is necessary, stop that specific change and request explicit owner approval for an ADR amendment with data flow, retention, and migration consequences. Continue independent tasks. No release while contradiction remains.
 Files: apps/worker/src/review-v2-publication-payloads.ts, gitlab-publication-credential-provider.ts; apps/api/src/review-action-v2-production-composition-snapshot-publication.ts; deploy/gitlab; ADR-027.
 Acceptance: trace every content-bearing field; no accidental persistence or transmission outside agreed boundary; no human OAuth in CI. Estimate only after decision; excluded from base LOC.
@@ -72,46 +81,51 @@ acceptable. Backups, operational logs and model-provider retention also need
 separate qualification before proposing a server-side privacy contract.
 
 ### D2 — identity sign-in versus repository consent
+
 Inspect actual landing CTA, /auth/signin, Identity configuration and callbacks. GitLab repository OAuth is not proof of GitLab login. If shared Identity already supports GitLab, expose existing sign-in method using existing configuration and return URL handling. Otherwise record a separate Identity dependency; do not implement a local parallel login or show a nonfunctional button. GitHub/email options must reflect actual configured methods. Existing signed-in users can connect either SCM regardless of login method. Explicit linking, state/nonce/PKCE as supported by existing Identity, no email-based merging. GitLab login not required to finish SCM integration unless owner explicitly makes it release-blocking.
 
 ## 3. P0 runtime isolation — smallest enforceable boundary
 
 Estimate 200–400 LOC; complexity 6/10, target reliability 8/10, confidence 7/10.
 Inspect deploy/gitlab/Dockerfile, deploy/gitlab/tests/isolated-model-probe.c, the image/entrypoint and engine src/gitlab-managed-entry.ts, src/codex-oauth/gitlab-account-gateway-runtime.ts. Reuse existing trusted parent and IPC, existing unprivileged worker, existing lifecycle helpers. Inventory what is already implemented and change only demonstrable gaps; do not introduce a second launcher. The runtime engine repository owns child execution; ReviewRouter owns image assembly and pin. Any necessary engine fix belongs in its existing PR or a narrow follow-up, not copied into this repository.
+
 1. Define trusted parent as sole owner of CI identity, gateway authorization, publisher credentials and control IPC. Child receives explicit allowlist of non-secret environment, working directory and required tool configuration only. Never pass credentials via argv, files readable by child, inherited descriptors or logs.
 2. Run child under distinct unprivileged OS identity, no sudo/capability escalation, no Docker socket, no access to parent /proc or private files. Verify actual runner/image supports boundary; fail closed for unsupported executor. Protect parent IPC endpoint and validate request schema, execution identity, allowed model operation, expiry and size; reuse existing gateway.
 3. Use existing process lifecycle mechanism; terminate child on success, error, timeout, cancellation and parent signal. A process group alone is insufficient for setsid/double-fork descendants. Prefer existing executor-enforced job/container teardown or delegated cgroup subtree if available; do not assume runner exposes writable cgroups. If relying on ephemeral job teardown, no secret-bearing post-review steps and no reuse of execution environment; parent secrets remain inaccessible throughout job, including before teardown. If containment cannot be guaranteed, fail closed rather than advertise isolation. No bespoke seccomp, daemon or sandbox framework.
 4. Preserve normal Codex shell/git/tool functionality. No privileged runner requirement introduced just to make this work.
-Acceptance for independent agent: legitimate commands work; child and detached descendants cannot read parent env/files/FDs, obtain raw tokens, or call arbitrary IPC; cancel/error/timeout/success cleanup; no orphan survives job boundary. Test actual Linux executor, not only mocked container. Document trust assumptions. Do not claim VM teardown alone protects secrets during job.
+   Acceptance for independent agent: legitimate commands work; child and detached descendants cannot read parent env/files/FDs, obtain raw tokens, or call arbitrary IPC; cancel/error/timeout/success cleanup; no orphan survives job boundary. Test actual Linux executor, not only mocked container. Document trust assumptions. Do not claim VM teardown alone protects secrets during job.
 
 ## 4. P0 protected pipeline side effects
 
 Estimate 200–400 LOC; complexity 7, reliability 9, confidence 6.
 Files: packages/features/gitlab-integration/src/infrastructure/gitlab/gitlab-protected-review-pipeline-gateway.ts, gitlab-protected-ci-attestation.ts, gitlab-protected-ci-merge.ts; domain/gitlab-protected-review-config.ts.
+
 1. Trace exact API pipeline source, input values and effective CI lint output. Existing unrelated jobs without restrictive rules may run on API pipeline. Never assume protected review job is the only runnable job.
 2. Reuse existing attestation and provider lint. Before dispatch, require evidence that only expected review job can run for exact protected review inputs/ref/source; if provider cannot prove this, restrict supported configuration and return actionable setup error. No speculative pipeline launch to inspect side effects. Current merged YAML uses default input interpolation, not proof of execution with nonempty request inputs. Verify whether GitLab's lint/simulation actually supports the exact API source and inputs; do not assume it does. If unavailable, use a deliberately narrow structural allowlist: managed job plus supported non-executable global/header/hidden definitions; reject other runnable jobs unless an existing provider-backed proof establishes exclusion. Reject ambiguous workflow/default/extends/trigger behavior; do not implement a GitLab rules interpreter. Explain the supported configuration to the user. If this restriction makes common projects unusable, raise a product decision rather than silently broaden scope.
 3. Preserve user's normal push/MR/schedule behavior; no blanket workflow/stages rewrite, no disabling user jobs, no silent changes to deploy rules. If a project needs explicit rules, show guidance and use existing reviewable setup MR only with user approval. Reject unsupported includes/custom paths rather than build CI interpreter.
 4. Revalidate target SHA/config before dispatch and use existing receipt/fencing. Ensure no duplicate pipeline on uncertain API result.
-Acceptance: fixture with unrelated deploy job rejected before launch; supported project launches only review job; ordinary CI unchanged; stale config fails closed. Actual provider semantics verified by independent agent.
+   Acceptance: fixture with unrelated deploy job rejected before launch; supported project launches only review job; ordinary CI unchanged; stale config fails closed. Actual provider semantics verified by independent agent.
 
 ## 5. P1 runtime image A→B update
 
 Estimate 150–300 LOC; complexity 5, reliability 8, confidence 8.
 Files: gitlab-protected-ci-merge.ts, existing protected setup/attestation and setup MR reuse.
+
 1. Keep canonical equality check for reserved inputs and job. Allow only exact known managed template with old approved digest to transition to new approved digest. Validate registry/repository, immutable digest, and all other fields; do not trust arbitrary user-supplied old image. Obtain old digest from existing trusted deployment/installation evidence, not from YAML alone. If unavailable, require explicit repair rather than invent a new image registry or approval database. Reuse renderer to compare old/new canonical forms.
 2. Modify only managed image node; preserve unrelated YAML, comments and user jobs. Unknown modifications, aliases/inheritance ambiguity, unapproved image or changed managed fields remain conflicts.
 3. Reuse setup MR, revalidate base SHA and merged result; idempotent A→B and B→B. No direct push to protected branch, no automatic merge, no overwrite of user changes. Dispatch only attested config; old in-flight jobs retain pinned image.
-Acceptance: A→B one MR, B→B no change, user edit conflict, stale MR rejected, in-flight A unaffected. No generic update framework.
+   Acceptance: A→B one MR, B→B no change, user edit conflict, stale MR rejected, in-flight A unaffected. No generic update framework.
 
 ## 6. P1 webhook readiness and repair
 
 Estimate 100–200 LOC; complexity 4, reliability 9, confidence 8.
 Files: apps/web/src/features/source-connections/adapters/server/gitlab-protected-account-install.ts, gitlab-project-webhook-provisioner.ts, gitlab-review-setup-status.ts; inspect worker activation inventory and provisioning schema.
+
 1. Current webhookCreatePending means uncertain create, not successful webhook. Do not infer ready from false. Use existing durable provisioning record; if no positive receipt exists, add minimal nullable verified timestamp/receipt field with migration, not a new table/service.
 2. Record successful ensure only after provider confirms expected URL/events/secret configuration under current authorization; clear readiness before repair when needed. Preserve existing advisory lock and uncertain-create protection. Never retry POST blindly.
 3. Readiness and activation must require confirmed webhook plus existing publisher/installation/authority gates. Extend the existing scoped SQL function rr_gitlab_activation_publisher_ready (or existing equivalent owner) and its migration/ACL; preserve restricted roles and do not grant broad table access. Bind receipt to current project, workspace, authorization and expected endpoint/config; invalidate on relevant changes, not every token refresh. Provider ensure must confirm the expected secret through supported write/verification semantics, not assume a secret is readable from GET. A receipt is last verified state, not proof of perpetual webhook health. Failure after inventory commit remains recoverable; distinguish repairable webhook failure from incomplete credential provisioning; do not create another bot or installation on retry. Reuse journal and existing repair path. Existing rows without receipt must revalidate, not be marked ready by migration.
 4. UI: pending while genuinely progressing, needs_attention on failure, explicit retry/reconnect. No false active status.
-Acceptance: failure before/after create, uncertain response, retry finds existing hook, revoked consent, no duplicate bot/hook, correct UI. Do not weaken authorization checks.
+   Acceptance: failure before/after create, uncertain response, retry finds existing hook, revoked consent, no duplicate bot/hook, correct UI. Do not weaken authorization checks.
 
 Qualification in progress: on 2026-12-15 a disposable, network-disabled
 PostgreSQL 17 container applied migration 000192 to a minimal synthetic schema
@@ -133,13 +147,14 @@ Acceptance: GitHub unchanged; GitLab exact failed attempt reconciled once; succe
 
 Estimate 200–500 LOC; complexity 4, reliability 8, confidence 8.
 Existing components: apps/web/src/composition/dashboard-workspace/repository-table.tsx, dashboard-workspace-page.tsx; features/dashboard-workspace/interface/components/workspace-source-connection.tsx; features/repository/interface/components/repository-live-search.tsx; features/account-settings/interface/components/{account-repositories-page,gitlab-account-controls,gitlab-repository-catalogue}.tsx; features/source-connections/interface/components/setup/gitlab/gitlab-account-setup.tsx.
+
 1. Keep one repository list scoped to selected workspace. Add All / GitHub / GitLab as an independent provider filter only if absent; retain all eight existing setup/visibility filters. Reuse RepositoryLiveSearch searchIndex.provider, filterLocalSearch and existing URL helpers in features/repository/interface/state/repository-search-url.ts. Use a validated provider query parameter, default all, preserve through selection/navigation/popstate, reset on Clear and reset visible limit on change. Apply to matchingIds before row limiting and bulk selection. Selected repository must not bypass provider filter in the visible list; preserve details selection separately if existing UX requires it. Reuse existing search/query state, pagination and access filtering. Filter before pagination/counting where applicable; do not hide other providers accidentally. Show provider icon/name and existing status. Do not create separate GitLab dashboard.
 2. Repository sources panel: remove stale 'in development / not available yet' text only when configured feature is enabled; retain accurate disabled state otherwise. Replace beta-only CTA with existing account connection route when enabled. Use provider + installation identity for grouping/counts, not fullName prefix alone; same names across SCM must not collide.
 3. Account repositories: separate GitHub and GitLab connection cards, connect/reconnect/disconnect, GitHub App management, GitLab catalogue. Keep sign-in session independent. Use existing account controls and feature flags, no new store.
 4. GitLab onboarding: Connect → explicit repository access consent → search/select project → setup consent where needed → choose existing administered workspace (preselect current when valid) → Set up reviews → setup MR if needed → Check merge and finish → active/pending/needs attention. Reuse current setup page; no wizard framework. Provide return to workspace repository list. No silent selection of all projects.
 5. Common repository details: same review controls where supported, provider-specific setup instructions only; do not promise unsupported GitLab capabilities. Keep advanced manual setup available. Model/account/billing settings remain shared.
 6. Landing and sign-in: apply D2; remove inaccurate marketing copy only where actual capability verified. No fake GitLab sign-in.
-Acceptance: signed-in GitHub user connects GitLab without second account; both sources in same workspace list; filter/search combinations, same-name repos, reconnect, setup MR pending, pause/resume, errors, empty states, mobile layout and existing GitHub path. Different workspaces remain isolated. Browser verification delegated.
+   Acceptance: signed-in GitHub user connects GitLab without second account; both sources in same workspace list; filter/search combinations, same-name repos, reconnect, setup MR pending, pause/resume, errors, empty states, mobile layout and existing GitHub path. Different workspaces remain isolated. Browser verification delegated.
 
 ## 9. P1 narrow DRY cleanup
 
@@ -163,17 +178,17 @@ Verify 777genius/review-router#417 merged and selected commit reachable from mai
 
 ## 12. Estimates and release handoff
 
-| Work | LOC | Complexity | Target reliability | Confidence |
-|---|---:|---:|---:|---:|
-| Isolation | 200–400 | 6 | 8 | 7 |
-| Pipeline safety | 200–400 | 7 | 9 | 6 |
-| Runtime update | 150–300 | 5 | 8 | 8 |
-| Webhook readiness | 100–200 | 4 | 9 | 8 |
-| Recovery follow-up | 50–150 | 4 | 8 | 8 |
-| UI/onboarding | 200–500 | 4 | 8 | 8 |
-| DRY | 200–400 | 5 | 8 | 7 |
-| Engine pin | 20–50 | 2 | 9 | 8 |
-| Total | 1120–2400 | ~5 | ~8 | ~7 |
+| Work               |       LOC | Complexity | Target reliability | Confidence |
+| ------------------ | --------: | ---------: | -----------------: | ---------: |
+| Isolation          |   200–400 |          6 |                  8 |          7 |
+| Pipeline safety    |   200–400 |          7 |                  9 |          6 |
+| Runtime update     |   150–300 |          5 |                  8 |          8 |
+| Webhook readiness  |   100–200 |          4 |                  9 |          8 |
+| Recovery follow-up |    50–150 |          4 |                  8 |          8 |
+| UI/onboarding      |   200–500 |          4 |                  8 |          8 |
+| DRY                |   200–400 |          5 |                  8 |          7 |
+| Engine pin         |     20–50 |          2 |                  9 |          8 |
+| Total              | 1120–2400 |         ~5 |                 ~8 |         ~7 |
 
 Approximate changed production LOC, excluding D1 privacy redesign, new Identity SSO, and regression/E2E tests; estimates are not targets or measured quality. Stop and reassess if scope grows materially.
 
@@ -183,16 +198,16 @@ Independent agent acceptance matrix: real browser login and separate consent; Gi
 
 Existing suites are the default. No E2E execution in this implementation pass, no new E2E harness, no coverage percentage target, no tests for trivial getters, DTOs, static copy, every component prop or implementation detail. Do not delete or weaken existing tests. Prefer modifying an existing fixture or adding one parameterized regression to an existing suite over new files. Only add a new test when an important failure is not already covered. Suggested maximum is 6–8 focused regression groups, not a quota; use fewer if existing tests cover the contract. If a security boundary needs additional evidence, explain why rather than enforce an arbitrary cap.
 
-| Risk | Minimal regression evidence (reuse existing suite) |
-|---|---|
-| Isolation | Extend existing isolated-model probe: legitimate command, inaccessible parent secret, detached descendant/job cleanup; actual executor verification delegated |
-| Pipeline safety | One parameterized attestation regression: supported config accepted, unrelated runnable job rejected, ambiguous config rejected |
-| Runtime update | Existing merge suite: exact managed A→B, idempotent B→B, modified job conflict |
-| Webhook | Existing setup/activation suite: failed ensure not ready, successful retry ready without duplicate provisioning; restricted-role verification delegated |
-| Recovery | Existing recovery suite: exact failed GitLab attempt and nonfailed/wrong attempt; retain GitHub case |
-| UI | Existing repository-live-search suite: provider + existing filter/search + stable IDs; existing setup flow tests reused |
-| Privacy | Existing publication contract suite: forbidden content cannot cross boundary, once D1 resolved |
-| Engine | Reuse existing engine Unicode/path regression; no duplicate test in consumer |
+| Risk            | Minimal regression evidence (reuse existing suite)                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Isolation       | Extend existing isolated-model probe: legitimate command, inaccessible parent secret, detached descendant/job cleanup; actual executor verification delegated |
+| Pipeline safety | One parameterized attestation regression: supported config accepted, unrelated runnable job rejected, ambiguous config rejected                               |
+| Runtime update  | Existing merge suite: exact managed A→B, idempotent B→B, modified job conflict                                                                                |
+| Webhook         | Existing setup/activation suite: failed ensure not ready, successful retry ready without duplicate provisioning; restricted-role verification delegated       |
+| Recovery        | Existing recovery suite: exact failed GitLab attempt and nonfailed/wrong attempt; retain GitHub case                                                          |
+| UI              | Existing repository-live-search suite: provider + existing filter/search + stable IDs; existing setup flow tests reused                                       |
+| Privacy         | Verify the disclosed managed data flow, credential boundaries, safe logging and actual retention; do not claim CI-local findings for managed reviews          |
+| Engine          | Reuse existing engine Unicode/path regression; no duplicate test in consumer                                                                                  |
 
 Estimated additional test LOC 150–400, preferably less; not a mandatory target. Static review and targeted typecheck/lint are separate from E2E. The independent agent runs existing real E2E scenarios and records evidence; combine related assertions in a single journey instead of creating a separate expensive end-to-end test per row. No redundant browser runs for each filter or status. Existing CI required checks remain intact.
 
