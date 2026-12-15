@@ -46,10 +46,12 @@ describe("selected GitLab project setup", () => {
     vi.stubGlobal("fetch", setupFetch(Response.json({})));
     render(<GitLabAccountSetup {...props} workspaces={[]} />);
     expect(screen.getByText(/No workspaces are available/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Set up reviews" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    expect(
+      screen.getByText(/requests to your configured AI provider may pass/i),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Set up reviews" }),
+    ).toHaveProperty("disabled", true);
     await screen.findByText("team/project");
   });
   it("explains which workspace role setup requires", async () => {
