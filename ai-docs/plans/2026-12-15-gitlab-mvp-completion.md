@@ -160,6 +160,16 @@ Protection and branch were removed and the test project policy restored.
 The gateway is not yet wired to a durable provisioning receipt or production
 dispatch; this test does not establish safe retries, unattended setup, or E2E.
 
+Migration 000193 and the existing publisher journal now reserve the unique
+branch name and exact base/image before creation, persist the returned commit
+before protection, and fence ready transitions against changed scope, grant,
+publisher and commit. A disposable PostgreSQL test covers concurrent claims,
+invalid partial records, stale commits and revoked grants. The local Prisma
+client is stale for earlier rotation fields, so the full existing journal and
+connection suites still have unrelated client-generation failures locally;
+the focused new PostgreSQL case passed. Branch provisioning and dispatch are
+not yet connected to these receipts.
+
 ## 5. P1 runtime image A→B update
 
 Estimate 150–300 LOC; complexity 5, reliability 8, confidence 8.

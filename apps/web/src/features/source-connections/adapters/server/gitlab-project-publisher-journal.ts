@@ -47,6 +47,14 @@ export type GitLabPublisherRotationIdentity = GitLabPublisherResumeIdentity &
     tokenId: string;
     installationId: string;
   }>;
+export type GitLabManagedBranchReceipt = Readonly<{
+  name: string;
+  baseSha: string;
+  commitSha: string | null;
+  runtimeImage: string;
+  baseHasRootCi: boolean;
+  state: "create_pending" | "protect_pending" | "ready" | "repair_required";
+}>;
 type PermissionReceipt = Readonly<{ id: string; version: string }>;
 export interface GitLabPublisherResumeJournal {
   capturePermissionReceipt(
@@ -77,6 +85,114 @@ export class PrismaGitLabPublisherJournal
   implements GitLabPublisherJournal, GitLabPublisherResumeJournal
 {
   constructor(private readonly prisma: PrismaClient) {}
+
+  /** Persist the random branch identity before any GitLab mutation. */
+  async claimManagedBranch(
+    input: GitLabPublisherRotationIdentity & {
+      readonly baseSha: string;
+      readonly runtimeImage: string;
+      readonly baseHasRootCi: boolean;
+    },
+  ): Promise<GitLabManagedBranchReceipt> {
+    const attempt = input.attemptId.replaceAll("-", "");
+    if (
+      !/^[a-f0-9]{32}$/u.test(attempt) ||
+      !/^[a-f0-9]{40}$/u.test(input.baseSha) ||
+      !/^ghcr\.io\/777genius\/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$/u.test(
+        input.runtimeImage,
+      ) ||
+      typeof input.baseHasRootCi !== "boolean"
+    )
+      throw new Error("gitlab_managed_branch_input_invalid");
+    const name = `reviewrouter/managed-${attempt}`;
+    await this.prisma.$transaction(async (tx) => {
+      await lockCurrentAuthorization(tx, input);
+      await assertSelectedInventory(tx, input, input.installationId);
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        UPDATE "GitLabProjectProvisioning" SET "managedBranchName" = ${name},
+          "managedBranchBaseSha" = ${input.baseSha}, "managedBranchRuntimeImage" = ${input.runtimeImage},
+          "managedBranchBaseHasRootCi" = ${input.baseHasRootCi}, "managedBranchState" = 'create_pending',
+          "updatedAt" = clock_timestamp()
+        WHERE "id" = ${input.attemptId}::uuid AND "projectId" = ${input.projectId}
+          AND "workspaceId" = ${input.workspaceId} AND "userId" = ${input.userId}
+          AND "authorizationId" = ${input.authorizationId} AND "authorizationRevision" = ${input.authorizationRevision}
+          AND "phase" = 'completed' AND "accountId" = ${input.accountId} AND "tokenId" = ${input.tokenId}
+          AND "managedBranchState" IS NULL
+        RETURNING "id"::text AS id
+      `;
+      if (rows.length !== 1)
+        throw new Error("gitlab_managed_branch_receipt_changed");
+    });
+    return {
+      name,
+      baseSha: input.baseSha,
+      commitSha: null,
+      runtimeImage: input.runtimeImage,
+      baseHasRootCi: input.baseHasRootCi,
+      state: "create_pending",
+    };
+  }
+
+  /** A pending or unknown effect remains pending; it is never inferred absent. */
+  async readManagedBranch(
+    input: GitLabPublisherRotationIdentity,
+  ): Promise<GitLabManagedBranchReceipt | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockCurrentAuthorization(tx, input);
+      await assertSelectedInventory(tx, input, input.installationId);
+      const rows = await tx.$queryRaw<
+        Array<GitLabManagedBranchReceipt | { state: null }>
+      >`
+        SELECT "managedBranchName" AS name, "managedBranchBaseSha" AS "baseSha",
+          "managedBranchCommitSha" AS "commitSha", "managedBranchRuntimeImage" AS "runtimeImage",
+          "managedBranchBaseHasRootCi" AS "baseHasRootCi", "managedBranchState" AS state
+        FROM "GitLabProjectProvisioning" WHERE "id" = ${input.attemptId}::uuid
+          AND "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
+          AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId}
+          AND "authorizationRevision" = ${input.authorizationRevision} AND "phase" = 'completed'
+          AND "accountId" = ${input.accountId} AND "tokenId" = ${input.tokenId}
+      `;
+      if (rows.length !== 1)
+        throw new Error("gitlab_managed_branch_receipt_changed");
+      return rows[0]!.state === null
+        ? null
+        : (rows[0] as GitLabManagedBranchReceipt);
+    });
+  }
+
+  /** Record creation before protection; mark ready only after provider attestation. */
+  async advanceManagedBranch(
+    input: GitLabPublisherRotationIdentity & {
+      readonly branch: string;
+      readonly commitSha: string;
+      readonly from: "create_pending" | "protect_pending";
+    },
+  ): Promise<void> {
+    if (
+      !/^reviewrouter\/managed-[a-f0-9]{32}$/u.test(input.branch) ||
+      !/^[a-f0-9]{40}$/u.test(input.commitSha) ||
+      !["create_pending", "protect_pending"].includes(input.from)
+    )
+      throw new Error("gitlab_managed_branch_input_invalid");
+    await this.prisma.$transaction(async (tx) => {
+      await lockCurrentAuthorization(tx, input);
+      await assertSelectedInventory(tx, input, input.installationId);
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        UPDATE "GitLabProjectProvisioning" SET "managedBranchCommitSha" = ${input.commitSha},
+          "managedBranchState" = ${input.from === "create_pending" ? "protect_pending" : "ready"},
+          "updatedAt" = clock_timestamp()
+        WHERE "id" = ${input.attemptId}::uuid AND "projectId" = ${input.projectId}
+          AND "workspaceId" = ${input.workspaceId} AND "userId" = ${input.userId}
+          AND "authorizationId" = ${input.authorizationId} AND "authorizationRevision" = ${input.authorizationRevision}
+          AND "phase" = 'completed' AND "accountId" = ${input.accountId} AND "tokenId" = ${input.tokenId}
+          AND "managedBranchName" = ${input.branch} AND "managedBranchState" = ${input.from}
+          AND (${input.from} = 'create_pending' OR "managedBranchCommitSha" = ${input.commitSha})
+        RETURNING "id"::text AS id
+      `;
+      if (rows.length !== 1)
+        throw new Error("gitlab_managed_branch_receipt_changed");
+    });
+  }
 
   async capturePermissionReceipt(
     input: Omit<GitLabPublisherResumeIdentity, "fullName">,

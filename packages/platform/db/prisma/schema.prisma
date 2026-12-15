@@ -455,6 +455,12 @@ model GitLabProjectProvisioning {
   webhookCreatePending  Boolean  @default(false)
   webhookVerifiedAt     DateTime? @db.Timestamptz(3)
   webhookConfigDigest   String? @db.VarChar(64)
+  managedBranchName     String? @db.VarChar(64)
+  managedBranchBaseSha  String? @db.Char(40)
+  managedBranchCommitSha String? @db.Char(40)
+  managedBranchRuntimeImage String? @db.VarChar(256)
+  managedBranchBaseHasRootCi Boolean?
+  managedBranchState    String? @db.VarChar(24)
   createdAt             DateTime @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime @updatedAt @db.Timestamptz(3)
   user                  User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)

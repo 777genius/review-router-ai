@@ -11,7 +11,10 @@ import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
 import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
 import { attestGitLabProtectedReviewJob } from "./gitlab-protected-ci-attestation";
 import { GitLabProtectedBranchPolicyGateway } from "./gitlab-protected-branch-policy-gateway";
-import { gitLabProtectedReviewEnvironment } from "../../domain/gitlab-protected-review-config";
+import {
+  gitLabProtectedReviewEnvironment,
+  renderGitLabProtectedReviewCiConfig,
+} from "../../domain/gitlab-protected-review-config";
 import type {
   GitLabInstallationPort,
   GitLabPreparedSetup,
@@ -201,6 +204,9 @@ export class GitLabInstallationGateway
     readonly fullName: string;
     readonly runtimeImage: string;
     readonly trustedRuntimeImages?: readonly string[] | undefined;
+    readonly managedBranch?:
+      | Readonly<{ name: string; commitSha: string }>
+      | undefined;
   }): Promise<{
     readonly protectedBranch: string;
     readonly configSha: string;
@@ -269,6 +275,52 @@ export class GitLabInstallationGateway
         ],
       },
     };
+  }
+
+  /** Check the immutable base and the standalone managed CI before claiming
+   * a branch. The caller must journal the claim before any provider mutation. */
+  async inspectManagedReviewBranchBase(input: {
+    readonly projectId: string;
+    readonly fullName: string;
+    readonly runtimeImage: string;
+  }): Promise<{ readonly baseSha: string; readonly baseHasRootCi: boolean }> {
+    this.assertProductOAuthProject(input.projectId);
+    const policy = new GitLabProtectedBranchPolicyGateway(
+      this.token,
+      this.fetchImpl,
+    );
+    await this.assertCurrent?.();
+    const before = await policy.inspect(input);
+    const existing = await this.getRepositoryFile({
+      projectId: input.projectId,
+      path: ".gitlab-ci.yml",
+      ref: before.configSha,
+    });
+    const content = renderGitLabProtectedReviewCiConfig({
+      runtimeImage: input.runtimeImage,
+    });
+    const lint = await this.requestJson<GitLabCiLintApiResponse>({
+      method: "POST",
+      path: `/projects/${input.projectId}/ci/lint?include_merged_yaml=true`,
+      body: { content, include_merged_yaml: true, ref: before.configSha },
+    });
+    if (lint.valid !== true || typeof lint.merged_yaml !== "string")
+      throw new Error("gitlab_protected_ci_lint_invalid");
+    attestGitLabProtectedReviewJob({
+      rootContent: content,
+      mergedYaml: lint.merged_yaml,
+      runtimeImage: input.runtimeImage,
+    });
+    await this.assertCurrent?.();
+    const after = await policy.inspect(input);
+    await this.assertCurrent?.();
+    if (
+      before.protectedBranch !== after.protectedBranch ||
+      before.configSha !== after.configSha ||
+      before.configRefUri !== after.configRefUri
+    )
+      throw new Error("gitlab_protected_ci_changed");
+    return { baseSha: before.configSha, baseHasRootCi: existing !== null };
   }
 
   /** Resolve an explicitly selected ID again with current provider authority. */

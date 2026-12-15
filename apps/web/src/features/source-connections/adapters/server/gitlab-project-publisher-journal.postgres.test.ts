@@ -42,6 +42,8 @@ describe.skipIf(!adminUrl)(
         "000178_gitlab_publisher_rotation",
         "000180_gitlab_publisher_custody",
         "000183_gitlab_webhook_create_fence",
+        "000192_gitlab_webhook_readiness",
+        "000193_gitlab_managed_review_branch",
       ]) {
         await database.sql.query(
           await readFile(
@@ -187,6 +189,83 @@ describe.skipIf(!adminUrl)(
       });
       return { ...input, fullName: "team/project" };
     }
+
+    it("fences managed branch receipts against duplicates, changed commits and revoked grants", async () => {
+      const identity = await suspendedFixture();
+      await database.prisma.gitLabProjectProvisioning.updateMany({
+        where: { projectId: identity.projectId },
+        data: { phase: "completed" },
+      });
+      const publisher = await journal.findReusable(identity);
+      if (!publisher) throw new Error("receipt_missing");
+      const scope = { ...identity, ...publisher };
+      const create = {
+        ...scope,
+        baseSha: "b".repeat(40),
+        runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
+        baseHasRootCi: true,
+      };
+      const claims = await Promise.allSettled([
+        journal.claimManagedBranch(create),
+        journal.claimManagedBranch(create),
+      ]);
+      const success = claims.find((item) => item.status === "fulfilled");
+      expect(claims.filter((item) => item.status === "fulfilled")).toHaveLength(
+        1,
+      );
+      expect(claims.filter((item) => item.status === "rejected")).toHaveLength(
+        1,
+      );
+      if (!success || success.status !== "fulfilled")
+        throw new Error("claim_missing");
+      const claimed = success.value;
+      expect(await journal.readManagedBranch(scope)).toEqual(claimed);
+      await expect(journal.claimManagedBranch(create)).rejects.toThrow(
+        "gitlab_managed_branch_receipt_changed",
+      );
+      await expect(
+        database.sql.query(
+          `UPDATE "GitLabProjectProvisioning" SET "managedBranchState" = NULL WHERE id = $1`,
+          [publisher.attemptId],
+        ),
+      ).rejects.toMatchObject({ code: "23514" });
+      const commitSha = "c".repeat(40);
+      await journal.advanceManagedBranch({
+        ...scope,
+        branch: claimed.name,
+        commitSha,
+        from: "create_pending",
+      });
+      await expect(
+        journal.advanceManagedBranch({
+          ...scope,
+          branch: claimed.name,
+          commitSha: "d".repeat(40),
+          from: "protect_pending",
+        }),
+      ).rejects.toThrow("gitlab_managed_branch_receipt_changed");
+      await journal.advanceManagedBranch({
+        ...scope,
+        branch: claimed.name,
+        commitSha,
+        from: "protect_pending",
+      });
+      expect(await journal.readManagedBranch(scope)).toMatchObject({
+        state: "ready",
+        commitSha,
+      });
+      await database.prisma.gitLabUserAuthorization.update({
+        where: { id: identity.authorizationId },
+        data: {
+          status: "revoked",
+          encryptedAccessToken: null,
+          encryptedRefreshToken: null,
+        },
+      });
+      await expect(journal.readManagedBranch(scope)).rejects.toThrow(
+        "gitlab_connection_changed",
+      );
+    });
 
     it("atomically swaps only the journaled protected bot credential", async () => {
       const identity = await suspendedFixture();

@@ -185,6 +185,21 @@ describe.skipIf(!adminUrl)(
           "utf8",
         ),
       );
+      for (const name of [
+        "000183_gitlab_webhook_create_fence",
+        "000192_gitlab_webhook_readiness",
+        "000193_gitlab_managed_review_branch",
+      ]) {
+        await database.sql.query(
+          await readFile(
+            new URL(
+              `../../../../platform/db/prisma/migrations/${name}/migration.sql`,
+              import.meta.url,
+            ),
+            "utf8",
+          ),
+        );
+      }
     });
     beforeEach(async () => {
       await database.reset();

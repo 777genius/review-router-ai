@@ -90,6 +90,21 @@ const input = {
   runtimeImage: image,
 };
 describe("protected GitLab setup preflight", () => {
+  it("checks a standalone managed configuration without altering the project's existing jobs", async () => {
+    const f = fixture({ content: "deploy:\n  script: echo deploy\n" });
+    await expect(
+      f.gateway.inspectManagedReviewBranchBase(input),
+    ).resolves.toEqual({ baseSha: sha, baseHasRootCi: true });
+    const lintCall = f.fetchImpl.mock.calls.find(([url]) =>
+      String(url).includes("/ci/lint?"),
+    );
+    const lintBody = JSON.parse(String(lintCall?.[1]?.body));
+    expect(lintBody.content).toContain("reviewrouter:protected-review");
+    expect(lintBody.content).not.toContain("echo deploy");
+    await expect(
+      fixture({ moved: true }).gateway.inspectManagedReviewBranchBase(input),
+    ).rejects.toThrow("gitlab_protected_ci_changed");
+  });
   it("merges the root at the protected commit, lints and attests it, and rechecks the branch", async () => {
     const f = fixture();
     const result = await f.gateway.prepareProtectedReviewSetup(input);
