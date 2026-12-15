@@ -137,6 +137,16 @@ revisions, and prove ordinary push/MR pipelines and unrelated jobs are not
 triggered. No provider semantics or existing protections are assumed proven by
 this proposal.
 
+Provider feasibility evidence, 2026-12-15: in the disposable primary-account
+test project, an API pipeline was started through the real pipeline gateway on
+a temporary protected branch containing only a synthetic managed review job.
+GitLab scheduled exactly that job and it passed; the default branch SHA stayed
+unchanged. The temporary branch and its protection were removed. The test job
+used an echo fixture, not the product runtime or a model, and the project's
+pipeline variable policy was not changed. This does not qualify branch
+provisioning, normal push/MR pipelines, production authorization or security.
+[GitLab pipeline](https://gitlab.com/777genius/reviewrouter-e2e-20261215/-/pipelines/3200160792).
+
 ## 5. P1 runtime image A→B update
 
 Estimate 150–300 LOC; complexity 5, reliability 8, confidence 8.
