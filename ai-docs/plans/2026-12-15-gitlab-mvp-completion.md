@@ -164,6 +164,15 @@ Existing components: apps/web/src/composition/dashboard-workspace/repository-tab
 6. Landing and sign-in: apply D2; remove inaccurate marketing copy only where actual capability verified. No fake GitLab sign-in.
    Acceptance: signed-in GitHub user connects GitLab without second account; both sources in same workspace list; filter/search combinations, same-name repos, reconnect, setup MR pending, pause/resume, errors, empty states, mobile layout and existing GitHub path. Different workspaces remain isolated. Browser verification delegated.
 
+On 2026-12-15, a disposable private project owned by the primary `777genius`
+GitLab account was discovered through the real catalogue use case and GitLab
+gateway, recorded in disposable PostgreSQL inventory, renamed on GitLab, and
+discovered and recorded again. The existing repository identity remained
+stable and its display name updated. The test used the authenticated GitLab CLI
+as its HTTP transport and a synthetic installation receipt. It did not prove
+the deployed UI, OAuth consent, worker-scheduled refresh or full installation.
+The disposable database was removed and project deletion requested.
+
 ## 9. P1 narrow DRY cleanup
 
 Estimate 200–400 LOC; complexity 5, reliability 8, confidence 7.
