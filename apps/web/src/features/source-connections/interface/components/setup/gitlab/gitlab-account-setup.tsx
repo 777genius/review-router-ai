@@ -368,7 +368,7 @@ export function GitLabAccountSetup({
           gitlab_protected_branch_policy_invalid:
             "Protect the default branch for Maintainers and disable pipeline variable overrides before setup.",
           gitlab_protected_ci_attestation_invalid:
-            "This project's CI configuration cannot be safely prepared for protected reviews.",
+            "Protected reviews currently require a CI configuration without other runnable jobs, includes, or workflow rules. Your existing CI was not changed.",
           gitlab_protected_ci_lint_invalid:
             "GitLab could not validate the proposed CI configuration. Check your project pipeline settings.",
           gitlab_connection_reconnect_required:
