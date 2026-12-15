@@ -12,6 +12,7 @@ type ProtectedSetupPort = Pick<
     readonly projectId: string;
     readonly fullName: string;
     readonly runtimeImage: string;
+    readonly trustedRuntimeImages?: readonly string[] | undefined;
   }): Promise<{
     readonly protectedBranch: string;
     readonly configSha: string;
@@ -27,6 +28,7 @@ export async function prepareProtectedGitLabReviewSetup(
     readonly projectId: string;
     readonly fullName: string;
     readonly runtimeImage: string;
+    readonly trustedRuntimeImages?: readonly string[] | undefined;
     readonly now: Date;
   },
   dependencies: {

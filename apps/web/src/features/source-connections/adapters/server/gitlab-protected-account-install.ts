@@ -24,6 +24,7 @@ export async function installProtectedGitLabAccountProject(
     readonly projectId: string;
     readonly lease: GitLabConnectionLease;
     readonly runtimeImage: string;
+    readonly trustedRuntimeImages?: readonly string[] | undefined;
     readonly apiBaseUrl: string;
     readonly audience: string;
   },
@@ -96,6 +97,9 @@ export async function installProtectedGitLabAccountProject(
       projectId: selected.projectId,
       fullName: selected.fullName,
       runtimeImage: input.runtimeImage,
+      ...(input.trustedRuntimeImages
+        ? { trustedRuntimeImages: input.trustedRuntimeImages }
+        : {}),
       now: dependencies.now(),
     },
     {

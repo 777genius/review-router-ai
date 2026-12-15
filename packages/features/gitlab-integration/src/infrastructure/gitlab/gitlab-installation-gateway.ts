@@ -200,6 +200,7 @@ export class GitLabInstallationGateway
     readonly projectId: string;
     readonly fullName: string;
     readonly runtimeImage: string;
+    readonly trustedRuntimeImages?: readonly string[] | undefined;
   }): Promise<{
     readonly protectedBranch: string;
     readonly configSha: string;
@@ -223,6 +224,9 @@ export class GitLabInstallationGateway
     const merged = mergeGitLabProtectedReviewCi({
       existingContent: existing?.content ?? "",
       runtimeImage: input.runtimeImage,
+      ...(input.trustedRuntimeImages
+        ? { trustedRuntimeImages: input.trustedRuntimeImages }
+        : {}),
     });
     const lint = await this.requestJson<GitLabCiLintApiResponse>({
       method: "POST",

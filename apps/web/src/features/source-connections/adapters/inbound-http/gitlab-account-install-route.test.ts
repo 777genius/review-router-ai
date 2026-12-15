@@ -19,6 +19,7 @@ vi.mock("../../../workflow-provisioning/server", () => ({
 }));
 vi.mock("@reviewrouter/features-auth/gitlab-connection", () => ({
   withGitLabConnection: mocks.connection,
+  gitLabWebhookConfigurationDigest: () => "synthetic-digest",
 }));
 vi.mock("@reviewrouter/features-gitlab-integration", () => ({
   defaultReviewRouterRemoteCiConfig:
@@ -28,6 +29,13 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
   },
   GitLabProjectServiceAccounts: class {},
   GitLabProjectReviewWebhook: class {},
+  parseGitLabRuntimeReleaseBindings: (raw: string) =>
+    new Map(
+      (JSON.parse(raw) as Array<{ image: string }>).map((row) => [
+        row.image,
+        row,
+      ]),
+    ),
 }));
 vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({}),
@@ -68,6 +76,7 @@ beforeEach(() => {
   vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH", "");
   vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_CONFIG_PATH", "");
   vi.stubEnv("REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_REF", "");
+  vi.stubEnv("REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON", "");
   vi.stubEnv(
     "REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE",
     `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
@@ -215,6 +224,7 @@ describe("GitLab installation HTTP boundary", () => {
       projectId: "42",
       userId: "owner",
       authorizationId: "grant",
+      webhookConfigDigest: "synthetic-digest",
     });
     expect(mocks.install).not.toHaveBeenCalled();
   });
@@ -227,6 +237,24 @@ describe("GitLab installation HTTP boundary", () => {
       expect.objectContaining({
         runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
       }),
+      expect.anything(),
+    );
+  });
+  it("passes only operator-configured release images to protected setup", async () => {
+    const images = [
+      `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
+      `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"b".repeat(64)}`,
+    ];
+    vi.stubEnv(
+      "REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON",
+      JSON.stringify(images.map((image) => ({ image }))),
+    );
+    const response = await handleGitLabAccountInstallPost(
+      request({ workspaceId: "w", projectId: "42" }),
+    );
+    expect(response.status).toBe(200);
+    expect(mocks.install).toHaveBeenCalledWith(
+      expect.objectContaining({ trustedRuntimeImages: images }),
       expect.anything(),
     );
   });

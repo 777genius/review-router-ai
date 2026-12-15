@@ -39,6 +39,13 @@ After pushing, the workflow logs out from GHCR and pulls the stable tag without
 credentials. If this anonymous pull check fails, make the GHCR package public in
 GitHub Packages settings before using the generated GitLab CI config.
 
+For managed image upgrades, provide the existing operator-verified
+`REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON` to the web process as well
+as the API and worker. Retain the old and new image bindings while old jobs
+can still be running. Setup proposes a merge request only when both image
+digests have trusted bindings and the existing managed job matches the old
+template exactly; otherwise it requires repair and does not change the file.
+
 Request the control CI config:
 
 ```bash

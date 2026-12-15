@@ -8,6 +8,7 @@ import {
   GitLabInstallationGateway,
   GitLabProjectServiceAccounts,
   GitLabProjectReviewWebhook,
+  parseGitLabRuntimeReleaseBindings,
 } from "@reviewrouter/features-gitlab-integration";
 import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../workspace-access/server";
 import {
@@ -178,12 +179,20 @@ export async function handleGitLabAccountInstallPost(
           process.env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE?.trim();
         if (!runtimeImage)
           throw new Error("gitlab_protected_runtime_unavailable");
+        // These operator-owned receipts are the same trusted release bindings
+        // used by the API and worker. Project YAML is never an authority.
+        const bindings =
+          process.env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON;
+        const trustedRuntimeImages = bindings
+          ? [...parseGitLabRuntimeReleaseBindings(bindings).keys()]
+          : undefined;
         return installProtectedGitLabAccountProject(
           {
             projectId: body.projectId,
             workspaceId: body.workspaceId,
             lease,
             runtimeImage,
+            ...(trustedRuntimeImages ? { trustedRuntimeImages } : {}),
             apiBaseUrl: resolveWorkflowPublicApiUrl(),
             audience:
               process.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter",

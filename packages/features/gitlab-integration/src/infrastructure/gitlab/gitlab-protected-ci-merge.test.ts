@@ -1,12 +1,85 @@
 import { parseAllDocuments } from "yaml";
 import { describe, expect, it } from "vitest";
 import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
+import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protected-review-config";
 
 const runtimeImage = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`;
 const merge = (existingContent: string) =>
   mergeGitLabProtectedReviewCi({ existingContent, runtimeImage });
 
 describe("merging protected GitLab review CI", () => {
+  it("updates only an exactly known managed image and is idempotent", () => {
+    const oldImage = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"b".repeat(64)}`;
+    const original = renderGitLabProtectedReviewCiConfig({
+      runtimeImage: oldImage,
+    }).replace(
+      `  image: '${oldImage}'`,
+      `  image: '${oldImage}' # keep this comment`,
+    );
+    const trustedRuntimeImages = [oldImage, runtimeImage];
+    const updated = mergeGitLabProtectedReviewCi({
+      existingContent: original,
+      runtimeImage,
+      trustedRuntimeImages,
+    });
+    expect(updated.changed).toBe(true);
+    expect(updated.content).toContain(`# keep this comment`);
+    expect(updated.content.replace(runtimeImage, oldImage)).toBe(original);
+    const userFormatting = `\uFEFF# heading\n${original.replace("---\n", "---\n# unrelated job and formatting\nbuild: {script: 'echo build'}\n\n")}`;
+    const preserved = mergeGitLabProtectedReviewCi({
+      existingContent: userFormatting,
+      runtimeImage,
+      trustedRuntimeImages,
+    });
+    expect(preserved.content).toBe(
+      userFormatting.replace(oldImage, runtimeImage),
+    );
+    expect(
+      mergeGitLabProtectedReviewCi({
+        existingContent: preserved.content,
+        runtimeImage,
+        trustedRuntimeImages,
+      }),
+    ).toEqual({ content: preserved.content, changed: false });
+    expect(
+      mergeGitLabProtectedReviewCi({
+        existingContent: updated.content,
+        runtimeImage,
+        trustedRuntimeImages,
+      }),
+    ).toEqual({ content: updated.content, changed: false });
+    expect(() =>
+      mergeGitLabProtectedReviewCi({
+        existingContent: original,
+        runtimeImage,
+        trustedRuntimeImages: [runtimeImage],
+      }),
+    ).toThrow("gitlab_protected_ci_merge_conflict");
+    expect(() =>
+      mergeGitLabProtectedReviewCi({
+        existingContent: original,
+        runtimeImage,
+        trustedRuntimeImages: [oldImage],
+      }),
+    ).toThrow("gitlab_protected_ci_merge_conflict");
+    expect(() =>
+      mergeGitLabProtectedReviewCi({
+        existingContent: original.replace("timeout: 30m", "timeout: 20m"),
+        runtimeImage,
+        trustedRuntimeImages,
+      }),
+    ).toThrow("gitlab_protected_ci_merge_conflict");
+    expect(() =>
+      mergeGitLabProtectedReviewCi({
+        existingContent: original.replace(
+          `image: '${oldImage}'`,
+          `image: &shared '${oldImage}'`,
+        ),
+        runtimeImage,
+        trustedRuntimeImages,
+      }),
+    ).toThrow("gitlab_protected_ci_merge_conflict");
+  });
   it("retains existing pipeline inputs, includes, jobs and comments, and is idempotent", () => {
     const original = [
       "# original header",

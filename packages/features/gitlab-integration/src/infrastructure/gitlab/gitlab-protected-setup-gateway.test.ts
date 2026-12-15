@@ -122,6 +122,23 @@ describe("protected GitLab setup preflight", () => {
         .changed,
     ).toBe(false);
   });
+  it("prepares an update for a previously trusted runtime image", async () => {
+    const oldImage = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`;
+    const content = mergeGitLabProtectedReviewCi({
+      existingContent: body,
+      runtimeImage: oldImage,
+    }).content;
+    const result = await fixture({
+      content,
+    }).gateway.prepareProtectedReviewSetup({
+      ...input,
+      trustedRuntimeImages: [oldImage, image],
+    });
+    expect(result.changed).toBe(true);
+    expect(result.prepared.files[0]?.content).toBe(
+      content.replace(oldImage, image),
+    );
+  });
   it.each([
     [{ moved: true }, "gitlab_protected_ci_changed"],
     [{ invalidLint: true }, "gitlab_protected_ci_lint_invalid"],
