@@ -1249,6 +1249,24 @@ The pinned Codex `rust-v0.147.0` source shows that its shell tool calls
 not an acceptable production solution. Containment must support the engine's
 own process groups while reliably terminating all of its descendants.
 
+A disposable personal GitLab.com project was used to exercise the actual
+managed-branch installer with the signed-in owner's GitLab CLI session and a
+disposable PostgreSQL database. The installer created its project service
+account and protected branch, recorded the exact commit, and a repeat recovered
+an already protected branch without repeating a provider mutation. The webhook
+was stubbed and the lease used a synthetic local record, so this does not prove
+the OAuth browser flow, webhook delivery, scheduler, or model review. The test
+revoked its bot token, deleted its bot, requested project deletion, and removed
+its database.
+
+A separate network-disabled Node 26 Linux container demonstrated that a
+same-UID process could enable the managed engine's Node inspector by sending
+SIGUSR1. The managed entry now installs a signal handler, and a test of the
+transformed entry in that container observed the inspector in the original
+entry but not the changed entry. This narrows one exposure only: the model and
+engine still share an operating-system identity, so the planned isolation and
+an actual model review remain release gates.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
