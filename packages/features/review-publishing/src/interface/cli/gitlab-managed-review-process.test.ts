@@ -48,7 +48,10 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
     const script = `
       const fail = reason => { require('fs').writeFileSync(${JSON.stringify(diagnostic)}, reason); process.exit(2); };
       process.on('message', message => {
-        if (message.type === 'start') {
+        if (message.type === 'sandbox-probe') {
+          if (!process.env.REVIEWROUTER_GITLAB_SANDBOX_ROOT) fail('missing-sandbox-root');
+          process.send({type:'sandbox-ready',version:1});
+        } else if (message.type === 'start') {
           if (process.getuid() !== 65534 || process.getgid() !== 65534 ||
               process.getgroups().some(group => group !== 65534)) fail('identity-or-groups');
           if (!/^NoNewPrivs:\\s+1$/m.test(require('fs').readFileSync('/proc/self/status', 'utf8'))) fail('no-new-privileges');
@@ -132,7 +135,7 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
           },
         });
       };
-      const result = await runGitLabManagedReviewProcess({
+      const input = {
         cwd: project,
         buildsDirectory: builds,
         apiUrl: "https://reviewrouter.example",
@@ -156,16 +159,35 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
         } as never,
         runtimeConfig: { protocolVersion: 1, configVersion: 1, runtimeEnv: {} },
         fetchImpl,
-      }).catch(async (error: unknown) => {
-        const detail = await readFile(diagnostic, "utf8").catch(
-          () => "no-diagnostic",
-        );
-        throw new Error(`managed process failed: ${detail}`, { cause: error });
-      });
+      } satisfies Parameters<typeof runGitLabManagedReviewProcess>[0];
+      const result = await runGitLabManagedReviewProcess(input).catch(
+        async (error: unknown) => {
+          const detail = await readFile(diagnostic, "utf8").catch(
+            () => "no-diagnostic",
+          );
+          throw new Error(`managed process failed: ${detail}`, {
+            cause: error,
+          });
+        },
+      );
       expect(result).toEqual({ outcome: "completed" });
       expect(renewalCalls).toBe(1);
       expect(await readFile(join(project, "file.txt"), "utf8")).toBe("head");
       expect((await stat(builds)).mode & 0o7777).toBe(buildsMode & ~0o077);
+      await writeFile(
+        engine,
+        `process.on('message', message => {
+        if (message.type === 'start') require('fs').writeFileSync(${JSON.stringify(diagnostic)}, 'capability_received');
+        else process.send({type:'error'});
+      });`,
+      );
+      await expect(runGitLabManagedReviewProcess(input)).rejects.toThrow(
+        "gitlab_review_engine_isolation_unavailable",
+      );
+      await expect(readFile(diagnostic, "utf8")).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      expect(renewalCalls).toBe(1);
     } finally {
       await rm(engine, { force: true });
       await rm(diagnostic, { force: true });

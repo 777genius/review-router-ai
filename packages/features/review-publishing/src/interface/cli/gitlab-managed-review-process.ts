@@ -9,7 +9,7 @@ import {
   rm,
   stat,
 } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import {
   renewGitLabReviewRun,
@@ -20,6 +20,7 @@ import {
 const exec = promisify(execFile);
 const enginePath = "/usr/local/lib/reviewrouter-gitlab-engine.cjs";
 const privilegeDropper = "/usr/bin/setpriv";
+const modelSandbox = "/usr/bin/bwrap";
 const engineUid = 65534;
 const maxRuntimeMs = 28 * 60_000;
 
@@ -55,7 +56,9 @@ export async function runGitLabManagedReviewProcess(input: {
   )
     throw new Error("gitlab_review_engine_isolation_unavailable");
   const binaries = await Promise.all(
-    [enginePath, privilegeDropper].map((path) => stat(path).catch(() => null)),
+    [enginePath, privilegeDropper, modelSandbox].map((path) =>
+      stat(path).catch(() => null),
+    ),
   );
   if (
     binaries.some(
@@ -198,16 +201,22 @@ async function runChild(
       TMPDIR: paths.temp,
       RUNNER_TEMP: paths.temp,
       NODE_ENV: "production",
+      REVIEWROUTER_GITLAB_SANDBOX_ROOT: dirname(paths.workspace),
     },
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
   return await new Promise<{ outcome: string }>((resolve, reject) => {
     let settled = false,
+      sandboxReady = false,
       active = 0;
     const ids = new Set<number>();
     const timer = setTimeout(
       () => finish(new Error("gitlab_review_engine_timeout")),
       maxRuntimeMs,
+    );
+    const sandboxTimer = setTimeout(
+      () => finish(new Error("gitlab_review_engine_isolation_unavailable")),
+      15_000,
     );
     const interrupted = () =>
       finish(new Error("gitlab_review_engine_interrupted"));
@@ -225,6 +234,7 @@ async function runChild(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(sandboxTimer);
       process.removeListener("SIGINT", interrupted);
       process.removeListener("SIGTERM", interrupted);
       if (child.connected) child.disconnect();
@@ -248,6 +258,40 @@ async function runChild(
       if (settled || !isRecord(raw)) return;
       if (Buffer.byteLength(JSON.stringify(raw), "utf8") > 65_536)
         return finish(new Error("gitlab_review_engine_invalid"));
+      if (!sandboxReady) {
+        if (
+          raw.type !== "sandbox-ready" ||
+          raw.version !== 1 ||
+          Object.keys(raw).length !== 2
+        )
+          return finish(
+            new Error("gitlab_review_engine_isolation_unavailable"),
+          );
+        sandboxReady = true;
+        clearTimeout(sandboxTimer);
+        try {
+          child.send(
+            {
+              type: "start",
+              payload: {
+                apiUrl: input.apiUrl,
+                audience: input.audience,
+                repository: input.repository,
+                workspacePath: paths.workspace,
+                workflowSchemaVersion: 1,
+                receipt: input.authorization,
+                runtimeConfig: input.runtimeConfig,
+              },
+            },
+            (error) => {
+              if (error) finish(new Error("gitlab_review_engine_unavailable"));
+            },
+          );
+        } catch {
+          return finish(new Error("gitlab_review_engine_unavailable"));
+        }
+        return;
+      }
       if (raw.type === "result") {
         if (
           active !== 0 ||
@@ -333,23 +377,13 @@ async function runChild(
           active--;
         });
     });
-    child.send(
-      {
-        type: "start",
-        payload: {
-          apiUrl: input.apiUrl,
-          audience: input.audience,
-          repository: input.repository,
-          workspacePath: paths.workspace,
-          workflowSchemaVersion: 1,
-          receipt: input.authorization,
-          runtimeConfig: input.runtimeConfig,
-        },
-      },
-      (error) => {
+    try {
+      child.send({ type: "sandbox-probe" }, (error) => {
         if (error) finish(new Error("gitlab_review_engine_unavailable"));
-      },
-    );
+      });
+    } catch {
+      finish(new Error("gitlab_review_engine_unavailable"));
+    }
   });
 }
 
