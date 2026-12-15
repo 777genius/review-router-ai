@@ -80,23 +80,36 @@ export async function ensureGitLabManagedReviewBranch(
       throw new Error("gitlab_managed_branch_repair_required");
     }
   }
-  if (receipt.state !== "ready" || !receipt.commitSha)
-    throw new Error("gitlab_managed_branch_repair_required");
-  if (receipt.runtimeImage !== input.runtimeImage)
-    throw new Error("gitlab_managed_branch_update_required");
-  const candidate = await dependencies.installation.prepareProtectedReviewSetup(
-    {
-      projectId: input.projectId,
-      fullName: input.fullName,
-      runtimeImage: receipt.runtimeImage,
-      managedBranch: { name: receipt.name, commitSha: receipt.commitSha },
-    },
-  );
   if (
-    candidate.changed ||
-    candidate.configSha !== receipt.commitSha ||
-    candidate.protectedBranch !== receipt.name
+    (receipt.state !== "ready" && receipt.state !== "protect_pending") ||
+    !receipt.commitSha
   )
     throw new Error("gitlab_managed_branch_repair_required");
-  await dependencies.assertCurrent();
+  try {
+    const candidate =
+      await dependencies.installation.prepareProtectedReviewSetup({
+        projectId: input.projectId,
+        fullName: input.fullName,
+        runtimeImage: receipt.runtimeImage,
+        managedBranch: { name: receipt.name, commitSha: receipt.commitSha },
+      });
+    if (
+      candidate.changed ||
+      candidate.configSha !== receipt.commitSha ||
+      candidate.protectedBranch !== receipt.name
+    )
+      throw new Error("gitlab_managed_branch_attestation_invalid");
+    await dependencies.assertCurrent();
+    if (receipt.state === "protect_pending")
+      await dependencies.journal.advanceManagedBranch({
+        ...input,
+        branch: receipt.name,
+        commitSha: receipt.commitSha,
+        from: "protect_pending",
+      });
+  } catch {
+    throw new Error("gitlab_managed_branch_repair_required");
+  }
+  if (receipt.runtimeImage !== input.runtimeImage)
+    throw new Error("gitlab_managed_branch_update_required");
 }

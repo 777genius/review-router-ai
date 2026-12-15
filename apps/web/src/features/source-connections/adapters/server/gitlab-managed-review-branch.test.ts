@@ -107,6 +107,34 @@ describe("managed GitLab review branch provisioning", () => {
     expect(failed.journal.advanceManagedBranch).not.toHaveBeenCalled();
     expect(failed.branch.protect).not.toHaveBeenCalled();
   });
+  it("reconciles completed protection by attesting the exact recorded commit", async () => {
+    const f = fixture();
+    f.journal.readManagedBranch.mockResolvedValue({
+      ...pending,
+      state: "protect_pending",
+      commitSha,
+    });
+    await ensureGitLabManagedReviewBranch(input, f as never);
+    expect(f.branch.create).not.toHaveBeenCalled();
+    expect(f.branch.protect).not.toHaveBeenCalled();
+    expect(f.journal.advanceManagedBranch).toHaveBeenCalledWith(
+      expect.objectContaining({ branch, commitSha, from: "protect_pending" }),
+    );
+    const unprotected = fixture();
+    unprotected.journal.readManagedBranch.mockResolvedValue({
+      ...pending,
+      state: "protect_pending",
+      commitSha,
+    });
+    unprotected.installation.prepareProtectedReviewSetup.mockRejectedValue(
+      new Error("protection missing"),
+    );
+    await expect(
+      ensureGitLabManagedReviewBranch(input, unprotected as never),
+    ).rejects.toThrow("gitlab_managed_branch_repair_required");
+    expect(unprotected.journal.advanceManagedBranch).not.toHaveBeenCalled();
+    expect(unprotected.branch.protect).not.toHaveBeenCalled();
+  });
   it("revalidates a ready branch and refuses an unqualified image change", async () => {
     const f = fixture();
     f.journal.readManagedBranch.mockResolvedValue({
