@@ -109,7 +109,9 @@ export class GitLabProtectedReviewConfigStore {
           AND i."mergeBaseSha" = ${input.mergeBaseSha} AND i."supersededByRequestId" IS NULL
           AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
           AND r."externalRepositoryId" = ${input.projectId}
-          AND r."defaultBranch" = ${input.protectedBranch}
+          AND ((p."managedBranchState" IS NULL AND r."defaultBranch" = ${input.protectedBranch})
+            OR (p."managedBranchState" = 'ready' AND p."managedBranchName" = ${input.protectedBranch}
+              AND p."managedBranchCommitSha" = ${input.configSha}))
           AND r."selected" AND NOT r."archived" AND g."status" = 'active'
           AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
           AND u."status" = 'active' AND u."scope" = 'api'

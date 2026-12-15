@@ -250,6 +250,33 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "status" = 'revoked'`;
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
     });
+    it("captures and admits only the ready managed branch at its recorded commit", async () => {
+      const branch = `reviewrouter/managed-${"f".repeat(32)}`;
+      const managed = {
+        ...capture,
+        protectedBranch: branch,
+        configRefUri: `gitlab.com/group/project//.gitlab-ci.yml@refs/heads/${branch}`,
+      };
+      await prisma.$executeRaw`UPDATE "GitLabProjectProvisioning" SET "managedBranchName" = ${branch}, "managedBranchCommitSha" = ${configSha}, "managedBranchState" = 'protect_pending'`;
+      await expect(store.capture(managed)).rejects.toThrow(
+        "gitlab_protected_config_claim_stale",
+      );
+      await prisma.$executeRaw`UPDATE "GitLabProjectProvisioning" SET "managedBranchState" = 'ready'`;
+      await expect(
+        store.capture({ ...managed, configSha: "f".repeat(40) }),
+      ).rejects.toThrow("gitlab_protected_config_claim_stale");
+      await expect(store.capture(capture)).rejects.toThrow(
+        "gitlab_protected_config_claim_stale",
+      );
+      await store.capture(managed);
+      await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
+      await expect(reader.findActive({ requestId })).resolves.toMatchObject({
+        protectedBranch: branch,
+        configSha,
+      });
+      await prisma.$executeRaw`UPDATE "GitLabProjectProvisioning" SET "managedBranchCommitSha" = ${"f".repeat(40)}`;
+      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+    });
     it("refuses a stale claim and never overwrites a captured configuration", async () => {
       await expect(
         store.capture({ ...capture, fencingToken: 8n }),
