@@ -116,6 +116,14 @@ Files: gitlab-protected-ci-merge.ts, existing protected setup/attestation and se
 3. Reuse setup MR, revalidate base SHA and merged result; idempotent A→B and B→B. No direct push to protected branch, no automatic merge, no overwrite of user changes. Dispatch only attested config; old in-flight jobs retain pinned image.
    Acceptance: A→B one MR, B→B no change, user edit conflict, stale MR rejected, in-flight A unaffected. No generic update framework.
 
+On 2026-12-15 the actual setup use case and GitLab gateway created a reviewable
+MR in a disposable private project under `777genius`. Real GitLab CI lint
+accepted the upgraded configuration, and the MR branch contained exactly the
+original YAML with only image A changed to image B. The test used synthetic
+trusted image receipts and the existing authenticated GitLab CLI as its HTTP
+transport; it did not establish image provenance, run a pipeline, or qualify
+production installation. The disposable project's deletion was requested.
+
 ## 6. P1 webhook readiness and repair
 
 Estimate 100–200 LOC; complexity 4, reliability 9, confidence 8.
