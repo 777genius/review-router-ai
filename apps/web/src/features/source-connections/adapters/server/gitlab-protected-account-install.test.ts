@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { installProtectedGitLabAccountProject } from "./gitlab-protected-account-install";
+import { PrismaGitLabProjectWebhookProvisioner } from "./gitlab-project-webhook-provisioner";
 
 function fixture() {
   const project = {
@@ -124,6 +125,58 @@ function fixture() {
   };
 }
 describe("protected GitLab account installation", () => {
+  it("clears webhook readiness on uncertain creation and restores it only after a verified retry", async () => {
+    const state = { pending: false, digest: null as string | null };
+    const execute = vi.fn(
+      async (parts: TemplateStringsArray, ...values: unknown[]) => {
+        const sql = parts.join("?");
+        if (sql.includes('"webhookVerifiedAt" = NULL')) state.digest = null;
+        else if (sql.includes('"webhookCreatePending" = true'))
+          state.pending = true;
+        else if (sql.includes('"webhookVerifiedAt" = clock_timestamp()')) {
+          state.pending = false;
+          state.digest = values[0] as string;
+        } else throw new Error("unexpected query");
+        return 1;
+      },
+    );
+    const gateway = {
+      ensure: vi
+        .fn()
+        .mockImplementationOnce(async ({ beforeCreate }) => {
+          await beforeCreate();
+          throw new Error("uncertain response");
+        })
+        .mockImplementationOnce(async ({ afterEnsure }) => {
+          await afterEnsure();
+        }),
+    };
+    const prisma = {
+      $executeRaw: execute,
+      $transaction: async (body: (tx: unknown) => Promise<void>) =>
+        body({ $queryRaw: async () => [{ locked: true }] }),
+    };
+    const provisioner = new PrismaGitLabProjectWebhookProvisioner(
+      prisma as never,
+      gateway,
+      { REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "synthetic-secret-".repeat(3) },
+    );
+    const input = {
+      projectId: "42",
+      apiBaseUrl: "https://api.example",
+      workspaceId: "workspace",
+      userId: "user",
+      authorizationId: "auth",
+    };
+    await expect(provisioner.ensure(input)).rejects.toThrow(
+      "uncertain response",
+    );
+    expect(state).toEqual({ pending: true, digest: null });
+    await provisioner.ensure(input);
+    expect(state.pending).toBe(false);
+    expect(state.digest).toMatch(/^[a-f0-9]{64}$/u);
+    expect(gateway.ensure).toHaveBeenCalledTimes(2);
+  });
   it("repairs a failed webhook after installation without creating another bot", async () => {
     const f = fixture();
     f.webhook.ensure.mockRejectedValueOnce(
