@@ -1,4 +1,4 @@
-import { escapeGitLabQuickActions } from "../../domain/gitlab-note-body";
+import { escapeGitLabQuickActions } from "./gitlab-note-body";
 import { canonicalReviewPublicationJson } from "./canonical-review-publication-json";
 import {
   renderCanonicalReviewPublication,

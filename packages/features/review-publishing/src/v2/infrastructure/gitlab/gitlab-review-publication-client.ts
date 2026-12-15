@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import {
   mapGitLabReviewCommentPosition,
   type GitLabDiff,
-} from "../../../infrastructure/gitlab/gitlab-review-publisher";
+} from "./gitlab-diff-position";
 import { canonicalReviewPublicationJson } from "../../domain/canonical-review-publication-json";
 import { extractUniqueReviewFindingFingerprint } from "../../domain/review-finding-marker";
 import {

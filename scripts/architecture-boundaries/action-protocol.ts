@@ -48,6 +48,10 @@ export async function checkReviewActionV2ProtocolBoundaries(
           "packages/features/workflow-provisioning/src/infrastructure/review-v2-mutation-proof-facts.ts",
           "packages/features/workflow-provisioning/src/tests/gateway-review-v2-provisioning.test.ts",
           "packages/features/workflow-provisioning/src/tests/installed-gateway-review-confirmation.postgres.test.ts",
+          // GitLab's hosted CI entrypoint is also a v2 transport boundary.
+          "packages/features/review-publishing/src/interface/cli/gitlab-review-run-authorization.ts",
+          "packages/features/review-publishing/src/interface/cli/gitlab-review-run-authorization.test.ts",
+          "packages/features/review-publishing/src/interface/cli/gitlab-managed-review-process.test.ts",
         ].includes(repositoryPath) &&
         !repositoryPath.startsWith(
           "packages/features/action-control-plane/src/v2/interface/",

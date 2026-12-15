@@ -172,5 +172,5 @@ export * from "../infrastructure/scm/review-publication-credential-router";
 export * from "../infrastructure/signing/review-publication-operation-capabilities";
 export * from "../infrastructure/github/github-review-publication-client";
 export * from "../infrastructure/gitlab/gitlab-review-publication-client";
-export { mapGitLabReviewCommentPosition } from "../../infrastructure/gitlab/gitlab-review-publisher";
-export type { GitLabDiff } from "../../infrastructure/gitlab/gitlab-review-publisher";
+export { mapGitLabReviewCommentPosition } from "../infrastructure/gitlab/gitlab-diff-position";
+export type { GitLabDiff } from "../infrastructure/gitlab/gitlab-diff-position";
