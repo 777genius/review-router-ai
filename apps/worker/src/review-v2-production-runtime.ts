@@ -700,7 +700,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
   const terminalRunRecovery = new ReviewV2TerminalRunRecovery(
     executions,
     requestedIntents,
-    githubIntentGateway,
+    intentGateway,
     input.clock,
   );
   const executionRecovery: ReviewV2ExecutionRecoveryRuntime = {
