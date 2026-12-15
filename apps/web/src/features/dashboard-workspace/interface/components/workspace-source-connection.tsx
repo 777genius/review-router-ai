@@ -12,6 +12,7 @@ import type { repositoryScanKey } from "../../../repository/ui";
 import { latestInstallationPerAccount } from "../../../source-connections/public";
 
 export type WorkspaceSourceInstallation = {
+  readonly id?: string | undefined;
   readonly accountLogin: string;
   readonly accountType: string;
   readonly accountAvatarUrl: string | null;
@@ -32,6 +33,7 @@ export type WorkspaceSourceRepository = {
   readonly selected: boolean;
   readonly fullName: string;
   readonly provider?: string | undefined;
+  readonly installationId?: string | null | undefined;
 };
 
 export function WorkspaceSourceConnectionPanel({
@@ -216,7 +218,9 @@ function GitHubInstallCard({
       (repository) =>
         repository.selected &&
         repository.provider !== "gitlab" &&
-        repository.fullName.startsWith(`${installation.accountLogin}/`),
+        (installation.id
+          ? repository.installationId === installation.id
+          : repository.fullName.startsWith(`${installation.accountLogin}/`)),
     )
     .map((repository) => repository.fullName);
   const visibleSelectedRepositories = selectedRepositories.slice(0, 6);

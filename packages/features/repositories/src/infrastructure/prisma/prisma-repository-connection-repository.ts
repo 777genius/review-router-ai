@@ -245,6 +245,7 @@ export class PrismaRepositoryConnectionRepository implements RepositoryConnectio
     return repositories.map((repository) => ({
       id: repository.id,
       workspaceId: repository.workspaceId,
+      installationId: repository.installationId,
       provider: repository.provider,
       externalRepositoryId: repository.externalRepositoryId,
       sourceBaseUrl: repository.sourceBaseUrl,

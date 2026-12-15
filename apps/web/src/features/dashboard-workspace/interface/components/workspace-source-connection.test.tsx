@@ -31,6 +31,44 @@ afterEach(() => {
 });
 
 describe("WorkspaceSourceConnectionPanel", () => {
+  it("groups GitHub repositories by installation identity", () => {
+    render(
+      <WorkspaceSourceConnectionPanel
+        workspaceId="w"
+        workspaceKey="team"
+        hasWorkspaceWideAccess
+        mutationsEnabled
+        gitLabInstallations={[]}
+        installations={[
+          {
+            id: "current",
+            accountLogin: "team",
+            accountType: "Organization",
+            accountAvatarUrl: null,
+            githubInstallationId: "123",
+            status: "active",
+            repositorySelection: "selected",
+          },
+        ]}
+        repositories={[
+          {
+            selected: true,
+            fullName: "team/stale",
+            provider: "github",
+            installationId: "old",
+          },
+          {
+            selected: true,
+            fullName: "team/current",
+            provider: "github",
+            installationId: "current",
+          },
+        ]}
+      />,
+    );
+    expect(screen.queryByText("team/stale")).toBeNull();
+    expect(screen.getByText("team/current")).toBeTruthy();
+  });
   it("does not attribute GitLab projects to a GitHub organization with the same name", () => {
     render(
       <WorkspaceSourceConnectionPanel
