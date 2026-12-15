@@ -7,7 +7,7 @@
 - Affected services/targets: Web only. No migration, no configuration.
 - Implementation PR: Draft, branch `fix/signin-false-error-20261212` (stacked on the FAQ branch until [#1103](https://github.com/777genius/review-router-ai/pull/1103) merges).
 - Implementation reference: `64ce4be4f27d237f1c0791e9931ef47e0733b072` (sign-in fix) and `9fc82926aac91b18eb6547d0d4dc95d190ce2d14` (security page).
-- Dependencies: none.
+- Dependencies: FAQ branch [#1103](https://github.com/777genius/review-router-ai/pull/1103).
 - Last updated: `2026-12-12`.
 
 ## Cause
@@ -23,11 +23,11 @@ SSO ended, then "Continue with GitLab".
 | Environment / target | Status     | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                                                                                                                                                                               |
 | -------------------- | ---------- | ------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | staging              | `pending`  | Not verified                    | Not verified        | No staging stand is used for this task.                                                                                                                                                                                                      |
-| production           | `deployed` | RR `9fc82926`                   | 2026-12-12          | `release.sh all 64ce4be4 --apply`; web, api, worker and scan run without restarts, `ready=200`. The same scenario that showed the error before now ends on the dashboard. The callback still logs one library failure server side by design. |
+| production           | `installed` | Last reported RR `9fc82926` | 2026-12-12 (time not recorded) | The sign-in fix was reported verified after `release.sh all 64ce4be4 --apply`; `9fc82926` was reported released later. A durable receipt and verification time are missing. Reconcile the current running version and verify the final merged fix before marking deployed. |
 
 ## Account security page
 
-The "Password & two-factor" row was removed from `/account/security` in `9fc82926` (released with `release.sh all 9fc82926 --apply`; web, api, worker and scan run without restarts, `ready=200`). Reason: no Identity user has a password and every sign-in is brokered through GitHub or GitLab, which skips the Keycloak OTP step, so the row protected nothing. Verified signed in: the page lists only Linked accounts and Devices. The shared Identity account console is unchanged for other projects. A real second factor would need a post login flow on the brokers in Keycloak (not done).
+The row was removed in the reported `9fc82926` production release. The claim that no Identity user has a password is not verified. This PR restores the credentials link in source so users can reach the Identity settings; deploy and verify that restoration. Brokered sign-in may bypass Keycloak OTP; the link does not itself enforce a second factor.
 
 ## Remaining
 
