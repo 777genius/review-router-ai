@@ -209,6 +209,10 @@ async function runChild(
       () => finish(new Error("gitlab_review_engine_timeout")),
       maxRuntimeMs,
     );
+    const interrupted = () =>
+      finish(new Error("gitlab_review_engine_interrupted"));
+    process.once("SIGINT", interrupted);
+    process.once("SIGTERM", interrupted);
     const kill = () => {
       try {
         if (child.pid) process.kill(-child.pid, "SIGKILL");
@@ -221,6 +225,8 @@ async function runChild(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      process.removeListener("SIGINT", interrupted);
+      process.removeListener("SIGTERM", interrupted);
       if (child.connected) child.disconnect();
       const complete = () => {
         if (error) reject(error);
