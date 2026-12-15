@@ -6,7 +6,7 @@ import { attestGitLabProtectedReviewJob } from "./gitlab-protected-ci-attestatio
 const runtimeImage = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`;
 const rootContent = mergeGitLabProtectedReviewCi({
   runtimeImage,
-  existingContent: "build:\n  script: echo build\n",
+  existingContent: "stages: [test]\n.hidden:\n  script: echo template\n",
 }).content;
 const mergedYaml = renderGitLabProtectedReviewCiConfig({ runtimeImage })
   .split("\n---\n")[1]!
@@ -21,14 +21,27 @@ describe("protected GitLab job attestation", () => {
       attestGitLabProtectedReviewJob({ rootContent, mergedYaml, runtimeImage }),
     ).not.toThrow();
   });
-  it("permits another job with a different literal environment", () => {
+  it("rejects another job even when its environment is different", () => {
     expect(() =>
       attestGitLabProtectedReviewJob({
         rootContent,
         mergedYaml: `${mergedYaml}\nrelease:\n  script: echo ok\n  environment: staging\n`,
         runtimeImage,
       }),
-    ).not.toThrow();
+    ).toThrow("gitlab_protected_ci_attestation_invalid");
+  });
+  it("rejects a runnable job in the root even if lint omitted it", () => {
+    const withDeploy = mergeGitLabProtectedReviewCi({
+      runtimeImage,
+      existingContent: "deploy:\n  script: echo deploy\n",
+    }).content;
+    expect(() =>
+      attestGitLabProtectedReviewJob({
+        rootContent: withDeploy,
+        mergedYaml,
+        runtimeImage,
+      }),
+    ).toThrow("gitlab_protected_ci_attestation_invalid");
   });
   it.each([
     "include: https://example.test/ci.yml\n",

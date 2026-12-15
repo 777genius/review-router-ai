@@ -40,7 +40,7 @@ export function attestGitLabProtectedReviewJob(input: {
       !root ||
       typeof root !== "object" ||
       Array.isArray(root) ||
-      Object.hasOwn(root, "include")
+      hasUnsupportedPipelineEntries(root as Record<string, unknown>)
     )
       throw new Error();
     const actualDocument = parseDocument(input.mergedYaml, {
@@ -61,6 +61,7 @@ export function attestGitLabProtectedReviewJob(input: {
       !actual ||
       typeof actual !== "object" ||
       Array.isArray(actual) ||
+      hasUnsupportedPipelineEntries(actual) ||
       Object.hasOwn(actual, "reviewrouter:review") ||
       hasAmbiguousCredentialEnvironment(actual) ||
       !isDeepStrictEqual(
@@ -72,6 +73,21 @@ export function attestGitLabProtectedReviewJob(input: {
   } catch {
     throw new Error("gitlab_protected_ci_attestation_invalid");
   }
+}
+
+/** CI lint's default-input result does not prove which jobs an API pipeline
+ * will schedule. Accept only inert global entries and hidden templates, plus
+ * the exact managed job; all other configurations need explicit repair. */
+function hasUnsupportedPipelineEntries(
+  pipeline: Record<string, unknown>,
+): boolean {
+  const allowedGlobals = new Set(["stages", "variables"]);
+  return Object.keys(pipeline).some(
+    (key) =>
+      key !== "reviewrouter:protected-review" &&
+      !key.startsWith(".") &&
+      !allowedGlobals.has(key),
+  );
 }
 
 /** Every other effective environment must be a different literal name. */
