@@ -40,6 +40,14 @@ GitLab API call runs. Do not enable this path until the content flow is made
 CI-local or an explicit ADR decision changes the contract. This trace does not
 establish whether raw diffs or source snippets are transmitted elsewhere.
 
+The privacy boundary is crossed earlier as well: the engine's observation
+normalizer includes finding title, message, suggestion, evidence and file path
+in `payloadCanonicalJson`. Its V2 evidence adapter submits that JSON before
+finalization; the API parses it and the observation store persists the parsed
+payload. Redacting only the final projection or moving only the publisher to
+CI would therefore leave the same violation. A CI-local design must address
+both observation and projection flows, including recovery and idempotency.
+
 ### D2 — identity sign-in versus repository consent
 Inspect actual landing CTA, /auth/signin, Identity configuration and callbacks. GitLab repository OAuth is not proof of GitLab login. If shared Identity already supports GitLab, expose existing sign-in method using existing configuration and return URL handling. Otherwise record a separate Identity dependency; do not implement a local parallel login or show a nonfunctional button. GitHub/email options must reflect actual configured methods. Existing signed-in users can connect either SCM regardless of login method. Explicit linking, state/nonce/PKCE as supported by existing Identity, no email-based merging. GitLab login not required to finish SCM integration unless owner explicitly makes it release-blocking.
 
