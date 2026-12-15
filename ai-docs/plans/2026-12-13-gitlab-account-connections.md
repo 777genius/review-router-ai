@@ -1278,6 +1278,12 @@ entry but not the changed entry. This narrows one exposure only: the model and
 engine still share an operating-system identity, so the planned isolation and
 an actual model review remain release gates.
 
+An isolated GitLab CI job ran the managed-entry Jest suite from engine commit
+`49e51d7` successfully in Node 24 after correcting the test's TypeScript
+transform setting. An independent network-disabled Node 26 check exercised the
+signal behavior. Neither check establishes separation between the engine and
+model processes. The temporary CI project was scheduled for deletion.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
