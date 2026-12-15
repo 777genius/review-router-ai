@@ -290,7 +290,7 @@ export class GitLabInstallationGateway
       this.fetchImpl,
     );
     await this.assertCurrent?.();
-    const before = await policy.inspect(input);
+    const before = await policy.inspectManagedBase(input);
     const existing = await this.getRepositoryFile({
       projectId: input.projectId,
       path: ".gitlab-ci.yml",
@@ -312,7 +312,7 @@ export class GitLabInstallationGateway
       runtimeImage: input.runtimeImage,
     });
     await this.assertCurrent?.();
-    const after = await policy.inspect(input);
+    const after = await policy.inspectManagedBase(input);
     await this.assertCurrent?.();
     if (
       before.protectedBranch !== after.protectedBranch ||

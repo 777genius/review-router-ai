@@ -16,6 +16,27 @@ export class GitLabProtectedBranchPolicyGateway {
       | Readonly<{ name: string; commitSha: string }>
       | undefined;
   }) {
+    return this.inspectPolicy(input, false);
+  }
+
+  /** The base is only a source snapshot; it never authorizes a review job. */
+  async inspectManagedBase(input: {
+    readonly projectId: string;
+    readonly fullName: string;
+  }) {
+    return this.inspectPolicy(input, true);
+  }
+
+  private async inspectPolicy(
+    input: {
+      readonly projectId: string;
+      readonly fullName: string;
+      readonly managedBranch?:
+        | Readonly<{ name: string; commitSha: string }>
+        | undefined;
+    },
+    baseOnly: boolean,
+  ) {
     if (
       !/^[1-9][0-9]{0,15}$/u.test(input.projectId) ||
       !Number.isSafeInteger(Number(input.projectId)) ||
@@ -54,7 +75,7 @@ export class GitLabProtectedBranchPolicyGateway {
     const commit = record(branchRecord.commit);
     if (
       branchRecord.name !== branch ||
-      branchRecord.protected !== true ||
+      (!baseOnly && branchRecord.protected !== true) ||
       typeof commit.id !== "string" ||
       !/^[a-f0-9]{40}$/u.test(commit.id) ||
       (input.managedBranch !== undefined &&
@@ -88,10 +109,11 @@ export class GitLabProtectedBranchPolicyGateway {
       throw new Error("gitlab_protected_branch_policy_invalid");
     const exact = rows.filter((row) => row.name === branch);
     if (
-      exact.length !== 1 ||
-      exact[0]!.allow_force_push !== false ||
-      !trustedLevels(exact[0]!.push_access_levels) ||
-      !trustedLevels(exact[0]!.merge_access_levels)
+      !baseOnly &&
+      (exact.length !== 1 ||
+        exact[0]!.allow_force_push !== false ||
+        !trustedLevels(exact[0]!.push_access_levels) ||
+        !trustedLevels(exact[0]!.merge_access_levels))
     )
       throw new Error("gitlab_protected_branch_policy_invalid");
     return {

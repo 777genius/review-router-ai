@@ -18,6 +18,7 @@ function fixture(
     moved?: boolean;
     invalidLint?: boolean;
     alteredJob?: boolean;
+    unprotectedBase?: boolean;
   } = {},
 ) {
   let branchReads = 0;
@@ -36,7 +37,7 @@ function fixture(
       if (path.endsWith("/repository/branches/main"))
         return Response.json({
           name: "main",
-          protected: true,
+          protected: !options.unprotectedBase,
           commit: {
             id: options.moved && ++branchReads > 1 ? "c".repeat(40) : sha,
           },
@@ -104,6 +105,18 @@ describe("protected GitLab setup preflight", () => {
     await expect(
       fixture({ moved: true }).gateway.inspectManagedReviewBranchBase(input),
     ).rejects.toThrow("gitlab_protected_ci_changed");
+  });
+  it("accepts an unprotected base while retaining strict job attestation", async () => {
+    const f = fixture({ unprotectedBase: true });
+    await expect(
+      f.gateway.inspectManagedReviewBranchBase(input),
+    ).resolves.toEqual({
+      baseSha: sha,
+      baseHasRootCi: true,
+    });
+    await expect(f.gateway.prepareProtectedReviewSetup(input)).rejects.toThrow(
+      "gitlab_protected_branch_policy_invalid",
+    );
   });
   it("merges the root at the protected commit, lints and attests it, and rechecks the branch", async () => {
     const f = fixture();

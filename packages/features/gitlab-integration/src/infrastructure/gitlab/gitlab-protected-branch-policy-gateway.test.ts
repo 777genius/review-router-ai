@@ -90,6 +90,25 @@ describe("GitLab protected branch policy", () => {
       }),
     ).rejects.toThrow("gitlab_protected_branch_input_invalid");
   });
+  it("uses an unprotected default branch only as a base snapshot, never as job authority", async () => {
+    const f = fixture({
+      branch: { ...branch, protected: false },
+      protections: [],
+    });
+    await expect(f.gateway.inspectManagedBase(input)).resolves.toMatchObject({
+      protectedBranch: "main",
+      configSha: sha,
+    });
+    await expect(f.gateway.inspect(input)).rejects.toThrow(
+      "gitlab_protected_branch_policy_invalid",
+    );
+    await expect(
+      fixture({
+        branch: { ...branch, protected: false },
+        protections: [{ ...protection, name: "*" }],
+      }).gateway.inspectManagedBase(input),
+    ).rejects.toThrow("gitlab_protected_branch_policy_invalid");
+  });
   it.each([
     {
       project: {
