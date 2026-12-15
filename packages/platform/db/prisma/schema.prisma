@@ -453,6 +453,8 @@ model GitLabProjectProvisioning {
   rotationAttemptId     String?  @db.Uuid
   replacementTokenId    String?  @db.VarChar(32)
   webhookCreatePending  Boolean  @default(false)
+  webhookVerifiedAt     DateTime? @db.Timestamptz(3)
+  webhookConfigDigest   String? @db.VarChar(64)
   createdAt             DateTime @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime @updatedAt @db.Timestamptz(3)
   user                  User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)

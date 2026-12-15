@@ -8,6 +8,7 @@ export async function readGitLabReviewSetupStatus(
     readonly projectId: string;
     readonly userId: string;
     readonly authorizationId: string;
+    readonly webhookConfigDigest: string;
   },
 ): Promise<"active" | "pending" | "paused" | "needs_attention"> {
   const rows = await prisma.$queryRaw<
@@ -17,12 +18,14 @@ export async function readGitLabReviewSetupStatus(
       archived: boolean;
       installationActive: boolean;
       publisherReady: boolean;
+      webhookReady: boolean;
       sentinel: boolean;
       paused: boolean;
       mode: string | null;
     }>
   >`
     SELECT p."phase", r."selected", r."archived", (g."status"::text = 'active') AS "installationActive",
+      (p."webhookVerifiedAt" IS NOT NULL AND NOT p."webhookCreatePending" AND p."webhookConfigDigest" = ${scope.webhookConfigDigest}) AS "webhookReady",
       EXISTS (SELECT 1 FROM "GitLabProjectPublisherCredential" c WHERE c."provisioningId" = p."id"
         AND c."accountId" = p."accountId" AND c."tokenId" = p."tokenId" AND c."expiresAt" > clock_timestamp()) AS "publisherReady",
       EXISTS (SELECT 1 FROM "ReviewSchedulingPause" s WHERE s."workspaceId" = r."workspaceId" AND s."scopeKey" = 'workspace') AS sentinel,
@@ -44,7 +47,8 @@ export async function readGitLabReviewSetupStatus(
     !row.selected ||
     row.archived ||
     !row.installationActive ||
-    !row.publisherReady
+    !row.publisherReady ||
+    !row.webhookReady
   )
     return "needs_attention";
   if (row.paused || row.mode === "paused") return "paused";

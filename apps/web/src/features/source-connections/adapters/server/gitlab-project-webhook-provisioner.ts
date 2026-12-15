@@ -1,5 +1,8 @@
 import type { PrismaClient } from "@reviewrouter/platform-db";
-import { deriveGitLabWebhookSecret } from "@reviewrouter/features-auth/gitlab-connection";
+import {
+  deriveGitLabWebhookSecret,
+  gitLabWebhookConfigurationDigest,
+} from "@reviewrouter/features-auth/gitlab-connection";
 import { GitLabProjectReviewWebhook } from "@reviewrouter/features-gitlab-integration";
 
 /** Serialize list/create/update for one project, including uncertain responses. */
@@ -31,6 +34,7 @@ export class PrismaGitLabProjectWebhookProvisioner {
       throw new Error("gitlab_webhook_setup_invalid");
     const url = new URL(`/webhooks/gitlab/${input.projectId}`, api).toString();
     const secret = deriveGitLabWebhookSecret(input.projectId, this.env);
+    const digest = gitLabWebhookConfigurationDigest(input, this.env);
     await this.prisma.$transaction(
       async (tx) => {
         const key = `reviewrouter:gitlab:webhook-install:v1:${input.projectId}`;
@@ -39,6 +43,12 @@ export class PrismaGitLabProjectWebhookProvisioner {
       `;
         if (rows[0]?.locked !== true)
           throw new Error("gitlab_webhook_setup_busy");
+        const cleared = await this.prisma.$executeRaw`
+          UPDATE "GitLabProjectProvisioning" SET "webhookVerifiedAt" = NULL, "webhookConfigDigest" = NULL
+          WHERE "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
+            AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId} AND "phase" = 'completed'
+        `;
+        if (cleared !== 1) throw new Error("gitlab_webhook_setup_changed");
         await this.gateway.ensure({
           projectId: input.projectId,
           url,
@@ -58,7 +68,8 @@ export class PrismaGitLabProjectWebhookProvisioner {
           },
           afterEnsure: async () => {
             const changed = await this.prisma.$executeRaw`
-            UPDATE "GitLabProjectProvisioning" SET "webhookCreatePending" = false
+            UPDATE "GitLabProjectProvisioning" SET "webhookCreatePending" = false,
+              "webhookVerifiedAt" = clock_timestamp(), "webhookConfigDigest" = ${digest}
             WHERE "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
               AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId} AND "phase" = 'completed'
           `;

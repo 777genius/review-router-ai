@@ -3,6 +3,7 @@ export type * from "./application/ports/gitlab-connection-oauth-port";
 export { OpenIdGitLabConnectionOAuth } from "./infrastructure/gitlab/openid-gitlab-connection-oauth";
 export {
   deriveGitLabWebhookSecret,
+  gitLabWebhookConfigurationDigest,
   verifyGitLabWebhookSecret,
 } from "./infrastructure/gitlab/gitlab-webhook-secret";
 export type { ScmConsentActor } from "./domain/scm-consent-actor";

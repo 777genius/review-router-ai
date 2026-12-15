@@ -4,6 +4,7 @@ import { getTokenEncryptionStatus } from "@reviewrouter/features-auth";
 import {
   OpenIdGitLabConnectionOAuth,
   PrismaGitLabAutomationStore,
+  gitLabWebhookConfigurationDigest,
   type GitLabConnectionConfiguration,
 } from "@reviewrouter/features-auth/gitlab-connection";
 import { renderGitLabProtectedReviewCiConfig } from "@reviewrouter/features-gitlab-integration";
@@ -111,6 +112,12 @@ export function createGitLabReviewComponents(input: {
       leases,
       clientId,
       runtimeImage,
+      fetch,
+      (scope) =>
+        gitLabWebhookConfigurationDigest(
+          { ...scope, apiBaseUrl: resolveReviewRouterPublicApiUrl(env) },
+          env,
+        ),
     ),
     publicationLifecycle: new GitLabPublicationLifecycleAuthority(
       input.prisma,

@@ -20,6 +20,12 @@ export class GitLabProtectedActivationInventory {
     private readonly clientId: string,
     private readonly runtimeImage: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly webhookDigest?: (scope: {
+      projectId: string;
+      workspaceId: string;
+      userId: string;
+      authorizationId: string;
+    }) => string,
   ) {}
 
   async inspect(input: {
@@ -83,13 +89,18 @@ export class GitLabProtectedActivationInventory {
       ...current,
       purpose: "inventory",
       clientId: this.clientId,
+      webhookConfigDigest: this.webhookDigest?.(current) ?? "",
     });
-    const publisher = await this.prisma.$queryRaw<Array<{ ready: boolean }>>`
-      SELECT public.rr_gitlab_activation_publisher_ready(${publisherScope}::jsonb) AS ready
-    `;
-    if (publisher.length !== 1 || publisher[0]?.ready !== true)
-      throw new Error("gitlab_activation_publisher_unavailable");
-    await assertCurrent();
+    const assertReady = async () => {
+      await assertCurrent();
+      const publisher = await this.prisma.$queryRaw<Array<{ ready: boolean }>>`
+        SELECT public.rr_gitlab_activation_publisher_ready(${publisherScope}::jsonb) AS ready
+      `;
+      if (publisher.length !== 1 || publisher[0]?.ready !== true)
+        throw new Error("gitlab_activation_publisher_unavailable");
+      await assertCurrent();
+    };
+    await assertReady();
     const inventory = {
       version: "gitlab-protected-activation-inventory-v1",
       projectId: current.projectId,
@@ -114,7 +125,7 @@ export class GitLabProtectedActivationInventory {
       repositoryConnectionId: current.repositoryConnectionId,
       scmRepositoryIdentityId: current.scmRepositoryIdentityId,
       userId: current.userId,
-      assertCurrent,
+      assertCurrent: assertReady,
     };
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   deriveGitLabWebhookSecret,
+  gitLabWebhookConfigurationDigest,
   verifyGitLabWebhookSecret,
 } from "./gitlab-webhook-secret";
 
@@ -8,6 +9,30 @@ const env = {
   REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "synthetic-secret-".repeat(3),
 };
 describe("GitLab project webhook secret", () => {
+  it("binds a readiness receipt to the endpoint, owner and current secret", () => {
+    const input = {
+      projectId: "42",
+      apiBaseUrl: "https://api.example.test",
+      workspaceId: "workspace",
+      userId: "user",
+      authorizationId: "grant",
+    };
+    const digest = gitLabWebhookConfigurationDigest(input, env);
+    expect(digest).toMatch(/^[a-f0-9]{64}$/u);
+    for (const changed of [
+      { ...input, projectId: "43" },
+      { ...input, apiBaseUrl: "https://other.example.test" },
+      { ...input, workspaceId: "other" },
+      { ...input, userId: "other" },
+      { ...input, authorizationId: "other" },
+    ])
+      expect(gitLabWebhookConfigurationDigest(changed, env)).not.toBe(digest);
+    expect(
+      gitLabWebhookConfigurationDigest(input, {
+        REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "another-secret-".repeat(3),
+      }),
+    ).not.toBe(digest);
+  });
   it("derives stable, independent project credentials", () => {
     const secret = deriveGitLabWebhookSecret("42", env);
     expect(secret).toMatch(/^[a-f0-9]{64}$/u);
