@@ -124,6 +124,32 @@ function fixture() {
   };
 }
 describe("protected GitLab account installation", () => {
+  it("repairs a failed webhook after installation without creating another bot", async () => {
+    const f = fixture();
+    f.webhook.ensure.mockRejectedValueOnce(
+      new Error("gitlab_webhook_setup_unavailable"),
+    );
+    await expect(f.run()).rejects.toThrow("gitlab_webhook_setup_unavailable");
+    expect(f.journal.completeInstallation).toHaveBeenCalledOnce();
+    expect(f.journal.requireRepair).not.toHaveBeenCalled();
+    f.journal.findReusable.mockResolvedValue({
+      attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+      accountId: "57",
+      tokenId: "88",
+      installationId: "installation",
+      phase: "completed",
+    });
+    f.credentials.readForSetup.mockResolvedValue({
+      token: "synthetic-bot-token",
+      expiresAt: new Date("2027-01-01T00:00:00Z"),
+    });
+    await expect(f.run()).resolves.toMatchObject({
+      result: { mode: "protected_setup_ready" },
+    });
+    expect(f.accounts.createAccount).toHaveBeenCalledOnce();
+    expect(f.accounts.createToken).toHaveBeenCalledOnce();
+    expect(f.webhook.ensure).toHaveBeenCalledTimes(2);
+  });
   it("opens setup MR without creating a bot or claiming inventory", async () => {
     const f = fixture();
     f.gateway.prepareProtectedReviewSetup.mockResolvedValue({

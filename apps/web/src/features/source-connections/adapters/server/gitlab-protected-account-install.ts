@@ -212,6 +212,7 @@ export async function installProtectedGitLabAccountProject(
     };
   }
   let attemptId: string | undefined;
+  let installationCompleted = false;
   try {
     const prepared = await prepareProtectedGitLabPublisher(
       {
@@ -245,6 +246,7 @@ export async function installProtectedGitLabAccountProject(
         tx,
       ),
     );
+    installationCompleted = true;
     await dependencies.webhook.ensure({
       projectId: selected.projectId,
       apiBaseUrl: input.apiBaseUrl,
@@ -257,7 +259,7 @@ export async function installProtectedGitLabAccountProject(
       result: { mode: "protected_setup_ready" as const },
     };
   } catch (error) {
-    if (attemptId)
+    if (attemptId && !installationCompleted)
       try {
         await dependencies.journal.requireRepair(attemptId);
       } catch {
