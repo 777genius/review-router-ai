@@ -1289,14 +1289,25 @@ and a Bubblewrap sandbox with a private process view and filesystem. The probe
 could read its bound synthetic workspace but could not see a same-UID process
 or an unbound private file. A follow-up also ran the pinned Codex CLI's
 `--version`, created a new process session, and reached a synthetic loopback
-relay from inside the sandbox. This establishes feasibility only: the product
-does not yet use this sandbox, and a real model/tool invocation, cancellation,
-credential isolation, and cleanup still require qualification.
+relay from inside the sandbox. The draft engine now wraps its model processes
+with this isolation, and the draft launcher requires a successful sandbox
+probe before transferring its scoped run capability. The current released
+engine pin does not contain this protocol, so it fails closed; the engine must
+be qualified and merged before a new runtime image can be released. A real
+model/tool invocation and complete review still require qualification.
 
 Another hosted-runner probe killed the sandbox launcher while a detached
 synthetic descendant was waiting to write into the mounted workspace; the
-write did not occur. This qualifies that synthetic teardown case, not the
-actual review engine's cancellation or all agent subprocesses.
+write did not occur. A subsequent hosted test also exercised cancellation
+through the actual agent process runner. These are synthetic cases, not proof
+of every agent subprocess or a complete review.
+
+A further disposable hosted job ran the pinned Codex CLI through the actual
+isolated agent process runner, executed a shell tool, and obtained its final
+output from a synthetic loopback Responses endpoint. This validates the CLI,
+sandbox and relay wiring; it did not use a real model or exercise the full
+review orchestration. The exact candidate engine also passed TypeScript
+typechecking in a separate disposable hosted job.
 
 ## 7. References
 
