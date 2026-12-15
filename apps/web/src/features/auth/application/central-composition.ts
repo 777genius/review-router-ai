@@ -351,6 +351,10 @@ export function createCentralWebAuth(
           configuration.issuer,
           "linked-accounts",
         ),
+        signingIn: identityAccountManagementUrl(
+          configuration.issuer,
+          "signing-in",
+        ),
         deviceActivity: identityAccountManagementUrl(
           configuration.issuer,
           "device-activity",

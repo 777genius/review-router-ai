@@ -160,6 +160,7 @@ describe("central sign-in admission", () => {
       kind: "central",
       accountManagement: {
         linkedAccounts: issuer + "/account/account-security/linked-accounts",
+        signingIn: issuer + "/account/account-security/signing-in",
         deviceActivity: issuer + "/account/account-security/device-activity",
       },
     });

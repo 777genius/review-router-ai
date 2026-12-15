@@ -18,7 +18,8 @@ export function AccountSecurityPage(): React.ReactElement {
       </>
     );
   }
-  const { linkedAccounts, deviceActivity } = configuration.accountManagement;
+  const { linkedAccounts, signingIn, deviceActivity } =
+    configuration.accountManagement;
   return (
     <>
       <AccountPageHeader
@@ -32,6 +33,15 @@ export function AccountSecurityPage(): React.ReactElement {
           action={
             <LinkButton href={linkedAccounts} variant="outline" size="sm">
               Manage linked accounts
+            </LinkButton>
+          }
+        />
+        <AccountRow
+          title="Credentials"
+          description="Review how you prove it is you, including a second factor when one is available for your account."
+          action={
+            <LinkButton href={signingIn} variant="outline" size="sm">
+              Open sign-in settings
             </LinkButton>
           }
         />

@@ -17,7 +17,7 @@ const accountSection: AccountSection = {
 const securitySection: AccountSection = {
   section: "security",
   label: "Sign-in & security",
-  description: "Linked accounts and signed-in devices.",
+  description: "Linked accounts, credentials and signed-in devices.",
   href: "/account/security",
 };
 
