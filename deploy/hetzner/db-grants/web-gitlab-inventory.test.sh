@@ -231,7 +231,7 @@ database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-grant.log
   fail "GitLab automation custody role matrix is invalid"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','ciphertext','SELECT')")" = t ] ||
   fail "GitLab publication custody role matrix is invalid"
-[ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','ciphertext','SELECT')")" = t ] ||
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','ciphertext','SELECT') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectProvisioning\"','webhookConfigDigest','SELECT')")" = t ] ||
   fail "GitLab activation publisher readiness role matrix is invalid"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_change(jsonb,text,jsonb)','EXECUTE') AND has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_read(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_rotation_read(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_rotation_change(jsonb,text,jsonb)','EXECUTE') AND NOT has_table_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','SELECT,INSERT,UPDATE,DELETE')")" = t ] ||
   fail "GitLab publisher rotation role matrix is invalid"
@@ -587,7 +587,7 @@ INSERT INTO public."GitLabUserAuthorization" (id, "userId", "sourceBaseUrl", "cl
 INSERT INTO public."GitLabProjectProvisioning" (id, "userId", "workspaceId", "authorizationId", "authorizationRevision", "projectId", username, phase, "accountId", "tokenId", "updatedAt") VALUES ('147f7ae7-4166-4244-9dcc-3306d1e77f76', 'scope-user', 'scope-workspace', 'scope-auth', 1, '7654321', 'reviewrouter_147f7ae7416642449dcc3306d1e77f76', 'completed', '57', '88', now());
 INSERT INTO public."GitLabProjectPublisherCredential" ("provisioningId", "accountId", "tokenId", ciphertext, "expiresAt") VALUES ('147f7ae7-4166-4244-9dcc-3306d1e77f76', '57', '88', 'synthetic-fixture-ciphertext', now()+interval '1 hour');
 SQL
-activation_scope='{"purpose":"inventory","projectId":"7654321","workspaceId":"scope-workspace","repositoryConnectionId":"scope-repository","scmRepositoryIdentityId":"scope-identity","authorizationId":"scope-auth","userId":"scope-user","externalUserId":"987654","clientId":"client","authorizationRevision":1,"bindingVersion":1}'
+activation_scope='{"purpose":"inventory","projectId":"7654321","workspaceId":"scope-workspace","repositoryConnectionId":"scope-repository","scmRepositoryIdentityId":"scope-identity","authorizationId":"scope-auth","userId":"scope-user","externalUserId":"987654","clientId":"client","authorizationRevision":1,"bindingVersion":1,"webhookConfigDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
 rotation_scope='{"purpose":"inventory","projectId":"7654321","workspaceId":"scope-workspace","repositoryConnectionId":"scope-repository","scmRepositoryIdentityId":"scope-identity","authorizationId":"scope-auth","userId":"scope-user","externalUserId":"987654","clientId":"client","authorizationRevision":1,"bindingVersion":1,"fullName":"scope/project","installationId":"scope-installation","attemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f76","accountId":"57","tokenId":"88","credentialHash":"16815c9118e6841189afe673d152e57ca4f056f5afce45d04e7469ede937d33d"}'
 rotation_claim='{"rotationAttemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f77"}'
 rotation_replacement='{"rotationAttemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f77","replacementTokenId":"89"}'
@@ -632,8 +632,17 @@ if [ -n "${GITLAB_ROTATION_LIVE_OAUTH_BUNDLE:-}" ]; then
   (cd "$ROOT" && pnpm exec vitest run apps/worker/src/gitlab-publisher-rotation.live.postgres.test.ts) ||
     fail "live GitLab publisher rotation failed under the real worker role"
 fi
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready('$activation_scope'::jsonb)")" = f ] ||
+  fail "unverified webhook was accepted for GitLab activation"
+database -c "UPDATE public.\"GitLabProjectProvisioning\" SET \"webhookVerifiedAt\"=now(), \"webhookConfigDigest\"=repeat('a',64), \"webhookCreatePending\"=false WHERE \"projectId\"='7654321'" > /dev/null
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready('$activation_scope'::jsonb)")" = t ] ||
   fail "worker could not verify the scoped publisher is present"
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready(jsonb_set('$activation_scope'::jsonb,'{webhookConfigDigest}',to_jsonb(repeat('b',64))))")" = f ] ||
+  fail "a webhook receipt for another configuration was accepted"
+database -c 'UPDATE public."GitLabProjectProvisioning" SET "webhookCreatePending" = true WHERE "projectId" = '\''7654321'\''' > /dev/null
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready('$activation_scope'::jsonb)")" = f ] ||
+  fail "a pending webhook was accepted for GitLab activation"
+database -c 'UPDATE public."GitLabProjectProvisioning" SET "webhookCreatePending" = false WHERE "projectId" = '\''7654321'\''' > /dev/null
 database -c 'UPDATE public."GitLabProjectPublisherCredential" SET "expiresAt" = now()' > /dev/null
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_activation_publisher_ready('$activation_scope'::jsonb)")" = f ] ||
   fail "expired publisher was accepted for GitLab activation"
