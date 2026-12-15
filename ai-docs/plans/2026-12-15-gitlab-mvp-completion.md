@@ -61,6 +61,16 @@ server publisher alone meets D1: qualification must trace the chosen model
 route, including errors, logs and retention, or obtain an explicit amended
 privacy decision before using a route that crosses the boundary.
 
+Retention discovery for a possible future decision: the production V2 timing
+configuration assigns observations and execution artifacts a 30-day
+`retainUntil` horizon. That value is not proof of deletion after 30 days:
+pruning also requires terminal/dependency checks, and no production caller of
+the existing evidence or execution pruning methods was found in `apps/api/src`
+or `apps/worker/src` at this revision. Consequently, do not promise a 30-day
+deletion SLA or assume an ADR amendment would make the existing retention
+acceptable. Backups, operational logs and model-provider retention also need
+separate qualification before proposing a server-side privacy contract.
+
 ### D2 — identity sign-in versus repository consent
 Inspect actual landing CTA, /auth/signin, Identity configuration and callbacks. GitLab repository OAuth is not proof of GitLab login. If shared Identity already supports GitLab, expose existing sign-in method using existing configuration and return URL handling. Otherwise record a separate Identity dependency; do not implement a local parallel login or show a nonfunctional button. GitHub/email options must reflect actual configured methods. Existing signed-in users can connect either SCM regardless of login method. Explicit linking, state/nonce/PKCE as supported by existing Identity, no email-based merging. GitLab login not required to finish SCM integration unless owner explicitly makes it release-blocking.
 
