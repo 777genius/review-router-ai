@@ -1259,6 +1259,17 @@ the OAuth browser flow, webhook delivery, scheduler, or model review. The test
 revoked its bot token, deleted its bot, requested project deletion, and removed
 its database.
 
+The managed-branch dispatcher was then exercised against another disposable
+personal project and a real merge request. The actual worker preparation
+rechecked the GitLab revision and protected CI, captured its configuration
+under a synthetic fenced PostgreSQL intent, and created GitLab
+[pipeline 3200291872](https://gitlab.com/777genius/rr-managed-install-test-33cfa77a35c8/-/pipelines/3200291872)
+at the recorded protected-branch commit with exactly one ReviewRouter job.
+The pipeline was cancelled before model execution. The test grant and webhook
+were fixtures; this is not a deployed scheduler or full model review. The bot
+token was revoked, bot deletion returned 204, and project deletion was
+scheduled; GitLab still listed the bot immediately after the delete response.
+
 A separate network-disabled Node 26 Linux container demonstrated that a
 same-UID process could enable the managed engine's Node inspector by sending
 SIGUSR1. The managed entry now installs a signal handler, and a test of the
