@@ -371,7 +371,8 @@ function readSafeCallbackUrl(value: string | null): string {
       const code = character.charCodeAt(0);
       return character === "\\" || code < 32 || code === 127;
     })
-  ) return "/dashboard";
+  )
+    return "/dashboard";
 
   if (value.startsWith("/") && !value.startsWith("//")) {
     return value;
@@ -379,7 +380,10 @@ function readSafeCallbackUrl(value: string | null): string {
 
   try {
     const parsed = new URL(value);
-    if (parsed.origin === process.env.NEXTAUTH_URL && !parsed.pathname.startsWith("//")) {
+    if (
+      parsed.origin === process.env.NEXTAUTH_URL &&
+      !parsed.pathname.startsWith("//")
+    ) {
       return `${parsed.pathname}${parsed.search}${parsed.hash}`;
     }
   } catch {
