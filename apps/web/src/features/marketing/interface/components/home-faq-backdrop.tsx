@@ -6,7 +6,10 @@ import dynamic from "next/dynamic";
 // Loaded only after the FAQ section nears the viewport, so the WebGL code and
 // its chunk never touch the initial page load.
 const LetterGlitch = dynamic(
-  () => import("../../../../../vendor/react-bits/letter-glitch"),
+  () =>
+    import("../../../../../vendor/react-bits/letter-glitch").catch(() => ({
+      default: () => null,
+    })),
   { ssr: false },
 );
 

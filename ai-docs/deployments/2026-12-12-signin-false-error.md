@@ -20,10 +20,10 @@ SSO ended, then "Continue with GitLab".
 
 ## Environment status
 
-| Environment / target | Status     | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                                                                                                                                                                                               |
-| -------------------- | ---------- | ------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| staging              | `pending`  | Not verified                    | Not verified        | No staging stand is used for this task.                                                                                                                                                                                                      |
-| production           | `installed` | Last reported RR `9fc82926` | 2026-12-12 (time not recorded) | The sign-in fix was reported verified after `release.sh all 64ce4be4 --apply`; `9fc82926` was reported released later. A durable receipt and verification time are missing. Reconcile the current running version and verify the final merged fix before marking deployed. |
+| Environment / target | Status      | Actual deployed version / image | Last verified (UTC)            | Evidence / next step / blocker                                                                                                                                                                                                                                             |
+| -------------------- | ----------- | ------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending`   | Not verified                    | Not verified                   | No staging stand is used for this task.                                                                                                                                                                                                                                    |
+| production           | `installed` | Last reported RR `9fc82926`     | 2026-12-12 (time not recorded) | The sign-in fix was reported verified after `release.sh all 64ce4be4 --apply`; `9fc82926` was reported released later. A durable receipt and verification time are missing. Reconcile the current running version and verify the final merged fix before marking deployed. |
 
 ## Account security page
 
