@@ -22,7 +22,7 @@ export async function ensureGitLabManagedReviewBranch(
     >;
     readonly branch: Pick<
       GitLabManagedReviewBranchGateway,
-      "create" | "protect"
+      "create" | "reconcileCreate" | "protect"
     >;
     readonly installation: Pick<
       GitLabInstallationGateway,
@@ -33,17 +33,21 @@ export async function ensureGitLabManagedReviewBranch(
 ): Promise<void> {
   await dependencies.assertCurrent();
   let receipt = await dependencies.journal.readManagedBranch(input);
-  if (!receipt) {
-    receipt = await dependencies.journal.claimManagedBranch(input);
+  const create = !receipt;
+  if (create) receipt = await dependencies.journal.claimManagedBranch(input);
+  if (receipt?.state === "create_pending") {
     try {
       await dependencies.assertCurrent();
-      const created = await dependencies.branch.create({
+      const details = {
         projectId: input.projectId,
         branch: receipt.name,
         baseSha: receipt.baseSha,
         baseHasRootCi: receipt.baseHasRootCi,
         runtimeImage: receipt.runtimeImage,
-      });
+      };
+      const created = create
+        ? await dependencies.branch.create(details)
+        : await dependencies.branch.reconcileCreate(details);
       await dependencies.journal.advanceManagedBranch({
         ...input,
         branch: receipt.name,
@@ -75,11 +79,14 @@ export async function ensureGitLabManagedReviewBranch(
         commitSha: created.commitSha,
         from: "protect_pending",
       });
-      return;
     } catch {
       throw new Error("gitlab_managed_branch_repair_required");
     }
+    if (receipt.runtimeImage !== input.runtimeImage)
+      throw new Error("gitlab_managed_branch_update_required");
+    return;
   }
+  if (!receipt) throw new Error("gitlab_managed_branch_repair_required");
   if (
     (receipt.state !== "ready" && receipt.state !== "protect_pending") ||
     !receipt.commitSha

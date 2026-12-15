@@ -76,6 +76,147 @@ export class GitLabManagedReviewBranchGateway {
     // GitLabProtectedBranchPolicyGateway before marking its receipt ready.
   }
 
+  /** Reconcile an uncertain create without replaying it. The root Git trees
+   * prove no tracked content other than the generated CI file changed. */
+  async reconcileCreate(input: {
+    readonly projectId: string;
+    readonly branch: string;
+    readonly baseSha: string;
+    readonly baseHasRootCi: boolean;
+    readonly runtimeImage: string;
+  }): Promise<{ readonly commitSha: string }> {
+    validate(input);
+    if (
+      typeof input.baseSha !== "string" ||
+      !/^[a-f0-9]{40}$/u.test(input.baseSha) ||
+      typeof input.baseHasRootCi !== "boolean"
+    )
+      throw new Error("gitlab_managed_branch_input_invalid");
+    const expected = renderGitLabProtectedReviewCiConfig({
+      runtimeImage: input.runtimeImage,
+    });
+    try {
+      const root = `/projects/${input.projectId}/repository`;
+      const branch = await this.readJson(
+        `${root}/branches/${encodeURIComponent(input.branch)}`,
+      );
+      const commit =
+        isRecord(branch) && isRecord(branch.commit) ? branch.commit : null;
+      const sha = commit?.id;
+      if (typeof sha !== "string" || !/^[a-f0-9]{40}$/u.test(sha))
+        throw new Error();
+      const details = await this.readJson(`${root}/commits/${sha}`);
+      if (
+        !isRecord(details) ||
+        details.id !== sha ||
+        !Array.isArray(details.parent_ids) ||
+        details.parent_ids.length !== 1 ||
+        details.parent_ids[0] !== input.baseSha
+      )
+        throw new Error();
+      const [before, after, content] = await Promise.all([
+        this.readRootTree(root, input.baseSha),
+        this.readRootTree(root, sha),
+        this.read(
+          `${root}/files/${encodeURIComponent(".gitlab-ci.yml")}/raw?ref=${sha}`,
+        ),
+      ]);
+      if (content !== expected) throw new Error();
+      const ciBefore = before.get(".gitlab-ci.yml");
+      const ciAfter = after.get(".gitlab-ci.yml");
+      if (
+        Boolean(ciBefore) !== input.baseHasRootCi ||
+        !ciAfter ||
+        ciAfter.type !== "blob" ||
+        (ciAfter.mode !== "100644" && ciAfter.mode !== "100755") ||
+        (ciBefore &&
+          (ciBefore.type !== "blob" || ciBefore.mode !== ciAfter.mode))
+      )
+        throw new Error();
+      before.delete(".gitlab-ci.yml");
+      after.delete(".gitlab-ci.yml");
+      if (before.size !== after.size) throw new Error();
+      for (const [name, item] of before) {
+        const other = after.get(name);
+        if (
+          !other ||
+          item.id !== other.id ||
+          item.type !== other.type ||
+          item.mode !== other.mode
+        )
+          throw new Error();
+      }
+      await this.assertCurrent();
+      return { commitSha: sha };
+    } catch {
+      throw new Error("gitlab_managed_branch_outcome_unknown");
+    }
+  }
+
+  private async readRootTree(
+    root: string,
+    ref: string,
+  ): Promise<Map<string, TreeEntry>> {
+    const result = new Map<string, TreeEntry>();
+    for (let page = 1; page <= 11; page++) {
+      const value = await this.readJson(
+        `${root}/tree?ref=${ref}&per_page=100&page=${page}`,
+      );
+      if (
+        !Array.isArray(value) ||
+        value.length > 100 ||
+        (page === 11 && value.length > 0)
+      )
+        throw new Error();
+      for (const item of value) {
+        if (
+          !isRecord(item) ||
+          typeof item.name !== "string" ||
+          !item.name ||
+          item.name.includes("/") ||
+          item.path !== item.name ||
+          typeof item.id !== "string" ||
+          !/^[a-f0-9]{40}$/u.test(item.id) ||
+          typeof item.type !== "string" ||
+          typeof item.mode !== "string" ||
+          result.has(item.name)
+        )
+          throw new Error();
+        result.set(item.name, {
+          id: item.id,
+          type: item.type,
+          mode: item.mode,
+        });
+      }
+      // Do not infer completion from a short page: the provider may apply a
+      // smaller page size than requested. Require an explicit empty page.
+      if (value.length === 0) return result;
+    }
+    throw new Error();
+  }
+
+  private async readJson(path: string): Promise<unknown> {
+    return JSON.parse(await this.read(path));
+  }
+
+  private async read(path: string): Promise<string> {
+    await this.assertCurrent();
+    const response = await this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+      method: "GET",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        Authorization: `Bearer ${this.oauthToken}`,
+        Accept: "application/json",
+      },
+    });
+    if (!response.ok) throw new Error();
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > 1_048_576) throw new Error();
+    await this.assertCurrent();
+    return text;
+  }
+
   private async mutate(
     path: string,
     body: unknown,
@@ -108,6 +249,11 @@ export class GitLabManagedReviewBranchGateway {
       throw new Error("gitlab_managed_branch_outcome_unknown");
     }
   }
+}
+
+type TreeEntry = Readonly<{ id: string; type: string; mode: string }>;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
 function validate(input: {

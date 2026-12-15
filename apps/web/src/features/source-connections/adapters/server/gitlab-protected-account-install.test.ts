@@ -124,7 +124,7 @@ function fixture() {
   const dependencies = {
     gateway,
     accounts,
-    branch: { create: vi.fn(), protect: vi.fn() },
+    branch: { create: vi.fn(), reconcileCreate: vi.fn(), protect: vi.fn() },
     journal,
     credentials,
     inventory,

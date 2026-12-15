@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabManagedReviewBranchGateway } from "./gitlab-managed-review-branch-gateway";
+import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protected-review-config";
 
 const branch = `reviewrouter/managed-${"a".repeat(32)}`;
 const baseSha = "b".repeat(40);
@@ -98,5 +99,71 @@ describe("managed GitLab review branch effects", () => {
       merge_access_level: 40,
       allow_force_push: false,
     });
+  });
+  it("reconciles only a single generated CI change from the recorded base", async () => {
+    const entry = (name: string, id: string) => ({
+      name,
+      path: name,
+      id,
+      type: "blob",
+      mode: "100644",
+    });
+    let changedOtherFile = false;
+    let laterPageChanged = false;
+    let parent = baseSha;
+    let raw = renderGitLabProtectedReviewCiConfig({
+      runtimeImage: input.runtimeImage,
+    });
+    const fetchImpl = vi.fn<typeof fetch>(async (url) => {
+      const value = new URL(String(url));
+      if (value.pathname.includes("/branches/"))
+        return Response.json({ commit: { id: commitSha } });
+      if (value.pathname.includes("/commits/"))
+        return Response.json({ id: commitSha, parent_ids: [parent] });
+      if (value.pathname.endsWith("/raw")) return new Response(raw);
+      if (value.pathname.endsWith("/tree")) {
+        const after = value.searchParams.get("ref") === commitSha;
+        if (value.searchParams.get("page") === "2" && laterPageChanged)
+          return Response.json([
+            entry("other", (after ? "4" : "5").repeat(40)),
+          ]);
+        if (value.searchParams.get("page") !== "1") return Response.json([]);
+        return Response.json([
+          entry(
+            "README.md",
+            after && changedOtherFile ? "f".repeat(40) : "1".repeat(40),
+          ),
+          entry(".gitlab-ci.yml", after ? "2".repeat(40) : "3".repeat(40)),
+        ]);
+      }
+      throw new Error("unexpected request");
+    });
+    const gateway = new GitLabManagedReviewBranchGateway(
+      "fixture",
+      async () => {},
+      fetchImpl,
+    );
+    await expect(gateway.reconcileCreate(input)).resolves.toEqual({
+      commitSha,
+    });
+    changedOtherFile = true;
+    await expect(gateway.reconcileCreate(input)).rejects.toThrow(
+      "gitlab_managed_branch_outcome_unknown",
+    );
+    changedOtherFile = false;
+    laterPageChanged = true;
+    await expect(gateway.reconcileCreate(input)).rejects.toThrow(
+      "gitlab_managed_branch_outcome_unknown",
+    );
+    laterPageChanged = false;
+    parent = "e".repeat(40);
+    await expect(gateway.reconcileCreate(input)).rejects.toThrow(
+      "gitlab_managed_branch_outcome_unknown",
+    );
+    parent = baseSha;
+    raw += "# changed\n";
+    await expect(gateway.reconcileCreate(input)).rejects.toThrow(
+      "gitlab_managed_branch_outcome_unknown",
+    );
   });
 });

@@ -34,6 +34,7 @@ function fixture() {
   };
   const branchGateway = {
     create: vi.fn().mockResolvedValue({ commitSha }),
+    reconcileCreate: vi.fn().mockRejectedValue(new Error("not established")),
     protect: vi.fn().mockResolvedValue(undefined),
   };
   const installation = {
@@ -106,6 +107,25 @@ describe("managed GitLab review branch provisioning", () => {
     ).rejects.toThrow("gitlab_managed_branch_repair_required");
     expect(failed.journal.advanceManagedBranch).not.toHaveBeenCalled();
     expect(failed.branch.protect).not.toHaveBeenCalled();
+  });
+  it("reconciles a proven create before recording and protecting it", async () => {
+    const f = fixture();
+    f.journal.readManagedBranch.mockResolvedValue(pending);
+    f.branch.reconcileCreate.mockResolvedValue({ commitSha });
+    await ensureGitLabManagedReviewBranch(input, f as never);
+    expect(f.branch.create).not.toHaveBeenCalled();
+    expect(f.branch.reconcileCreate).toHaveBeenCalledOnce();
+    expect(f.journal.advanceManagedBranch.mock.calls[0]?.[0]).toMatchObject({
+      branch,
+      commitSha,
+      from: "create_pending",
+    });
+    expect(f.branch.protect).toHaveBeenCalledOnce();
+    expect(f.journal.advanceManagedBranch.mock.calls[1]?.[0]).toMatchObject({
+      branch,
+      commitSha,
+      from: "protect_pending",
+    });
   });
   it("reconciles completed protection by attesting the exact recorded commit", async () => {
     const f = fixture();
