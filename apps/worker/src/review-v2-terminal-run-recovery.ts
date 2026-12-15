@@ -3,7 +3,11 @@ import type {
   PrismaReviewExecutionStore,
   PrismaReviewRequestedIntentStore,
 } from "@reviewrouter/features-review-executions/composition";
-import type { GitHubActionsReviewRequestedDispatchGateway } from "./review-v2-intent-dispatcher";
+import type { ReviewRequestedIntent } from "@reviewrouter/features-review-executions";
+
+interface TerminalRunInspectionPort {
+  isFailedTerminalAttempt(input: { readonly intent: ReviewRequestedIntent }): Promise<boolean>;
+}
 
 /** Reconcile denied executions only after the exact App-owned workflow attempt failed.
  * The store rechecks revoked authority, source identity and stream version atomically.
@@ -20,10 +24,7 @@ export class ReviewV2TerminalRunRecovery {
       PrismaReviewRequestedIntentStore,
       "findBySourceRunIdentity"
     >,
-    private readonly gateway: Pick<
-      GitHubActionsReviewRequestedDispatchGateway,
-      "isFailedTerminalAttempt"
-    >,
+    private readonly gateway: TerminalRunInspectionPort,
     private readonly clock: { now(): Date },
   ) {}
   async execute(input: { readonly limit: number }) {
@@ -81,9 +82,7 @@ export class ReviewV2TerminalRunRecovery {
   }
 
   private async inspectAttempt(
-    intent: Parameters<
-      GitHubActionsReviewRequestedDispatchGateway["isFailedTerminalAttempt"]
-    >[0]["intent"],
+    intent: ReviewRequestedIntent,
   ): Promise<boolean> {
     // A hung installation-token request must not block the worker or accumulate
     // more requests. Its late result never authorizes a lifecycle transition.
