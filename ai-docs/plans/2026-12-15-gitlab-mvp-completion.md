@@ -82,6 +82,14 @@ Files: apps/web/src/features/source-connections/adapters/server/gitlab-protected
 4. UI: pending while genuinely progressing, needs_attention on failure, explicit retry/reconnect. No false active status.
 Acceptance: failure before/after create, uncertain response, retry finds existing hook, revoked consent, no duplicate bot/hook, correct UI. Do not weaken authorization checks.
 
+Qualification in progress: on 2026-12-15 a disposable, network-disabled
+PostgreSQL 17 container applied migration 000192 to a minimal synthetic schema
+as the function owner. A restricted role with function execution but no direct
+provisioning-table SELECT saw unverified and pending webhooks rejected, a
+matching verified receipt accepted, and a wrong digest rejected. This validates
+the migration and function in that fixture only; it is not a full migration
+chain, production-role qualification, real GitLab repair or end-to-end proof.
+
 ## 7. P1 terminal recovery — finish and review existing patch
 
 Estimate 50–150 LOC; complexity 4, reliability 8, confidence 8.

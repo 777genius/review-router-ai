@@ -47,12 +47,26 @@ function fixture() {
     { acquireProject },
     "client",
     image,
+    fetch,
+    () => "a".repeat(64),
   );
   return { inventory, read, acquireProject, assertCurrent, queryRaw };
 }
 
 describe("GitLab protected activation inventory", () => {
   beforeEach(() => prepare.mockReset().mockResolvedValue({ ...setup }));
+
+  it("rechecks webhook readiness before activation if setup changes", async () => {
+    const { inventory, queryRaw } = fixture();
+    const activation = await inventory.inspect({
+      projectId: "123",
+      scmRepositoryIdentityId: "identity",
+    });
+    queryRaw.mockResolvedValueOnce([{ ready: false }]);
+    await expect(activation.assertCurrent()).rejects.toThrow(
+      "gitlab_activation_publisher_unavailable",
+    );
+  });
 
   it("seals the scoped, live protected setup and changes its hash on a new config", async () => {
     const { inventory, acquireProject, assertCurrent } = fixture();
