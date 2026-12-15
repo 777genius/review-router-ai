@@ -173,6 +173,14 @@ as its HTTP transport and a synthetic installation receipt. It did not prove
 the deployed UI, OAuth consent, worker-scheduled refresh or full installation.
 The disposable database was removed and project deletion requested.
 
+A further disposable test renamed a different real private GitLab project and
+called the actual `GitLabRepositoryMetadataSynchronizer` with its real ingress
+scope and PostgreSQL persistence. It scanned and updated the selected record,
+including its new name and synchronization timestamp. The OAuth lease and
+installation rows were synthetic and GitLab requests used the authenticated
+CLI adapter; the worker scheduler and deployed product were not exercised.
+The temporary database was removed and project deletion requested.
+
 ## 9. P1 narrow DRY cleanup
 
 Estimate 200–400 LOC; complexity 5, reliability 8, confidence 7.
