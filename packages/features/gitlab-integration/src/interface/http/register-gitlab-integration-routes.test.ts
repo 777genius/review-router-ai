@@ -249,6 +249,7 @@ describe("registerGitLabIntegrationRoutes", () => {
         verify: vi.fn().mockResolvedValue({
           ...claims,
           pipeline_source: "api",
+          runner_environment: "gitlab-hosted",
           ref: "main",
           ref_protected: "true",
           sha: configSha,
@@ -383,6 +384,7 @@ describe("registerGitLabIntegrationRoutes", () => {
         verify: vi.fn().mockResolvedValue({
           ...claims,
           pipeline_source: "api",
+          runner_environment: "gitlab-hosted",
           ref: "main",
           ref_protected: "true",
           sha: configSha,

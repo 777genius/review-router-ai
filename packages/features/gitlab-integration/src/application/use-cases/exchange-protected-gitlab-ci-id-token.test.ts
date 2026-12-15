@@ -39,6 +39,7 @@ const claims: GitLabCiIdTokenClaims = {
   pipeline_id: "100",
   pipeline_source: "api",
   job_id: "200",
+  runner_environment: "gitlab-hosted",
   ref: "main",
   ref_type: "branch",
   ref_protected: "true",
@@ -107,6 +108,19 @@ function fixture() {
 }
 
 describe("protected GitLab review session admission", () => {
+  it.each([undefined, "self-hosted"])(
+    "rejects runner environment %s",
+    async (runnerEnvironment) => {
+      const f = fixture();
+      f.verifier.verify.mockResolvedValue({
+        ...claims,
+        runner_environment: runnerEnvironment,
+      });
+      await expect(exchangeProtectedGitLabCiIdToken(input, f)).rejects.toThrow(
+        "gitlab_protected_review_not_authorized",
+      );
+    },
+  );
   it("rejects an MR that changes during protected admission", async () => {
     const f = fixture();
     const current = await f.mergeRequests.getMergeRequest();

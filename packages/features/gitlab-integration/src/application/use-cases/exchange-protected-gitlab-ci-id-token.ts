@@ -198,6 +198,7 @@ export async function exchangeProtectedGitLabCiIdToken(
     expiresAt: session.expiresAt.toISOString(),
     repository: current.fullName,
     publisherAccountId: current.publisherAccountId!,
+    runnerEnvironment: "gitlab-hosted" as const,
   };
 }
 
@@ -224,6 +225,7 @@ function assertAdmission(input: {
     repository.selected !== true ||
     repository.installationStatus !== "active" ||
     claims.pipeline_source !== "api" ||
+    claims.runner_environment !== "gitlab-hosted" ||
     claims.ref_type !== "branch" ||
     (claims.ref_protected !== true && claims.ref_protected !== "true") ||
     (claims.job_project_id ?? claims.project_id) !==

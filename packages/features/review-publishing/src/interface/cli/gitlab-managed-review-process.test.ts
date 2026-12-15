@@ -165,7 +165,7 @@ describe.skipIf(!enabled)("protected GitLab managed process", () => {
       expect(result).toEqual({ outcome: "completed" });
       expect(renewalCalls).toBe(1);
       expect(await readFile(join(project, "file.txt"), "utf8")).toBe("head");
-      expect((await stat(builds)).mode & 0o7777).toBe(buildsMode);
+      expect((await stat(builds)).mode & 0o7777).toBe(buildsMode & ~0o077);
     } finally {
       await rm(engine, { force: true });
       await rm(diagnostic, { force: true });

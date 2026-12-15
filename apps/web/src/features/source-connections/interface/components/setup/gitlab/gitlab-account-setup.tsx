@@ -523,6 +523,7 @@ export function GitLabAccountSetup({
       ) : null}
       {currentOutcome?.mode === "protected_setup_ready" ? (
         <div>
+          <p>Automatic reviews currently require a GitLab-hosted runner.</p>
           <p role="status">
             {currentReviewStatus === "active"
               ? "GitLab review setup is active."

@@ -85,6 +85,7 @@ type GitLabControlPlaneSessionMetadata = {
   readonly repository: string;
   readonly expiresAt: string;
   readonly publisherAccountId?: string | undefined;
+  readonly runnerEnvironment?: string | undefined;
 };
 
 const defaultCodexModel = "gpt-5.5";
@@ -145,6 +146,8 @@ export async function runGitLabReviewCli(
     readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID") &&
     !options.modelOutputFile
   ) {
+    if (controlPlaneSession.runnerEnvironment !== "gitlab-hosted")
+      throw new Error("gitlab_review_hosted_runner_required");
     if (options.diffFile)
       throw new Error("gitlab_review_managed_diff_override_invalid");
     const apiUrl = readRequiredEnv(env, "REVIEWROUTER_API_URL");
@@ -1028,6 +1031,9 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
     exchanged: true,
     repository: body.repository,
     expiresAt: body.expiresAt,
+    ...(body.runnerEnvironment
+      ? { runnerEnvironment: body.runnerEnvironment }
+      : {}),
     ...(body.publisherAccountId
       ? { publisherAccountId: body.publisherAccountId }
       : {}),
@@ -1224,6 +1230,7 @@ function isControlPlaneSessionExchangeResponse(value: unknown): value is {
   readonly expiresAt: string;
   readonly repository: string;
   readonly publisherAccountId?: string | undefined;
+  readonly runnerEnvironment?: string | undefined;
 } {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -1237,6 +1244,8 @@ function isControlPlaneSessionExchangeResponse(value: unknown): value is {
     record.expiresAt.length > 0 &&
     typeof record.repository === "string" &&
     record.repository.length > 0 &&
+    (record.runnerEnvironment === undefined ||
+      record.runnerEnvironment === "gitlab-hosted") &&
     (record.publisherAccountId === undefined ||
       (typeof record.publisherAccountId === "string" &&
         /^[1-9][0-9]{0,15}$/u.test(record.publisherAccountId) &&

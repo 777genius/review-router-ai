@@ -50,6 +50,7 @@ export const gitLabCiIdTokenClaimsSchema = z
     pipeline_id: numericString,
     pipeline_source: z.string().min(1),
     job_id: numericString,
+    runner_environment: optionalNonEmptyString,
     ref: z.string().min(1),
     ref_type: z.enum(["branch", "tag"]).or(z.string().min(1)),
     ref_path: optionalNonEmptyString,

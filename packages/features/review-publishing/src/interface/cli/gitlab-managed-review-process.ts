@@ -65,8 +65,9 @@ export async function runGitLabManagedReviewProcess(input: {
   )
     throw new Error("gitlab_review_engine_unavailable");
   // GitLab's checkout and its sibling file-variable directory can both be
-  // world-readable. Keep the whole runner builds directory private while
-  // the unprivileged engine runs, including before and during cleanup.
+  // world-readable. The authenticated admission requires a GitLab-hosted
+  // ephemeral runner. Keep this directory private until job teardown: an
+  // untrusted descendant may have escaped the engine's process group.
   const builds = resolve(input.buildsDirectory);
   const [buildsInfo, realBuilds, realProject] = await Promise.all([
     lstat(builds),
@@ -101,10 +102,8 @@ export async function runGitLabManagedReviewProcess(input: {
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_TERMINAL_PROMPT: "0",
   };
-  let buildsRestricted = false;
   try {
     await chmod(builds, buildsMode & ~0o077);
-    buildsRestricted = true;
     await chmod(root, 0o755);
     await Promise.all([
       mkdir(workspace, { mode: 0o755 }),
@@ -173,11 +172,7 @@ export async function runGitLabManagedReviewProcess(input: {
     }
     return await runChild(input, { workspace, home, temp });
   } finally {
-    try {
-      await rm(root, { recursive: true, force: true });
-    } finally {
-      if (buildsRestricted) await chmod(builds, buildsMode);
-    }
+    await rm(root, { recursive: true, force: true });
   }
 }
 
