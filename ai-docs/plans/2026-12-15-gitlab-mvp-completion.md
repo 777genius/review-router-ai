@@ -80,6 +80,14 @@ deletion SLA or assume an ADR amendment would make the existing retention
 acceptable. Backups, operational logs and model-provider retention also need
 separate qualification before proposing a server-side privacy contract.
 
+On 2026-12-15 the actual V2 GitLab publication client posted a synthetic
+summary as a temporary ReviewRouter project service account on the disposable
+primary-account MR. A repeat reused the same comment, and a changed summary
+updated that comment; a GitLab read confirmed its author and body. The test
+summary was deleted, the bot token revoked and the temporary account removed.
+The publication permit and authority checks were fixtures; this did not run
+an AI model or prove the deployed worker and full review flow.
+
 ### D2 — identity sign-in versus repository consent
 
 Inspect actual landing CTA, /auth/signin, Identity configuration and callbacks. GitLab repository OAuth is not proof of GitLab login. If shared Identity already supports GitLab, expose existing sign-in method using existing configuration and return URL handling. Otherwise record a separate Identity dependency; do not implement a local parallel login or show a nonfunctional button. GitHub/email options must reflect actual configured methods. Existing signed-in users can connect either SCM regardless of login method. Explicit linking, state/nonce/PKCE as supported by existing Identity, no email-based merging. GitLab login not required to finish SCM integration unless owner explicitly makes it release-blocking.
