@@ -121,6 +121,19 @@ export class GitLabReviewRequestedDispatchGateway implements ReviewRequestedDisp
     );
   }
 
+  async isFailedTerminalAttempt(input: {
+    readonly intent: ReviewRequestedIntent;
+    readonly signal?: AbortSignal;
+  }): Promise<boolean> {
+    const context = await this.open(input);
+    const job = await context.jobs.inspect(
+      jobIdentity(input.intent, context.projectId, input.signal),
+    );
+    await context.assertCurrent();
+    input.signal?.throwIfAborted();
+    return job.terminal && job.status === "failed";
+  }
+
   async inspectKnownRun(input: {
     readonly intent: ReviewRequestedIntent;
     readonly signal?: AbortSignal | undefined;
