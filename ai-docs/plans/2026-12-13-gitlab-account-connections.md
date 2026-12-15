@@ -1284,6 +1284,20 @@ transform setting. An independent network-disabled Node 26 check exercised the
 signal behavior. Neither check establishes separation between the engine and
 model processes. The temporary CI project was scheduled for deletion.
 
+A disposable GitLab-hosted runner allowed an unprivileged PID/user namespace
+and a Bubblewrap sandbox with a private process view and filesystem. The probe
+could read its bound synthetic workspace but could not see a same-UID process
+or an unbound private file. A follow-up also ran the pinned Codex CLI's
+`--version`, created a new process session, and reached a synthetic loopback
+relay from inside the sandbox. This establishes feasibility only: the product
+does not yet use this sandbox, and a real model/tool invocation, cancellation,
+credential isolation, and cleanup still require qualification.
+
+Another hosted-runner probe killed the sandbox launcher while a detached
+synthetic descendant was waiting to write into the mounted workspace; the
+write did not occur. This qualifies that synthetic teardown case, not the
+actual review engine's cancellation or all agent subprocesses.
+
 ## 7. References
 
 - https://docs.gitlab.com/integration/oauth_provider/
