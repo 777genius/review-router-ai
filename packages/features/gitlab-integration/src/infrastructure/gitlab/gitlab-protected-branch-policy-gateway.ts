@@ -11,13 +11,22 @@ export class GitLabProtectedBranchPolicyGateway {
   async inspect(input: {
     readonly projectId: string;
     readonly fullName: string;
+    /** A previously recorded managed branch and exact commit, never request data. */
+    readonly managedBranch?:
+      | Readonly<{ name: string; commitSha: string }>
+      | undefined;
   }) {
     if (
       !/^[1-9][0-9]{0,15}$/u.test(input.projectId) ||
       !Number.isSafeInteger(Number(input.projectId)) ||
       !input.fullName ||
       input.fullName.length > 1024 ||
-      /[\u0000-\u0020\u007f]/u.test(input.fullName)
+      /[\u0000-\u0020\u007f]/u.test(input.fullName) ||
+      (input.managedBranch !== undefined &&
+        (!/^reviewrouter\/managed-[a-f0-9]{32}$/u.test(
+          input.managedBranch.name,
+        ) ||
+          !/^[a-f0-9]{40}$/u.test(input.managedBranch.commitSha)))
     )
       throw new Error("gitlab_protected_branch_input_invalid");
     const prefix = `/projects/${input.projectId}`;
@@ -34,7 +43,9 @@ export class GitLabProtectedBranchPolicyGateway {
       !isSafeBranch(project.default_branch)
     )
       throw new Error("gitlab_protected_branch_policy_invalid");
-    const branch = project.default_branch;
+    const branch = input.managedBranch?.name ?? project.default_branch;
+    if (input.managedBranch && branch === project.default_branch)
+      throw new Error("gitlab_protected_branch_policy_invalid");
     const branchRecord = record(
       await this.json(
         `${prefix}/repository/branches/${encodeURIComponent(branch)}`,
@@ -45,7 +56,9 @@ export class GitLabProtectedBranchPolicyGateway {
       branchRecord.name !== branch ||
       branchRecord.protected !== true ||
       typeof commit.id !== "string" ||
-      !/^[a-f0-9]{40}$/u.test(commit.id)
+      !/^[a-f0-9]{40}$/u.test(commit.id) ||
+      (input.managedBranch !== undefined &&
+        commit.id !== input.managedBranch.commitSha)
     )
       throw new Error("gitlab_protected_branch_policy_invalid");
     const protections: unknown[] = [];

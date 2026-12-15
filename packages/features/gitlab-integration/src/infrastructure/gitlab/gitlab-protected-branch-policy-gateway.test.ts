@@ -18,13 +18,22 @@ const protection = {
 };
 const input = { projectId: "42", fullName: "group/project" };
 function fixture(
-  changes: { project?: unknown; branch?: unknown; protections?: unknown } = {},
+  changes: {
+    project?: unknown;
+    branch?: unknown;
+    protections?: unknown;
+    branchName?: string;
+  } = {},
 ) {
   const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async (url) => {
     const path = String(url);
     if (path.endsWith("/projects/42"))
       return Response.json(changes.project ?? project);
-    if (path.endsWith("/repository/branches/main"))
+    if (
+      path.endsWith(
+        `/repository/branches/${encodeURIComponent(changes.branchName ?? "main")}`,
+      )
+    )
       return Response.json(changes.branch ?? branch);
     if (path.endsWith("/protected_branches?per_page=100&page=1"))
       return Response.json(changes.protections ?? [protection]);
@@ -52,6 +61,34 @@ describe("GitLab protected branch policy", () => {
         ([, init]) => init?.method === "GET" && init.redirect === "error",
       ),
     ).toBe(true);
+  });
+  it("binds a recorded managed branch to its exact protected commit", async () => {
+    const name = `reviewrouter/managed-${"a".repeat(32)}`;
+    const f = fixture({
+      branchName: name,
+      branch: { ...branch, name },
+      protections: [{ ...protection, name }],
+    });
+    const managedBranch = { name, commitSha: sha };
+    await expect(
+      f.gateway.inspect({ ...input, managedBranch }),
+    ).resolves.toMatchObject({
+      protectedBranch: name,
+      configSha: sha,
+      configRefUri: `gitlab.com/group/project//.gitlab-ci.yml@refs/heads/${name}`,
+    });
+    await expect(
+      f.gateway.inspect({
+        ...input,
+        managedBranch: { ...managedBranch, commitSha: "b".repeat(40) },
+      }),
+    ).rejects.toThrow("gitlab_protected_branch_policy_invalid");
+    await expect(
+      f.gateway.inspect({
+        ...input,
+        managedBranch: { ...managedBranch, name: "main" },
+      }),
+    ).rejects.toThrow("gitlab_protected_branch_input_invalid");
   });
   it.each([
     {

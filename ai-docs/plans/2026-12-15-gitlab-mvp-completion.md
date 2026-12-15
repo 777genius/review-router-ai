@@ -122,15 +122,19 @@ not proof that an unrelated job is excluded from that API pipeline. See
 [GitLab CI Lint](https://docs.gitlab.com/ci/yaml/lint/) and the
 [CI Lint API](https://docs.gitlab.com/api/lint/).
 
-One candidate is a dedicated protected ReviewRouter branch in the same project,
+Owner decision, 2026-12-15: proceed autonomously with a dedicated protected
+ReviewRouter branch in the same project. This explicitly authorizes its
+automatic creation and maintenance within the selected project, subject to the
+existing authorization and safety checks.
+
+The chosen approach is a dedicated protected ReviewRouter branch in the same project,
 containing only the managed review CI configuration. ReviewRouter would create
 and maintain that branch under the selected project's existing authorization,
 then dispatch review pipelines on it while fetching the actual MR revision
 separately. This needs no new service or control project and leaves the default
 branch CI configuration intact, but creates a persistent branch and changes the
-current rule that prohibits automatically writing a protected branch. Before
-implementation, the owner must choose whether that mutation is acceptable.
-If accepted, the design must bind the exact protected branch and commit to the
+previous rule that prohibited automatically writing a protected branch.
+The design must bind the exact protected branch and commit to the
 signed job, attest the whole branch configuration before every dispatch, handle
 stale or user-modified branches without overwriting them, preserve in-flight
 revisions, and prove ordinary push/MR pipelines and unrelated jobs are not
