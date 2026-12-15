@@ -151,6 +151,15 @@ pipeline variable policy was not changed. This does not qualify branch
 provisioning, normal push/MR pipelines, production authorization or security.
 [GitLab pipeline](https://gitlab.com/777genius/reviewrouter-e2e-20261215/-/pipelines/3200160792).
 
+The new managed-branch gateway was subsequently exercised against the same
+disposable project using the primary account. It created a branch from an
+exact commit with the generated review-only configuration, protected it, and
+verified the expected commit and protection through GitLab. A second create
+against the existing name was refused and the branch remained unchanged.
+Protection and branch were removed and the test project policy restored.
+The gateway is not yet wired to a durable provisioning receipt or production
+dispatch; this test does not establish safe retries, unattended setup, or E2E.
+
 ## 5. P1 runtime image A→B update
 
 Estimate 150–300 LOC; complexity 5, reliability 8, confidence 8.

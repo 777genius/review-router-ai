@@ -31,6 +31,7 @@ export * from "./infrastructure/gitlab/gitlab-protected-review-revision-gateway"
 export * from "./infrastructure/gitlab/gitlab-protected-ci-merge";
 export * from "./infrastructure/gitlab/gitlab-protected-ci-attestation";
 export * from "./infrastructure/gitlab/gitlab-protected-branch-policy-gateway";
+export * from "./infrastructure/gitlab/gitlab-managed-review-branch-gateway";
 export * from "./infrastructure/memory/static-gitlab-repository-registry";
 export * from "./infrastructure/oidc/jose-gitlab-ci-id-token-verifier";
 export * from "./infrastructure/session/jose-gitlab-action-session-token-service";
