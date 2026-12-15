@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 20641)
-Total output lines: 1035
-
 # Explicit GitHub connection consent
 
 - Task ID: `2026-11-29-identity-r4-github-consent`.
@@ -523,7 +520,48 @@ in `assertConnectedTextFits`. This is before the outer assertions on
 `clippedText` and `clippedControls`; the retained failure frame does not expose
 the internal error message. It must not be reported as a clipping assertion or
 a completed browser context. Unexpected external requests, page/runtime errors
-and omitted runtime-error details were all zero. No 200% …641 tokens truncated…velope
+and omitted runtime-error details were all zero. No 200% text witness was
+completed. The final formatter and source-diff phases were not reached; the
+separate sealing census passed.
+
+[Artifact 15308449989](https://github.com/agent-teams-ai/identity/actions/runs/46258379066/artifacts/15308449989)
+is a 1,535,463-byte ZIP, SHA-256
+`4de546d19a9bdc680669f2ba7761de871511b99cb0cc7b54567de7aaf9f6d0ba`.
+Root and independent review verified its closed 14-file archive, all 13 declared
+outputs, the full 5,162-file product and six submitted files, both 5,168-file
+source snapshots, all 92 exact test names and owned cleanup. The only generated
+source change was the declared `apps/web/next-env.d.ts`; the observed tree was
+`cbf23bdca0497561917bf650dc81829c97fa7230`. Both reviewers inspected the one
+actual missing/390/light screenshot: its text and controls are readable and the
+Connect button has a visible focus ring. Its 176,169 bytes have SHA-256
+`4d1348ff466069bd2c618dfe6452d70043fb6e01d3dd0075ce174baf5988e4c0`.
+This single image does not qualify the complete six-context matrix.
+
+#### Self-contained browser geometry callback
+
+An exact pinned-transform control identified a concrete callback serialization
+defect. `tsx` 4.23.1 uses esbuild 0.28.1 with name preservation. It adds a
+module-level `__name` dependency to the nested named `outside` arrow function;
+Playwright transfers the callback's function text without that module scope.
+The original callback therefore raises `ReferenceError: __name is not defined`
+when evaluated in a fresh JavaScript realm. This separately reproduced result
+does not recover the discarded message from the hosted attempt.
+
+The fixture correction puts the same six boundary comparisons directly in
+the two anonymous `some()` callbacks. Card padding/borders, viewport bounds,
+the one-pixel tolerance, zero-size filtering, missing-card guard and all outer
+assertions remain unchanged. Actual transformed function strings from all 11
+browser callback sites were inspected; only this callback had the injected
+dependency. The corrected callback passed ten bounded geometry controls and
+the missing-card guard. This local control used the public Node `--import tsx`
+loader and a fresh VM realm; it did not execute Chromium or qualify the full
+hosted CLI/browser workflow. The corrected owning browser matrix remains the
+required runtime gate.
+
+#### Corrected Range callback and later keyboard target
+
+[Run 46260777718, job 141339720043](https://github.com/agent-teams-ai/identity/actions/runs/46260777718/job/141339720043)
+used helper `bfe05ee004e282aa25591c2150bbf3e6d68f59f6` and UI envelope
 `fe964dfd39544be5f44a924881a6d2b3ceec4689` on the unchanged `43463c0c`
 product. It retained the separately sealed current-source 52 PG / 40 unit proof
 from `46258379066`; neither these suites nor the successful R3 job ran again.
