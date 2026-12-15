@@ -20,4 +20,7 @@ export {
   handleGitLabConnectionDisconnectPost,
   handleGitLabAccountProjectsGet,
 } from "./adapters/inbound-http/gitlab-account-connection-routes";
-export { readGitLabAccountConnection } from "./adapters/server/gitlab-account-connection";
+export {
+  isGitLabAccountConnectionConfigured,
+  readGitLabAccountConnection,
+} from "./adapters/server/gitlab-account-connection";

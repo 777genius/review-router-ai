@@ -13,6 +13,7 @@ import {
   effectiveReviewSettings,
 } from "@reviewrouter/features-review-config";
 import { WorkspaceSourceConnectionPanel } from "../../features/dashboard-workspace/server";
+import { isGitLabAccountConnectionConfigured } from "../../features/source-connections/server";
 import {
   type DashboardRepositoryAccessScope,
   OrgRulesetAdvancedCard,
@@ -485,6 +486,7 @@ export function WorkspaceCard({
               workspaceKey={workspaceKey}
               installations={activeInstallations}
               gitLabInstallations={workspace.gitLabInstallations}
+              gitLabAccountAvailable={isGitLabAccountConnectionConfigured()}
               repositories={repositories}
               scanQueryKey={
                 repositoryScan

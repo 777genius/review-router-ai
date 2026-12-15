@@ -31,6 +31,7 @@ export type WorkspaceGitLabInstallation = {
 export type WorkspaceSourceRepository = {
   readonly selected: boolean;
   readonly fullName: string;
+  readonly provider?: string | undefined;
 };
 
 export function WorkspaceSourceConnectionPanel({
@@ -38,6 +39,7 @@ export function WorkspaceSourceConnectionPanel({
   workspaceKey,
   installations,
   gitLabInstallations,
+  gitLabAccountAvailable = false,
   repositories,
   scanQueryKey = null,
   hasWorkspaceWideAccess,
@@ -47,6 +49,7 @@ export function WorkspaceSourceConnectionPanel({
   readonly workspaceKey: string;
   readonly installations: readonly WorkspaceSourceInstallation[];
   readonly gitLabInstallations: readonly WorkspaceGitLabInstallation[];
+  readonly gitLabAccountAvailable?: boolean;
   readonly repositories: readonly WorkspaceSourceRepository[];
   /** The Repositories list's scan query, refetched after Refresh repos. */
   readonly scanQueryKey?: ReturnType<typeof repositoryScanKey> | null;
@@ -145,15 +148,32 @@ export function WorkspaceSourceConnectionPanel({
               <SourceProviderLogo provider="gitlab" className="h-4 w-4" />
               GitLab group or project
             </p>
-            <p className="mt-1">
-              GitLab setup is in development and not available yet. ReviewRouter
-              will keep GitLab tokens in GitLab CI/CD variables, not in the
-              dashboard.
-            </p>
-            <GitLabBetaConnectButton
-              size="sm"
-              className="mt-3 border-orange-300/35"
-            />
+            {gitLabAccountAvailable ? (
+              <>
+                <p className="mt-1">
+                  Connect your GitLab account, then choose the projects to add.
+                </p>
+                <LinkButton
+                  href="/account/repositories"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3"
+                >
+                  Connect GitLab
+                </LinkButton>
+              </>
+            ) : (
+              <>
+                <p className="mt-1">
+                  GitLab account connection is not configured for this
+                  installation.
+                </p>
+                <GitLabBetaConnectButton
+                  size="sm"
+                  className="mt-3 border-orange-300/35"
+                />
+              </>
+            )}
           </div>
         </div>
       </details>
@@ -195,6 +215,7 @@ function GitHubInstallCard({
     .filter(
       (repository) =>
         repository.selected &&
+        repository.provider !== "gitlab" &&
         repository.fullName.startsWith(`${installation.accountLogin}/`),
     )
     .map((repository) => repository.fullName);

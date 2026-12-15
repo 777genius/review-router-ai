@@ -21,11 +21,14 @@ function gitLabAccountConfiguration(): {
   const clientSecret = process.env.GITLAB_CONNECTION_CLIENT_SECRET;
   const secret = process.env.AUTH_SECRET;
   if (
-    !clientId || !/^[^\s]{1,256}$/u.test(clientId) ||
-    !clientSecret?.trim() || !secret?.trim() ||
+    !clientId ||
+    !/^[^\s]{1,256}$/u.test(clientId) ||
+    !clientSecret?.trim() ||
+    !secret?.trim() ||
     !getTokenEncryptionStatus().configured ||
     (process.env.GITLAB_OAUTH_BASE_URL &&
-      process.env.GITLAB_OAUTH_BASE_URL.replace(/\/+$/u, "") !== "https://gitlab.com")
+      process.env.GITLAB_OAUTH_BASE_URL.replace(/\/+$/u, "") !==
+        "https://gitlab.com")
   ) {
     return null;
   }
@@ -33,11 +36,21 @@ function gitLabAccountConfiguration(): {
     configuration: {
       sourceBaseUrl: "https://gitlab.com",
       clientId,
-      callbackUrl: resolveReviewRouterPublicWebUrl() + "/api/connections/gitlab/callback",
+      callbackUrl:
+        resolveReviewRouterPublicWebUrl() + "/api/connections/gitlab/callback",
     },
     clientSecret,
     secret,
   };
+}
+
+/** Expose availability without exposing registration credentials. */
+export function isGitLabAccountConnectionConfigured(): boolean {
+  try {
+    return gitLabAccountConfiguration() !== null;
+  } catch {
+    return false;
+  }
 }
 
 /** Status only: no provider IO or credential returned to account settings. */
