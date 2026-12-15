@@ -4,17 +4,19 @@ import type {
   ReviewRequestedIntent,
 } from "@reviewrouter/features-review-executions";
 
+type ProviderGateway = ReviewRequestedDispatchGatewayPort & {
+  isFailedTerminalAttempt(input: {
+    readonly intent: ReviewRequestedIntent;
+  }): Promise<boolean>;
+};
+
 /** Route by the durable repository identity, never by an event-supplied name. */
 export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGatewayPort {
   readonly preparationWaitMs = 30_000;
   constructor(
     private readonly prisma: Pick<PrismaClient, "repositoryConnection">,
-    private readonly github: ReviewRequestedDispatchGatewayPort & {
-      isFailedTerminalAttempt?(input: { readonly intent: ReviewRequestedIntent }): Promise<boolean>;
-    },
-    private readonly gitlab: ReviewRequestedDispatchGatewayPort & {
-      isFailedTerminalAttempt?(input: { readonly intent: ReviewRequestedIntent }): Promise<boolean>;
-    },
+    private readonly github: ProviderGateway,
+    private readonly gitlab: ProviderGateway,
   ) {}
 
   async prepare(input: {
@@ -52,7 +54,7 @@ export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGa
     readonly intent: ReviewRequestedIntent;
   }): Promise<boolean> {
     const gateway = await this.resolve(input);
-    return (await gateway.isFailedTerminalAttempt?.(input)) ?? false;
+    return gateway.isFailedTerminalAttempt(input);
   }
 
   private async resolve(input: {

@@ -14,47 +14,38 @@ const intent = {
   scmRepositoryIdentityId: "identity",
 } as ReviewRequestedIntent;
 function fixture(provider: "github" | "gitlab") {
-  const findUnique = vi
-    .fn()
-    .mockResolvedValue({
-      workspaceId: "workspace",
-      scmRepositoryIdentityId: "identity",
-      provider,
-      sourceBaseUrl:
-        provider === "gitlab" ? "https://gitlab.com" : "https://github.com",
-    });
+  const findUnique = vi.fn().mockResolvedValue({
+    workspaceId: "workspace",
+    scmRepositoryIdentityId: "identity",
+    provider,
+    sourceBaseUrl:
+      provider === "gitlab" ? "https://gitlab.com" : "https://github.com",
+  });
   const prisma = { repositoryConnection: { findUnique } } as unknown as Pick<
     PrismaClient,
     "repositoryConnection"
   >;
   const gateway = () => ({
-    prepare: vi
-      .fn()
-      .mockResolvedValue({
-        submit: vi
-          .fn()
-          .mockResolvedValue({
-            status: ReviewRequestedDispatchSubmissionStatus.Accepted,
-            sourceRunId: "1",
-            sourceRunAttempt: "1",
-          }),
+    prepare: vi.fn().mockResolvedValue({
+      submit: vi.fn().mockResolvedValue({
+        status: ReviewRequestedDispatchSubmissionStatus.Accepted,
+        sourceRunId: "1",
+        sourceRunAttempt: "1",
       }),
-    findByRequestIdentity: vi
-      .fn()
-      .mockResolvedValue({
-        status: ReviewRequestedDispatchLookupStatus.Inconclusive,
-      }),
+    }),
+    findByRequestIdentity: vi.fn().mockResolvedValue({
+      status: ReviewRequestedDispatchLookupStatus.Inconclusive,
+    }),
     inspectKnownRun: vi
       .fn()
       .mockResolvedValue({ status: ReviewRequestedDispatchRunStatus.Pending }),
-    inspectRunnerWait: vi
-      .fn()
-      .mockResolvedValue({
-        waitingForRunner: false,
-        neverStarted: false,
-        revisionCurrent: true,
-      }),
+    inspectRunnerWait: vi.fn().mockResolvedValue({
+      waitingForRunner: false,
+      neverStarted: false,
+      revisionCurrent: true,
+    }),
     cancelKnownRun: vi.fn().mockResolvedValue(undefined),
+    isFailedTerminalAttempt: vi.fn().mockResolvedValue(true),
   });
   const github = gateway(),
     gitlab = gateway();
@@ -75,12 +66,14 @@ describe("review dispatch provider routing", () => {
       await f.router.inspectKnownRun({ intent });
       await f.router.inspectRunnerWait({ intent });
       await f.router.cancelKnownRun({ intent });
+      expect(await f.router.isFailedTerminalAttempt({ intent })).toBe(true);
       for (const method of [
         "prepare",
         "findByRequestIdentity",
         "inspectKnownRun",
         "inspectRunnerWait",
         "cancelKnownRun",
+        "isFailedTerminalAttempt",
       ] as const) {
         expect(f[provider][method]).toHaveBeenCalledOnce();
         expect(
