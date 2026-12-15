@@ -225,21 +225,19 @@ export class PrismaGitLabAutomationStore {
       row.sourceBaseUrl !== "https://gitlab.com"
     )
       throw new Error("gitlab_automation_scope_unavailable");
-    const [externalOwner, ownIdentity] = await Promise.all([
-      tx.userExternalIdentity.findUnique({
-        where: {
-          provider_externalUserId: {
-            provider: "gitlab",
-            externalUserId: identity.externalUserId,
-          },
+    const externalOwner = await tx.userExternalIdentity.findUnique({
+      where: {
+        provider_externalUserId: {
+          provider: "gitlab",
+          externalUserId: identity.externalUserId,
         },
-        select: { userId: true },
-      }),
-      tx.userExternalIdentity.findFirst({
-        where: { userId: identity.userId, provider: "gitlab" },
-        select: { externalUserId: true },
-      }),
-    ]);
+      },
+      select: { userId: true },
+    });
+    const ownIdentity = await tx.userExternalIdentity.findFirst({
+      where: { userId: identity.userId, provider: "gitlab" },
+      select: { externalUserId: true },
+    });
     if (
       (externalOwner && externalOwner.userId !== identity.userId) ||
       (ownIdentity && ownIdentity.externalUserId !== identity.externalUserId)
