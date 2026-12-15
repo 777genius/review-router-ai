@@ -418,6 +418,7 @@ export function RepositoryLiveSearch({
                           buildRepositorySelectionUrl(
                             workspaceKey,
                             item.fullName,
+                            item.id,
                           ),
                           { scroll: false },
                         );

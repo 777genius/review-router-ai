@@ -76,6 +76,7 @@ export function RepositoryTable({
   searchFilter,
   searchProvider,
   selectedRepositoryFullName,
+  selectedRepositoryId,
   directConfigRepositoryIds,
   hostedPool,
   hostedPoolMutationsEnabled,
@@ -192,10 +193,8 @@ export function RepositoryTable({
               row.searchableText.includes(token),
             ),
         );
-  const selectedRow = selectedRepositoryFullName
-    ? (rows.find(
-        (row) => row.repository.fullName === selectedRepositoryFullName,
-      ) ?? null)
+  const selectedRow = selectedRepositoryId
+    ? (rows.find((row) => row.repository.id === selectedRepositoryId) ?? null)
     : null;
   const cappedRows = matchingRows.slice(0, MAX_RENDERED_REPOSITORY_ROWS);
   const selectedRowMatches = Boolean(
@@ -342,7 +341,7 @@ export function RepositoryTable({
                   );
                   const setupDisclosureId = `repo-setup-${repository.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
                   const isSelectedRepository =
-                    repository.fullName === selectedRepositoryFullName;
+                    repository.id === selectedRepositoryId;
                   return (
                     <div
                       key={repository.id}

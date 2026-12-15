@@ -7,11 +7,13 @@ import {
 export function buildRepositorySelectionUrl(
   workspaceKey: string,
   fullName: string,
+  repositoryId: string,
 ): string {
   const params = new URLSearchParams(window.location.search);
   params.set("workspace", workspaceKey);
   params.set("section", "repositories");
   params.set("repository", fullName);
+  params.set("repository_id", repositoryId);
   return `${window.location.pathname}?${params.toString()}`;
 }
 
@@ -63,6 +65,7 @@ export function searchUrlMatchesCurrentPage(nextUrl: string): boolean {
     "workspace",
     "section",
     "repository",
+    "repository_id",
     "q",
     "visibility",
     "setup",

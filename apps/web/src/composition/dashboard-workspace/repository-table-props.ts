@@ -36,6 +36,7 @@ export type RepositoryTableProps = {
   readonly searchFilter: RepositorySetupFilter;
   readonly searchProvider: RepositoryProviderFilter;
   readonly selectedRepositoryFullName: string | null;
+  readonly selectedRepositoryId: string | null;
   readonly directConfigRepositoryIds: ReadonlySet<string> | null;
   readonly hostedPool: DashboardWorkspaceData["hostedPool"];
   readonly hostedPoolMutationsEnabled: boolean;

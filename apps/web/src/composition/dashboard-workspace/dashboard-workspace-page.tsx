@@ -310,6 +310,7 @@ export function WorkspaceCard({
     initialIntent: keySetupIntent ?? undefined,
   } as const;
   const requestedRepositoryFullName = readParam(params.repository);
+  const requestedRepositoryId = readParam(params.repository_id);
   const providerSecretCheckFailedRepositoryFullName =
     isProviderSecretCheckError(readParam(params.error))
       ? requestedRepositoryFullName
@@ -318,11 +319,18 @@ export function WorkspaceCard({
   const repositorySearchFilter = readRepositorySetupFilter((name) =>
     readParam(params[name]),
   );
-  const requestedRepository = requestedRepositoryFullName
+  const matchingRepositories = repositories.filter(
+    (repository) => repository.fullName === requestedRepositoryFullName,
+  );
+  const requestedRepository = requestedRepositoryId
     ? repositories.find(
-        (repository) => repository.fullName === requestedRepositoryFullName,
+        (repository) =>
+          repository.id === requestedRepositoryId &&
+          repository.fullName === requestedRepositoryFullName,
       )
-    : undefined;
+    : matchingRepositories.length === 1
+      ? matchingRepositories[0]
+      : undefined;
   const selectedRepository = requestedRepository ?? null;
   const selectedRepositoryLegacy =
     selectedRepository != null &&
@@ -518,6 +526,7 @@ export function WorkspaceCard({
                 readParam(params.provider),
               )}
               selectedRepositoryFullName={selectedRepository?.fullName ?? null}
+              selectedRepositoryId={selectedRepository?.id ?? null}
               directConfigRepositoryIds={
                 hasWorkspaceWideAccess
                   ? null
