@@ -371,6 +371,10 @@ export function GitLabAccountSetup({
             "Protected reviews currently require a CI configuration without other runnable jobs, includes, or workflow rules. Your existing CI was not changed.",
           gitlab_protected_ci_lint_invalid:
             "GitLab could not validate the proposed CI configuration. Check your project pipeline settings.",
+          gitlab_protected_ci_merge_conflict:
+            "The existing ReviewRouter CI configuration cannot be updated safely. Check the managed job and its runtime image, then retry setup.",
+          gitlab_protected_ci_changed:
+            "The protected branch changed during setup. Retry to use its current CI configuration.",
           gitlab_connection_reconnect_required:
             "Reconnect GitLab and try again.",
           gitlab_connection_requires_sign_in: "Sign in again and retry.",

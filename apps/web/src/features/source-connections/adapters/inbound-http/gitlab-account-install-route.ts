@@ -239,6 +239,8 @@ export async function handleGitLabAccountInstallPost(
             "gitlab_protected_branch_policy_invalid",
             "gitlab_protected_ci_attestation_invalid",
             "gitlab_protected_ci_lint_invalid",
+            "gitlab_protected_ci_merge_conflict",
+            "gitlab_protected_ci_changed",
             "gitlab_webhook_setup_repair_required",
             "gitlab_webhook_setup_busy",
           ].includes(message)

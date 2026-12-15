@@ -240,6 +240,17 @@ describe("GitLab installation HTTP boundary", () => {
       expect.anything(),
     );
   });
+  it.each([
+    "gitlab_protected_ci_merge_conflict",
+    "gitlab_protected_ci_changed",
+  ])("returns an actionable CI conflict (%s)", async (code) => {
+    mocks.install.mockRejectedValueOnce(new Error(code));
+    const response = await handleGitLabAccountInstallPost(
+      request({ workspaceId: "w", projectId: "42" }),
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: { code } });
+  });
   it("passes only operator-configured release images to protected setup", async () => {
     const images = [
       `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
