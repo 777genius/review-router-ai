@@ -5,7 +5,7 @@ import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
 
 const sha = "a".repeat(40);
 const image = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"b".repeat(64)}`;
-const body = "build:\n  script: echo build\n";
+const body = "stages: [test]\n";
 const mergedYaml = renderGitLabProtectedReviewCiConfig({ runtimeImage: image })
   .split("\n---\n")[1]!
   .replace(
@@ -126,6 +126,10 @@ describe("protected GitLab setup preflight", () => {
     [{ moved: true }, "gitlab_protected_ci_changed"],
     [{ invalidLint: true }, "gitlab_protected_ci_lint_invalid"],
     [{ alteredJob: true }, "gitlab_protected_ci_attestation_invalid"],
+    [
+      { content: "deploy:\n  script: echo deploy\n" },
+      "gitlab_protected_ci_attestation_invalid",
+    ],
     [
       { content: "include: remote.yml\nbuild:\n  script: echo build\n" },
       "gitlab_protected_ci_attestation_invalid",
