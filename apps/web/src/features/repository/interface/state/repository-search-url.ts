@@ -1,6 +1,7 @@
 import {
   writeRepositorySetupFilter,
   type RepositorySetupFilter,
+  type RepositoryProviderFilter,
 } from "../../application/repository-setup-state";
 
 export function buildRepositorySelectionUrl(
@@ -31,10 +32,12 @@ export function buildSearchUrl({
   workspaceKey,
   query,
   filter,
+  provider = "all",
 }: {
   readonly workspaceKey: string;
   readonly query: string;
   readonly filter: RepositorySetupFilter;
+  readonly provider?: RepositoryProviderFilter;
 }): string {
   const params = new URLSearchParams(window.location.search);
   params.set("workspace", workspaceKey);
@@ -45,6 +48,8 @@ export function buildSearchUrl({
     params.delete("q");
   }
   writeRepositorySetupFilter(params, filter);
+  if (provider === "all") params.delete("provider");
+  else params.set("provider", provider);
 
   return `${window.location.pathname}?${params.toString()}`;
 }
@@ -61,6 +66,7 @@ export function searchUrlMatchesCurrentPage(nextUrl: string): boolean {
     "q",
     "visibility",
     "setup",
+    "provider",
   ].every(
     (key) =>
       (current.searchParams.get(key) ?? "") ===

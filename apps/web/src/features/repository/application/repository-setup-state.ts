@@ -218,3 +218,10 @@ export function showsFirstRunGuide(
     states.every((state) => state === "not_set_up" || state === "unavailable")
   );
 }
+export type RepositoryProviderFilter = "all" | "github" | "gitlab";
+
+export function readRepositoryProviderFilter(
+  value: string | null,
+): RepositoryProviderFilter {
+  return value === "github" || value === "gitlab" ? value : "all";
+}

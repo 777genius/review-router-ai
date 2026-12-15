@@ -36,6 +36,7 @@ import {
 import {
   isRepositoryAvailableForSetup,
   readRepositorySetupFilter,
+  readRepositoryProviderFilter,
   showsFirstRunGuide,
   summarizeRepositorySetup,
   isSetupRecoveryIssue,
@@ -513,6 +514,9 @@ export function WorkspaceCard({
               initialWorkspaceParam={readParam(params.workspace) || null}
               searchQuery={repositorySearchQuery}
               searchFilter={repositorySearchFilter}
+              searchProvider={readRepositoryProviderFilter(
+                readParam(params.provider),
+              )}
               selectedRepositoryFullName={selectedRepository?.fullName ?? null}
               directConfigRepositoryIds={
                 hasWorkspaceWideAccess

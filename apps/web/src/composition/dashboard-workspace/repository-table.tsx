@@ -74,6 +74,7 @@ export function RepositoryTable({
   initialWorkspaceParam,
   searchQuery,
   searchFilter,
+  searchProvider,
   selectedRepositoryFullName,
   directConfigRepositoryIds,
   hostedPool,
@@ -174,10 +175,15 @@ export function RepositoryTable({
   );
   const initialSearchTokens = tokenizeRepositorySearch(searchQuery);
   const matchingRows =
-    initialSearchTokens.length === 0 && searchFilter === "all"
+    initialSearchTokens.length === 0 &&
+    searchFilter === "all" &&
+    searchProvider === "all"
       ? rows
       : rows.filter(
           (row) =>
+            (searchProvider === "all" ||
+              (row.repository.provider === "gitlab" ? "gitlab" : "github") ===
+                searchProvider) &&
             repositoryMatchesSetupFilter(
               { visibility: row.repository.visibility, state: row.state },
               searchFilter,
@@ -283,6 +289,7 @@ export function RepositoryTable({
               selectedRepositoryId={selectedRow?.repository.id ?? null}
               initialQuery={searchQuery}
               initialFilter={searchFilter}
+              initialProvider={searchProvider}
               searchIndex={searchIndex}
               totalRepositoryCount={rows.length}
               rowLimit={MAX_RENDERED_REPOSITORY_ROWS}

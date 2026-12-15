@@ -46,6 +46,42 @@ afterEach(() => {
 });
 
 describe("RepositoryLiveSearch", () => {
+  it("combines source, setup and search filters and restores them from history", () => {
+    const gitlab = {
+      ...index[1]!,
+      provider: "gitlab" as const,
+      state: "ready" as const,
+    };
+    renderFixture({ searchIndex: [index[0]!, gitlab], selectedId: "repo_1" });
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Repository source" }),
+      { target: { value: "gitlab" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ready" }));
+    search("project-2");
+    expect(rowIds()).toEqual(["repo_2"]);
+    expect(window.location.search).toContain("provider=gitlab");
+    expect(window.location.search).toContain("setup=ready");
+    act(() => {
+      window.history.pushState(
+        {},
+        "",
+        "/dashboard?workspace=workspace_1&section=repositories&provider=github",
+      );
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(rowIds()).toEqual(["repo_1"]);
+    expect(
+      (
+        screen.getByRole("combobox", {
+          name: "Repository source",
+        }) as HTMLSelectElement
+      ).value,
+    ).toBe("github");
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(rowIds()).toEqual(["repo_1", "repo_2"]);
+    expect(window.location.search).not.toContain("provider=");
+  });
   it("filters GitLab repositories awaiting review verification", () => {
     const gitlab = {
       ...index[1]!,
