@@ -67,6 +67,35 @@ function fixture() {
   };
 }
 describe("GitLab review dispatch adapter", () => {
+  it.each([
+    ["failed", true, true],
+    ["success", true, false],
+    ["canceled", true, false],
+    ["running", false, false],
+  ] as const)(
+    "inspects the exact terminal attempt with status %s",
+    async (status, terminal, expected) => {
+      const f = fixture();
+      f.context.jobs.inspect.mockResolvedValue({
+        status,
+        terminal,
+        neverStarted: false,
+      });
+      await expect(f.gateway.isFailedTerminalAttempt({ intent })).resolves.toBe(
+        expected,
+      );
+      expect(f.context.jobs.inspect).toHaveBeenCalledWith({
+        projectId: "42",
+        pipelineId: "100",
+        jobId: "200",
+        signal: undefined,
+      });
+      f.context.assertCurrent.mockRejectedValue(new Error("grant revoked"));
+      await expect(
+        f.gateway.isFailedTerminalAttempt({ intent }),
+      ).rejects.toThrow("grant revoked");
+    },
+  );
   it("checks draft status and current head under scoped authority", async () => {
     const f = fixture();
     await expect(f.gateway.canDispatchNonDraft({ intent })).resolves.toBe(true);
