@@ -28,6 +28,18 @@ ADR-027 and original plan require findings CI-local. Current server-held publish
 Files: apps/worker/src/review-v2-publication-payloads.ts, gitlab-publication-credential-provider.ts; apps/api/src/review-action-v2-production-composition-snapshot-publication.ts; deploy/gitlab; ADR-027.
 Acceptance: trace every content-bearing field; no accidental persistence or transmission outside agreed boundary; no human OAuth in CI. Estimate only after decision; excluded from base LOC.
 
+Confirmed P0 mismatch at engine `74bb47fc`: the managed runtime uses the V2
+finalization adapter, which sends `projectionEnvelopeCanonicalJson` to the API.
+The projection builder can place review summary text and generated PR text in
+`publishing`; the API finalization handler passes that canonical JSON to the
+execution store, whose Prisma mapper stores both parsed and canonical forms.
+The worker publication adapter then renders summary bodies, inline comment
+paths and bodies from the stored projection. This conflicts with ADR-027's
+CI-local findings contract; it is not merely a question of where the final
+GitLab API call runs. Do not enable this path until the content flow is made
+CI-local or an explicit ADR decision changes the contract. This trace does not
+establish whether raw diffs or source snippets are transmitted elsewhere.
+
 ### D2 — identity sign-in versus repository consent
 Inspect actual landing CTA, /auth/signin, Identity configuration and callbacks. GitLab repository OAuth is not proof of GitLab login. If shared Identity already supports GitLab, expose existing sign-in method using existing configuration and return URL handling. Otherwise record a separate Identity dependency; do not implement a local parallel login or show a nonfunctional button. GitHub/email options must reflect actual configured methods. Existing signed-in users can connect either SCM regardless of login method. Explicit linking, state/nonce/PKCE as supported by existing Identity, no email-based merging. GitLab login not required to finish SCM integration unless owner explicitly makes it release-blocking.
 
