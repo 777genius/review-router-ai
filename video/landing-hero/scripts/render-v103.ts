@@ -1,0 +1,31 @@
+import {spawnSync} from 'node:child_process';
+import {writeFileSync,readFileSync,copyFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {resolve} from 'node:path';
+const ext='/Volumes/Transcend/tmp/reviewrouter-v103',delivery=resolve(process.cwd(),'..'),qa=`${delivery}/qa`,old=resolve(delivery,'../v102/reviewrouter-v102-preview.mp4');
+function run(cmd:string,args:string[],capture=true){const p=spawnSync(cmd,args,capture?{encoding:'utf8',maxBuffer:40*1024*1024}:{encoding:'utf8',stdio:'inherit'});if(p.status!==0)throw Error(`${cmd} exit${p.status}: ${p.stderr??''}`);return p.stdout??'';}
+const qualify=JSON.parse(readFileSync(`${qa}/direct-mix-qualification.json`,'utf8'));if(!qualify.sameLength||qualify.rmsErrorFull>.0001||qualify.peakErrorCore>.0001)throw Error('direct audio mix qualification failed');
+const parts=[{name:'intro-a',start:0,end:418},{name:'typing-c',start:669,end:918},{name:'baseline-e',start:1169,end:1353}];
+for(const part of parts){console.log(`PHASE ${part.name} ${part.start}-${part.end} (${part.end-part.start+1}frames)`);run('./node_modules/.bin/remotion',['render',`${ext}/bundle-sync`,'ReviewRouterV94',`${ext}/${part.name}.mp4`,'--codec=h264','--crf=18',`--frames=${part.start}-${part.end}`,'--muted','--concurrency=1','--gl=swangle','--browser-executable=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','--timeout=120000'],false);}
+console.log('PHASE codec checks and IDR concatenation');
+const probe=(path:string)=>JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=codec_name,profile,pix_fmt,width,height,time_base,avg_frame_rate,nb_frames','-of','json',path])).streams[0] as Record<string,string|number>;
+const original=probe(old);const order=['intro-a','copy-b','typing-c','copy-d','baseline-e','copy-f'];const counts=[419,250,250,250,185,280];
+order.forEach((name,index)=>{const p=probe(`${ext}/${name}.mp4`);for(const field of ['codec_name','profile','pix_fmt','width','height','time_base','avg_frame_rate'])if(p[field]!==original[field])throw Error(`codec mismatch${name}:${field}`);if(Number(p.nb_frames)!==counts[index])throw Error(`count mismatch${name}`);});
+writeFileSync(`${ext}/concat.txt`,order.map((name,index)=>`file '${ext}/${name}.mp4'\nduration ${(counts[index]/30).toFixed(12)}`).join('\n')+'\n');
+run('ffmpeg',['-v','error','-y','-f','concat','-safe','0','-i',`${ext}/concat.txt`,'-map','0:v:0','-an','-c','copy',`${ext}/video.mp4`]);
+const video=`${ext}/reviewrouter-v103-preview.mp4`;
+run('ffmpeg',['-v','error','-y','-i',`${ext}/video.mp4`,'-i',`${ext}/full-mix.wav`,'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','320k','-ar','48000','-video_track_timescale','90000','-movflags','+faststart',video]);
+console.log('PHASE complete frame/timestamp/audio QA');
+const hashes=(path:string)=>run('ffmpeg',['-v','error','-i',path,'-map','0:v:0','-fps_mode','passthrough','-f','framemd5','-']).split('\n').filter(line=>line.length&&!line.startsWith('#')).map(line=>line.split(',').at(-1)?.trim());
+const reference=hashes(old),current=hashes(video);if(reference.length!==1715||current.length!==1634)throw Error('full decoded count');
+const copied=[{old:500,new:419,count:250},{old:1000,new:919,count:250},{old:1435,new:1354,count:280}];for(const block of copied)for(let i=0;i<block.count;i++)if(reference[block.old+i]!==current[block.new+i])throw Error(`copy altered${block.new+i}`);
+const packets=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_packets','-show_entries','packet=pts_time','-of','json',video])).packets as Array<{pts_time:string}>;const pts=packets.map(p=>Number(p.pts_time)).sort((a,b)=>a-b);if(pts.length!==1634||pts.some((p,i)=>Math.abs(p-i/30)>.00001))throw Error('PTS gap');
+writeFileSync(`${qa}/preservation.json`,JSON.stringify({totalFrames:1634,originalFrames:1715,cutIntroFrames:81,copyBlocks:copied,unchangedDecodedFrames:780,allCopiesIdentical:true,videoPtsContinuous:true,logicalBackgroundClockPreserved:true},null,2)+'\n');
+const tiles=run('python3',['/Users/belief/dev/projects/review-router/tmp/video-motion-audit-20261122/detect_tiled_frames.py',video]);writeFileSync(`${qa}/all-frame-tiles.json`,tiles);if(JSON.parse(tiles).hits.length)throw Error('tiled frames');
+run('ffmpeg',['-v','error','-i',video,'-map','0:a:0','-f','null','-']);
+const peak=spawnSync('ffmpeg',['-hide_banner','-i',video,'-af','ebur128=peak=true','-f','null','-'],{encoding:'utf8',maxBuffer:30*1024*1024});if(peak.status!==0)throw Error('audio peak scan');writeFileSync(`${qa}/audio-levels.txt`,peak.stderr);
+writeFileSync(`${qa}/media.json`,run('ffprobe',['-v','error','-show_streams','-show_format','-of','json',video]));
+const frames=[60,78,89,144,418,419,668,669,851,866,881,918,919,1168,1169,1258,1275,1295,1353,1354];
+run('ffmpeg',['-v','error','-y','-i',video,'-vf',`select='${frames.map(n=>`eq(n,${n})`).join('+')}'`,'-vsync','0',`${qa}/encoded-%02d.png`]);writeFileSync(`${qa}/encoded-frames.json`,JSON.stringify(frames));
+copyFileSync(video,`${delivery}/reviewrouter-v103-preview.mp4`);writeFileSync(`${delivery}/artifact.json`,JSON.stringify({path:`${delivery}/reviewrouter-v103-preview.mp4`,sha256:createHash('sha256').update(readFileSync(video)).digest('hex'),bytes:readFileSync(video).length,frames:1634,seconds:1634/30,copiedFrames:780,tiledHits:0},null,2)+'\n');
+console.log(`COMPLETE ${delivery}/reviewrouter-v103-preview.mp4`);

@@ -1,0 +1,34 @@
+/* V9.3: stronger selection feedback, address in the corner and typed in the outro, larger FREE MODELS tag. */
+
+/* Corner address (the scene counter is hidden since V8.5, so the right side of the nav is free). */
+.v93-url{font:600 26px "RR Mono",monospace;letter-spacing:.035em;color:#bfe9f2;text-shadow:0 0 22px #6ee9f040}
+
+/* Selection feedback elements live inside rows and cards. */
+.v93-root .v81-repo-item,.v93-root .v82-mcp-row,.v93-root .v82-skill-row{position:relative}
+.v93-fx{position:absolute;inset:-1px;z-index:2;pointer-events:none;border:2px solid transparent;border-radius:inherit;overflow:hidden}
+.v93-fx>i{position:absolute;top:-10%;bottom:-10%;width:32%;transform:skewX(-18deg);filter:blur(2px)}
+.v93-ring{position:absolute;inset:-2px;z-index:1;pointer-events:none;border:3px solid;border-radius:18px}
+
+/* Provider cards: let rings and the pop spill past the edge; badge becomes a filled seal. */
+.v93-root .v8-provider-card{overflow:visible}
+.v93-root .v8-selection-check{right:11px;top:11px;width:38px;height:38px;border-radius:50%;background:#a6ff9a;color:#0a2a1c;box-shadow:0 0 24px #a6ff9a77;z-index:6}
+.v93-root .v8-selection-check svg{position:relative;z-index:1}
+.v93-root .v8-selection-check>svg[aria-hidden="true"]:last-child{position:absolute}
+
+/* FREE MODELS tag: bigger; the emblem offset is the same on every card so rows stay aligned. */
+.v93-root .v81-free-ribbon{font-size:16px;padding:8px 11px;left:11px;top:11px;letter-spacing:.015em;border-radius:6px}
+.v93-root .v8-provider-card:has(.v81-free-ribbon) .v8-provider-emblem,
+.v93-root .v8-provider-card:not(.v87-custom-text-only) .v8-provider-emblem{margin-top:26px}
+
+/* Outro: content moves up to leave room for the typed address in the middle of the frame. */
+.v93-root .v8-outro-brand{top:118px}
+.v93-root .v8-outro-pitch{top:270px}
+.v93-root .v8-deploy-choices{top:372px}
+.v93-root .v86-choice-or{top:463px}
+.v93-root .v84-price-in-cta{top:640px}
+.v93-typed{position:absolute;left:0;right:0;top:740px;display:flex;justify-content:center;align-items:center;height:112px}
+.v93-typed-line{position:relative;display:inline-block;font:700 88px "RR Mono",monospace;letter-spacing:-.02em;white-space:pre}
+.v93-typed-ghost{visibility:hidden}
+.v93-typed-live{position:absolute;left:0;top:0;display:inline-flex;align-items:center;height:100%}
+.v93-typed-text{color:#f1f8ff;text-shadow:0 0 40px #6ee9f044}
+.v93-caret{display:inline-block;width:20px;height:78px;background:#a6ff9a;border-radius:3px;margin-left:4px}

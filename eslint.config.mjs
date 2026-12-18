@@ -17,6 +17,8 @@ export default [
       ".tmp-*",
       "goal-*.js",
       "tmp/**",
+      // Standalone Remotion project with its own toolchain.
+      "video/**",
       "playwright-report/**",
       "test-results/**",
       "node_modules/**",

@@ -1,0 +1,11 @@
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+const root=process.cwd();
+const inputs=[resolve(root,'../../v99/source/public/v99-audio/voiceover.wav'),resolve(root,'../../v100-voice/memory-automatic-discussion.wav'),resolve(root,'../../v100-voice/memory-management.wav')];
+const destination=resolve(root,'public/v100-audio');mkdirSync(destination,{recursive:true});
+const filters='[0:a]atrim=0:28.333333,asetpts=PTS-STARTPTS[a];[0:a]atrim=start=41.333333,asetpts=PTS-STARTPTS,adelay=39833.333|39833.333[b];[1:a]aformat=sample_rates=48000:channel_layouts=stereo,adelay=29800|29800[c];[2:a]aformat=sample_rates=48000:channel_layouts=stereo,adelay=35400|35400[d];[a][b][c][d]amix=inputs=4:normalize=0,apad,atrim=duration=57.166667[out]';
+const result=spawnSync(process.env.FFMPEG??'ffmpeg',['-hide_banner','-loglevel','error','-y',...inputs.flatMap(path=>['-i',path]),'-filter_complex',filters,'-map','[out]','-c:a','pcm_s16le',resolve(destination,'voiceover.wav')],{stdio:'inherit'});
+if(result.status!==0)throw result.error??new Error(`ffmpeg exit ${result.status}`);
+writeFileSync(resolve(destination,'receipt.json'),JSON.stringify({fps:30,totalFrames:1715,discussionStart:29.8,discussionEnd:34.4,managementStart:35.4,managementEnd:38.699025,editWord:36.32,forgetWord:37.28,deleteClick:37.3,websiteStart:55,websiteEnd:56.635057,filters,inputs:inputs.map(path=>({path,sha256:createHash('sha256').update(readFileSync(path)).digest('hex')}))},null,2)+'\n');
