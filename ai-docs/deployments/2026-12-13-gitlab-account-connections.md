@@ -9,17 +9,17 @@
   based on [#1109](https://github.com/777genius/review-router-ai/pull/1109)
   and [#1107](https://github.com/777genius/review-router-ai/pull/1107).
 - Implementation reference: `075d9926a3e0b1b80cce2b58a11298784a681ae9`;
-  this is a draft branch, not a released version.
+  merged to main as `6d4af92de` (#1110 squash); engine #417 merged as `4a7675c6` and pinned in `deploy/gitlab/review-engine.commit`.
 - Dependencies: [GitLab install handoff](2026-12-13-gitlab-install-real-run.md)
   and [account connection plan](../plans/2026-12-13-gitlab-account-connections.md).
-- Last updated: `2026-12-14`.
+- Last updated: `2026-12-18`.
 
 ## Environment status
 
 | Environment | Status    | Actual version | Last verified (UTC) | Remaining evidence                                                                                                                                                     |
 | ----------- | --------- | -------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | staging     | `pending` | Not verified   | Not verified        | No deployed end-to-end qualification.                                                                                                                                  |
-| production  | `pending` | Not verified   | Not verified        | Do not activate: configured workspace AI provider is not wired to GitLab CI, publisher renewal is not unattended, and production E2E and release gates are incomplete. |
+| production  | `partial` | `6d4af92de` | 2026-12-18 | Account connection and discovery verified live; protected model review, setup MR and runtime image binding still open (see Rollout evidence 2026-12-18). |
 
 `pending` is not evidence that an environment is absent or that a deployment
 was attempted. No release is authorized by this record alone.
@@ -134,3 +134,29 @@ reconcile them explicitly and do not erase user data or credentials blindly.
 | Time (UTC)   | Environment          | Operator   | Version      | Result                   | Next action                                                   |
 | ------------ | -------------------- | ---------- | ------------ | ------------------------ | ------------------------------------------------------------- |
 | Not executed | staging / production | Unassigned | Not verified | No deployment attempted. | Complete the prerequisites and record exact release evidence. |
+
+## Rollout evidence 2026-12-18 (production)
+
+- Released `6d4af92de` with `deploy/hetzner/release.sh`: host build, pgBackRest
+  backup `20261218-072244F`, migrations 000175-000193 applied (ledger 207),
+  canonical ACL and grants, fleet swap of web, API, worker and scan from
+  `9fc82926`, `verify` passed (all four on the new revision, runtime privileges
+  pass for API, worker and web, `ready` 200).
+- Web received `GITLAB_CONNECTION_CLIENT_ID` and `GITLAB_CONNECTION_CLIENT_SECRET`
+  (product OAuth application, callback `/api/connections/gitlab/callback`,
+  scopes `api` and `read_api`, separate from the sign-in client). Values live in
+  the host secret store, not here. API and worker did not receive them.
+- Live check: signed in, connected a real GitLab.com account (`Connect GitLab
+  account`, consent screen, redirect back with `gitlabResult=connected`), and
+  repository discovery listed 50 projects. Nothing was installed by this action.
+- Not done, gating further activation: `REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED`
+  stays off and `REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON` is unset until a
+  signed runtime image for the pinned engine exists and the V2 producer is
+  qualified; setup MR on a disposable project and a real model review are pending.
+- Deferred review findings (no change needed to ship): after disconnect the row keeps
+  the old external user id, so connecting a different GitLab account reports an owner
+  conflict; the GitLab token is not revoked on disconnect (short-lived, the UI tells
+  the user to revoke in GitLab). Runtime image: the legacy `codex` stays on PATH and
+  the managed one is installed under a separate path.
+- Rollback: restore `*-before-ovl-*` containers per `deploy/hetzner/README.md`; migrations
+  are additive and are not reverted.
