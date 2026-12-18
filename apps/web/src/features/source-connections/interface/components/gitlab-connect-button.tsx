@@ -1,5 +1,4 @@
-import { type ButtonProps } from "@reviewrouter/ui";
-import { LoadingLinkButton } from "../../../site-chrome/ui";
+import { LinkButton, type ButtonProps } from "@reviewrouter/ui";
 import { SourceProviderLabel } from "../../../provider-catalog/ui";
 
 export const gitLabConnectHref = "/account/repositories";
@@ -18,20 +17,17 @@ export function GitLabConnectButton({
   readonly labelClassName?: string;
 }): React.ReactElement {
   return (
-    <LoadingLinkButton
+    <LinkButton
       href={gitLabConnectHref}
       size={size}
       variant={variant}
       className={className}
-      pendingLabel="Opening GitLab setup..."
     >
       <SourceProviderLabel
         provider="gitlab"
         label={label}
-        {...(labelClassName === undefined
-          ? {}
-          : { className: labelClassName })}
+        {...(labelClassName === undefined ? {} : { className: labelClassName })}
       />
-    </LoadingLinkButton>
+    </LinkButton>
   );
 }

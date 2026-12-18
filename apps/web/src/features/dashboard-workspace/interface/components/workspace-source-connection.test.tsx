@@ -248,7 +248,9 @@ describe("WorkspaceSourceConnectionPanel", () => {
       .closest("details");
     expect(addSource?.open).toBe(false);
     expect(
-      screen.getByRole("link", { name: /Connect GitLab/i }).getAttribute("href"),
+      screen
+        .getByRole("link", { name: /Connect GitLab/i })
+        .getAttribute("href"),
     ).toBe("/account/repositories");
   });
 });
