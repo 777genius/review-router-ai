@@ -194,3 +194,21 @@ Negative:
 - GitHub Container registry supports publishing from GitHub Actions with
   `GITHUB_TOKEN` and public packages can be pulled anonymously:
   https://docs.github.com/packages/getting-started-with-github-container-registry/about-github-container-registry
+
+## Amendment 2026-12-13: first real-project run
+
+A run against real gitlab.com projects changed the install rules above:
+
+- Setting `ci_config_path` replaces the pipeline a project runs today. A project
+  with its own root `.gitlab-ci.yml` therefore gets a setup merge request that
+  adds the include to that file (keeping the project's own includes) instead of
+  the direct `ci_config_path` rollout.
+- A project that already runs another `ci_config_path` is skipped with a visible
+  reason; a setup merge request into the root file would never be used.
+- The pipeline GitLab would build (control file plus the project's own file) is
+  linted before any merge request or branch is created, and a refusal writes no
+  variable. A project that already runs the control file only has its variables
+  refreshed. A group variable written for one project is visible to every
+  project below that group.
+- The control file declares no `stages:` list, because a list there replaces the
+  default stages of every including project.

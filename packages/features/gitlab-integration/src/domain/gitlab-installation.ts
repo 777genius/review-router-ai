@@ -11,6 +11,8 @@ export type GitLabProjectInstallationSettings = {
   readonly defaultBranch: string;
   readonly visibility?: "public" | "internal" | "private" | undefined;
   readonly ciConfigPath: string | null;
+  /** The default branch already has a root `.gitlab-ci.yml` the project runs today. */
+  readonly hasRootCiConfig: boolean;
   readonly canEditProjectSettings: boolean;
   readonly canCreateMergeRequest: boolean;
 };
@@ -79,8 +81,7 @@ export type GitLabInstallPlan =
       readonly mode: "setup_merge_request";
       readonly reason:
         | "project_settings_permission_missing"
-        | "existing_ci_config_path_not_owned"
-        | "ci_lint_invalid";
+        | "project_has_own_ci_config";
       readonly projectId: string;
       readonly targetBranch: string;
       readonly sourceBranch: string;
@@ -95,6 +96,7 @@ export type GitLabInstallPlan =
       readonly reason:
         | "project_settings_permission_missing"
         | "setup_merge_request_permission_missing"
+        | "existing_ci_config_path_not_owned"
         | "ci_lint_invalid";
       readonly projectId: string;
       readonly lintErrors: readonly string[];
@@ -147,11 +149,9 @@ export function renderGitLabReviewRouterControlCiConfig(
     "gitlab_runtime_image_invalid",
   );
   return [
-    "stages:",
-    "  - review",
-    "",
+    // No `stages:` list and no custom stage: a list here would replace the
+    // default stages of any project that includes this file and break its own jobs.
     "reviewrouter:review:",
-    "  stage: review",
     `  image: ${yamlString(runtimeImage)}`,
     "  timeout: 30m",
     "  rules:",
@@ -241,14 +241,14 @@ export function buildGitLabInstallPlan(input: {
       desiredCiConfigPath: input.desiredCiConfigPath,
     })
   ) {
-    return setupMergeRequestPlan({
-      project: input.project,
+    // The project runs another pipeline file; an include added to the root
+    // `.gitlab-ci.yml` would never be used, so changing nothing is the honest result.
+    return {
+      mode: "skipped",
       reason: "existing_ci_config_path_not_owned",
-      sourceBranch: input.sourceBranch,
-      setupIncludeContent: input.setupIncludeContent,
-      variables,
+      projectId: input.project.projectId,
       lintErrors: [],
-    });
+    };
   }
 
   if (!input.project.canEditProjectSettings) {
@@ -262,14 +262,29 @@ export function buildGitLabInstallPlan(input: {
     });
   }
 
+  // An include GitLab cannot resolve (for example a control project that is
+  // missing or unreadable) would break every pipeline of the project, in a merge
+  // request as much as in the settings: report it instead of installing it.
   if (!input.lintResult?.valid) {
+    return {
+      mode: "skipped",
+      reason: "ci_lint_invalid",
+      projectId: input.project.projectId,
+      lintErrors: input.lintResult?.errors ?? [],
+    };
+  }
+
+  // Pointing `ci_config_path` at the control file replaces the pipeline the
+  // project runs today, so a project with its own root file gets a merge
+  // request that includes ReviewRouter next to it.
+  if (!existingCiConfigPath && input.project.hasRootCiConfig) {
     return setupMergeRequestPlan({
       project: input.project,
-      reason: "ci_lint_invalid",
+      reason: "project_has_own_ci_config",
       sourceBranch: input.sourceBranch,
       setupIncludeContent: input.setupIncludeContent,
       variables,
-      lintErrors: input.lintResult?.errors ?? [],
+      lintErrors: [],
     });
   }
 
@@ -302,10 +317,9 @@ export function isReviewRouterManagedCiConfigPath(input: {
   readonly existingCiConfigPath: string;
   readonly desiredCiConfigPath: string;
 }): boolean {
-  return (
-    input.existingCiConfigPath.trim().toLowerCase() ===
-    input.desiredCiConfigPath.trim().toLowerCase()
-  );
+  // File paths and Git refs are case-sensitive. Refuse a near match rather
+  // than replacing a pipeline configuration that we do not own.
+  return input.existingCiConfigPath.trim() === input.desiredCiConfigPath.trim();
 }
 
 function setupMergeRequestPlan(input: {
@@ -323,11 +337,9 @@ function setupMergeRequestPlan(input: {
     return {
       mode: "skipped",
       reason:
-        input.reason === "ci_lint_invalid"
-          ? "ci_lint_invalid"
-          : input.reason === "project_settings_permission_missing"
-            ? "project_settings_permission_missing"
-            : "setup_merge_request_permission_missing",
+        input.reason === "project_settings_permission_missing"
+          ? "project_settings_permission_missing"
+          : "setup_merge_request_permission_missing",
       projectId: input.project.projectId,
       lintErrors: input.lintErrors,
     };
@@ -353,9 +365,14 @@ function setupMergeRequestPlan(input: {
   };
 }
 
-function normalizeOptionalCiConfigPath(value: string | null): string | null {
+/** The default root file is "no custom path": the project still runs `.gitlab-ci.yml`. */
+export function normalizeOptionalCiConfigPath(
+  value: string | null,
+): string | null {
   const normalized = value?.trim();
-  return normalized ? normalized : null;
+  return normalized && normalized !== defaultReviewRouterSetupFilePath
+    ? normalized
+    : null;
 }
 
 function normalizeRelativePath(value: string, errorCode: string): string {

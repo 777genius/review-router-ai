@@ -172,7 +172,7 @@ export async function qualifyConnectionsUi(input: {
             async capture(current, state) {
               const location = new URL(current.url());
               assert.equal(location.origin, input.origin);
-              assert.equal(location.pathname, "/connections");
+              assert.equal(location.pathname, "/account/repositories");
               assert.equal(
                 pageErrors,
                 0,
@@ -325,7 +325,7 @@ async function assertPage(
   theme: "light" | "dark",
 ): Promise<void> {
   await page
-    .getByRole("heading", { name: "Source connections", exact: true })
+    .getByRole("heading", { name: "Repositories", exact: true })
     .waitFor();
   await page.waitForFunction(() => document.fonts.status === "loaded");
   const observation = await page.evaluate(() => ({
@@ -399,7 +399,7 @@ async function checkTextScale(
 /** Range geometry detects text clipped by Card or body overflow rules. */
 async function assertConnectedTextFits(page: Page): Promise<void> {
   const text = page.locator("main section p").filter({
-    hasText: "Connected as " + uiLongLogin + ".",
+    hasText: "Your own GitHub consent is active as " + uiLongLogin + ".",
   });
   assert.equal(await text.count(), 1);
   const observation = await text.evaluate((node) => {
@@ -558,7 +558,7 @@ function safeBrowserFrame(stack: string | undefined, origin: string) {
     "app/query-provider.tsx",
     "app/app-toaster.tsx",
     "app/dashboard-aware-footer.tsx",
-    "app/connections/page.tsx",
+    "app/account/repositories/page.tsx",
   ] as const;
   const runtimeFiles = [
     "react-dom/cjs/react-dom-client.development.js",
@@ -571,7 +571,7 @@ function safeBrowserFrame(stack: string | undefined, origin: string) {
     "/_next/static/chunks/main-app.js",
     "/_next/static/chunks/app-pages-internals.js",
     "/_next/static/chunks/app/layout.js",
-    "/_next/static/chunks/app/connections/page.js",
+    "/_next/static/chunks/app/account/repositories/page.js",
   ] as const;
   for (const line of (stack ?? "").slice(0, 8192).split("\n").slice(0, 17)) {
     const frame = /^\s+at (.{1,1024}):([0-9]{1,7}):([0-9]{1,7})\)?$/u.exec(

@@ -6,6 +6,7 @@ import {
   buildGitLabReviewRouterVariables,
   buildGitLabSetupBranchName,
   isReviewRouterManagedCiConfigPath,
+  normalizeOptionalCiConfigPath,
   renderGitLabReviewRouterSetupInclude,
   type GitLabCiVariableSpec,
   type GitLabCiVariableTarget,
@@ -27,6 +28,8 @@ export async function provisionGitLabReviewRouterProject(
     readonly idTokenAudience: string;
     readonly variableTarget?: GitLabCiVariableTarget | undefined;
     readonly reviewToken?: string | undefined;
+    /** Runs once the install is proven safe, right before the first write. */
+    readonly beforeApply?: (() => Promise<void>) | undefined;
   },
   dependencies: ProvisionGitLabReviewRouterProjectDependencies,
 ): Promise<
@@ -45,6 +48,10 @@ export async function provisionGitLabReviewRouterProject(
       readonly mergeRequestUrl: string;
       readonly variablesConfigured: number;
       readonly lintErrors: readonly string[];
+    }
+  | {
+      readonly mode: "already_configured";
+      readonly variablesConfigured: number;
     }
   | {
       readonly mode: "skipped";
@@ -76,7 +83,40 @@ export async function provisionGitLabReviewRouterProject(
         reviewToken: input.reviewToken,
       })
     : [];
-  const existingCiConfigPath = project.ciConfigPath?.trim() || null;
+  const existingCiConfigPath = normalizeOptionalCiConfigPath(
+    project.ciConfigPath,
+  );
+  const runsManagedConfig =
+    existingCiConfigPath !== null &&
+    isReviewRouterManagedCiConfigPath({
+      existingCiConfigPath,
+      desiredCiConfigPath,
+    });
+  if (runsManagedConfig && !project.canEditProjectSettings) {
+    // The project already runs the control file: a merge request into the root
+    // pipeline file would never be used, so only the variables are refreshed.
+    const lint = await dependencies.installation.lintCiConfig({
+      projectId: project.projectId,
+      content: setupIncludeContent,
+      ref: project.defaultBranch,
+    });
+    if (!lint.valid) {
+      return {
+        mode: "skipped",
+        reason: "ci_lint_invalid",
+        lintErrors: lint.errors,
+      };
+    }
+    await input.beforeApply?.();
+    await configureVariables({
+      installation: dependencies.installation,
+      variables,
+    });
+    return {
+      mode: "already_configured",
+      variablesConfigured: variables.length,
+    };
+  }
   const canAttemptCiConfigPath =
     project.canEditProjectSettings &&
     (!existingCiConfigPath ||
@@ -112,10 +152,36 @@ export async function provisionGitLabReviewRouterProject(
     };
   }
 
+  // Prove the setup merge request can be built before any variable is written:
+  // a refused setup must not leave the review token in a project.
+  const validation =
+    plan.mode === "setup_merge_request"
+      ? await dependencies.installation.validateSetupMergeRequest({
+          projectId: plan.projectId,
+          targetBranch: plan.targetBranch,
+          files: plan.files,
+        })
+      : undefined;
+  if (validation?.status === "invalid") {
+    return {
+      mode: "skipped",
+      reason: validation.reason,
+      lintErrors: validation.lintErrors,
+    };
+  }
+
+  await input.beforeApply?.();
   await configureVariables({
     installation: dependencies.installation,
     variables: plan.variables,
   });
+
+  if (validation?.status === "unchanged") {
+    return {
+      mode: "already_configured",
+      variablesConfigured: plan.variables.length,
+    };
+  }
 
   if (plan.mode === "ci_config_path") {
     await dependencies.installation.updateProjectCiConfigPath({
@@ -129,13 +195,16 @@ export async function provisionGitLabReviewRouterProject(
     };
   }
 
+  if (validation?.status !== "ready") {
+    throw new Error("gitlab_setup_snapshot_missing");
+  }
   const mergeRequest = await dependencies.installation.createSetupMergeRequest({
     projectId: plan.projectId,
     sourceBranch: plan.sourceBranch,
     targetBranch: plan.targetBranch,
     title: plan.title,
     description: plan.description,
-    files: plan.files,
+    prepared: validation.prepared,
   });
   return {
     mode: "setup_merge_request",

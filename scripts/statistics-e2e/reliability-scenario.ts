@@ -229,6 +229,13 @@ async function qualifyGitLabCredentialForm(
           succeeded: 1,
           failed: 0,
           setupMergeRequests: [],
+          results: [
+            {
+              projectId: "101",
+              status: "fulfilled",
+              result: { mode: "ci_config_path", variablesConfigured: 3 },
+            },
+          ],
         },
       });
     } else if (path.endsWith("/codex-command")) {

@@ -211,9 +211,14 @@ export class PrismaGitLabInstallationInventory {
 }
 
 function setupStatusForProvisionResult(result: {
-  readonly mode: "ci_config_path" | "setup_merge_request" | "skipped";
+  readonly mode:
+    | "ci_config_path"
+    | "setup_merge_request"
+    | "already_configured"
+    | "skipped";
 }): "configured" | "setup_pr_open" | "needs_attention" {
-  if (result.mode === "ci_config_path") return "configured";
+  if (result.mode === "ci_config_path" || result.mode === "already_configured")
+    return "configured";
   if (result.mode === "setup_merge_request") return "setup_pr_open";
   return "needs_attention";
 }
