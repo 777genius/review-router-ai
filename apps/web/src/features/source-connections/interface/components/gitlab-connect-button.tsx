@@ -28,9 +28,7 @@ export function GitLabConnectButton({
       <SourceProviderLabel
         provider="gitlab"
         label={label}
-        {...(labelClassName === undefined
-          ? {}
-          : { className: labelClassName })}
+        {...(labelClassName === undefined ? {} : { className: labelClassName })}
       />
     </LoadingLinkButton>
   );
