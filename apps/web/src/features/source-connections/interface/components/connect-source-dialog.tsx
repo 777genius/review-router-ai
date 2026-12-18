@@ -14,7 +14,7 @@ import {
   DialogTrigger,
   LinkButton,
 } from "@reviewrouter/ui";
-import { GitLabBetaConnectButton } from "./gitlab-beta-connect-button";
+import { GitLabConnectButton } from "./gitlab-connect-button";
 
 type ConnectSourceDialogProps = {
   readonly appInstallUrl: string | null;
@@ -95,7 +95,7 @@ export function ConnectSourceDialog({
                 title="GitLab"
                 body="GitLab setup is in development and not available yet."
                 action={
-                  <GitLabBetaConnectButton
+                  <GitLabConnectButton
                     label="Continue with GitLab"
                     size="sm"
                     className="w-full justify-center rounded-xl"

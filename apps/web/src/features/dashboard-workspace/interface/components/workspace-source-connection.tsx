@@ -1,6 +1,6 @@
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "../../../site-chrome/ui";
-import { GitLabBetaConnectButton } from "../../../source-connections/ui";
+import { GitLabConnectButton } from "../../../source-connections/ui";
 import {
   SourceProviderLabel,
   SourceProviderLogo,
@@ -170,7 +170,7 @@ export function WorkspaceSourceConnectionPanel({
                   GitLab account connection is not configured for this
                   installation.
                 </p>
-                <GitLabBetaConnectButton
+                <GitLabConnectButton
                   size="sm"
                   className="mt-3 border-orange-300/35"
                 />

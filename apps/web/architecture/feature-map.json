@@ -2308,18 +2308,18 @@
       "kind": "module",
       "target": "src/features/auth/interface/components/github-sign-in-button.tsx"
     },
-    "app/gitlab-beta-connect-button.test.tsx": {
+    "app/gitlab-connect-button.test.tsx": {
       "feature": "source-connections",
       "sub": null,
       "kind": "test",
-      "target": "src/features/source-connections/interface/components/gitlab-beta-connect-button.test.tsx",
+      "target": "src/features/source-connections/interface/components/gitlab-connect-button.test.tsx",
       "testHow": "stem"
     },
-    "app/gitlab-beta-connect-button.tsx": {
+    "app/gitlab-connect-button.tsx": {
       "feature": "source-connections",
       "sub": null,
       "kind": "module",
-      "target": "src/features/source-connections/interface/components/gitlab-beta-connect-button.tsx"
+      "target": "src/features/source-connections/interface/components/gitlab-connect-button.tsx"
     },
     "app/globals.css": {
       "feature": null,

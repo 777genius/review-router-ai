@@ -93,12 +93,12 @@ describe("ConnectSourceDialog", () => {
         .getAttribute("href"),
     ).toBe("/account/repositories");
 
-    const gitLabButton = within(dialog).getByRole("button", {
-      name: "Continue with GitLab (In development, unavailable)",
-    });
-    expect(gitLabButton).toHaveProperty("disabled", true);
-    expect(within(dialog).getByText("In development")).toBeTruthy();
-    expect(within(dialog).queryByRole("link", { name: /GitLab/i })).toBeNull();
+    expect(
+      within(dialog)
+        .getByRole("link", { name: "Continue with GitLab" })
+        .getAttribute("href"),
+    ).toBe("/account/repositories");
+    expect(within(dialog).queryByText("In development")).toBeNull();
     expect(document.body.innerHTML).not.toContain("/setup/gitlab");
   });
 
@@ -119,10 +119,8 @@ describe("ConnectSourceDialog", () => {
       within(dialog).queryByText("GitHub App URL is not configured"),
     ).toBeNull();
     expect(
-      within(dialog).getByRole("button", {
-        name: "Continue with GitLab (In development, unavailable)",
-      }),
-    ).toHaveProperty("disabled", true);
+      within(dialog).getByRole("link", { name: "Continue with GitLab" }),
+    ).toBeTruthy();
     expect(document.body.innerHTML).not.toContain("/setup/gitlab");
   });
 });
