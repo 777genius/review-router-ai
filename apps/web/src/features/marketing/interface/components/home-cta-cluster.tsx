@@ -1,6 +1,6 @@
 import {
   GitHubAppInstallPermissionDialog,
-  GitLabBetaConnectButton,
+  GitLabConnectButton,
 } from "../../../source-connections/ui";
 import { LoadingLinkButton } from "../../../site-chrome/ui";
 import { SourceProviderLabel } from "../../../provider-catalog/ui";
@@ -56,7 +56,7 @@ export function HomeCtaCluster({
           />
         </LoadingLinkButton>
       )}
-      <GitLabBetaConnectButton
+      <GitLabConnectButton
         size={size}
         variant="solid"
         className={`${ctaClassName} home-install-cta--gitlab`}

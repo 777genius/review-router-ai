@@ -248,10 +248,7 @@ describe("WorkspaceSourceConnectionPanel", () => {
       .closest("details");
     expect(addSource?.open).toBe(false);
     expect(
-      screen.getByRole("button", {
-        name: "Connect GitLab (In development, unavailable)",
-      }),
-    ).toHaveProperty("disabled", true);
-    expect(screen.queryByRole("link", { name: /Connect GitLab/i })).toBeNull();
+      screen.getByRole("link", { name: /Connect GitLab/i }).getAttribute("href"),
+    ).toBe("/account/repositories");
   });
 });
