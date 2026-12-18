@@ -31,9 +31,11 @@ import {
 import { RepositoryVisibilityBadge } from "./repository-visibility-badge";
 import {
   readRepositorySetupFilter,
+  readRepositoryProviderFilter,
   repositoryMatchesSetupFilter,
   tokenizeRepositorySearch,
   type RepositorySetupFilter,
+  type RepositoryProviderFilter,
   type RepositorySetupState,
 } from "../../application/repository-setup-state";
 import {
@@ -61,6 +63,7 @@ export type RepositorySearchIndexItem = {
   readonly visibility: string;
   readonly state: RepositorySetupState;
   readonly setupProgressStep: SetupStep;
+  readonly providerStatus?: string;
   readonly stargazersCount: number;
   readonly archived: boolean;
 };
@@ -71,6 +74,7 @@ const repositoryFilterOptions = [
   { value: "public", label: "Public", icon: Globe2 },
   { value: "attention", label: "Needs attention", icon: CircleAlert },
   { value: "setting_up", label: "Setting up", icon: Wrench },
+  { value: "unverified", label: "Awaiting verification", icon: CircleAlert },
   { value: "ready", label: "Ready", icon: CheckCircle2 },
   { value: "not_set_up", label: "Not set up", icon: Circle },
 ] as const satisfies readonly {
@@ -86,6 +90,7 @@ export function RepositoryLiveSearch({
   selectedRepositoryId,
   initialQuery,
   initialFilter,
+  initialProvider = "all",
   searchIndex,
   totalRepositoryCount,
   rowLimit,
@@ -99,6 +104,7 @@ export function RepositoryLiveSearch({
   readonly selectedRepositoryId: string | null;
   readonly initialQuery: string;
   readonly initialFilter: RepositorySetupFilter;
+  readonly initialProvider?: RepositoryProviderFilter;
   readonly searchIndex: readonly RepositorySearchIndexItem[];
   readonly totalRepositoryCount: number;
   readonly rowLimit: number;
@@ -111,14 +117,17 @@ export function RepositoryLiveSearch({
   const [query, setQuery] = useState(initialQuery);
   const [activeFilter, setActiveFilter] =
     useState<RepositorySetupFilter>(initialFilter);
+  const [provider, setProvider] =
+    useState<RepositoryProviderFilter>(initialProvider);
   const [pendingRepositoryId, setPendingRepositoryId] = useState<string | null>(
     null,
   );
   const [visibleLimit, setVisibleLimit] = useState(rowLimit);
   const normalizedQuery = query.trim();
   const matchingIds = useMemo(
-    () => filterLocalSearch(searchIndex, normalizedQuery, activeFilter),
-    [searchIndex, normalizedQuery, activeFilter],
+    () =>
+      filterLocalSearch(searchIndex, normalizedQuery, activeFilter, provider),
+    [searchIndex, normalizedQuery, activeFilter, provider],
   );
   const visibleIds = selectVisibleRepositoryIds(
     matchingIds,
@@ -137,10 +146,11 @@ export function RepositoryLiveSearch({
   const summaryById = new Map(searchIndex.map((item) => [item.id, item]));
   const matchingCount = matchingIds.length;
   const hasActiveQuery = normalizedQuery.length > 0;
-  const hasActiveFilter = hasActiveQuery || activeFilter !== "all";
+  const hasActiveFilter =
+    hasActiveQuery || activeFilter !== "all" || provider !== "all";
   const renderedCountLabel = visibleIds.length;
   const helperText = useRepositorySearchHelperText({
-    hasActiveQuery,
+    hasActiveQuery: hasActiveQuery || provider !== "all",
     activeFilter,
     matchingCount,
     renderedCountLabel,
@@ -155,13 +165,20 @@ export function RepositoryLiveSearch({
       workspaceKey,
       query: normalizedQuery,
       filter: activeFilter,
+      provider,
     });
 
     if (!searchUrlMatchesCurrentPage(nextUrl)) {
       // Next copies its current history state when the patched API receives null.
       window.history.replaceState(null, "", nextUrl);
     }
-  }, [activeFilter, initialWorkspaceParam, normalizedQuery, workspaceKey]);
+  }, [
+    activeFilter,
+    initialWorkspaceParam,
+    normalizedQuery,
+    provider,
+    workspaceKey,
+  ]);
 
   useEffect(() => {
     const restoreSearchFromUrl = () => {
@@ -174,6 +191,7 @@ export function RepositoryLiveSearch({
       );
       setQuery(restoredQuery);
       setActiveFilter(restoredFilter);
+      setProvider(readRepositoryProviderFilter(params.get("provider")));
       setPendingRepositoryId(null);
     };
 
@@ -187,7 +205,7 @@ export function RepositoryLiveSearch({
 
   useEffect(() => {
     setVisibleLimit(rowLimit);
-  }, [activeFilter, normalizedQuery, rowLimit]);
+  }, [activeFilter, normalizedQuery, provider, rowLimit]);
 
   const searchControls = (
     <section
@@ -254,6 +272,7 @@ export function RepositoryLiveSearch({
                     onClick={() => {
                       setQuery("");
                       setActiveFilter("all");
+                      setProvider("all");
                       setPendingRepositoryId(null);
                     }}
                     className="inline-flex text-xs font-semibold text-cyan-200 transition hover:text-cyan-50"
@@ -266,52 +285,70 @@ export function RepositoryLiveSearch({
           ) : null}
         </div>
 
-        <div
-          className="grid items-stretch gap-1 rounded-xl border border-slate-700/70 bg-slate-950/55 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] grid-cols-2 sm:grid-cols-4 2xl:h-11 2xl:grid-cols-7"
-          role="group"
-          aria-label="Repository filters"
-        >
-          {repositoryFilterOptions.map((option) => {
-            const selected = activeFilter === option.value;
-            const Icon = option.icon;
+        <div className="grid gap-2">
+          <label className="flex items-center gap-2 text-xs text-slate-300">
+            <span>Source</span>
+            <select
+              aria-label="Repository source"
+              value={provider}
+              onChange={(event) => {
+                setProvider(readRepositoryProviderFilter(event.target.value));
+                setPendingRepositoryId(null);
+              }}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+            >
+              <option value="all">All sources</option>
+              <option value="github">GitHub</option>
+              <option value="gitlab">GitLab</option>
+            </select>
+          </label>
+          <div
+            className="grid items-stretch gap-1 rounded-xl border border-slate-700/70 bg-slate-950/55 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] grid-cols-2 sm:grid-cols-4 2xl:h-11 2xl:grid-cols-8"
+            role="group"
+            aria-label="Repository filters"
+          >
+            {repositoryFilterOptions.map((option) => {
+              const selected = activeFilter === option.value;
+              const Icon = option.icon;
 
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  setActiveFilter(option.value);
-                  setPendingRepositoryId(null);
-                }}
-                className={[
-                  "relative flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-200 2xl:min-h-0 2xl:h-full",
-                  selected
-                    ? "bg-cyan-300/[0.08] text-cyan-100 ring-1 ring-inset ring-cyan-300/70 shadow-[0_0_45px_-32px_rgba(103,232,249,0.95)]"
-                    : "text-slate-500 hover:bg-cyan-300/[0.035] hover:text-slate-300",
-                ].join(" ")}
-              >
-                <Icon
-                  aria-hidden="true"
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setActiveFilter(option.value);
+                    setPendingRepositoryId(null);
+                  }}
                   className={[
-                    "h-4 w-4 shrink-0",
-                    selected ? "text-cyan-200" : "text-slate-500",
+                    "relative flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-200 2xl:min-h-0 2xl:h-full",
+                    selected
+                      ? "bg-cyan-300/[0.08] text-cyan-100 ring-1 ring-inset ring-cyan-300/70 shadow-[0_0_45px_-32px_rgba(103,232,249,0.95)]"
+                      : "text-slate-500 hover:bg-cyan-300/[0.035] hover:text-slate-300",
                   ].join(" ")}
-                  strokeWidth={2.1}
-                />
-                <span className="whitespace-nowrap">{option.label}</span>
-                {selected ? (
-                  <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-cyan-200 text-slate-950">
-                    <Check
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5"
-                      strokeWidth={3}
-                    />
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className={[
+                      "h-4 w-4 shrink-0",
+                      selected ? "text-cyan-200" : "text-slate-500",
+                    ].join(" ")}
+                    strokeWidth={2.1}
+                  />
+                  <span className="whitespace-nowrap">{option.label}</span>
+                  {selected ? (
+                    <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-cyan-200 text-slate-950">
+                      <Check
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5"
+                        strokeWidth={3}
+                      />
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -381,6 +418,7 @@ export function RepositoryLiveSearch({
                           buildRepositorySelectionUrl(
                             workspaceKey,
                             item.fullName,
+                            item.id,
                           ),
                           { scroll: false },
                         );
@@ -451,11 +489,13 @@ function filterLocalSearch(
   searchIndex: readonly RepositorySearchIndexItem[],
   query: string,
   filter: RepositorySetupFilter,
+  provider: RepositoryProviderFilter,
 ): string[] {
   const tokens = tokenizeRepositorySearch(query);
   return searchIndex
     .filter(
       (item) =>
+        (provider === "all" || item.provider === provider) &&
         repositoryMatchesSetupFilter(item, filter) &&
         tokens.every((token) => item.searchText.includes(token)),
     )
@@ -531,13 +571,16 @@ function RepositorySummaryRow({
             aria-label={`Open setup/settings for ${item.fullName}`}
             className={[
               repositorySetupStepPillClassName(
-                item.setupProgressStep === "ready",
+                item.provider === "github" &&
+                  item.setupProgressStep === "ready",
               ),
               "disabled:cursor-wait disabled:opacity-70",
             ].join(" ")}
           >
             {pending ? (
               "Opening..."
+            ) : item.provider === "gitlab" ? (
+              (item.providerStatus ?? "View GitLab setup")
             ) : (
               <RepositorySetupStepPillBody step={item.setupProgressStep} />
             )}

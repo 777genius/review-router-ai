@@ -50,6 +50,7 @@ export const gitLabCiIdTokenClaimsSchema = z
     pipeline_id: numericString,
     pipeline_source: z.string().min(1),
     job_id: numericString,
+    runner_environment: optionalNonEmptyString,
     ref: z.string().min(1),
     ref_type: z.enum(["branch", "tag"]).or(z.string().min(1)),
     ref_path: optionalNonEmptyString,
@@ -80,6 +81,10 @@ export type GitLabRepositoryContext = {
   readonly fullName: string;
   readonly owner: string;
   readonly selected: boolean;
+  /** Managed account connections must prove the signed job is still live. */
+  readonly requiresJobToken?: boolean | undefined;
+  /** Non-secret owner of the managed publisher credential, when installed. */
+  readonly publisherAccountId?: string | undefined;
   readonly installationStatus:
     | "active"
     | "pending"
@@ -96,6 +101,9 @@ export type GitLabMergeRequestIdentity = {
   readonly headSha: string;
   readonly sourceProjectId: string;
   readonly targetProjectId: string;
+  readonly sourceBranch?: string | undefined;
+  readonly targetBranch?: string | undefined;
+  readonly headPipelineId?: string | undefined;
   readonly state: "opened" | "closed" | "merged" | string;
 };
 
@@ -146,6 +154,28 @@ export function validateGitLabMergeRequestForSession(input: {
   readonly repository: GitLabRepositoryContext;
   readonly mergeRequestIid: string;
   readonly headSha: string;
+  readonly claims: GitLabCiIdTokenClaims;
+}): void {
+  validateGitLabMergeRequestCurrent(input);
+  // Managed jobs use the MR's current pipeline as a provider-owned binding.
+  // The IID supplied by CI is not itself part of the signed ID token.
+  if (
+    input.repository.requiresJobToken &&
+    (input.mergeRequest.headPipelineId !== input.claims.pipeline_id ||
+      input.mergeRequest.sourceBranch !== input.claims.ref ||
+      input.claims.ref_type !== "branch")
+  ) {
+    throw new Error("gitlab_merge_request_pipeline_mismatch");
+  }
+}
+
+/** Shared current-revision checks; protected pipelines bind through a durable dispatch. */
+export function validateGitLabMergeRequestCurrent(input: {
+  readonly mergeRequest: GitLabMergeRequestIdentity;
+  readonly repository: GitLabRepositoryContext;
+  readonly mergeRequestIid: string;
+  readonly headSha: string;
+  readonly expectedTargetBranch?: string | undefined;
 }): void {
   if (input.mergeRequest.projectId !== input.repository.gitlabProjectId) {
     throw new Error("gitlab_merge_request_project_mismatch");
@@ -163,6 +193,12 @@ export function validateGitLabMergeRequestForSession(input: {
   }
   if (input.mergeRequest.state !== "opened") {
     throw new Error("gitlab_merge_request_not_opened");
+  }
+  if (
+    input.expectedTargetBranch !== undefined &&
+    input.mergeRequest.targetBranch !== input.expectedTargetBranch
+  ) {
+    throw new Error("gitlab_merge_request_target_branch_mismatch");
   }
   if (
     input.mergeRequest.headSha.toLowerCase() !== input.headSha.toLowerCase()

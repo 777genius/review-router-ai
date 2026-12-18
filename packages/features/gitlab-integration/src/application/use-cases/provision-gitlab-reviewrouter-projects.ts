@@ -53,10 +53,24 @@ export async function provisionGitLabReviewRouterProjects(
 ): Promise<GitLabBulkProvisionResult> {
   const projectIds = orderedUniqueProjectIds(input.projectIds);
   const sharedVariables = buildSharedVariables(input);
-  await configureVariables({
-    installation: dependencies.installation,
-    variables: sharedVariables,
-  });
+  // Shared (group) variables carry the review token into every project below
+  // the group, so they are written only once a project is proven installable.
+  let sharedVariablesWritten: Promise<void> | undefined;
+  let sharedVariablesConfigured = 0;
+  let sharedVariablesError: unknown;
+  const writeSharedVariables = () =>
+    (sharedVariablesWritten ??= configureVariables({
+      installation: dependencies.installation,
+      variables: sharedVariables,
+    }).then(
+      () => {
+        sharedVariablesConfigured = sharedVariables.length;
+      },
+      (error: unknown) => {
+        sharedVariablesError = error;
+        throw error;
+      },
+    ));
   const results: GitLabBulkProvisionProjectResult[] = [];
 
   for (const projectId of projectIds) {
@@ -73,6 +87,7 @@ export async function provisionGitLabReviewRouterProjects(
             : {}),
           reviewRouterApiBaseUrl: input.reviewRouterApiBaseUrl,
           idTokenAudience: input.idTokenAudience,
+          beforeApply: writeSharedVariables,
           ...(input.variableTarget?.kind === "project"
             ? { variableTarget: { kind: "project" as const, id: projectId } }
             : {}),
@@ -84,6 +99,14 @@ export async function provisionGitLabReviewRouterProjects(
       );
       results.push({ projectId, status: "fulfilled", result });
     } catch (error) {
+      // Nothing was written before the shared write failed, so the caller can
+      // still retry the whole install with project variables.
+      if (
+        sharedVariablesError !== undefined &&
+        error === sharedVariablesError
+      ) {
+        throw error;
+      }
       const code = safeGitLabBulkErrorCode(error);
       results.push({
         projectId,
@@ -96,15 +119,17 @@ export async function provisionGitLabReviewRouterProjects(
     }
   }
 
+  // A skipped project was not installed: it must not be reported as ready.
   const failed = results.filter(
-    (result) => result.status === "rejected",
+    (result) =>
+      result.status === "rejected" || result.result.mode === "skipped",
   ).length;
   return {
     protocolVersion: 1,
     requested: projectIds.length,
     succeeded: results.length - failed,
     failed,
-    sharedVariablesConfigured: sharedVariables.length,
+    sharedVariablesConfigured,
     results,
   };
 }

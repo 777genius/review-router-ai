@@ -1,4 +1,4 @@
-import { Badge } from "@reviewrouter/ui";
+import { Badge, LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "../../../site-chrome/ui";
 import { GitLabBetaConnectButton } from "../../../source-connections/ui";
 import {
@@ -12,6 +12,7 @@ import type { repositoryScanKey } from "../../../repository/ui";
 import { latestInstallationPerAccount } from "../../../source-connections/public";
 
 export type WorkspaceSourceInstallation = {
+  readonly id?: string | undefined;
   readonly accountLogin: string;
   readonly accountType: string;
   readonly accountAvatarUrl: string | null;
@@ -31,6 +32,8 @@ export type WorkspaceGitLabInstallation = {
 export type WorkspaceSourceRepository = {
   readonly selected: boolean;
   readonly fullName: string;
+  readonly provider?: string | undefined;
+  readonly installationId?: string | null | undefined;
 };
 
 export function WorkspaceSourceConnectionPanel({
@@ -38,6 +41,7 @@ export function WorkspaceSourceConnectionPanel({
   workspaceKey,
   installations,
   gitLabInstallations,
+  gitLabAccountAvailable = false,
   repositories,
   scanQueryKey = null,
   hasWorkspaceWideAccess,
@@ -47,6 +51,7 @@ export function WorkspaceSourceConnectionPanel({
   readonly workspaceKey: string;
   readonly installations: readonly WorkspaceSourceInstallation[];
   readonly gitLabInstallations: readonly WorkspaceGitLabInstallation[];
+  readonly gitLabAccountAvailable?: boolean;
   readonly repositories: readonly WorkspaceSourceRepository[];
   /** The Repositories list's scan query, refetched after Refresh repos. */
   readonly scanQueryKey?: ReturnType<typeof repositoryScanKey> | null;
@@ -145,15 +150,32 @@ export function WorkspaceSourceConnectionPanel({
               <SourceProviderLogo provider="gitlab" className="h-4 w-4" />
               GitLab group or project
             </p>
-            <p className="mt-1">
-              GitLab setup is in development and not available yet. ReviewRouter
-              will keep GitLab tokens in GitLab CI/CD variables, not in the
-              dashboard.
-            </p>
-            <GitLabBetaConnectButton
-              size="sm"
-              className="mt-3 border-orange-300/35"
-            />
+            {gitLabAccountAvailable ? (
+              <>
+                <p className="mt-1">
+                  Connect your GitLab account, then choose the projects to add.
+                </p>
+                <LinkButton
+                  href="/account/repositories"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3"
+                >
+                  Connect GitLab
+                </LinkButton>
+              </>
+            ) : (
+              <>
+                <p className="mt-1">
+                  GitLab account connection is not configured for this
+                  installation.
+                </p>
+                <GitLabBetaConnectButton
+                  size="sm"
+                  className="mt-3 border-orange-300/35"
+                />
+              </>
+            )}
           </div>
         </div>
       </details>
@@ -195,7 +217,10 @@ function GitHubInstallCard({
     .filter(
       (repository) =>
         repository.selected &&
-        repository.fullName.startsWith(`${installation.accountLogin}/`),
+        repository.provider !== "gitlab" &&
+        (installation.id
+          ? repository.installationId === installation.id
+          : repository.fullName.startsWith(`${installation.accountLogin}/`)),
     )
     .map((repository) => repository.fullName);
   const visibleSelectedRepositories = selectedRepositories.slice(0, 6);
@@ -313,15 +338,19 @@ function GitLabInstallCard({
         </p>
         <p className="mt-2 text-xs leading-5 text-slate-300">
           {installation.selectedProjects} project
-          {installation.selectedProjects === 1 ? "" : "s"} selected. GitLab
-          token and Codex auth are not stored in ReviewRouter.
+          {installation.selectedProjects === 1 ? "" : "s"} selected. Manage your
+          GitLab account and browse its current projects in repository
+          connections.
         </p>
       </div>
-      <GitLabBetaConnectButton
-        label="Add GitLab repos"
+      <LinkButton
+        href="/account/repositories"
+        variant="outline"
         size="sm"
         className="w-fit rounded-xl"
-      />
+      >
+        Manage GitLab repositories
+      </LinkButton>
     </div>
   );
 }

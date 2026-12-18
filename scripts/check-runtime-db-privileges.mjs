@@ -1,7 +1,7 @@
 // Generated from check-runtime-db-privileges.ts with TypeScript 7.0.2. Do not edit.
 // Maintained source for the self-contained check-runtime-db-privileges.mjs transport.
 // Required source contract: PostgreSQL 17+ and adopted migrations
-// 000169, 000170 and 000171.
+// 000169, 000170, 000171 and 000175.
 import { pathToFileURL } from "node:url";
 import pg from "pg";
 const schema = {
@@ -12,6 +12,11 @@ const schema = {
 const inventory = {
     kind: "function",
     name: "public.rr_installation_inventory_advance(text,text,bigint)",
+    privilege: "EXECUTE",
+};
+const gitlabInventory = {
+    kind: "function",
+    name: "public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)",
     privilege: "EXECUTE",
 };
 const resolution = {
@@ -31,6 +36,7 @@ const repositoryWebhook = {
 };
 const helperOwnerPrivileges = [
     inventory,
+    gitlabInventory,
     resolution,
     removal,
     repositoryWebhook,
@@ -139,6 +145,18 @@ const worker = [
     inventory,
 ];
 export const requiredPrivileges = Object.freeze({
+    reviewrouter_web: [
+        schema,
+        gitlabInventory,
+        ...helperOwnerPrivileges,
+        ...["INSERT", "UPDATE", "DELETE"].map((privilege) => ({
+            kind: "table",
+            name: 'public."RepositoryConnection"',
+            privilege,
+            ...(privilege === "DELETE" && { tableLevel: true }),
+            forbidden: true,
+        })),
+    ],
     reviewrouter_worker: [
         ...worker,
         ...["INSERT", "UPDATE", "DELETE"].map((privilege) => ({
@@ -149,6 +167,7 @@ export const requiredPrivileges = Object.freeze({
             forbidden: true,
         })),
         ...helperOwnerPrivileges,
+        { ...gitlabInventory, forbidden: true },
         {
             kind: "role",
             name: "reviewrouter_api",
@@ -169,6 +188,7 @@ export const requiredPrivileges = Object.freeze({
         schema,
         ...repositoryWebhookReads,
         ...helperOwnerPrivileges,
+        { ...gitlabInventory, forbidden: true },
         {
             kind: "role",
             name: "reviewrouter_worker",
@@ -190,6 +210,7 @@ export const requiredPrivileges = Object.freeze({
     // still need the adopted helper signatures and effective EXECUTE.
     reviewrouter: [
         ...worker,
+        gitlabInventory,
         ...repositoryWebhookReads,
         resolution,
         removal,

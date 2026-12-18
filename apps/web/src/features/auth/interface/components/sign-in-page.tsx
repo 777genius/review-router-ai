@@ -126,7 +126,7 @@ export async function SignInPage({
           </h1>
           <p className="mt-4 max-w-lg text-base leading-7 text-slate-300 text-pretty">
             One click proves it&apos;s you. We use your source account to show
-            your repositories and review status — nothing else.
+            your repositories and review status.
           </p>
 
           <SignInRoute />
@@ -134,8 +134,8 @@ export async function SignInPage({
           <ul className="mt-8 hidden gap-3 lg:grid">
             <Guarantee
               icon={<ShieldCheck aria-hidden="true" className="size-4" />}
-              title="Repository info only"
-              body="Pull request titles and check results. Not your source code or diffs."
+              title="Connected repositories"
+              body="Connect repositories and choose where to enable reviews. Managed reviews may process repository content through ReviewRouter."
             />
             <Guarantee
               icon={<KeyRound aria-hidden="true" className="size-4" />}

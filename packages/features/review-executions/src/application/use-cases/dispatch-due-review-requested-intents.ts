@@ -57,6 +57,13 @@ export class DispatchDueReviewRequestedIntents {
     ) => Promise<boolean>,
   ) {
     validateReviewRequestedDispatchPolicy(policy);
+    if (
+      gateway.preparationWaitMs !== undefined &&
+      (!Number.isSafeInteger(gateway.preparationWaitMs) ||
+        gateway.preparationWaitMs < 1_000 ||
+        gateway.preparationWaitMs > 45_000)
+    )
+      throw new Error("review_requested_preparation_wait_invalid");
     this.policy = policy;
   }
 
@@ -461,7 +468,7 @@ export class DispatchDueReviewRequestedIntents {
   private startPreparation(intent: ReviewRequestedIntent) {
     return withIoTimeout(
       Math.min(
-        maximumPreparationWaitMs,
+        this.gateway.preparationWaitMs ?? maximumPreparationWaitMs,
         Math.max(1, Math.floor(this.policy.claimDurationMs * 0.8)),
       ),
       async (signal) => {

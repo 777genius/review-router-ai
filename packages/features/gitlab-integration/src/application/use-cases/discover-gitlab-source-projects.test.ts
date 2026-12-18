@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { GitLabInstallationPort } from "../ports/gitlab-installation-port";
+import type {
+  GitLabInstallationPort,
+  GitLabSetupMergeRequestValidation,
+} from "../ports/gitlab-installation-port";
 import type {
   GitLabCiLintResult,
   GitLabGroupProjectsPage,
@@ -76,6 +79,13 @@ class DiscoveryInstallation implements GitLabInstallationPort {
 
   async upsertCiVariable(): Promise<void> {}
 
+  async validateSetupMergeRequest(): Promise<GitLabSetupMergeRequestValidation> {
+    return {
+      status: "ready",
+      prepared: { baseSha: "a".repeat(40), files: [] },
+    };
+  }
+
   async createSetupMergeRequest() {
     return {
       iid: "1",
@@ -92,6 +102,7 @@ describe("discoverGitLabSourceProjects", () => {
       fullName: "acme/platform/api",
       defaultBranch: "main",
       ciConfigPath: null,
+      hasRootCiConfig: false,
       canEditProjectSettings: true,
       canCreateMergeRequest: true,
     });

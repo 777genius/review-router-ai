@@ -407,6 +407,66 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  // Publisher rotation is an application-only extension; bind its exact SQL.
+  const gitLabPublisherRotation = catalog.find(
+    (row) => row.migrationName === "000178_gitlab_publisher_rotation",
+  );
+  if (gitLabPublisherRotation) {
+    if (
+      catalog.length !== 188 ||
+      catalog.at(-1) !== gitLabPublisherRotation ||
+      gitLabPublisherRotation.checksum !==
+        "b0c1af39836fa7c4123662c9fa2ceb73682459b2707c7e761c4a52d3b3a6a962"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
+  // Setup consent is an application-only extension of the preceding GitLab
+  // account schema. Bind the exact migration before admitting its predecessor.
+  const gitLabSetupConsent = catalog.find(
+    (row) => row.migrationName === "000177_gitlab_setup_consent",
+  );
+  if (gitLabSetupConsent) {
+    if (
+      catalog.length !== 187 ||
+      catalog.at(-1) !== gitLabSetupConsent ||
+      gitLabSetupConsent.checksum !==
+        "37f414272d48f237b3a184c1ea6ec03573a77a3c165320f5e9f50d63367a5f75"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
+  // Account consent is an additive application schema, never part of the
+  // historical provider execution catalog. Admit only the exact new SQL.
+  const gitLabAccountConnection = catalog.find(
+    (row) => row.migrationName === "000176_gitlab_account_connection",
+  );
+  if (gitLabAccountConnection) {
+    if (
+      catalog.length !== 186 ||
+      catalog.at(-1) !== gitLabAccountConnection ||
+      gitLabAccountConnection.checksum !==
+        "72f663cd5a0df480bd59a6e47fbe1c8d008c40ade2d47162aa23657665f2062a"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
+  // The GitLab inventory definer is an application routine with the reviewed
+  // 000171 owner handoff and no runtime EXECUTE. Bind its exact bytes before
+  // reusing the unchanged adoption, pause and historical catalog validators.
+  const gitLabInventoryApply = catalog.find(
+    (row) => row.migrationName === "000175_gitlab_inventory_apply",
+  );
+  if (gitLabInventoryApply) {
+    if (
+      catalog.length !== 185 ||
+      catalog.at(-1) !== gitLabInventoryApply ||
+      gitLabInventoryApply.checksum !==
+        "125a9d580ce08bc84b86e4f6145c48afbc84e06df1049c36484bc85234feff2f"
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Owner adoption is an ordinary application migration. Bind its exact bytes
   // before reusing the unchanged pause and historical catalog validators.
   const centralOwnerAdoption = catalog.find(

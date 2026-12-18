@@ -51,7 +51,7 @@ Test the script with `bash deploy/hetzner/release.test.sh`; it uses stub ssh, sc
 - It does not touch the native Gateway engine. That swap is a separate procedure.
 - The worker grant step is required after the ACL step, because the canonical ACL revokes the worker repository
   sync privilege. The `migrate` step runs both in that order. Do not run the ACL alone.
-- Verification runs the same `scripts/check-runtime-db-privileges.mjs` checker through each running API and worker container's existing database connection, expecting `reviewrouter_api` and `reviewrouter_worker`, respectively.
+- Verification runs the same `scripts/check-runtime-db-privileges.mjs` checker through the running API, worker and web containers, using their existing database connections and expecting `reviewrouter_api`, `reviewrouter_worker` and `reviewrouter_web`, respectively.
   It rejects an unexpected database role, missing privileges, permission-error dead letters, or an unreadable outbox.
 
 ## Rollback

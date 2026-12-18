@@ -70,6 +70,12 @@ FAQ full width with the code animation behind it; Web-only, reported installed a
 
 [Sign-in false error](2026-12-12-signin-false-error.md) redirects a browser that already has a session instead of showing "Sign-in didn't finish" after a repeated sign-in. Reported production release `9fc82926`; current version and final fix need verification.
 
+[GitLab account connections and managed reviews](2026-12-13-gitlab-account-connections.md)
+tracks the OAuth registration, database, API, Web and GitLab runtime prerequisites.
+Production remains `pending`; the workspace model path and complete E2E are not qualified.
+
+[GitLab install: first real run fixes](2026-12-13-gitlab-install-real-run.md) fixes the install provisioning defects found by the first real gitlab.com run (broken and duplicate setup MRs, replaced pipelines) and lets the web wizard record GitLab projects through an owner routine (migration 000175) and its post-ACL web grant. Production is `pending`.
+
 [Account settings sections](2026-12-12-account-settings-sections.md) turns the
 account area into a dashboard-style section menu and merges `/connections` into
 it. Production has RR `00184c62` installed; remaining signed-in checks are tracked in the task.

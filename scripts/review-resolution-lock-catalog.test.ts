@@ -11,7 +11,11 @@ describe("review resolution lock migration catalog", () => {
     const checkout = readRenderManagedCheckoutInventory().filter(
       (row) =>
         row.migrationName !== "000173_review_scheduling_pause" &&
-        row.migrationName !== "000174_central_owner_adoption",
+        row.migrationName !== "000174_central_owner_adoption" &&
+        row.migrationName !== "000175_gitlab_inventory_apply" &&
+        row.migrationName !== "000176_gitlab_account_connection" &&
+        row.migrationName !== "000177_gitlab_setup_consent" &&
+        row.migrationName !== "000178_gitlab_publisher_rotation",
     );
     expect(checkout).toHaveLength(182);
     expect(() => partitionRenderSchemaHandoffCheckout(checkout)).not.toThrow();

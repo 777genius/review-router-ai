@@ -66,6 +66,13 @@ export function DashboardSectionHeader(
                   tone="warning"
                 />
               ) : null}
+              {props.workspaceHealth.unverified > 0 ? (
+                <ReadinessInlineStat
+                  label="Review not verified"
+                  value={props.workspaceHealth.unverified}
+                  tone="warning"
+                />
+              ) : null}
               <ReadinessInlineStat
                 label="Ready"
                 value={props.workspaceHealth.ready}

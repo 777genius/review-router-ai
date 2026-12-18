@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  createProviderDraftDispatchGate,
   createWorkspaceDraftDispatchGate,
   type DraftDispatchRepository,
 } from "./review-v2-draft-dispatch-gate";
@@ -7,6 +8,7 @@ import {
   ReviewRequestEligibilityStatus,
   type ReviewRequestEligibility,
 } from "./review-v2-request-ingress-handler";
+import type { ReviewRequestedIntent } from "@reviewrouter/features-review-executions";
 
 const intent = {
   workspaceId: "workspace-1",
@@ -122,4 +124,42 @@ describe("workspace draft dispatch gate", () => {
       expect(load).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("provider draft dispatch gate", () => {
+  it.each(["github", "gitlab"] as const)(
+    "routes %s draft checks to its provider",
+    async (providerName) => {
+      const provider = vi.fn().mockResolvedValue(providerName);
+      const github = vi.fn().mockResolvedValue(true);
+      const gitlab = vi.fn().mockResolvedValue(false);
+      const gate = createProviderDraftDispatchGate({
+        reviewDrafts: async () => false,
+        provider,
+        github,
+        gitlab,
+      });
+      const fullIntent = intent as ReviewRequestedIntent;
+      await expect(gate(fullIntent)).resolves.toBe(providerName === "github");
+      expect(
+        providerName === "github" ? github : gitlab,
+      ).toHaveBeenCalledOnce();
+      expect(
+        providerName === "github" ? gitlab : github,
+      ).not.toHaveBeenCalled();
+    },
+  );
+  it("does not query provider state when draft reviews are enabled", async () => {
+    const provider = vi.fn();
+    const github = vi.fn();
+    const gitlab = vi.fn();
+    const gate = createProviderDraftDispatchGate({
+      reviewDrafts: async () => true,
+      provider,
+      github,
+      gitlab,
+    });
+    await expect(gate(intent as ReviewRequestedIntent)).resolves.toBe(true);
+    expect(provider).not.toHaveBeenCalled();
+  });
 });

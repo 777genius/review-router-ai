@@ -59,3 +59,28 @@ export function createWorkspaceDraftDispatchGate(
     );
   };
 }
+
+/** Keep the existing GitHub gate and use the scoped GitLab authority for MRs. */
+export function createProviderDraftDispatchGate(dependencies: {
+  reviewDrafts(workspaceId: string): Promise<boolean>;
+  provider(input: {
+    intent: ReviewRequestedIntent;
+    signal?: AbortSignal;
+  }): Promise<"github" | "gitlab">;
+  github(intent: ReviewRequestedIntent, signal?: AbortSignal): Promise<boolean>;
+  gitlab(input: {
+    intent: ReviewRequestedIntent;
+    signal?: AbortSignal;
+  }): Promise<boolean>;
+}) {
+  return async (intent: ReviewRequestedIntent, signal?: AbortSignal) => {
+    if (await dependencies.reviewDrafts(intent.workspaceId)) return true;
+    signal?.throwIfAborted();
+    const input = { intent, ...(signal ? { signal } : {}) };
+    const provider = await dependencies.provider(input);
+    signal?.throwIfAborted();
+    return provider === "gitlab"
+      ? dependencies.gitlab(input)
+      : dependencies.github(intent, signal);
+  };
+}

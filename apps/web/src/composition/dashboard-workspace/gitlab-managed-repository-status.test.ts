@@ -1,0 +1,68 @@
+import { describe, expect, it, vi } from "vitest";
+import { projectGitLabManagedRepositoryStatus } from "./gitlab-managed-repository-status";
+
+type Repository = Parameters<
+  typeof projectGitLabManagedRepositoryStatus
+>[2][number];
+
+describe("GitLab managed publisher status", () => {
+  it("projects blocked receipts onto visible GitLab.com repositories only", async () => {
+    const findMany = vi.fn().mockResolvedValue([
+      { projectId: "1", phase: "suspended" },
+      { projectId: "2", phase: "completed" },
+      { projectId: "3", phase: "repair_required" },
+    ]);
+    const prisma = {
+      gitLabProjectProvisioning: { findMany },
+    } as unknown as Parameters<typeof projectGitLabManagedRepositoryStatus>[0];
+    const repo = (
+      id: string,
+      provider: "gitlab" | "github" = "gitlab",
+      sourceBaseUrl = "https://gitlab.com",
+    ) =>
+      ({
+        id,
+        provider,
+        sourceBaseUrl,
+        externalRepositoryId: id,
+        setupStatus: "configured",
+      }) as Repository;
+    const repositories = [
+      repo("1"),
+      repo("2"),
+      repo("3"),
+      repo("1", "github"),
+      repo("1", "gitlab", "https://gitlab.example"),
+    ];
+    const result = await projectGitLabManagedRepositoryStatus(
+      prisma,
+      "workspace",
+      repositories,
+    );
+    expect(findMany).toHaveBeenCalledWith({
+      where: { workspaceId: "workspace", projectId: { in: ["1", "2", "3"] } },
+      select: { projectId: true, phase: true },
+    });
+    expect(result.map((item) => item.setupStatus)).toEqual([
+      "needs_attention",
+      "configured",
+      "needs_attention",
+      "configured",
+      "configured",
+    ]);
+  });
+
+  it("does not query managed receipts without visible GitLab.com projects", async () => {
+    const findMany = vi.fn();
+    const prisma = {
+      gitLabProjectProvisioning: { findMany },
+    } as unknown as Parameters<typeof projectGitLabManagedRepositoryStatus>[0];
+    const result = await projectGitLabManagedRepositoryStatus(
+      prisma,
+      "workspace",
+      [],
+    );
+    expect(result).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});

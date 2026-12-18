@@ -60,6 +60,7 @@ export function createDashboardWorkspaceSummaryLoader(dependencies: {
             ],
           };
     const installationSelect = {
+      id: true,
       accountLogin: true,
       accountType: true,
       accountAvatarUrl: true,

@@ -184,18 +184,30 @@ export function resolveDashboardRepositoryReadiness<
     return {
       ...readiness,
       repository,
-      state: repositorySetupState({
-        available: isRepositoryAvailableForSetup(repository),
-        step: readiness.step,
-        healthDanger: healthView.tone === "danger",
-        healthBlocksReview: healthView.blocksReview,
-        setupNeedsAttention: repository.setupNeedsAttention,
-        gatewayAuthorization: readiness.gatewayAuthorization,
-        gatewayAccountsRead: input.gatewayAccounts?.status === "ok",
-        setupStarted:
-          repository.workflowProvisioning != null ||
-          repository.setupStatus !== "not_configured",
-      }),
+      state:
+        repository.provider === "gitlab"
+          ? !repository.selected || repository.archived
+            ? "unavailable"
+            : repository.setupStatus === "needs_attention" ||
+                repository.setupNeedsAttention
+              ? "attention"
+              : repository.setupStatus === "setup_pr_open"
+                ? "setting_up"
+                : repository.setupStatus === "configured"
+                  ? "unverified"
+                  : "not_set_up"
+          : repositorySetupState({
+              available: isRepositoryAvailableForSetup(repository),
+              step: readiness.step,
+              healthDanger: healthView.tone === "danger",
+              healthBlocksReview: healthView.blocksReview,
+              setupNeedsAttention: repository.setupNeedsAttention,
+              gatewayAuthorization: readiness.gatewayAuthorization,
+              gatewayAccountsRead: input.gatewayAccounts?.status === "ok",
+              setupStarted:
+                repository.workflowProvisioning != null ||
+                repository.setupStatus !== "not_configured",
+            }),
     };
   });
 }

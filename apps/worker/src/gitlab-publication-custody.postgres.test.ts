@@ -1,0 +1,137 @@
+import { readFileSync } from "node:fs";
+import { Client } from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+const url = process.env.GITLAB_PUBLICATION_CUSTODY_TEST_DATABASE_URL;
+if (process.env.GITLAB_PUBLICATION_CUSTODY_REQUIRE_POSTGRES === "1" && !url)
+  throw new Error("gitlab_publication_custody_test_database_required");
+
+describe.skipIf(!url)(
+  "GitLab publication credential custody on PostgreSQL",
+  () => {
+    let db: Client;
+    beforeAll(async () => {
+      const target = new URL(url!);
+      if (
+        process.env.CI !== "true" ||
+        target.hostname !== "postgres" ||
+        target.pathname !== "/TEST_gitlab_publication"
+      )
+        throw new Error("disposable_gitlab_publication_database_required");
+      db = new Client({ connectionString: url });
+      await db.connect();
+      const existing = await db.query(
+        `SELECT to_regclass('public."ReviewPublicationAttemptV2"') AS value`,
+      );
+      if (existing.rows[0].value !== null)
+        throw new Error("gitlab_publication_database_not_empty");
+      await db.query(`
+      CREATE ROLE gitlab_publication_test_worker NOLOGIN;
+      CREATE TABLE "ReviewPublicationAttemptV2" ("publicationAttemptId" text, "activeClaimId" text, "executionId" text, "authorizationId" text, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "reviewedHeadSha" text, "reviewRevisionHash" text, "producerReleaseId" text, "permitEpoch" bigint, "state" text, "publicationNotAfter" timestamp);
+      CREATE TABLE "ReviewPublicationClaimTermV2" ("claimId" text, "publicationAttemptId" text, "fencingToken" bigint, "state" text, "expiresAt" timestamp);
+      CREATE TABLE "ReviewPublicationOperationV2" ("publicationOperationId" text, "publicationAttemptId" text, "targetCommitId" text, "reviewRevisionHash" text, "publicationKind" text, "state" text);
+      CREATE TABLE "ReviewPublicationOperationAttemptV2" ("operationAttemptId" text, "publicationAttemptId" text, "publicationOperationId" text, "operationCapabilityId" text, "effectReportUntil" timestamp, "state" text, "claimId" text, "claimFencingToken" bigint);
+      CREATE TABLE "ReviewRequestedIntent" ("requestId" text, "executionId" text, "authorizationId" text, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "reviewRevisionHash" text, "sourceRunId" text, "sourceRunAttempt" text, "state" text, "supersededByRequestId" text, "baseSha" text, "mergeBaseSha" text, "admissionState" text);
+      CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "reviewRevisionHash" text, "producerReleaseId" text, "mutationEpoch" bigint, "state" text, "expiresAt" timestamp, "maxExpiresAt" timestamp, "baseSha" text, "mergeBaseSha" text);
+      CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text, "protectedBranch" text, "runtimeImage" text, "configRefUri" text);
+      CREATE TABLE "RepositoryConnection" ("id" text, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean, "defaultBranch" text, "fullName" text);
+      CREATE TABLE "GitLabInstallation" ("id" text, "workspaceId" text, "status" text);
+      CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "boundAt" timestamp, "unboundAt" timestamp);
+      CREATE TABLE "GitLabProjectProvisioning" ("id" uuid, "projectId" text, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "tokenId" text);
+      CREATE TABLE "GitLabUserAuthorization" ("id" text, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "accessTokenExpiresAt" timestamptz);
+      CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text);
+      CREATE TABLE "GitLabProjectPublisherCredential" ("provisioningId" uuid, "accountId" text, "tokenId" text, "ciphertext" text, "expiresAt" timestamptz);
+      CREATE TABLE "ReviewMutationAuthority" ("scmRepositoryIdentityId" text, "laneKind" text, "epoch" bigint, "mode" text);
+      CREATE TABLE "ReviewSchedulingPause" ("workspaceId" text, "scopeKey" text, "repositoryConnectionId" text, "paused" boolean);
+    `);
+      await db.query(
+        readFileSync(
+          "packages/platform/db/prisma/migrations/000189_gitlab_publication_custody/migration.sql",
+          "utf8",
+        ),
+      );
+      await db.query(`GRANT USAGE ON SCHEMA public TO gitlab_publication_test_worker;
+      GRANT EXECUTE ON FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) TO gitlab_publication_test_worker`);
+    });
+    beforeEach(async () => {
+      await db.query(
+        `TRUNCATE "ReviewPublicationAttemptV2", "ReviewPublicationClaimTermV2", "ReviewPublicationOperationV2", "ReviewPublicationOperationAttemptV2", "ReviewRequestedIntent", "ReviewRunAuthorization", "GitLabProtectedReviewConfig", "RepositoryConnection", "GitLabInstallation", "ScmRepositoryIdentity", "GitLabProjectProvisioning", "GitLabUserAuthorization", "WorkspaceMember", "GitLabProjectPublisherCredential", "ReviewMutationAuthority", "ReviewSchedulingPause"`,
+      );
+      await db.query(`
+      INSERT INTO "ReviewPublicationAttemptV2" VALUES ('attempt','claim','execution','auth','workspace','repo','identity',5,'head','revision','release',7,'publishing',clock_timestamp()+interval '1 hour');
+      INSERT INTO "ReviewPublicationClaimTermV2" VALUES ('claim','attempt',9,'active',clock_timestamp()+interval '1 hour');
+      INSERT INTO "ReviewPublicationOperationV2" VALUES ('operation','attempt','head','revision','submitted_review','in_flight');
+      INSERT INTO "ReviewPublicationOperationAttemptV2" VALUES ('op-attempt','attempt','operation','capability',clock_timestamp()+interval '1 hour','active','claim',9);
+      INSERT INTO "ReviewRequestedIntent" VALUES ('request','execution','auth','workspace','repo','identity',5,'head','revision','1234','1','dispatched',NULL,'base','merge','admitted');
+      INSERT INTO "ReviewRunAuthorization" VALUES ('auth','workspace','repo','identity',5,'1234','1','head','revision','release',7,'active',clock_timestamp()+interval '1 hour',clock_timestamp()+interval '2 hours','base','merge');
+      INSERT INTO "GitLabProtectedReviewConfig" VALUES ('request','main','ghcr.io/777genius/review-router-gitlab-runtime@sha256:'||repeat('a',64),'gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main');
+      INSERT INTO "RepositoryConnection" VALUES ('repo','workspace','identity','installation','123','gitlab','https://gitlab.com',true,false,'main','group/project');
+      INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active');
+      INSERT INTO "ScmRepositoryIdentity" VALUES ('identity','workspace','repo','gitlab','https://gitlab.com','123',clock_timestamp(),NULL);
+      INSERT INTO "GitLabProjectProvisioning" VALUES ('147f7ae7-4166-4244-9dcc-3306d1e77f76','123','workspace','grant','user','completed','57','88');
+      INSERT INTO "GitLabUserAuthorization" VALUES ('grant','user','active','api','https://gitlab.com',clock_timestamp()+interval '1 hour');
+      INSERT INTO "WorkspaceMember" VALUES ('workspace','user','admin');
+      INSERT INTO "GitLabProjectPublisherCredential" VALUES ('147f7ae7-4166-4244-9dcc-3306d1e77f76','57','88','encrypted-fixture',clock_timestamp()+interval '1 hour');
+      INSERT INTO "ReviewMutationAuthority" VALUES ('identity','hosted_reviewrouter_app',7,'v2_active');
+      INSERT INTO "ReviewSchedulingPause" VALUES ('workspace','workspace',NULL,false);
+    `);
+    });
+    afterAll(async () => {
+      await db?.end();
+    });
+    const query = (purpose = "mutate", claim = "claim", fence = 9) =>
+      db.query(
+        `SELECT * FROM public.rr_gitlab_publication_credential($1,$2,$3,$4,$5,$6,$7)`,
+        [
+          "attempt",
+          "operation",
+          "op-attempt",
+          "capability",
+          claim,
+          fence,
+          purpose,
+        ],
+      );
+    it("releases only the bot credential for an active exact operation and denies direct access", async () => {
+      await db.query("SET ROLE gitlab_publication_test_worker");
+      try {
+        await expect(
+          db.query(`SELECT * FROM "GitLabProjectPublisherCredential"`),
+        ).rejects.toMatchObject({ code: "42501" });
+        const result = await query();
+        expect(result.rows).toMatchObject([
+          {
+            projectId: "123",
+            accountId: "57",
+            tokenId: "88",
+            ciphertext: "encrypted-fixture",
+          },
+        ]);
+        expect((await query("mutate", "wrong")).rowCount).toBe(0);
+        expect((await query("mutate", "claim", 10)).rowCount).toBe(0);
+      } finally {
+        await db.query("RESET ROLE");
+      }
+    });
+    it.each([
+      `UPDATE "ReviewPublicationClaimTermV2" SET "expiresAt"=clock_timestamp()-interval '1 second'`,
+      `UPDATE "ReviewRequestedIntent" SET "supersededByRequestId"='new'`,
+      `UPDATE "RepositoryConnection" SET "selected"=false`,
+      `UPDATE "WorkspaceMember" SET "role"='member'`,
+      `UPDATE "GitLabProjectPublisherCredential" SET "tokenId"='99'`,
+      `UPDATE "ReviewRunAuthorization" SET "state"='revoked'`,
+      `UPDATE "ReviewMutationAuthority" SET "epoch"=8`,
+      `UPDATE "ReviewSchedulingPause" SET "paused"=true`,
+    ])("denies custody after authority changes: %s", async (mutation) => {
+      await db.query(mutation);
+      expect((await query()).rowCount).toBe(0);
+    });
+    it("allows only reconciliation after a possible effect when scheduling is paused", async () => {
+      await db.query(
+        `UPDATE "ReviewSchedulingPause" SET "paused"=true; UPDATE "ReviewPublicationOperationV2" SET "state"='reconciling'; UPDATE "ReviewPublicationOperationAttemptV2" SET "state"='stale'`,
+      );
+      expect((await query()).rowCount).toBe(0);
+      expect((await query("reconcile_only")).rowCount).toBe(1);
+    });
+  },
+);

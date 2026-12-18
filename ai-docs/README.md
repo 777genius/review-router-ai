@@ -8,6 +8,8 @@ Current provider navigation and connection UX: [Providers and connections](./pro
 
 Proposed central identity integration: [Unified Identity login and separate SCM connections](./plans/2026-11-26-unified-identity-and-scm-connections.md) — direct GitHub/GitLab sign-in, stable local users, product-owned repository credentials, migration phases, and qualification gates. This is a planning document, not a completed rollout.
 
+Current GitLab account onboarding work: [GitLab account connections and provider-neutral onboarding](./plans/2026-12-13-gitlab-account-connections.md) — token-free user UX, separate consent/custody and review authority, staged qualification.
+
 Planning review evidence: [Identity integration review record](./plans/2026-11-26-unified-identity-review.md).
 
 Product ideas: [PR assessments and explanation workflow](./product/11-pr-assessment-and-explainer-ideas.md) — scope alignment, avoidable complexity, deterministic evidence, model-quality evaluation and Martian Explainer references. Recorded for evaluation; not an accepted implementation plan.

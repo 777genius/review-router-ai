@@ -9,6 +9,7 @@ import { getGitHubAppInstallUrl } from "../../../source-connections/server";
 import { describeAccountSourceStatus } from "../../application/account-source-status";
 import { loadAccountSources } from "../../server";
 import { GitHubConsentControls } from "./github-consent-controls";
+import { GitLabAccountControls } from "./gitlab-account-controls";
 import { AccountPageHeader } from "./account-primitives";
 import { providerLabels } from "./provider-labels";
 
@@ -27,6 +28,22 @@ const notices: Readonly<Record<string, string>> = {
     "This connection request expired or was replaced. Start again from this page.",
   unavailable:
     "GitHub could not be connected. Your sign-in is unchanged. Try again when the service is available.",
+};
+
+const gitlabNotices: Readonly<Record<string, string>> = {
+  connected: "GitLab account connected.",
+  declined:
+    "GitLab consent was cancelled. Your sign-in and existing connection are unchanged.",
+  disconnected:
+    "GitLab account access in ReviewRouter is disconnected. Existing installations are unchanged.",
+  "sign-in": "Sign in again before changing your GitLab connection.",
+  conflict: "The GitLab account conflicts with an existing owner.",
+  expired:
+    "This GitLab connection request expired or was replaced. Start again.",
+  "reconnect-required": "Reconnect GitLab to renew repository access.",
+  busy: "GitLab access is being renewed. Try again.",
+  unavailable:
+    "GitLab account access is unavailable. Your sign-in is unchanged.",
 };
 
 function githubConsentCopy(
@@ -51,12 +68,15 @@ export async function AccountRepositoriesPage({
 }): Promise<React.ReactElement | null> {
   const params = await searchParams;
   const result = typeof params?.result === "string" ? params.result : "";
+  const gitlabResult =
+    typeof params?.gitlabResult === "string" ? params.gitlabResult : "";
   const [actor, mutations] = await Promise.all([
     getDashboardSignedInActor({ readOnly: true }),
     getDashboardMutationStatus(),
   ]);
   if (actor === null) return null;
-  const { facts, githubConnection } = await loadAccountSources(actor.userId);
+  const { facts, githubConnection, gitlabConnection } =
+    await loadAccountSources(actor.userId);
   const now = new Date();
   const appInstallUrl = getGitHubAppInstallUrl();
   const enabled = mutations.enabled && isGitHubAuthConfigured();
@@ -74,7 +94,15 @@ export async function AccountRepositoriesPage({
           {notices[result]}
         </p>
       ) : null}
-      {result === "sign-in" ? (
+      {Object.hasOwn(gitlabNotices, gitlabResult) ? (
+        <p
+          role="status"
+          className="rounded-xl border border-cyan-200/20 p-4 text-sm text-cyan-50"
+        >
+          {gitlabNotices[gitlabResult]}
+        </p>
+      ) : null}
+      {result === "sign-in" || gitlabResult === "sign-in" ? (
         <LinkButton href="/auth/signin?callbackUrl=%2Faccount%2Frepositories">
           Sign in again
         </LinkButton>
@@ -102,7 +130,9 @@ export async function AccountRepositoriesPage({
                   {providerLabels[entry.provider]}
                 </h3>
                 <Badge size="xs" tone={state.tone}>
-                  {state.label}
+                  {!github && gitlabConnection && !connected
+                    ? "No installed repositories"
+                    : state.label}
                 </Badge>
               </div>
               <p className="text-sm leading-6 text-slate-300">
@@ -139,9 +169,19 @@ export async function AccountRepositoriesPage({
                 ) : null}
               </>
             ) : (
-              <div>
+              <div className="space-y-4">
+                {gitlabConnection ? (
+                  <GitLabAccountControls
+                    connection={gitlabConnection}
+                    enabled={mutations.enabled}
+                  />
+                ) : null}
                 <LinkButton href="/setup/gitlab" variant="outline" size="sm">
-                  {connected ? "Add GitLab group" : "Connect GitLab"}
+                  {gitlabConnection
+                    ? "Advanced manual GitLab setup"
+                    : connected
+                      ? "Add GitLab group"
+                      : "Connect GitLab"}
                 </LinkButton>
               </div>
             )}

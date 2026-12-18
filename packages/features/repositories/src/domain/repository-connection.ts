@@ -14,6 +14,7 @@ export type GitHubRepositorySnapshot = {
 export type RepositoryConnectionSummary = GitHubRepositorySnapshot & {
   readonly id: string;
   readonly workspaceId: string;
+  readonly installationId?: string | null;
   readonly provider: "github" | "gitlab";
   readonly externalRepositoryId: string;
   readonly sourceBaseUrl: string;

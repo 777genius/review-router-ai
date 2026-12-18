@@ -69,6 +69,7 @@ import {
   type DashboardWorkspaceData,
   repositoryEffectiveConfigs,
 } from "./dashboard-workspace-data";
+import { projectGitLabManagedRepositoryStatus } from "./gitlab-managed-repository-status";
 
 export async function loadDashboardSectionData(
   selectedWorkspace: DashboardWorkspaceSummary,
@@ -157,11 +158,18 @@ export async function loadDashboardSectionData(
       : repositoryStore.listWorkspaceRepositories(workspace.id),
     entitlementStore.findWorkspaceEntitlement(workspace.id),
   ]);
-  const visibleRepositories = hasWorkspaceWideAccess
+  const allowedRepositories = hasWorkspaceWideAccess
     ? repositories
     : repositories.filter((repository) =>
         repositoryAccess.repositoryIds.has(repository.id),
       );
+  const visibleRepositories = needsReadiness
+    ? await projectGitLabManagedRepositoryStatus(
+        prisma,
+        workspace.id,
+        allowedRepositories,
+      )
+    : allowedRepositories;
   const visibleRepositoryIds = new Set(
     visibleRepositories.map((repository) => repository.id),
   );
