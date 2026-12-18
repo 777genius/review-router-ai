@@ -66,7 +66,7 @@ export async function resolveProtectedGitLabReviewAdmission(
     !/^[a-f0-9]{40}$/u.test(input.mergeBaseSha) ||
     !input.targetBranch ||
     input.targetBranch.length > 255 ||
-    /[\u0000-\u0020\u007f]/u.test(input.targetBranch) ||
+    /[\p{Cc}\u0020]/u.test(input.targetBranch) ||
     !input.jobToken.trim() ||
     input.jobToken.length > 4096
   )

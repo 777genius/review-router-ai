@@ -43,12 +43,10 @@ const metadata = {
 };
 
 function fixture() {
-  const resolve = vi
-    .fn()
-    .mockResolvedValue({
-      status: ReviewRunAuthorizationTokenResolutionStatus.Valid,
-      authorization: auth,
-    });
+  const resolve = vi.fn().mockResolvedValue({
+    status: ReviewRunAuthorizationTokenResolutionStatus.Valid,
+    authorization: auth,
+  });
   const confirm = vi.fn().mockResolvedValue(true);
   const readMetadata = vi.fn().mockResolvedValue(metadata);
   const readTarget = vi.fn().mockResolvedValue(target);

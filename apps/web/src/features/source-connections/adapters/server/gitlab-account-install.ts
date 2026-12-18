@@ -73,6 +73,7 @@ export async function checkGitLabAccountProjectAccess(
         error.message === "gitlab_project_archived"
           ? "gitlab_project_archived"
           : "gitlab_project_permission_required",
+        { cause: error },
       );
     }
     throw error;

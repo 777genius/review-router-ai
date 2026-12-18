@@ -395,6 +395,87 @@ const runtimeAuthorityCheckoutExtension = Object.freeze([
   }),
 ]);
 
+// GitLab application-only migrations 000179-000193 follow the same exact-byte
+// admission as 000175-000178: only the newest row may be peeled, and only when
+// the catalog length and checksum match, then the predecessor is revalidated.
+const gitLabApplicationExtensions = Object.freeze([
+  Object.freeze({
+    migrationName: "000193_gitlab_managed_review_branch",
+    checksum:
+      "c90d66c715724956b9dc277c78f0c47e372fc4ddd451668253d2bcd60c7f2377",
+  }),
+  Object.freeze({
+    migrationName: "000192_gitlab_webhook_readiness",
+    checksum:
+      "998a200de39b61fdd4cb0b0a9e5ce4d5cb1ba1cd9822c8fe5d8c91ebffa11cb7",
+  }),
+  Object.freeze({
+    migrationName: "000191_gitlab_publisher_rotation_worker",
+    checksum:
+      "94e4fd70b2ee2573bed1eb7732440d5178f95b2c141cefcec2b084c8bd2a3be8",
+  }),
+  Object.freeze({
+    migrationName: "000190_gitlab_activation_publisher",
+    checksum:
+      "f18124afbd60ecebb61c1a9b8501372158c8a1c49ff4292355990b30350caf84",
+  }),
+  Object.freeze({
+    migrationName: "000189_gitlab_publication_custody",
+    checksum:
+      "f5af066dcf558946185b74e659a46ebe4c2e758ab4572c90499942dacf2586ca",
+  }),
+  Object.freeze({
+    migrationName: "000188_gitlab_runtime_image_receipt",
+    checksum:
+      "cbb07c830b9c1f7306305509c582b5bafca63a3a8d5585b38894d382a6bce523",
+  }),
+  Object.freeze({
+    migrationName: "000187_gitlab_permission_suspension",
+    checksum:
+      "9f9b1e79572da2bfb48a7836f50865a338d04c9b8d78399cfe5dfefcd02c6d17",
+  }),
+  Object.freeze({
+    migrationName: "000186_gitlab_inventory_rename",
+    checksum:
+      "c884b2d9b92704c70fb2ed8ba7847c42bceea8f74391acdbe7864f94129d70ae",
+  }),
+  Object.freeze({
+    migrationName: "000185_gitlab_automation_custody",
+    checksum:
+      "e41a28778cdd9e3633885714995fdaca1691af82a0f21ec04889919886cefdea",
+  }),
+  Object.freeze({
+    migrationName: "000184_gitlab_webhook_scope",
+    checksum:
+      "f8340ceb2b68ac0212e7d11f41c98d991b86301fd4067deb5a2706b9ce6ff360",
+  }),
+  Object.freeze({
+    migrationName: "000183_gitlab_webhook_create_fence",
+    checksum:
+      "fb406318bcf978ec27af98b6b4103bdec02cb48649c41e76d6106ebc8a09f935",
+  }),
+  Object.freeze({
+    migrationName: "000182_gitlab_submission_receipt",
+    checksum:
+      "8acb37ed52994f39c9ae0091984417263d0afa35da0b74f8328b3f67a67182ee",
+  }),
+  Object.freeze({
+    migrationName: "000181_gitlab_review_target_branch",
+    checksum:
+      "dc747455afa23e2777ea9f2fb3b8607c5fad9d7af64d3b02fb8518fd4d394198",
+  }),
+  Object.freeze({
+    migrationName: "000180_gitlab_publisher_custody",
+    checksum:
+      "b87c66ae1b1291206e7ebe06a4c4bb2b423c56eb4cc58b59c50ee62c66babce0",
+  }),
+  Object.freeze({
+    migrationName: "000179_gitlab_protected_review_config",
+    checksum:
+      "0e2f3d7548d26500766214fd2e9c1ab9aacaecbe678915458b14a5456b05a31d",
+  }),
+]);
+
 export function partitionRenderSchemaHandoffCheckout(catalog) {
   if (
     !Array.isArray(catalog) ||
@@ -407,6 +488,22 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
     )
   )
     fail("checkout_catalog");
+  const gitLabApplicationTail = catalog.at(-1);
+  const gitLabApplicationExtension = gitLabApplicationExtensions.find(
+    (extension) =>
+      extension.migrationName === gitLabApplicationTail?.migrationName,
+  );
+  if (gitLabApplicationExtension) {
+    // 188 rows end at 000178; each later GitLab migration adds exactly one row.
+    const expectedLength =
+      188 + Number(gitLabApplicationExtension.migrationName.slice(0, 6)) - 178;
+    if (
+      catalog.length !== expectedLength ||
+      gitLabApplicationTail.checksum !== gitLabApplicationExtension.checksum
+    )
+      fail("checkout_extension");
+    return partitionRenderSchemaHandoffCheckout(catalog.slice(0, -1));
+  }
   // Publisher rotation is an application-only extension; bind its exact SQL.
   const gitLabPublisherRotation = catalog.find(
     (row) => row.migrationName === "000178_gitlab_publisher_rotation",

@@ -106,8 +106,8 @@ describe.skipIf(!enabled)(
           .sort();
         // Replay every current migration, including Identity lifecycle,
         // webhook recovery, native retry, and runtime authority migrations.
-        expect(names).toHaveLength(188);
-        expect(names.slice(-49)).toEqual([
+        expect(names).toHaveLength(203);
+        expect(names.slice(-64)).toEqual([
           "000138_pr_description",
           "000139_review_context_tools",
           "000140_personal_oauth_method",
@@ -157,6 +157,21 @@ describe.skipIf(!enabled)(
           "000176_gitlab_account_connection",
           "000177_gitlab_setup_consent",
           "000178_gitlab_publisher_rotation",
+          "000179_gitlab_protected_review_config",
+          "000180_gitlab_publisher_custody",
+          "000181_gitlab_review_target_branch",
+          "000182_gitlab_submission_receipt",
+          "000183_gitlab_webhook_create_fence",
+          "000184_gitlab_webhook_scope",
+          "000185_gitlab_automation_custody",
+          "000186_gitlab_inventory_rename",
+          "000187_gitlab_permission_suspension",
+          "000188_gitlab_runtime_image_receipt",
+          "000189_gitlab_publication_custody",
+          "000190_gitlab_activation_publisher",
+          "000191_gitlab_publisher_rotation_worker",
+          "000192_gitlab_webhook_readiness",
+          "000193_gitlab_managed_review_branch",
         ]);
         let legacyBefore: unknown;
         let legacyBefore146: unknown;

@@ -20,7 +20,7 @@ const body = z.strictObject({
     .string()
     .min(1)
     .max(255)
-    .regex(/^[^\u0000-\u0020\u007f]+$/u),
+    .regex(/^[^\p{Cc}\u0020]+$/u),
   targetSha: z.string().regex(/^[a-f0-9]{40}$/u),
   mergeBaseSha: z.string().regex(/^[a-f0-9]{40}$/u),
 });

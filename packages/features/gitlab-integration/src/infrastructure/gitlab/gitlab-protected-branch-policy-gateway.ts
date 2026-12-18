@@ -42,7 +42,7 @@ export class GitLabProtectedBranchPolicyGateway {
       !Number.isSafeInteger(Number(input.projectId)) ||
       !input.fullName ||
       input.fullName.length > 1024 ||
-      /[\u0000-\u0020\u007f]/u.test(input.fullName) ||
+      /[\p{Cc}\u0020]/u.test(input.fullName) ||
       (input.managedBranch !== undefined &&
         (!/^reviewrouter\/managed-[a-f0-9]{32}$/u.test(
           input.managedBranch.name,
@@ -103,7 +103,7 @@ export class GitLabProtectedBranchPolicyGateway {
     // access. Do not assume an incomplete pattern evaluation is safe.
     if (
       rows.some(
-        (row) => typeof row.name !== "string" || /[*?\[\]]/u.test(row.name),
+        (row) => typeof row.name !== "string" || /[*?[\]]/u.test(row.name),
       )
     )
       throw new Error("gitlab_protected_branch_policy_invalid");
@@ -185,7 +185,7 @@ function isSafeBranch(value: string): boolean {
     value.length > 0 &&
     value.length <= 255 &&
     !value.startsWith("-") &&
-    !/[\u0000-\u0020\u007f~^:?*\[\\]/u.test(value) &&
+    !/[\p{Cc}\u0020~^:?*[\\]/u.test(value) &&
     !value.endsWith(".") &&
     !value.includes("..") &&
     !value.includes("@{") &&

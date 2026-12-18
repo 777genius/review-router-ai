@@ -21,10 +21,7 @@ export function createScmConnectionPrincipals(
         // Its opaque session is not a legacy JWT and is never decoded as one.
         const principal = actor.localPrincipal;
         const binding = principal.centralBinding;
-        if (
-          binding === null ||
-          !isCentralConsentSessionId(principal.sessionId)
-        )
+        if (binding === null || !isCentralConsentSessionId(principal.sessionId))
           return null;
         const authenticated = await webAuth.readSession();
         const session = authenticated.central?.session;

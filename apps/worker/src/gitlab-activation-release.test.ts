@@ -26,12 +26,10 @@ describe("GitLab activation release", () => {
       state: ProducerReleaseState.Registered,
     } as ProducerRelease;
     const attestations = {
-      attest: vi
-        .fn()
-        .mockResolvedValue({
-          status: ProducerReleaseAttestationStatus.Attested,
-          release,
-        }),
+      attest: vi.fn().mockResolvedValue({
+        status: ProducerReleaseAttestationStatus.Attested,
+        release,
+      }),
     };
     const materializer = {
       ensureRegistered: vi.fn().mockResolvedValue(undefined),

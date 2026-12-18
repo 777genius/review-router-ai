@@ -4,12 +4,10 @@ import { prepareProtectedGitLabPublisher } from "./prepare-protected-gitlab-publ
 describe("protected GitLab publisher preparation", () => {
   function fixture() {
     const journal = {
-      begin: vi
-        .fn()
-        .mockResolvedValue({
-          attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
-          username: "reviewrouter_147f7ae7416642449dcc3306d1e77f76",
-        }),
+      begin: vi.fn().mockResolvedValue({
+        attemptId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+        username: "reviewrouter_147f7ae7416642449dcc3306d1e77f76",
+      }),
       transition: vi.fn(),
       requireRepair: vi.fn(),
     };

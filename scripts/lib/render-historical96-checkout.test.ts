@@ -43,7 +43,10 @@ const runtimeAuthorityMigrationNames = [
 const gitLabAccountConnectionName = "000176_gitlab_account_connection";
 const gitLabSetupName = "000177_gitlab_setup_consent";
 const gitLabRotationName = "000178_gitlab_publisher_rotation";
-const gitLabRotationFull = readRenderManagedCheckoutInventory();
+const gitLabApplicationFull = readRenderManagedCheckoutInventory();
+const gitLabRotationFull = gitLabApplicationFull.filter(
+  (row) => row.migrationName.slice(0, 6) <= gitLabRotationName.slice(0, 6),
+);
 const gitLabSetupFull = gitLabRotationFull.filter(
   (row) => row.migrationName !== gitLabRotationName,
 );
@@ -243,13 +246,25 @@ describe("trusted historical96 checkout reader", () => {
   });
 
   it("validates current186 account consent and immutable predecessor bytes before returning historical96", () => {
+    expect(gitLabApplicationFull).toHaveLength(203);
     expect(gitLabRotationFull).toHaveLength(188);
     expect(gitLabSetupFull).toHaveLength(187);
     expect(gitLabAccountFull).toHaveLength(186);
     expect(gitLabInventoryFull).toHaveLength(185);
     expect(adoptionFull).toHaveLength(184);
     expect(pauseFull).toHaveLength(183);
+    // Every later GitLab application migration is admitted only as the exact tail.
+    const gitLabTail = gitLabApplicationFull
+      .slice(188)
+      .map(
+        (row, index) =>
+          [
+            gitLabApplicationFull.slice(0, 189 + index),
+            row.migrationName,
+          ] as const,
+      );
     for (const [current, migrationName] of [
+      ...gitLabTail,
       [gitLabRotationFull, gitLabRotationName],
       [gitLabSetupFull, gitLabSetupName],
       [gitLabAccountFull, gitLabAccountConnectionName],

@@ -561,6 +561,7 @@ async function runCodexReview(input: {
       fs: input.fs,
     });
     const hasExplicitConfig = !!readOptionalEnv(input.env, "CODEX_CONFIG_TOML");
+    let configuredModelFailed = false;
     try {
       await input.runCommand({
         command:
@@ -585,12 +586,14 @@ async function runCodexReview(input: {
         maxStderrBytes: 128_000,
       });
     } catch (error) {
-      // Config parsing and provider diagnostics can quote individual secret
-      // values from TOML; matching only the whole config cannot redact them.
-      if (hasExplicitConfig)
-        throw new Error("gitlab_review_configured_model_failed");
-      throw error;
+      if (!hasExplicitConfig) throw error;
+      configuredModelFailed = true;
     }
+    // Config parsing and provider diagnostics can quote individual secret
+    // values from TOML; matching only the whole config cannot redact them, so
+    // the original error is deliberately not attached as a cause.
+    if (configuredModelFailed)
+      throw new Error("gitlab_review_configured_model_failed");
     return JSON.parse(await input.fs.readFile(outputFile, "utf8"));
   } finally {
     await input.fs.rm(tempDir, { recursive: true, force: true });
@@ -675,6 +678,7 @@ async function runIsolatedCodexReview(input: {
       }
     }
     const config = !!readOptionalEnv(input.env, "CODEX_CONFIG_TOML");
+    let configuredModelFailed = false;
     const args = buildCodexExecArgs({
       model: readOptionalEnv(input.env, "CODEX_MODEL") ?? defaultCodexModel,
       reasoningEffort: readOptionalEnv(input.env, "CODEX_REASONING_EFFORT"),
@@ -726,9 +730,12 @@ async function runIsolatedCodexReview(input: {
         maxStderrBytes: 128_000,
       });
     } catch (error) {
-      if (config) throw new Error("gitlab_review_configured_model_failed");
-      throw error;
+      if (!config) throw error;
+      configuredModelFailed = true;
     }
+    // The original error is deliberately not attached: it can quote secrets.
+    if (configuredModelFailed)
+      throw new Error("gitlab_review_configured_model_failed");
     // The jailed process owns its output directory. Refuse symlinks, devices,
     // pipes and oversized output before reading anything as the privileged job.
     const file = await open(
@@ -1092,7 +1099,7 @@ function readProtectedTarget(
   if (
     !targetBranch ||
     targetBranch.length > 255 ||
-    /[\u0000-\u0020\u007f]/u.test(targetBranch)
+    /[\p{Cc}\u0020]/u.test(targetBranch)
   )
     throw new Error("gitlab_review_target_branch_invalid");
   const targetSha = readRequiredEnv(env, "REVIEWROUTER_TARGET_SHA");

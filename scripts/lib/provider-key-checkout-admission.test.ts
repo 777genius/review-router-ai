@@ -63,6 +63,7 @@ const originalHistory = readRenderManagedCheckoutInventory()
       row.migrationName !== "000176_gitlab_account_connection" &&
       row.migrationName !== "000177_gitlab_setup_consent" &&
       row.migrationName !== "000178_gitlab_publisher_rotation" &&
+      row.migrationName.slice(0, 6) <= "000178" &&
       row.migrationName !== "000152_review_run_gateway_allocations" &&
       row.migrationName !== "000152_memory_automatic_source" &&
       row.migrationName !== "000153_conversation_processing" &&
