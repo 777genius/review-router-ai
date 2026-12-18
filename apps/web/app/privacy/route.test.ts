@@ -24,7 +24,9 @@ describe("Public Privacy response", () => {
     expect(text).toContain(
       "Authorized maintainers or administrators confirm shared guidance",
     );
-    expect(text).toContain("Normalized findings may contain source excerpts");
+    expect(text).toContain(
+      "Findings may contain file paths and source excerpts",
+    );
     expect(text).toContain(
       "store provider credentials encrypted on the server",
     );
