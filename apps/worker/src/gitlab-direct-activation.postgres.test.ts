@@ -215,6 +215,7 @@ describe.skipIf(!databaseUrl)("GitLab activation on PostgreSQL", () => {
         projectId: "7654321",
         userId: "scope-user",
         authorizationId: "scope-auth",
+        webhookConfigDigest: "a".repeat(64),
       };
       await expect(readGitLabReviewSetupStatus(web, statusScope)).resolves.toBe(
         "active",
@@ -223,6 +224,12 @@ describe.skipIf(!databaseUrl)("GitLab activation on PostgreSQL", () => {
         readGitLabReviewSetupStatus(web, {
           ...statusScope,
           userId: "other-user",
+        }),
+      ).resolves.toBe("needs_attention");
+      await expect(
+        readGitLabReviewSetupStatus(web, {
+          ...statusScope,
+          webhookConfigDigest: "b".repeat(64),
         }),
       ).resolves.toBe("needs_attention");
     } finally {
