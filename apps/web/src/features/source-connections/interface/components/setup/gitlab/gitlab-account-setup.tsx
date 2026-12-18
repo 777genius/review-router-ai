@@ -145,7 +145,7 @@ export function GitLabAccountSetup({
           typeof value.fullName !== "string" ||
           value.fullName.length < 3 ||
           value.fullName.length > 1024 ||
-          /[\u0000-\u001f\u007f]/u.test(value.fullName)
+          /[\p{Cc}]/u.test(value.fullName)
         )
           throw new Error("project_unavailable");
         if (!controller.signal.aborted)

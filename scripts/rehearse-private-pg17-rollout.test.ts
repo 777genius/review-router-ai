@@ -1312,9 +1312,24 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000175_gitlab_inventory_apply" &&
         name !== "000176_gitlab_account_connection" &&
         name !== "000177_gitlab_setup_consent" &&
-        name !== "000178_gitlab_publisher_rotation",
+        name !== "000178_gitlab_publisher_rotation" &&
+        name !== "000179_gitlab_protected_review_config" &&
+        name !== "000180_gitlab_publisher_custody" &&
+        name !== "000181_gitlab_review_target_branch" &&
+        name !== "000182_gitlab_submission_receipt" &&
+        name !== "000183_gitlab_webhook_create_fence" &&
+        name !== "000184_gitlab_webhook_scope" &&
+        name !== "000185_gitlab_automation_custody" &&
+        name !== "000186_gitlab_inventory_rename" &&
+        name !== "000187_gitlab_permission_suspension" &&
+        name !== "000188_gitlab_runtime_image_receipt" &&
+        name !== "000189_gitlab_publication_custody" &&
+        name !== "000190_gitlab_activation_publisher" &&
+        name !== "000191_gitlab_publisher_rotation_worker" &&
+        name !== "000192_gitlab_webhook_readiness" &&
+        name !== "000193_gitlab_managed_review_branch",
     );
-    expect(migrationNames).toHaveLength(188);
+    expect(migrationNames).toHaveLength(203);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1709,6 +1724,21 @@ describe("disposable dual-version rehearsal", () => {
       "000176_gitlab_account_connection",
       "000177_gitlab_setup_consent",
       "000178_gitlab_publisher_rotation",
+      "000179_gitlab_protected_review_config",
+      "000180_gitlab_publisher_custody",
+      "000181_gitlab_review_target_branch",
+      "000182_gitlab_submission_receipt",
+      "000183_gitlab_webhook_create_fence",
+      "000184_gitlab_webhook_scope",
+      "000185_gitlab_automation_custody",
+      "000186_gitlab_inventory_rename",
+      "000187_gitlab_permission_suspension",
+      "000188_gitlab_runtime_image_receipt",
+      "000189_gitlab_publication_custody",
+      "000190_gitlab_activation_publisher",
+      "000191_gitlab_publisher_rotation_worker",
+      "000192_gitlab_webhook_readiness",
+      "000193_gitlab_managed_review_branch",
       "000150_skills_catalog_security",
       "000151_review_history",
       "000152_memory_automatic_source",
@@ -1852,6 +1882,21 @@ describe("disposable dual-version rehearsal", () => {
         "000176_gitlab_account_connection",
         "000177_gitlab_setup_consent",
         "000178_gitlab_publisher_rotation",
+        "000179_gitlab_protected_review_config",
+        "000180_gitlab_publisher_custody",
+        "000181_gitlab_review_target_branch",
+        "000182_gitlab_submission_receipt",
+        "000183_gitlab_webhook_create_fence",
+        "000184_gitlab_webhook_scope",
+        "000185_gitlab_automation_custody",
+        "000186_gitlab_inventory_rename",
+        "000187_gitlab_permission_suspension",
+        "000188_gitlab_runtime_image_receipt",
+        "000189_gitlab_publication_custody",
+        "000190_gitlab_activation_publisher",
+        "000191_gitlab_publisher_rotation_worker",
+        "000192_gitlab_webhook_readiness",
+        "000193_gitlab_managed_review_branch",
       ].flatMap((migrationName) => [
         names.filter((name) => name !== migrationName),
         [...names, migrationName],
@@ -2040,6 +2085,21 @@ describe("disposable dual-version rehearsal", () => {
     "000176_gitlab_account_connection",
     "000177_gitlab_setup_consent",
     "000178_gitlab_publisher_rotation",
+    "000179_gitlab_protected_review_config",
+    "000180_gitlab_publisher_custody",
+    "000181_gitlab_review_target_branch",
+    "000182_gitlab_submission_receipt",
+    "000183_gitlab_webhook_create_fence",
+    "000184_gitlab_webhook_scope",
+    "000185_gitlab_automation_custody",
+    "000186_gitlab_inventory_rename",
+    "000187_gitlab_permission_suspension",
+    "000188_gitlab_runtime_image_receipt",
+    "000189_gitlab_publication_custody",
+    "000190_gitlab_activation_publisher",
+    "000191_gitlab_publisher_rotation_worker",
+    "000192_gitlab_webhook_readiness",
+    "000193_gitlab_managed_review_branch",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
     (migration) => {
@@ -2144,6 +2204,21 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000176_gitlab_account_connection" &&
                 name !== "000177_gitlab_setup_consent" &&
                 name !== "000178_gitlab_publisher_rotation" &&
+                name !== "000179_gitlab_protected_review_config" &&
+                name !== "000180_gitlab_publisher_custody" &&
+                name !== "000181_gitlab_review_target_branch" &&
+                name !== "000182_gitlab_submission_receipt" &&
+                name !== "000183_gitlab_webhook_create_fence" &&
+                name !== "000184_gitlab_webhook_scope" &&
+                name !== "000185_gitlab_automation_custody" &&
+                name !== "000186_gitlab_inventory_rename" &&
+                name !== "000187_gitlab_permission_suspension" &&
+                name !== "000188_gitlab_runtime_image_receipt" &&
+                name !== "000189_gitlab_publication_custody" &&
+                name !== "000190_gitlab_activation_publisher" &&
+                name !== "000191_gitlab_publisher_rotation_worker" &&
+                name !== "000192_gitlab_webhook_readiness" &&
+                name !== "000193_gitlab_managed_review_branch" &&
                 name !== "000155_usage_member_report_index" &&
                 name !== "000156_verified_thread_reply" &&
                 name !== "000154_unified_model_dispatch" &&

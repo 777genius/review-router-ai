@@ -50,9 +50,9 @@ function fixture() {
     assertExistingProjectPublisher: vi.fn<
       GitLabInstallationGateway["assertExistingProjectPublisher"]
     >(async () => undefined),
-    createProjectReviewVariable: vi.fn(
-      async (_variable: { target: { kind: string; id: string } }) => {},
-    ),
+    createProjectReviewVariable: vi.fn<
+      GitLabInstallationGateway["createProjectReviewVariable"]
+    >(async () => {}),
     updateProjectCiConfigPath: vi.fn(async () => {}),
     listGroupProjects: vi.fn(),
     getProjectSettingsByPathOrId: vi.fn(),

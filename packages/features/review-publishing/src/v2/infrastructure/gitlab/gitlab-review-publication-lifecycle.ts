@@ -61,7 +61,8 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
     const result = await this.resolveForReview(scope);
     if (result.status !== LiveReviewPublicationLifecycleStatus.Available)
       return result;
-    const { observations: _observations, ...decision } = result;
+    const { observations, ...decision } = result;
+    void observations;
     return decision;
   }
 
@@ -353,7 +354,7 @@ function parsePosition(value: unknown): GitLabNote["position"] {
     typeof path === "string" &&
     path.length > 0 &&
     path.length <= 4096 &&
-    !/[\u0000-\u001f\u007f]/u.test(path);
+    !/[\p{Cc}]/u.test(path);
   const line = (number: unknown) =>
     typeof number === "number" && Number.isSafeInteger(number) && number > 0
       ? number

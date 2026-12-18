@@ -150,22 +150,20 @@ describe("protected GitLab review-run client", () => {
     expect(JSON.stringify(result)).not.toContain(input.jobToken);
   });
   it("rejects a renewal for a changed mutation epoch", async () => {
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        Response.json({
-          protocolVersion: reviewActionV2PublishedProtocolVersion,
-          schemaDigest: reviewActionV2PublishedSchemaDigest,
-          serverTime: "2026-12-14T00:00:00.000Z",
-          result: {
-            status: "renewed",
-            authorizationId: "run",
-            authorizationToken: "new-capability",
-            mutationEpoch: "8",
-            expiresAt: "2026-12-14T01:00:00.000Z",
-          },
-        }),
-      );
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        protocolVersion: reviewActionV2PublishedProtocolVersion,
+        schemaDigest: reviewActionV2PublishedSchemaDigest,
+        serverTime: "2026-12-14T00:00:00.000Z",
+        result: {
+          status: "renewed",
+          authorizationId: "run",
+          authorizationToken: "new-capability",
+          mutationEpoch: "8",
+          expiresAt: "2026-12-14T01:00:00.000Z",
+        },
+      }),
+    );
     await expect(
       renewGitLabReviewRun({
         ...input,

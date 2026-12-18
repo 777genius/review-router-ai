@@ -46,7 +46,7 @@ export class JoseGitLabCiIdTokenVerifier implements GitLabCiIdTokenVerifierPort 
       });
     } catch (error) {
       if (error instanceof errors.JWKSTimeout) {
-        throw new Error("gitlab_ci_jwks_unavailable");
+        throw new Error("gitlab_ci_jwks_unavailable", { cause: error });
       }
       throw error;
     }

@@ -19,7 +19,10 @@ export function mapGitLabAccountProjects(input: {
   readonly page: number;
   readonly perPage: number;
 }): ScmRepositoryCatalogPage {
-  const parsed = z.array(projectSchema).max(input.perPage).safeParse(input.payload);
+  const parsed = z
+    .array(projectSchema)
+    .max(input.perPage)
+    .safeParse(input.payload);
   if (!parsed.success) {
     throw new Error("gitlab_account_projects_response_invalid");
   }
@@ -33,7 +36,7 @@ export function mapGitLabAccountProjects(input: {
       segments.some(
         (segment) => !segment || segment === "." || segment === "..",
       ) ||
-      /[\u0000-\u001f\u007f]/u.test(fullName) ||
+      /[\p{Cc}]/u.test(fullName) ||
       seen.has(value.id)
     ) {
       throw new Error("gitlab_account_projects_response_invalid");

@@ -111,7 +111,7 @@ export class GitLabReviewDiffFacts {
       ) ||
       !input.targetBranch ||
       input.targetBranch.length > 255 ||
-      /[\u0000-\u0020\u007f]/u.test(input.targetBranch)
+      /[\p{Cc}\u0020]/u.test(input.targetBranch)
     )
       throw new Error("gitlab_diff_facts_invalid");
   }

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  existsSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -108,9 +109,13 @@ const withdrawnGitLabMigrations = [
       "2601fc81e067cb0804f5e74011c3ac2e22af64da65880ecac144eca5dda35e4a",
   },
 ];
+// Later GitLab migrations (000179 onward) extend the checkout one row at a time.
+const isAfterGitLabRotation = (name: string) =>
+  name.slice(0, 6) > gitLabRotationName.slice(0, 6);
 const readJoinedCheckout182Inventory = () =>
   readRenderManagedCheckoutInventory().filter(
     (row) =>
+      !isAfterGitLabRotation(row.migrationName) &&
       row.migrationName !== "000173_review_scheduling_pause" &&
       row.migrationName !== centralOwnerAdoptionName &&
       row.migrationName !== gitLabInventoryApplyName &&
@@ -3722,6 +3727,9 @@ describe("complete filesystem checkout inventory", () => {
     );
     // Existing history fixtures intentionally retain their qualified Identity178 source.
     if (!withCurrentCheckout)
+      for (const name of readdirSync(migrations).filter(isAfterGitLabRotation))
+        rmSync(join(migrations, name), { recursive: true });
+    if (!withCurrentCheckout)
       for (const name of [
         ...runtimeAuthorityMigrationNames,
         repositoryWebhookAuthorityMigrationName,
@@ -3829,7 +3837,11 @@ describe("complete filesystem checkout inventory", () => {
       });
       for (const name of canonicalPrismaMigrationNames
         .slice(count)
-        .filter((name) => name !== "000136_provider_usage"))
+        .filter(
+          (name) =>
+            name !== "000136_provider_usage" &&
+            existsSync(join(migrations, name)),
+        ))
         rmSync(join(migrations, name), { recursive: true });
       if (canonicalPrefix(count).includes(migration119.migrationName))
         writeFileSync(
@@ -3853,7 +3865,7 @@ describe("complete filesystem checkout inventory", () => {
   it("reads the exact current186 SQL checkout with its canonical inventory", async () => {
     const fixture = await checkout(undefined, true);
     const inventory = readdirSync(fixture.migrations).sort();
-    expect(inventory).toHaveLength(188);
+    expect(inventory).toHaveLength(203);
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
     expect(fixture.read()).toEqual(catalog);
     expect(
@@ -3865,6 +3877,10 @@ describe("complete filesystem checkout inventory", () => {
 
   it("preserves main179 and Identity178 from the complete current186 SQL checkout", async () => {
     const incoming = await checkout(undefined, true);
+    for (const name of readdirSync(incoming.migrations).filter(
+      isAfterGitLabRotation,
+    ))
+      rmSync(join(incoming.migrations, name), { recursive: true });
     for (const name of [
       ...centralIdentityMigrationNames,
       "000173_review_scheduling_pause",

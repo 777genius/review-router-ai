@@ -63,10 +63,12 @@ import pathlib
 import sys
 body = pathlib.Path(sys.argv[1]).read_text()
 steps = [
-    'cat "$B/src/deploy/hetzner/db-grants/web-gitlab-inventory.sql" && cat "$C/canonical-runtime-acl.sql"',
-    'psql_rr -v inventory_deny_only=true -f -',
+    'cat "$B/src/deploy/hetzner/db-grants/web-gitlab-inventory.sql" && cat "$B/src/deploy/hetzner/db-grants/api-gitlab-webhook-scope.sql" && cat "$B/src/deploy/hetzner/db-grants/worker-gitlab-automation-custody.sql" && cat "$C/canonical-runtime-acl.sql"',
+    'psql_rr -v inventory_deny_only=true -v gitlab_scope_deny_only=true -v gitlab_automation_deny_only=true -f -',
     'psql_rr -f - < "$B/src/deploy/hetzner/db-grants/worker-repository-sync.sql"',
     'psql_rr -f - < "$B/src/deploy/hetzner/db-grants/web-gitlab-inventory.sql"',
+    'psql_rr -f - < "$B/src/deploy/hetzner/db-grants/api-gitlab-webhook-scope.sql"',
+    'psql_rr -f - < "$B/src/deploy/hetzner/db-grants/worker-gitlab-automation-custody.sql"',
 ]
 offsets = [body.index(step) for step in steps]
 assert offsets == sorted(offsets)

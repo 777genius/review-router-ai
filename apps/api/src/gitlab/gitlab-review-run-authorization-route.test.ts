@@ -66,17 +66,15 @@ function fixture() {
       oidcReplayKeyHash: "internal-replay-hash",
     },
   });
-  const renew = vi
-    .fn()
-    .mockResolvedValue({
-      status: "renewed",
-      token: { token: "renewed-capability" },
-      authorization: {
-        authorizationId: "run",
-        mutationEpoch: 1n,
-        expiresAt: new Date("2026-12-14T15:00:00Z"),
-      },
-    });
+  const renew = vi.fn().mockResolvedValue({
+    status: "renewed",
+    token: { token: "renewed-capability" },
+    authorization: {
+      authorizationId: "run",
+      mutationEpoch: 1n,
+      expiresAt: new Date("2026-12-14T15:00:00Z"),
+    },
+  });
   return {
     authorize,
     renew,

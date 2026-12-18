@@ -12,7 +12,9 @@ export type AccountSources = {
   readonly githubConnection: Awaited<
     ReturnType<PrismaGitHubConnectionStore["read"]>
   >;
-  readonly gitlabConnection: Awaited<ReturnType<typeof readGitLabAccountConnection>>;
+  readonly gitlabConnection: Awaited<
+    ReturnType<typeof readGitLabAccountConnection>
+  >;
 };
 
 /** Stored inventory and personal SCM consent; no provider calls. */

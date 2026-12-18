@@ -149,17 +149,19 @@ export async function qualifyLiveGitLabRepositorySync(input: {
       throw new Error("disposable_gitlab_live_sync_result_invalid");
     await input.assertCurrent();
   } finally {
+    const restoreOriginalName = async (): Promise<void> => {
+      if (!renameAttempted) return;
+      const restored = await fetch(api, {
+        method: "PUT",
+        headers,
+        redirect: "error",
+        body: JSON.stringify({ name: originalName }),
+      });
+      if (!restored.ok)
+        throw new Error("disposable_gitlab_live_sync_restore_failed");
+    };
     try {
-      if (renameAttempted) {
-        const restored = await fetch(api, {
-          method: "PUT",
-          headers,
-          redirect: "error",
-          body: JSON.stringify({ name: originalName }),
-        });
-        if (!restored.ok)
-          throw new Error("disposable_gitlab_live_sync_restore_failed");
-      }
+      await restoreOriginalName();
     } finally {
       await prisma.$disconnect();
       await db.end();

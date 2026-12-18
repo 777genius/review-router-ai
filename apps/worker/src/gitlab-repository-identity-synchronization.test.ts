@@ -17,11 +17,9 @@ describe("GitLab inventory identity synchronization", () => {
       ])
       .mockResolvedValueOnce([]);
     const identities = {
-      resolveOrRegisterScmRepositoryIdentity: vi
-        .fn()
-        .mockResolvedValue({
-          identity: { scmRepositoryIdentityId: "identity", version: 2 },
-        }),
+      resolveOrRegisterScmRepositoryIdentity: vi.fn().mockResolvedValue({
+        identity: { scmRepositoryIdentityId: "identity", version: 2 },
+      }),
       bindScmRepositoryIdentity: vi
         .fn()
         .mockResolvedValueOnce({

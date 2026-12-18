@@ -26,7 +26,11 @@ const gitLabRotationChecksum =
   "b0c1af39836fa7c4123662c9fa2ceb73682459b2707c7e761c4a52d3b3a6a962";
 describe("application migration classification including GitLab account consent", () => {
   it("admits exact application-only SQL while retaining predecessor and frozen execution catalogs", () => {
-    const current = readRenderManagedCheckoutInventory();
+    const full = readRenderManagedCheckoutInventory();
+    expect(full).toHaveLength(203);
+    const current = full.filter(
+      (row) => row.migrationName.slice(0, 6) <= gitLabRotationName.slice(0, 6),
+    );
     expect(current).toHaveLength(188);
     expect(current.at(-1)).toEqual({
       migrationName: gitLabRotationName,
@@ -97,7 +101,7 @@ describe("application migration classification including GitLab account consent"
     ).toBe("5faad7059a2f57055086dd1571e87706c261a486e8952334401f1d91cc41c97b");
     expect(
       resolvePreReleaseMigrationExclusions(
-        current.map((row) => row.migrationName),
+        full.map((row) => row.migrationName),
       ),
     ).toEqual(
       expect.arrayContaining([
@@ -111,7 +115,9 @@ describe("application migration classification including GitLab account consent"
     );
   });
   it("rejects altered bytes, incomplete predecessors and unreviewed successors", () => {
-    const current = readRenderManagedCheckoutInventory();
+    const current = readRenderManagedCheckoutInventory().filter(
+      (row) => row.migrationName.slice(0, 6) <= gitLabRotationName.slice(0, 6),
+    );
     const altered = current.map((row) =>
       row.migrationName === migrationName
         ? { ...row, checksum: "0".repeat(64) }
