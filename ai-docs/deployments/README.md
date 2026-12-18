@@ -61,6 +61,15 @@ Historical task records retain their original source and verification timestamps
 The current qualification checkpoint is recorded first below; older results are
 not transferred to later source revisions.
 
+[QASPA landing by IP](2026-12-12-qaspa-landing-by-ip.md) serves the QASPA static
+landing from the production host at its IP until a domain is attached;
+`deployed` (`28851407e`).
+
+[Home FAQ code backdrop](2026-12-12-home-faq-code-backdrop.md) makes the home
+FAQ full width with the code animation behind it; Web-only, reported installed as RR `6566d34c`; verification remains.
+
+[Sign-in false error](2026-12-12-signin-false-error.md) redirects a browser that already has a session instead of showing "Sign-in didn't finish" after a repeated sign-in. Reported production release `9fc82926`; current version and final fix need verification.
+
 [GitLab account connections and managed reviews](2026-12-13-gitlab-account-connections.md)
 tracks the OAuth registration, database, API, Web and GitLab runtime prerequisites.
 Production remains `pending`; the workspace model path and complete E2E are not qualified.
@@ -69,7 +78,7 @@ Production remains `pending`; the workspace model path and complete E2E are not 
 
 [Account settings sections](2026-12-12-account-settings-sections.md) turns the
 account area into a dashboard-style section menu and merges `/connections` into
-it; Web-only, `pending`.
+it. Production has RR `00184c62` installed; remaining signed-in checks are tracked in the task.
 
 [Account page and login-method management](2026-12-12-account-page-login-methods.md)
 adds `/account` with login-method links to the Identity console and per-provider
