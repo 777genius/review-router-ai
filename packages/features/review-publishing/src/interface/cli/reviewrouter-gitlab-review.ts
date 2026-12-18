@@ -588,6 +588,7 @@ async function runCodexReview(input: {
       // Config parsing and provider diagnostics can quote individual secret
       // values from TOML; matching only the whole config cannot redact them.
       if (hasExplicitConfig)
+        // eslint-disable-next-line preserve-caught-error -- the cause can quote secrets
         throw new Error("gitlab_review_configured_model_failed");
       throw error;
     }
@@ -726,6 +727,7 @@ async function runIsolatedCodexReview(input: {
         maxStderrBytes: 128_000,
       });
     } catch (error) {
+      // eslint-disable-next-line preserve-caught-error -- the cause can quote secrets
       if (config) throw new Error("gitlab_review_configured_model_failed");
       throw error;
     }
@@ -1092,7 +1094,7 @@ function readProtectedTarget(
   if (
     !targetBranch ||
     targetBranch.length > 255 ||
-    /[\u0000-\u0020\u007f]/u.test(targetBranch)
+    /[\p{Cc}\u0020]/u.test(targetBranch)
   )
     throw new Error("gitlab_review_target_branch_invalid");
   const targetSha = readRequiredEnv(env, "REVIEWROUTER_TARGET_SHA");

@@ -6,7 +6,9 @@ import type {
 import type { ReviewRequestedIntent } from "@reviewrouter/features-review-executions";
 
 interface TerminalRunInspectionPort {
-  isFailedTerminalAttempt(input: { readonly intent: ReviewRequestedIntent }): Promise<boolean>;
+  isFailedTerminalAttempt(input: {
+    readonly intent: ReviewRequestedIntent;
+  }): Promise<boolean>;
 }
 
 /** Reconcile denied executions only after the exact App-owned workflow attempt failed.
