@@ -1,5 +1,5 @@
 import Fastify from "fastify";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Clock } from "@reviewrouter/shared";
 import type { GitLabActionSessionTokenServicePort } from "../../application/ports/gitlab-action-session-token-service-port";
 import type { GitLabCiIdTokenVerifierPort } from "../../application/ports/gitlab-ci-id-token-verifier-port";
@@ -217,19 +217,28 @@ class StaticInstallation implements GitLabInstallationPort {
 }
 
 describe("registerGitLabIntegrationRoutes", () => {
-  it("exchanges GitLab CI ID tokens through the GitLab route", async () => {
-    const app = await createApp();
+  it("uses the configured audience when verifying the GitLab CI token", async () => {
+    const verify = vi.fn().mockResolvedValue(claims);
+    const app = await createApp({
+      defaultAudience: "reviewrouter-test",
+      verifier: { verify },
+    });
 
     const response = await app.inject({
       method: "POST",
       url: "/api/gitlab/action/v1/session/exchange",
       payload: {
         idToken: "id-token",
+        audience: "legacy-client-hint",
         mergeRequestIid: "5",
         headSha,
       },
     });
 
+    expect(verify).toHaveBeenCalledWith({
+      token: "id-token",
+      audience: "reviewrouter-test",
+    });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       protocolVersion: 1,
@@ -573,6 +582,8 @@ async function createApp(
   input: {
     readonly installation?: GitLabInstallationPort | undefined;
     readonly exchange?: boolean | undefined;
+    readonly verifier?: GitLabCiIdTokenVerifierPort;
+    readonly defaultAudience?: string;
     readonly installerAdminToken?: string | undefined;
     readonly environmentStatus?:
       | Parameters<
@@ -587,13 +598,14 @@ async function createApp(
     ...(includeExchange
       ? {
           exchange: {
-            verifier: new StaticVerifier(),
+            verifier: input.verifier ?? new StaticVerifier(),
             repositories: new StaticRepositories(),
             mergeRequests: new StaticMergeRequests(),
             sessions: new StaticSessions(),
           },
         }
       : {}),
+    defaultAudience: input.defaultAudience,
     installation: input.installation,
     ...(input.environmentStatus
       ? { environmentStatus: input.environmentStatus }

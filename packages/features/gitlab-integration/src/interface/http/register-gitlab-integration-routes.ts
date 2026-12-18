@@ -166,10 +166,7 @@ export async function registerGitLabIntegrationRoutes(
         const result = await exchangeGitLabCiIdToken(
           {
             idToken: body.idToken,
-            audience:
-              body.audience ??
-              dependencies.defaultAudience ??
-              defaultGitLabAudience,
+            audience: dependencies.defaultAudience ?? defaultGitLabAudience,
             mergeRequestIid: body.mergeRequestIid,
             headSha: body.headSha,
           },

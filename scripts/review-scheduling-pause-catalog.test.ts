@@ -12,19 +12,31 @@ const checksum =
 const adoptionMigrationName = "000174_central_owner_adoption";
 const adoptionChecksum =
   "dea326091377235c7289ceb7aa58cff8e2f437f3555b1cf771994f2f0112154a";
-describe("review scheduling pause and central adoption migration classification", () => {
+const gitLabInventoryMigrationName = "000175_gitlab_inventory_apply";
+const gitLabInventoryChecksum =
+  "125a9d580ce08bc84b86e4f6145c48afbc84e06df1049c36484bc85234feff2f";
+describe("review scheduling pause, central adoption and GitLab inventory migration classification", () => {
   it("admits exact application-only SQL while retaining predecessor and frozen execution catalogs", () => {
     const current = readRenderManagedCheckoutInventory();
-    expect(current).toHaveLength(184);
+    expect(current).toHaveLength(185);
     expect(current.at(-1)).toEqual({
+      migrationName: gitLabInventoryMigrationName,
+      checksum: gitLabInventoryChecksum,
+    });
+    const adoption = current.slice(0, -1);
+    expect(adoption).toHaveLength(184);
+    expect(adoption.at(-1)).toEqual({
       migrationName: adoptionMigrationName,
       checksum: adoptionChecksum,
     });
-    const pause = current.slice(0, -1);
+    const pause = adoption.slice(0, -1);
     expect(pause).toHaveLength(183);
     expect(pause.at(-1)).toEqual({ migrationName, checksum });
     const predecessor = pause.slice(0, -1);
     expect(predecessor).toHaveLength(182);
+    expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(
+      partitionRenderSchemaHandoffCheckout(adoption),
+    );
     expect(partitionRenderSchemaHandoffCheckout(current)).toEqual(
       partitionRenderSchemaHandoffCheckout(pause),
     );
@@ -35,7 +47,11 @@ describe("review scheduling pause and central adoption migration classification"
     expect(historical).toHaveLength(96);
     expect(
       historical.some((row) =>
-        [migrationName, adoptionMigrationName].includes(row.migrationName),
+        [
+          migrationName,
+          adoptionMigrationName,
+          gitLabInventoryMigrationName,
+        ].includes(row.migrationName),
       ),
     ).toBe(false);
     expect(
@@ -51,7 +67,13 @@ describe("review scheduling pause and central adoption migration classification"
       resolvePreReleaseMigrationExclusions(
         current.map((row) => row.migrationName),
       ),
-    ).toEqual(expect.arrayContaining([migrationName, adoptionMigrationName]));
+    ).toEqual(
+      expect.arrayContaining([
+        migrationName,
+        adoptionMigrationName,
+        gitLabInventoryMigrationName,
+      ]),
+    );
   });
   it("rejects altered bytes, incomplete predecessors and unreviewed successors", () => {
     const current = readRenderManagedCheckoutInventory();
@@ -65,14 +87,25 @@ describe("review scheduling pause and central adoption migration classification"
         ? { ...row, checksum: "0".repeat(64) }
         : row,
     );
+    const alteredGitLabInventory = current.map((row) =>
+      row.migrationName === gitLabInventoryMigrationName
+        ? { ...row, checksum: "0".repeat(64) }
+        : row,
+    );
     const incomplete = current.filter(
       (row) => row.migrationName !== "000172_central_identity_lifecycle_inbox",
     );
     const unknown = [
       ...current,
-      { migrationName: "000175_unreviewed_change", checksum: "0".repeat(64) },
+      { migrationName: "000176_unreviewed_change", checksum: "0".repeat(64) },
     ];
-    for (const candidate of [altered, alteredAdoption, incomplete, unknown])
+    for (const candidate of [
+      altered,
+      alteredAdoption,
+      alteredGitLabInventory,
+      incomplete,
+      unknown,
+    ])
       expect(() => partitionRenderSchemaHandoffCheckout(candidate)).toThrow(
         "checkout_extension",
       );

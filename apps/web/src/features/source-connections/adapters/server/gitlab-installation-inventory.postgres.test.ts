@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import {
   createPrismaClient,
   type PrismaClient,
@@ -45,6 +46,7 @@ describe.skipIf(!adminUrl)(
       for (const statement of schema) {
         await prisma.$executeRawUnsafe(statement);
       }
+      await prisma.$executeRawUnsafe(inventoryRoutine());
       inventory = new PrismaGitLabInstallationInventory(prisma);
     });
 
@@ -104,12 +106,13 @@ describe.skipIf(!adminUrl)(
       workspaceId = "workspace_1",
       ids: readonly string[] = ["101"],
       requestStartedAt = new Date("2026-10-31T10:00:00.000Z"),
+      namespacePath = "team",
     ) {
       return {
         workspaceId,
         installedByUserId: "user_1",
         sourceBaseUrl: "https://gitlab.com",
-        namespacePath: "team",
+        namespacePath,
         sourceKind: "group" as const,
         requestStartedAt,
         selectedProjects: ids.map(project),
@@ -160,7 +163,8 @@ describe.skipIf(!adminUrl)(
         inventory.assertProjectsNotOwned({
           workspaceId: "workspace_1",
           sourceBaseUrl: "https://gitlab.com",
-          projectIds: ["101"],
+          namespacePath: "team",
+          projects: [project("101")],
         }),
       ).rejects.toThrow("gitlab_repository_already_owned");
       await expect(
@@ -212,6 +216,27 @@ describe.skipIf(!adminUrl)(
         workspaceId: "workspace_2",
         selected: true,
       });
+    });
+
+    it("preflights full-name conflicts before provisioning a replacement project ID", async () => {
+      await inventory.record(snapshot("workspace_1", ["101"]));
+      const selection = {
+        sourceBaseUrl: "https://gitlab.com",
+        namespacePath: "team",
+        projects: [{ ...project("101"), projectId: "999" }],
+      };
+      await expect(
+        inventory.assertProjectsNotOwned({
+          ...selection,
+          workspaceId: "workspace_1",
+        }),
+      ).rejects.toThrow("gitlab_repository_full_name_conflict");
+      await expect(
+        inventory.assertProjectsNotOwned({
+          ...selection,
+          workspaceId: "workspace_2",
+        }),
+      ).resolves.toBeUndefined();
     });
 
     it("rejects a concurrent cross-workspace claim with an ownership conflict", async () => {
@@ -267,6 +292,44 @@ describe.skipIf(!adminUrl)(
       ).toBe(true);
     });
 
+    it("refuses to move a project between installations of one workspace", async () => {
+      const first = await inventory.record(snapshot("workspace_1", ["101"]));
+      const selection = {
+        workspaceId: "workspace_1",
+        sourceBaseUrl: "https://gitlab.com",
+        projects: [project("101")],
+      };
+      await expect(
+        inventory.assertProjectsNotOwned({
+          ...selection,
+          namespacePath: "team",
+        }),
+      ).resolves.toBeUndefined();
+      await expect(
+        inventory.assertProjectsNotOwned({
+          ...selection,
+          namespacePath: "team/sub",
+        }),
+      ).rejects.toThrow("gitlab_repository_installation_conflict");
+      await expect(
+        inventory.record(
+          snapshot(
+            "workspace_1",
+            ["101"],
+            new Date("2026-10-31T10:00:01.000Z"),
+            "team/sub",
+          ),
+        ),
+      ).rejects.toThrow("gitlab_repository_installation_conflict");
+      expect(await prisma.gitLabInstallation.count()).toBe(1);
+      expect(
+        await prisma.repositoryConnection.findFirstOrThrow(),
+      ).toMatchObject({
+        gitlabInstallationId: first.installationId,
+        selected: true,
+      });
+    });
+
     it("does not overwrite a newer committed install with late older network work", async () => {
       await inventory.record(
         snapshot("workspace_1", ["102"], new Date("2026-10-31T10:00:02.000Z")),
@@ -297,6 +360,25 @@ describe.skipIf(!adminUrl)(
     });
   },
 );
+
+// The exact routine definition from its migration. Its owner handoff, ACL and
+// the real migrated schema are covered by
+// deploy/hetzner/db-grants/web-gitlab-inventory.test.sh.
+function inventoryRoutine(): string {
+  const migration = readFileSync(
+    new URL(
+      "../../../../../../../packages/platform/db/prisma/migrations/000175_gitlab_inventory_apply/migration.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const routine =
+    /^CREATE FUNCTION public\.rr_gitlab_inventory_apply\([\s\S]+?^\$gitlab_inventory_apply_body\$;$/mu.exec(
+      migration,
+    )?.[0];
+  if (!routine) throw new Error("gitlab_inventory_routine_fixture_missing");
+  return routine;
+}
 
 // Minimal scalar/foreign-key and uniqueness fixture for the actual Prisma
 // adapter and PostgreSQL transaction/advisory-lock semantics. This is not a

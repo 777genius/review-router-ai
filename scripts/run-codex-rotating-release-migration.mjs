@@ -561,6 +561,10 @@ const canonicalRoleNames = Object.freeze([
 const canonicalBootstrapRoleName = "reviewrouter_role_bootstrap";
 const activationReceiptGuardRoleName = "reviewrouter_activation_receipt_guard";
 const releaseSchemaOwnerRoleName = "reviewrouter_release_schema_owner";
+const gitlabInventoryApplySignature =
+  "public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)";
+const gitlabInventoryApplyBodySha256 =
+  "8626376090268896eed68f6ea4d2364fd1451982d6e84e46bf158bc032cc87ac";
 const repositoryWebhookApplySignature =
   "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)";
 const repositoryWebhookApplyBodySha256 =
@@ -2968,6 +2972,7 @@ BEGIN
          WHEN proname='rr_review_resolution_repository_lock' THEN role_kind IN ('api','worker') AND argument_types='text, text'
          WHEN proname='rr_installation_inventory_advance' THEN role_kind='worker' AND argument_types='text, text, bigint'
          WHEN proname='rr_removed_installation_unselect_repositories' THEN role_kind='api' AND argument_types='text'
+         WHEN proname='rr_gitlab_inventory_apply' THEN role_kind='web' AND argument_types='text, text, text, timestamp without time zone, jsonb, jsonb'
          WHEN proname='rr_repository_webhook_apply' THEN role_kind='api' AND argument_types='text, text, text, bigint, text, text, text, text, text, timestamp without time zone, boolean, timestamp without time zone, jsonb'
          WHEN proname='rr_review_skills_repository_lock' THEN role_kind='web' AND argument_types='text, text[]'
          ELSE false END)
@@ -5154,7 +5159,7 @@ END
 $account_admission_api_acl$;`;
 }
 
-// Preserve bulk-revoke semantics for all public routines, except the four
+// Preserve bulk-revoke semantics for all public routines, except the
 // owner-operated routines that a restricted schema owner cannot revoke from.
 // Their owner-controlled post-ACL step reconciles their runtime grants.
 function revokeRuntimeFunctionPrivileges(grantee) {
@@ -5173,6 +5178,7 @@ BEGIN
          pg_catalog.to_regprocedure('public.reviewrouter_worker_repository_insert_guard()'),
          pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
          pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)'),
+         pg_catalog.to_regprocedure('${gitlabInventoryApplySignature}'),
          pg_catalog.to_regprocedure('${repositoryWebhookApplySignature}')
        )
        AND NOT pg_catalog.pg_has_role(current_user, routine.proowner, 'USAGE')
@@ -5335,6 +5341,68 @@ BEGIN
   END IF;
 END
 $installation_runtime_acl$;`
+    : ""
+}
+${
+  role === "web"
+    ? `DO $gitlab_inventory_runtime_acl$
+DECLARE target regprocedure := pg_catalog.to_regprocedure('${gitlabInventoryApplySignature}');
+DECLARE owner_id oid;
+DECLARE recipient record;
+BEGIN
+  IF target IS NULL THEN RETURN; END IF;
+  SELECT p.proowner INTO owner_id FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_roles owner ON owner.oid = p.proowner
+    JOIN pg_catalog.pg_language lang ON lang.oid = p.prolang
+    WHERE p.oid = target AND p.prosecdef AND p.prokind = 'f'
+      AND NOT p.proretset AND p.prorettype = 'integer'::regtype AND lang.lanname = 'plpgsql'
+      AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']::text[]
+      AND NOT owner.rolsuper AND NOT owner.rolbypassrls
+      AND ((owner.rolname = 'reviewrouter_release_schema_owner' AND NOT owner.rolcanlogin)
+        OR owner.rolname = 'reviewrouter')
+      AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc, 'UTF8')), 'hex') = '${gitlabInventoryApplyBodySha256}';
+  IF owner_id IS NULL OR EXISTS (
+    SELECT 1 FROM pg_catalog.unnest(ARRAY[${configuration.roles.map(({ username: name }) => quoted(name)).join(",")}]::text[]) AS runtime(role_name)
+    WHERE pg_catalog.pg_has_role(runtime.role_name, owner_id, 'MEMBER')
+       OR (runtime.role_name <> ${quoted(username)} AND
+           pg_catalog.pg_has_role(runtime.role_name, ${quoted(username)}, 'MEMBER'))
+  ) THEN RAISE EXCEPTION 'gitlab inventory runtime authority incompatible'; END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_class
+    WHERE oid IN ('public."RepositoryConnection"'::regclass, 'public."GitLabInstallation"'::regclass)
+      AND relowner <> owner_id) THEN
+    -- Hetzner's first install remains denied until its qualified owner handoff.
+    IF owner_id = pg_catalog.to_regrole('reviewrouter_release_schema_owner')
+       AND (SELECT count(*) FROM pg_catalog.pg_class WHERE oid IN (
+         'public."RepositoryConnection"'::regclass, 'public."GitLabInstallation"'::regclass)
+         AND relowner = pg_catalog.to_regrole('reviewrouter')) = 2
+       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p,
+         LATERAL pg_catalog.aclexplode(coalesce(p.proacl, pg_catalog.acldefault('f',p.proowner))) a
+         WHERE p.oid = target AND a.grantee <> p.proowner)
+    THEN RETURN; END IF;
+    RAISE EXCEPTION 'gitlab inventory table ownership incompatible';
+  END IF;
+
+  -- A restricted activation can verify a transferred grant but cannot change it.
+  IF pg_catalog.pg_has_role(current_user, owner_id, 'USAGE') THEN
+    FOR recipient IN SELECT DISTINCT a.grantee, r.rolname FROM pg_catalog.pg_proc p
+      CROSS JOIN LATERAL pg_catalog.aclexplode(coalesce(p.proacl, pg_catalog.acldefault('f',p.proowner))) a
+      LEFT JOIN pg_catalog.pg_roles r ON r.oid = a.grantee
+      WHERE p.oid = target AND a.grantee <> owner_id
+    LOOP
+      EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM %s CASCADE', target,
+        CASE WHEN recipient.grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.quote_ident(recipient.rolname) END);
+    END LOOP;
+    EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION %s TO %I', target, ${quoted(username)});
+  END IF;
+  IF NOT pg_catalog.has_function_privilege(${quoted(username)}, target, 'EXECUTE')
+     OR EXISTS (SELECT 1 FROM pg_catalog.pg_proc p,
+       LATERAL pg_catalog.aclexplode(coalesce(p.proacl, pg_catalog.acldefault('f',p.proowner))) a
+       WHERE p.oid = target AND (a.grantor <> owner_id OR a.is_grantable
+         OR a.grantee NOT IN (owner_id, pg_catalog.to_regrole(${quoted(username)}))))
+  THEN RAISE EXCEPTION 'gitlab inventory runtime execute ACL incompatible'; END IF;
+END
+$gitlab_inventory_runtime_acl$;`
     : ""
 }
 ${
@@ -5629,6 +5697,7 @@ BEGIN
     WHERE routine.oid IN (
       pg_catalog.to_regprocedure('public.rr_installation_inventory_advance(text,text,bigint)'),
       pg_catalog.to_regprocedure('public.rr_removed_installation_unselect_repositories(text)'),
+      pg_catalog.to_regprocedure('${gitlabInventoryApplySignature}'),
       pg_catalog.to_regprocedure('${repositoryWebhookApplySignature}')
     )
   LOOP

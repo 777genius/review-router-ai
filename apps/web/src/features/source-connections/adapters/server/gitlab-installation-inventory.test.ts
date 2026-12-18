@@ -45,23 +45,42 @@ function provision(): GitLabBulkProvisionResult {
   };
 }
 
+/** Prisma 7 + adapter-pg shape of a PostgreSQL error from a raw query. */
+function postgresFailure(sqlState: string, message: string) {
+  return Object.assign(new Error(`Raw query failed. Code: ${sqlState}`), {
+    code: "P2010",
+    meta: {
+      driverAdapterError: {
+        name: "DriverAdapterError",
+        cause: {
+          originalCode: sqlState,
+          originalMessage: message,
+          kind: "postgres",
+        },
+      },
+    },
+  });
+}
+
 function fakePrisma() {
+  // Arguments of rr_gitlab_inventory_apply, in bind order.
+  const routine =
+    vi.fn<(values: readonly unknown[]) => Promise<{ applied: number }[]>>();
+  routine.mockResolvedValue([{ applied: 1 }]);
+  // No RepositoryConnection delegate: the web role has no table writes, so
+  // any direct write would fail here as it fails in production.
   const tx = {
-    $queryRaw: vi.fn(async () => []),
+    $queryRaw: vi.fn(
+      async (strings: TemplateStringsArray, ...values: unknown[]) =>
+        strings.join("?").includes("rr_gitlab_inventory_apply")
+          ? routine(values)
+          : [],
+    ),
     gitLabInstallation: {
       findUnique: vi.fn(
         async (): Promise<{ lastInstalledAt: Date | null } | null> => null,
       ),
       upsert: vi.fn(async () => ({ id: "installation_1" })),
-    },
-    repositoryConnection: {
-      findFirst: vi.fn(async (): Promise<{ id: string } | null> => null),
-      updateMany: vi.fn(async () => ({ count: 1 })),
-      findUnique: vi.fn(
-        async (): Promise<{ id: string; workspaceId: string } | null> => null,
-      ),
-      update: vi.fn(async () => ({})),
-      create: vi.fn(async () => ({})),
     },
   };
   const prisma = {
@@ -72,6 +91,7 @@ function fakePrisma() {
   };
   return {
     tx,
+    routine,
     prisma,
     inventory: new PrismaGitLabInstallationInventory(prisma as never),
   };
@@ -93,30 +113,75 @@ function input() {
 describe("PrismaGitLabInstallationInventory", () => {
   it("checks foreign ownership on the exact issuer and project list", async () => {
     const f = fakePrisma();
-    f.tx.repositoryConnection.findFirst.mockResolvedValueOnce({ id: "other" });
-    // The read is outside the transaction. The transaction still rechecks to
-    // prevent a concurrent owner change between preflight and commit.
-    const findFirst = vi.fn().mockResolvedValue({ id: "foreign-repo" });
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        externalRepositoryId: "101",
+        fullName: "team/repository-101",
+        workspaceId: "other",
+        gitlabInstallation: { namespacePath: "team" },
+      },
+    ]);
     const inventory = new PrismaGitLabInstallationInventory({
       ...f.prisma,
-      repositoryConnection: { findFirst },
+      repositoryConnection: { findMany },
     } as never);
     await expect(
       inventory.assertProjectsNotOwned({
         workspaceId: "workspace_1",
         sourceBaseUrl: "https://gitlab.example",
-        projectIds: ["101", "101", "102"],
+        namespacePath: "team",
+        projects: [project("101"), project("101"), project("102")],
       }),
     ).rejects.toThrow("gitlab_repository_already_owned");
-    expect(findFirst).toHaveBeenCalledExactlyOnceWith({
+    expect(findMany).toHaveBeenCalledExactlyOnceWith({
       where: {
         provider: "gitlab",
         sourceBaseUrl: "https://gitlab.example",
-        externalRepositoryId: { in: ["101", "102"] },
-        workspaceId: { not: "workspace_1" },
+        OR: [
+          { externalRepositoryId: { in: ["101", "102"] } },
+          {
+            workspaceId: "workspace_1",
+            fullName: { in: ["team/repository-101", "team/repository-102"] },
+          },
+        ],
       },
-      select: { id: true },
+      select: {
+        externalRepositoryId: true,
+        fullName: true,
+        workspaceId: true,
+        gitlabInstallation: {
+          select: {
+            workspaceId: true,
+            sourceBaseUrl: true,
+            namespacePath: true,
+          },
+        },
+      },
     });
+  });
+
+  it("rejects an existing same-workspace path owned by a different project ID", async () => {
+    const f = fakePrisma();
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        externalRepositoryId: "999",
+        fullName: "team/repository-101",
+        workspaceId: "workspace_1",
+        gitlabInstallation: null,
+      },
+    ]);
+    const inventory = new PrismaGitLabInstallationInventory({
+      ...f.prisma,
+      repositoryConnection: { findMany },
+    } as never);
+    await expect(
+      inventory.assertProjectsNotOwned({
+        workspaceId: "workspace_1",
+        sourceBaseUrl: "https://gitlab.com",
+        namespacePath: "team",
+        projects: [project("101")],
+      }),
+    ).rejects.toThrow("gitlab_repository_full_name_conflict");
   });
 
   it("uses database time for concurrent request ordering", async () => {
@@ -125,17 +190,15 @@ describe("PrismaGitLabInstallationInventory", () => {
     expect(f.prisma.$queryRaw).toHaveBeenCalledOnce();
   });
 
-  it("commits summary, scoped deselection and only successful projects together", async () => {
+  it("applies the snapshot through the owner routine in the summary transaction", async () => {
     const f = fakePrisma();
-    f.tx.repositoryConnection.findUnique.mockResolvedValueOnce({
-      id: "repo_101",
-      workspaceId: "workspace_1",
-    });
-    await expect(f.inventory.record(input())).resolves.toEqual({
-      installationId: "installation_1",
-    });
+    await expect(
+      f.inventory.record({
+        ...input(),
+        selectedProjects: [project("101"), project("102"), project("101")],
+      }),
+    ).resolves.toEqual({ installationId: "installation_1" });
     expect(f.prisma.$transaction).toHaveBeenCalledOnce();
-    expect(f.tx.$queryRaw).toHaveBeenCalledOnce();
     expect(f.tx.gitLabInstallation.upsert).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         create: expect.objectContaining({
@@ -143,33 +206,37 @@ describe("PrismaGitLabInstallationInventory", () => {
           sourceBaseUrl: "https://gitlab.com",
           lastInstalledAt: started,
         }),
-        update: expect.objectContaining({
-          selectedProjects: 2,
-          status: "active",
-        }),
+        update: expect.objectContaining({ status: "active" }),
       }),
     );
-    expect(
-      f.tx.repositoryConnection.updateMany,
-    ).toHaveBeenCalledExactlyOnceWith({
-      where: {
-        workspaceId: "workspace_1",
-        provider: "gitlab",
-        gitlabInstallationId: "installation_1",
-        externalRepositoryId: { notIn: ["101", "102"] },
+    expect(f.routine).toHaveBeenCalledOnce();
+    const [workspaceId, installationId, sourceBaseUrl, , selected, projects] =
+      f.routine.mock.calls[0]![0];
+    expect([workspaceId, installationId, sourceBaseUrl]).toEqual([
+      "workspace_1",
+      "installation_1",
+      "https://gitlab.com",
+    ]);
+    // Every selected id bounds deselection; only provisioned projects are
+    // written, with exactly the columns the routine accepts.
+    expect(JSON.parse(selected as string)).toEqual(["101", "102"]);
+    expect(JSON.parse(projects as string)).toEqual([
+      {
+        externalRepositoryId: "101",
+        owner: "team",
+        name: "repository-101",
+        fullName: "team/repository-101",
+        defaultBranch: "main",
+        visibility: "private",
+        archived: false,
+        setupStatus: "configured",
       },
-      data: expect.objectContaining({ selected: false }),
-    });
-    expect(f.tx.repositoryConnection.update).toHaveBeenCalledExactlyOnceWith({
-      where: { id: "repo_101", workspaceId: "workspace_1" },
-      data: expect.not.objectContaining({ workspaceId: expect.anything() }),
-    });
-    expect(f.tx.repositoryConnection.create).not.toHaveBeenCalled();
-    expect(f.tx.repositoryConnection.findUnique).toHaveBeenCalledOnce();
+    ]);
   });
 
   it("never creates an ownership claim for read-only skipped provisioning", async () => {
     const f = fakePrisma();
+    f.routine.mockResolvedValueOnce([{ applied: 0 }]);
     const original = input();
     await f.inventory.record({
       ...original,
@@ -192,9 +259,7 @@ describe("PrismaGitLabInstallationInventory", () => {
         ],
       },
     });
-    expect(f.tx.repositoryConnection.create).not.toHaveBeenCalled();
-    expect(f.tx.repositoryConnection.update).not.toHaveBeenCalled();
-    expect(f.tx.repositoryConnection.findUnique).not.toHaveBeenCalled();
+    expect(JSON.parse(f.routine.mock.calls[0]![0][5] as string)).toEqual([]);
     expect(f.tx.gitLabInstallation.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         create: expect.objectContaining({ status: "permission_error" }),
@@ -203,41 +268,60 @@ describe("PrismaGitLabInstallationInventory", () => {
     );
   });
 
-  it("maps a lost ownership update race to a stable conflict code", async () => {
-    const f = fakePrisma();
-    f.tx.repositoryConnection.findUnique.mockResolvedValueOnce({
-      id: "repo_101",
-      workspaceId: "workspace_1",
-    });
-    f.tx.repositoryConnection.update.mockRejectedValueOnce(
-      Object.assign(new Error("record was not found"), { code: "P2025" }),
-    );
-    await expect(f.inventory.record(input())).rejects.toThrow(
+  it.each([
+    [
+      "RRGL1",
       "gitlab_repository_already_owned",
+      "gitlab_repository_already_owned",
+    ],
+    [
+      "RRGL2",
+      "gitlab_repository_installation_conflict",
+      "gitlab_repository_installation_conflict",
+    ],
+    [
+      "RRGL3",
+      "gitlab_repository_full_name_conflict",
+      "gitlab_repository_full_name_conflict",
+    ],
+    [
+      "42883",
+      "function public.rr_gitlab_inventory_apply(unknown) does not exist",
+      "gitlab_inventory_database_function_missing",
+    ],
+    [
+      "42501",
+      "permission denied for function rr_gitlab_inventory_apply",
+      "gitlab_inventory_database_grant_missing",
+    ],
+  ])(
+    "maps routine SQLSTATE %s to a stable code",
+    async (sqlState, message, code) => {
+      const f = fakePrisma();
+      const failure = postgresFailure(sqlState, message);
+      f.routine.mockRejectedValueOnce(failure);
+      const rejection = f.inventory.record(input());
+      await expect(rejection).rejects.toThrow(new Error(code));
+      await expect(rejection).rejects.toHaveProperty("cause", failure);
+    },
+  );
+
+  it("does not disguise other database failures as conflicts", async () => {
+    const f = fakePrisma();
+    const failure = postgresFailure(
+      "42501",
+      "gitlab_inventory_installation_forbidden",
     );
+    f.routine.mockRejectedValueOnce(failure);
+    await expect(f.inventory.record(input())).rejects.toBe(failure);
   });
 
-  it("maps a concurrently inserted foreign owner to a stable conflict", async () => {
+  it("fails when the routine applied a different number of projects", async () => {
     const f = fakePrisma();
-    f.tx.repositoryConnection.create.mockRejectedValueOnce(
-      Object.assign(new Error("unique constraint"), { code: "P2002" }),
-    );
+    f.routine.mockResolvedValueOnce([{ applied: 0 }]);
     await expect(f.inventory.record(input())).rejects.toThrow(
-      "gitlab_repository_already_owned",
+      "gitlab_inventory_apply_incomplete",
     );
-  });
-
-  it("rejects a different workspace owner without transferring the repository", async () => {
-    const f = fakePrisma();
-    f.tx.repositoryConnection.findUnique.mockResolvedValueOnce({
-      id: "owned_elsewhere",
-      workspaceId: "workspace_2",
-    });
-    await expect(f.inventory.record(input())).rejects.toThrow(
-      "gitlab_repository_already_owned",
-    );
-    expect(f.tx.repositoryConnection.update).not.toHaveBeenCalled();
-    expect(f.tx.repositoryConnection.create).not.toHaveBeenCalled();
   });
 
   it("rejects an older overlapping request before changing the snapshot", async () => {
@@ -249,17 +333,6 @@ describe("PrismaGitLabInstallationInventory", () => {
       "gitlab_install_superseded",
     );
     expect(f.tx.gitLabInstallation.upsert).not.toHaveBeenCalled();
-    expect(f.tx.repositoryConnection.updateMany).not.toHaveBeenCalled();
-  });
-
-  it("does not swallow a failing repository write", async () => {
-    const f = fakePrisma();
-    f.tx.repositoryConnection.create.mockRejectedValueOnce(
-      new Error("injected_database_failure"),
-    );
-    await expect(f.inventory.record(input())).rejects.toThrow(
-      "injected_database_failure",
-    );
-    expect(f.prisma.$transaction).toHaveBeenCalledOnce();
+    expect(f.routine).not.toHaveBeenCalled();
   });
 });

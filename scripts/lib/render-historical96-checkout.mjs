@@ -97,6 +97,7 @@ const checkoutOnlyMigrations = Object.freeze([
   "000172_central_identity_lifecycle_inbox",
   "000173_review_scheduling_pause",
   "000174_central_owner_adoption",
+  "000175_gitlab_inventory_apply",
 ]);
 
 /** @returns {ReadonlyArray<Readonly<{migrationName: string, checksum: string}>>} */
@@ -130,6 +131,10 @@ export function readRenderHistorical96CheckoutInventory() {
     !(
       checkout.length === 184 &&
       checkout.at(-1)?.migrationName === "000174_central_owner_adoption"
+    ) &&
+    !(
+      checkout.length === 185 &&
+      checkout.at(-1)?.migrationName === "000175_gitlab_inventory_apply"
     )
   )
     throw new Error("render_historical96_checkout_rejected:count");

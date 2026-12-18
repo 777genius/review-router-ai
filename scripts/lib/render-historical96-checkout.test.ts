@@ -21,6 +21,7 @@ const reader = vi.mocked(readRenderManagedCheckoutInventory);
 // The complete current checkout is exercised separately.
 const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
 const centralOwnerAdoptionName = "000174_central_owner_adoption";
+const gitLabInventoryApplyName = "000175_gitlab_inventory_apply";
 const withdrawnGitLabMigrations = [
   {
     migrationName: "000171_gitlab_identity_instance_expand",
@@ -39,7 +40,10 @@ const runtimeAuthorityMigrationNames = [
   "000169_review_resolution_repository_lock",
   "000170_installation_runtime_authority",
 ];
-const adoptionFull = readRenderManagedCheckoutInventory();
+const gitLabInventoryFull = readRenderManagedCheckoutInventory();
+const adoptionFull = gitLabInventoryFull.filter(
+  (row) => row.migrationName !== gitLabInventoryApplyName,
+);
 const pauseFull = adoptionFull.filter(
   (row) => row.migrationName !== centralOwnerAdoptionName,
 );
@@ -226,10 +230,12 @@ describe("trusted historical96 checkout reader", () => {
     }
   });
 
-  it("validates actual184 adoption and frozen183 pause bytes before returning historical96", () => {
+  it("validates actual185 GitLab inventory, frozen184 adoption and frozen183 pause bytes before returning historical96", () => {
+    expect(gitLabInventoryFull).toHaveLength(185);
     expect(adoptionFull).toHaveLength(184);
     expect(pauseFull).toHaveLength(183);
     for (const [current, migrationName] of [
+      [gitLabInventoryFull, gitLabInventoryApplyName],
       [adoptionFull, centralOwnerAdoptionName],
       [pauseFull, "000173_review_scheduling_pause"],
     ] as const) {

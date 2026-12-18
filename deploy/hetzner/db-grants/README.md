@@ -80,3 +80,72 @@ release. The existing release script must still apply this guarded grant
 _after_ the canonical ACL, then qualify with the worker privilege checker.
 The broader trust-root/canonical-ACL decision is still tracked in issue #761.
 Do not treat merge or a passing disposable PG17 test as a production rollout.
+
+## Web GitLab inventory routine
+
+Migration `000175_gitlab_inventory_apply` creates
+`public.rr_gitlab_inventory_apply(...)`; `web-gitlab-inventory.sql` only
+verifies it and gives `reviewrouter_web` EXECUTE on it and nothing else. The
+GitLab install wizard runs in the web process and records the selected projects
+in `RepositoryConnection`; the canonical runtime ACL makes that table read-only
+for web, so on production the wizard failed with `permission denied for table
+RepositoryConnection`. Web gets no table or column write privilege for this.
+
+The routine is `SECURITY DEFINER` with `search_path = pg_catalog, pg_temp` (every
+application object is schema-qualified) and applies one GitLab inventory
+snapshot for one GitLab installation of one workspace, in the caller's
+transaction:
+
+- validates the whole input first and fails with SQLSTATE `22023` on anything
+  outside the contract (unknown keys, ids that are not GitLab project ids,
+  duplicates, the GitHub source URL, projects outside the selection);
+- requires the GitLab installation to belong to the same workspace and source,
+  else `42501`;
+- deselects this installation's GitLab rows that are not in the selection;
+- upserts each provisioned project by `(provider, externalRepositoryId,
+sourceBaseUrl)`: a row of another workspace fails with `RRGL1`
+  (`gitlab_repository_already_owned`), a row of another installation with
+  `RRGL2`, and a different project with the same `fullName` in the workspace
+  with `RRGL3`;
+- writes only owner, name, fullName, defaultBranch, visibility, archived,
+  selected, setupStatus, lastSyncedAt and updatedAt on update, never deletes and
+  never touches GitHub rows, `githubRepositoryId`, `installationId`,
+  `gitlabInstallationId` of an existing row, `scmRepositoryIdentityId`,
+  `workspaceId`, inventory generation or lifecycle columns.
+
+The migration grants no runtime role anything. It follows the owner handoff of
+`000171_repository_webhook_mutation_authority`: on the release topology (the
+table is owned by `reviewrouter_release_schema_owner` or `reviewrouter`) the
+routine goes to the NOLOGIN schema owner, otherwise the migrating owner must hold
+the table privileges the routine uses. PUBLIC loses EXECUTE. In single-role
+Compose deployments, the superuser that owns the tables calls the routine with
+its existing rights (SECURITY INVOKER).
+
+The grant file has the same shape as the worker grant: it holds the activation
+advisory lock, first commits the EXECUTE revoke, then checks prerequisites (no
+other runtime role is a member of `reviewrouter_web`), verifies the exact routine
+(security definer, language, return type, search path, the sha256 of its body
+and an owner of `reviewrouter_release_schema_owner` or `reviewrouter`), checks
+that `reviewrouter` owns `RepositoryConnection` and `GitLabInstallation` with the
+privileges the routine uses and that no runtime LOGIN can reach the owner roles,
+and only then grants EXECUTE to web. A routine still owned by the schema owner
+is handed to `reviewrouter`, which needs the approved superuser session, as the
+worker guard does; later runs only verify. A missing routine fails with `run
+migrations first`; a changed body or a foreign owner is refused, never replaced,
+and leaves web without EXECUTE until an operator repairs it. A new routine body
+is a new migration plus a reviewed update of the pinned hash in this file.
+
+On the first Hetzner release the canonical ACL leaves the routine closed pending
+the owner transfer. On subsequent releases it verifies the function signature,
+body, owner and web-only EXECUTE. The post-ACL step independently verifies and
+reconciles the grant from the release archive. On the managed topology where
+the schema owner already owns both tables, canonical activation grants EXECUTE
+directly. The closed gate requires effective runtime access to be revoked by
+an authorized owner.
+
+`web-gitlab-inventory.test.sh` replays the migrations and production ACL on a
+disposable PG17 server. It checks real web, API and worker logins, cross-workspace
+and cross-installation conflicts, unchanged GitHub rows, repeated releases, and
+denial after integrity or membership drift. A separate database exercises the
+restricted activation path before and after the legacy handoff, and with
+schema-owner tables.
