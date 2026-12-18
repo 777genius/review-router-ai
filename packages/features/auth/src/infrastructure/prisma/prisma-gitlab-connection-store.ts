@@ -325,7 +325,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       ) {
-        throw new Error("gitlab_connection_owner_conflict");
+        throw new Error("gitlab_connection_owner_conflict", { cause: error });
       }
       throw error;
     }

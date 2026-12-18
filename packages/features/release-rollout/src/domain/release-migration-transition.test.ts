@@ -128,7 +128,8 @@ describe("canonical release migration transition", () => {
         name !== "000175_gitlab_inventory_apply" &&
         name !== "000176_gitlab_account_connection" &&
         name !== "000177_gitlab_setup_consent" &&
-        name !== "000178_gitlab_publisher_rotation",
+        name !== "000178_gitlab_publisher_rotation" &&
+        name.slice(0, 6) <= "000178",
     );
     const checkout161 = names.map((migrationName) => ({
       migrationName,
@@ -495,6 +496,7 @@ describe("canonical release migration transition", () => {
           row.migrationName !== "000176_gitlab_account_connection" &&
           row.migrationName !== "000177_gitlab_setup_consent" &&
           row.migrationName !== "000178_gitlab_publisher_rotation" &&
+          row.migrationName.slice(0, 6) <= "000178" &&
           row.migrationName !== "000156_verified_thread_reply",
       ),
     );

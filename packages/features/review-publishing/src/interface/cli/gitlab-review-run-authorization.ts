@@ -61,7 +61,7 @@ export async function renewGitLabReviewRun(input: {
       input.revision.targetSha,
       input.revision.mergeBaseSha,
     ].every(isSha) ||
-    !/^[^\u0000-\u0020\u007f]{1,255}$/u.test(input.revision.targetBranch) ||
+    !/^[^\p{Cc}\u0020]{1,255}$/u.test(input.revision.targetBranch) ||
     !identifier(input.authorizationId) ||
     !/^[A-Za-z0-9._~-]{1,16377}$/u.test(input.authorizationToken) ||
     !identifier(input.idempotencyKey) ||
@@ -255,7 +255,7 @@ export async function authorizeGitLabReviewRun(input: {
       input.revision.targetSha,
       input.revision.mergeBaseSha,
     ].every(isSha) ||
-    !/^[^\u0000-\u0020\u007f]{1,255}$/u.test(input.revision.targetBranch)
+    !/^[^\p{Cc}\u0020]{1,255}$/u.test(input.revision.targetBranch)
   )
     throw new Error("gitlab_review_run_authorization_input_invalid");
   let response: Response;

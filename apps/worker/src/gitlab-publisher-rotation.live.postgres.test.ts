@@ -300,30 +300,33 @@ describe.skipIf(!bundleText)("real GitLab publisher rotation", () => {
           headers,
           redirect: "error",
         }).catch(() => undefined);
-      await admin.query("BEGIN");
-      try {
-        await admin.query(
-          `UPDATE "GitLabProjectProvisioning" SET phase='completed', "projectId"='7654321', "accountId"='57', "tokenId"='88', "rotationAttemptId"=NULL, "replacementTokenId"=NULL WHERE id=$1`,
-          [provisioningId],
-        );
-        await admin.query(
-          `UPDATE "GitLabProjectPublisherCredential" SET "accountId"='57', "tokenId"='88', ciphertext='synthetic-fixture-ciphertext', "expiresAt"=clock_timestamp()+interval '1 hour' WHERE "provisioningId"=$1`,
-          [provisioningId],
-        );
-        await admin.query(
-          `UPDATE "RepositoryConnection" SET "externalRepositoryId"='7654321', "fullName"='scope/project' WHERE id='scope-repository'`,
-        );
-        await admin.query(
-          `UPDATE "ScmRepositoryIdentity" SET "externalRepositoryId"='7654321' WHERE "scmRepositoryIdentityId"='scope-identity'`,
-        );
-        await admin.query(
-          `UPDATE "GitLabUserAuthorization" SET "clientId"='client', "externalUserId"='987654', "encryptedAccessToken"='fixture', "encryptedRefreshToken"='fixture', "accessTokenExpiresAt"=clock_timestamp()+interval '1 hour' WHERE id='scope-auth'`,
-        );
-        await admin.query("COMMIT");
-      } catch (error) {
-        await admin.query("ROLLBACK");
-        throw error;
-      }
+      const restoreFixtureRows = async (): Promise<void> => {
+        await admin.query("BEGIN");
+        try {
+          await admin.query(
+            `UPDATE "GitLabProjectProvisioning" SET phase='completed', "projectId"='7654321', "accountId"='57', "tokenId"='88', "rotationAttemptId"=NULL, "replacementTokenId"=NULL WHERE id=$1`,
+            [provisioningId],
+          );
+          await admin.query(
+            `UPDATE "GitLabProjectPublisherCredential" SET "accountId"='57', "tokenId"='88', ciphertext='synthetic-fixture-ciphertext', "expiresAt"=clock_timestamp()+interval '1 hour' WHERE "provisioningId"=$1`,
+            [provisioningId],
+          );
+          await admin.query(
+            `UPDATE "RepositoryConnection" SET "externalRepositoryId"='7654321', "fullName"='scope/project' WHERE id='scope-repository'`,
+          );
+          await admin.query(
+            `UPDATE "ScmRepositoryIdentity" SET "externalRepositoryId"='7654321' WHERE "scmRepositoryIdentityId"='scope-identity'`,
+          );
+          await admin.query(
+            `UPDATE "GitLabUserAuthorization" SET "clientId"='client', "externalUserId"='987654', "encryptedAccessToken"='fixture', "encryptedRefreshToken"='fixture', "accessTokenExpiresAt"=clock_timestamp()+interval '1 hour' WHERE id='scope-auth'`,
+          );
+          await admin.query("COMMIT");
+        } catch (error) {
+          await admin.query("ROLLBACK");
+          throw error;
+        }
+      };
+      await restoreFixtureRows();
       await fetch("https://gitlab.com/oauth/revoke", {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },

@@ -44,6 +44,7 @@ function fixture() {
     user_login: "tester",
     pipeline_id: "100",
     pipeline_source: "api",
+    runner_environment: "gitlab-hosted",
     job_id: "200",
     ref: "main",
     ref_type: "branch",

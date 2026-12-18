@@ -47,76 +47,79 @@ const response = (value: unknown, init?: ResponseInit) =>
   });
 
 describe("GitLab V2 discussion publication", () => {
-  it.each(["rr-diff-test.txt", "old-name.txt"])("publishes and reconciles a positioned bot discussion when the old path is %s", async (oldPath) => {
-    let created: Record<string, unknown> | null = null;
-    const fetchImpl = vi.fn(
-      async (url: string | URL | Request, init?: RequestInit) => {
-        const path = String(url);
-        if (path.endsWith("/user")) return response({ id: 42 });
-        if (path.includes("/versions?"))
-          return response([
-            {
-              head_commit_sha: head,
-              base_commit_sha: base,
-              start_commit_sha: base,
-            },
-          ]);
-        if (path.includes("/diffs?"))
-          return response([
-            {
-              old_path: oldPath,
-              new_path: "rr-diff-test.txt",
-              diff: "@@ -0,0 +1,2 @@\n+one\n+two\n",
-            },
-          ]);
-        if (path.includes("/discussions") && init?.method === "POST") {
-          const request = JSON.parse(String(init.body));
-          expect(request.position.old_path).toBe(oldPath);
-          expect(request.position.new_path).toBe("rr-diff-test.txt");
-          expect(request.position.line_range.start.new_line).toBe(1);
-          created = {
-            id: 11,
-            author: { id: 42 },
-            body: request.body,
-            position: request.position,
-          };
-          return response({ id: thread, notes: [created] });
-        }
-        if (path.includes("/discussions?"))
-          return response([{ id: thread, notes: [created] }]);
-        throw new Error("unexpected GitLab request");
-      },
-    );
-    const client = new GitLabReviewV2PublicationClient({
-      projectId: "1",
-      botUserId: "42",
-      token: "bot-token",
-      permit,
-      payloads: {
-        async resolve() {
-          return payload;
+  it.each(["rr-diff-test.txt", "old-name.txt"])(
+    "publishes and reconciles a positioned bot discussion when the old path is %s",
+    async (oldPath) => {
+      let created: Record<string, unknown> | null = null;
+      const fetchImpl = vi.fn(
+        async (url: string | URL | Request, init?: RequestInit) => {
+          const path = String(url);
+          if (path.endsWith("/user")) return response({ id: 42 });
+          if (path.includes("/versions?"))
+            return response([
+              {
+                head_commit_sha: head,
+                base_commit_sha: base,
+                start_commit_sha: base,
+              },
+            ]);
+          if (path.includes("/diffs?"))
+            return response([
+              {
+                old_path: oldPath,
+                new_path: "rr-diff-test.txt",
+                diff: "@@ -0,0 +1,2 @@\n+one\n+two\n",
+              },
+            ]);
+          if (path.includes("/discussions") && init?.method === "POST") {
+            const request = JSON.parse(String(init.body));
+            expect(request.position.old_path).toBe(oldPath);
+            expect(request.position.new_path).toBe("rr-diff-test.txt");
+            expect(request.position.line_range.start.new_line).toBe(1);
+            created = {
+              id: 11,
+              author: { id: 42 },
+              body: request.body,
+              position: request.position,
+            };
+            return response({ id: thread, notes: [created] });
+          }
+          if (path.includes("/discussions?"))
+            return response([{ id: thread, notes: [created] }]);
+          throw new Error("unexpected GitLab request");
         },
-      },
-      assertCurrent: async () => {},
-      assertRevision: async () => {},
-      fetchImpl: fetchImpl as typeof fetch,
-    });
-    const object = await client.applyOperation({
-      operation,
-      capability: {} as never,
-    });
-    expect(object).toMatchObject({
-      externalObjectId: `gitlab-discussion:${thread}:11`,
-      bodyHash: payload.bodyHash,
-    });
-    expect(
-      (await client.findAllByMarker({ operation, cursor: null })).objects[0]
-        ?.bodyHash,
-    ).toBe(payload.bodyHash);
-    expect(
-      fetchImpl.mock.calls.filter(([, init]) => init?.method === "POST"),
-    ).toHaveLength(1);
-  });
+      );
+      const client = new GitLabReviewV2PublicationClient({
+        projectId: "1",
+        botUserId: "42",
+        token: "bot-token",
+        permit,
+        payloads: {
+          async resolve() {
+            return payload;
+          },
+        },
+        assertCurrent: async () => {},
+        assertRevision: async () => {},
+        fetchImpl: fetchImpl as typeof fetch,
+      });
+      const object = await client.applyOperation({
+        operation,
+        capability: {} as never,
+      });
+      expect(object).toMatchObject({
+        externalObjectId: `gitlab-discussion:${thread}:11`,
+        bodyHash: payload.bodyHash,
+      });
+      expect(
+        (await client.findAllByMarker({ operation, cursor: null })).objects[0]
+          ?.bodyHash,
+      ).toBe(payload.bodyHash);
+      expect(
+        fetchImpl.mock.calls.filter(([, init]) => init?.method === "POST"),
+      ).toHaveLength(1);
+    },
+  );
 
   it("does not treat a copied marker from a human as the bot's note", async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>

@@ -129,7 +129,9 @@ export class GitLabRepositoryMetadataSynchronizer {
               SELECT public.rr_gitlab_project_suspend(${scopeJson}::jsonb, ${row.lastSyncedAt}::timestamp) AS changed
             `;
             if (result.length !== 1 || !result[0]?.changed)
-              throw new Error("gitlab_repository_metadata_scope_changed");
+              throw new Error("gitlab_repository_metadata_scope_changed", {
+                cause: error,
+              });
             this.retryAfter.delete(row.id);
             updated++;
             continue;

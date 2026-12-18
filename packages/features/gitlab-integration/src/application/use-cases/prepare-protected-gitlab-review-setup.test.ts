@@ -23,12 +23,10 @@ describe("protected GitLab setup preparation", () => {
   it("opens a reviewable change without provisioning a bot", async () => {
     const gateway = {
       prepareProtectedReviewSetup: vi.fn().mockResolvedValue(candidate),
-      createSetupMergeRequest: vi
-        .fn()
-        .mockResolvedValue({
-          iid: "5",
-          webUrl: "https://gitlab.com/group/project/-/merge_requests/5",
-        }),
+      createSetupMergeRequest: vi.fn().mockResolvedValue({
+        iid: "5",
+        webUrl: "https://gitlab.com/group/project/-/merge_requests/5",
+      }),
     };
     const assertCurrent = vi.fn();
     const result = await prepareProtectedGitLabReviewSetup(input, {

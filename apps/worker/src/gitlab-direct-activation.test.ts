@@ -84,32 +84,28 @@ function fixture() {
     }),
   };
   const safetyQueries = {
-    findApplicableReviewSafetyPolicies: vi
-      .fn()
-      .mockResolvedValue(
-        requiredCapabilities.map((capability) =>
-          createReviewSafetyPolicy({
-            policyId: `global:${capability}`,
-            scope: { scope: ReviewSafetyPolicyScope.Global },
-            capability,
-            rolloutMode: ReviewSafetyRolloutMode.Enabled,
-            updatedBy: "operator",
-            updatedAt: new Date("2026-12-14T00:00:00.000Z"),
-          }),
-        ),
-      ),
-    findApplicableReviewSafetyEmergencyControls: vi
-      .fn()
-      .mockResolvedValue([
-        createReviewSafetyEmergencyControl({
-          emergencyControlId: "global",
+    findApplicableReviewSafetyPolicies: vi.fn().mockResolvedValue(
+      requiredCapabilities.map((capability) =>
+        createReviewSafetyPolicy({
+          policyId: `global:${capability}`,
           scope: { scope: ReviewSafetyPolicyScope.Global },
-          stopped: false,
-          reason: "enabled",
+          capability,
+          rolloutMode: ReviewSafetyRolloutMode.Enabled,
           updatedBy: "operator",
           updatedAt: new Date("2026-12-14T00:00:00.000Z"),
         }),
-      ]),
+      ),
+    ),
+    findApplicableReviewSafetyEmergencyControls: vi.fn().mockResolvedValue([
+      createReviewSafetyEmergencyControl({
+        emergencyControlId: "global",
+        scope: { scope: ReviewSafetyPolicyScope.Global },
+        stopped: false,
+        reason: "enabled",
+        updatedBy: "operator",
+        updatedAt: new Date("2026-12-14T00:00:00.000Z"),
+      }),
+    ]),
   };
   const safetyControls = {
     updateReviewSafetyPolicy: vi

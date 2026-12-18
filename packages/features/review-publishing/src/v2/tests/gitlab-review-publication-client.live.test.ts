@@ -139,36 +139,40 @@ describe.skipIf(!ready)("GitLab V2 live publication", () => {
         ).objects,
       ).toHaveLength(1);
     } finally {
-      const root = `https://gitlab.com/api/v4/projects/${projectId}/merge_requests/${mrIid}/discussions`;
-      const response = await fetch(`${root}?per_page=100`, {
-        headers: { "PRIVATE-TOKEN": token! },
-      });
-      if (!response.ok) throw new Error("live_cleanup_inventory_failed");
-      const threads = (await response.json()) as Array<{
-        id: string;
-        notes: Array<{
-          id: number;
-          body: string;
-          author: { id: number };
-          system?: boolean;
+      const cleanup = async (): Promise<void> => {
+        const root = `https://gitlab.com/api/v4/projects/${projectId}/merge_requests/${mrIid}/discussions`;
+        const response = await fetch(`${root}?per_page=100`, {
+          headers: { "PRIVATE-TOKEN": token! },
+        });
+        if (!response.ok) throw new Error("live_cleanup_inventory_failed");
+        const threads = (await response.json()) as Array<{
+          id: string;
+          notes: Array<{
+            id: number;
+            body: string;
+            author: { id: number };
+            system?: boolean;
+          }>;
         }>;
-      }>;
-      for (const thread of threads)
-        if (
-          thread.notes.some(
-            (note) =>
-              String(note.author?.id) === botUserId &&
-              note.body.includes(marker),
+        for (const thread of threads)
+          if (
+            thread.notes.some(
+              (note) =>
+                String(note.author?.id) === botUserId &&
+                note.body.includes(marker),
+            )
           )
-        )
-          for (const note of [...thread.notes].reverse()) {
-            if (note.system || String(note.author?.id) !== botUserId) continue;
-            const removed = await fetch(
-              `${root}/${thread.id}/notes/${note.id}`,
-              { method: "DELETE", headers: { "PRIVATE-TOKEN": token! } },
-            );
-            if (!removed.ok) throw new Error("live_cleanup_delete_failed");
-          }
+            for (const note of [...thread.notes].reverse()) {
+              if (note.system || String(note.author?.id) !== botUserId)
+                continue;
+              const removed = await fetch(
+                `${root}/${thread.id}/notes/${note.id}`,
+                { method: "DELETE", headers: { "PRIVATE-TOKEN": token! } },
+              );
+              if (!removed.ok) throw new Error("live_cleanup_delete_failed");
+            }
+      };
+      await cleanup();
     }
   }, 60_000);
 });

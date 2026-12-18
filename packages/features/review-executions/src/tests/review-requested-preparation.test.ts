@@ -71,13 +71,11 @@ describe("pre-submission preparation recovery", () => {
       await store.registerIntent({
         candidate: candidate("slow-provider", "1"),
       });
-      const submit = vi
-        .fn()
-        .mockResolvedValue({
-          status: ReviewRequestedDispatchSubmissionStatus.Accepted,
-          sourceRunId: "100",
-          sourceRunAttempt: "200",
-        });
+      const submit = vi.fn().mockResolvedValue({
+        status: ReviewRequestedDispatchSubmissionStatus.Accepted,
+        sourceRunId: "100",
+        sourceRunAttempt: "200",
+      });
       let entered!: () => void;
       const started = new Promise<void>((resolve) => {
         entered = resolve;

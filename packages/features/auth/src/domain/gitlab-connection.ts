@@ -70,7 +70,7 @@ export function validateGitLabDiscoveryGrant(
     !/^[1-9][0-9]{0,19}$/u.test(grant.externalUserId) ||
     !grant.login ||
     grant.login.length > 255 ||
-    /[\u0000-\u001f\u007f]/u.test(grant.login) ||
+    /[\p{Cc}]/u.test(grant.login) ||
     !grant.accessToken ||
     grant.accessToken.length > 16_384 ||
     !grant.refreshToken ||

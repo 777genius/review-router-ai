@@ -165,7 +165,7 @@ function isSafeBranch(value: string): boolean {
     value.length > 0 &&
     value.length <= 255 &&
     !value.startsWith("-") &&
-    !/[\u0000-\u0020\u007f~^:?*\[\\]/u.test(value) &&
+    !/[\p{Cc}\u0020~^:?*[\\]/u.test(value) &&
     !value.endsWith(".") &&
     !value.includes("..") &&
     !value.includes("@{") &&
