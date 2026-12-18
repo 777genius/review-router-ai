@@ -446,10 +446,6 @@
     },
     {
       "from": "source-connections",
-      "to": "site-chrome"
-    },
-    {
-      "from": "source-connections",
       "to": "site-identity"
     },
     {
