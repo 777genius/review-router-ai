@@ -166,7 +166,7 @@ function isSafeBranch(value: string): boolean {
     Buffer.byteLength(value, "utf8") <= 1024 &&
     Buffer.from(value, "utf8").toString("utf8") === value &&
     value !== "HEAD" &&
-    !/[\u0000-\u0020\u007f~^:?*\[\\]/u.test(value) &&
+    !/[\p{Cc}\u0020~^:?*[\\]/u.test(value) &&
     !value.startsWith("-") &&
     !value.startsWith("/") &&
     !value.endsWith("/") &&

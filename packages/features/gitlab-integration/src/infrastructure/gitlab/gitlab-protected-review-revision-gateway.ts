@@ -155,7 +155,7 @@ function ingressMergeRequest(
     typeof row.target_branch !== "string" ||
     !row.target_branch ||
     row.target_branch.length > 255 ||
-    /[\u0000-\u0020\u007f]/u.test(row.target_branch) ||
+    /[\p{Cc}\u0020]/u.test(row.target_branch) ||
     typeof row.title !== "string" ||
     row.title.length > 2048
   )
@@ -207,7 +207,7 @@ function mergeRequest(
     typeof row.target_branch !== "string" ||
     !row.target_branch ||
     row.target_branch.length > 255 ||
-    /[\u0000-\u0020\u007f]/u.test(row.target_branch)
+    /[\p{Cc}\u0020]/u.test(row.target_branch)
   )
     throw new Error("gitlab_review_revision_unavailable");
   return { headSha: row.sha, targetBranch: row.target_branch };

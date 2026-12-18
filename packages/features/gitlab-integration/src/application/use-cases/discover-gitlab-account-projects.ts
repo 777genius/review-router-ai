@@ -20,7 +20,7 @@ export async function discoverGitLabAccountProjects(
     perPage > 100 ||
     page * perPage > 50_000 ||
     (input.search !== undefined &&
-      (input.search.length > 255 || /[\u0000-\u001f\u007f]/u.test(input.search)))
+      (input.search.length > 255 || /[\p{Cc}]/u.test(input.search)))
   ) {
     throw new Error("gitlab_account_projects_query_invalid");
   }

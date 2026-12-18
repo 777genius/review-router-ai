@@ -1,4 +1,3 @@
-import { AccountGatewayAccountsSection } from "../../features/account-gateway/server";
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
 import { WorkspaceOtherSettings } from "../../features/provider-setup/ui";
 import { Badge, LinkButton } from "@reviewrouter/ui";
@@ -26,14 +25,6 @@ import {
   type ProviderSetupDialogTarget,
 } from "../../features/provider-setup/server";
 import { enableOrgRulesetWorkflowClientAction } from "../../features/provider-setup/adapters/actions/org-ruleset-actions";
-import { setHostedRepositorySessionSourceClientAction } from "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
-import {
-  importHostedPoolAccountClientAction,
-  pollHostedPoolDeviceLoginClientAction,
-  startHostedPoolDeviceLoginClientAction,
-  setHostedPoolAccountStateClientAction,
-  removeHostedPoolAccountClientAction,
-} from "../../features/hosted-account-pool/adapters/actions/hosted-pool-account-actions";
 import {
   isRepositoryAvailableForSetup,
   readRepositorySetupFilter,
@@ -54,7 +45,6 @@ import {
   credentialStepOf,
   isProviderSecretCheckError,
 } from "../../features/provider-setup/public";
-import { HostedPoolSettingsPanel } from "../../features/hosted-account-pool/ui";
 import { buildPendingOrganizationInstallRequest } from "../../features/source-connections/public";
 import {
   type GatewayAgentProfileOption,
@@ -80,6 +70,7 @@ import { WorkspaceDiagnostics } from "./workspace-diagnostics";
 import { WorkspacePolicySection } from "./workspace-policy-section";
 import { WorkspaceActionNotice } from "./workspace-action-notice";
 import { ProviderUsageSection } from "./provider-usage-section";
+import { WorkspaceSetupSection } from "./workspace-setup-section";
 export { listDashboardRepositoryAccess } from "../../features/repository/server";
 
 export function WorkspaceCard({
@@ -172,50 +163,14 @@ export function WorkspaceCard({
   // nothing about saved policy and must never enter the policy creation flow.
   if (selectedSection === "setup")
     return (
-      <div
-        id="dashboard-section-content"
-        className="min-w-0 space-y-5 scroll-mt-28"
-      >
-        <DashboardInstallRequestToast
-          request={buildPendingOrganizationInstallRequest(params)}
-        />
-        <DashboardActionToast
-          params={params}
-          selectedSection={selectedSection}
-        />
-        <DashboardSectionHeader selectedSection="providers" />
-        {providerHubNav}
-        <AccountGatewayAccountsSection
-          workspaceId={workspace.id}
-          workspaceName={workspace.name}
-        />
-
-        {hasWorkspaceWideAccess ? (
-          <HostedPoolSettingsPanel
-            workspaceId={workspace.id}
-            view={hostedPool}
-            mutationsEnabled={mutationsEnabled}
-            actions={{
-              importAccount: importHostedPoolAccountClientAction,
-              startDeviceLogin: startHostedPoolDeviceLoginClientAction,
-              pollDeviceLogin: pollHostedPoolDeviceLoginClientAction,
-              setAccountState: setHostedPoolAccountStateClientAction,
-              removeAccount: removeHostedPoolAccountClientAction,
-              setRepositorySource: setHostedRepositorySessionSourceClientAction,
-            }}
-          />
-        ) : (
-          <section className="rounded-[1.5rem] border border-cyan-200/10 bg-slate-950/60 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
-            <h3 className="text-sm font-semibold text-cyan-50">
-              ChatGPT accounts for reviews
-            </h3>
-            <p className="mt-3 text-sm leading-6 text-slate-400">
-              Only workspace owners and admins can connect ChatGPT sessions.
-              GitHub and GitLab repository connections are on Repositories.
-            </p>
-          </section>
-        )}
-      </div>
+      <WorkspaceSetupSection
+        params={params}
+        providerHubNav={providerHubNav}
+        workspace={workspace}
+        hostedPool={hostedPool}
+        hasWorkspaceWideAccess={hasWorkspaceWideAccess}
+        mutationsEnabled={mutationsEnabled}
+      />
     );
   if (selectedSection === "usage")
     return (

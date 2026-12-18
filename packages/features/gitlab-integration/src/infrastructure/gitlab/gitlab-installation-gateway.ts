@@ -359,7 +359,7 @@ export class GitLabInstallationGateway
       !project.success ||
       String(project.data.id) !== input.projectId ||
       !/^https:\/\/gitlab\.com\//u.test(project.data.web_url) ||
-      /[\u0000-\u001f\u007f]/u.test(project.data.path_with_namespace) ||
+      /[\p{Cc}]/u.test(project.data.path_with_namespace) ||
       project.data.path_with_namespace
         .split("/")
         .some((part) => !part || part === "." || part === "..")

@@ -155,7 +155,7 @@ export async function withGitLabConnection<Value>(
   } catch (error) {
     if (error instanceof Error && error.message === "gitlab_api_error_401") {
       await dependencies.store.invalidateLease(lease);
-      throw new Error("gitlab_connection_reconnect_required");
+      throw new Error("gitlab_connection_reconnect_required", { cause: error });
     }
     throw error;
   }

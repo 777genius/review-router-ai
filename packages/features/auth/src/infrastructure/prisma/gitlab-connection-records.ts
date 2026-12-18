@@ -26,7 +26,7 @@ export async function lockGitLabConsentSession(
     return await lockGitHubConsentActor(tx, actor);
   } catch (error) {
     if (error instanceof Error && error.message === "sign-in-required") {
-      throw new Error("gitlab_connection_requires_sign_in");
+      throw new Error("gitlab_connection_requires_sign_in", { cause: error });
     }
     throw error;
   }
@@ -85,8 +85,10 @@ export function validateGitLabConfiguration(
     callback.hash ||
     callback.pathname !== "/api/connections/gitlab/callback" ||
     (callback.protocol !== "https:" &&
-      !(callback.protocol === "http:" &&
-        ["localhost", "127.0.0.1", "[::1]"].includes(callback.hostname)))
+      !(
+        callback.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(callback.hostname)
+      ))
   ) {
     throw new Error("gitlab_connection_unavailable");
   }
@@ -99,8 +101,11 @@ export function validateGitLabState(state: string): void {
 }
 
 export function validateGitLabRevision(revision: number | null): void {
-  if (revision !== null &&
-    (!Number.isSafeInteger(revision) || revision < 0 || revision > 2_147_483_645)
+  if (
+    revision !== null &&
+    (!Number.isSafeInteger(revision) ||
+      revision < 0 ||
+      revision > 2_147_483_645)
   ) {
     throw new Error("gitlab_connection_changed");
   }
