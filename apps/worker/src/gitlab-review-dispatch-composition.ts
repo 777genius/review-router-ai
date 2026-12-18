@@ -1,0 +1,135 @@
+import type { PrismaClient } from "@reviewrouter/platform-db";
+import { resolveReviewRouterPublicApiUrl } from "@reviewrouter/platform-config";
+import { getTokenEncryptionStatus } from "@reviewrouter/features-auth";
+import {
+  OpenIdGitLabConnectionOAuth,
+  PrismaGitLabAutomationStore,
+  gitLabWebhookConfigurationDigest,
+  type GitLabConnectionConfiguration,
+} from "@reviewrouter/features-auth/gitlab-connection";
+import { renderGitLabProtectedReviewCiConfig } from "@reviewrouter/features-gitlab-integration";
+import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
+import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
+import { GitLabReviewDispatchAuthorityAdapter } from "./gitlab-review-dispatch-authority";
+import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
+import { GitLabReviewRequestedDispatchGateway } from "./gitlab-review-requested-dispatch-gateway";
+import { GitLabReviewIngressAuthorityAdapter } from "./gitlab-review-ingress-authority";
+import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
+import { GitLabRepositoryMetadataSynchronizer } from "./gitlab-repository-metadata-synchronization";
+import { GitLabPublicationLifecycleAuthority } from "./gitlab-publication-lifecycle-authority";
+import { GitLabProtectedActivationInventory } from "./gitlab-protected-activation-inventory";
+import { GitLabPublisherRotationSweep } from "./gitlab-publisher-rotation";
+import { PrismaGitLabPublisherRotationStore } from "./gitlab-publisher-rotation-store";
+
+/** Construct protected dispatch using the server-side account grant. */
+export function createGitLabReviewComponents(input: {
+  readonly prisma: PrismaClient;
+  readonly env: Readonly<Record<string, string | undefined>>;
+}) {
+  const { env } = input;
+  const clientId = env.GITLAB_CONNECTION_CLIENT_ID;
+  const clientSecret = env.GITLAB_CONNECTION_CLIENT_SECRET;
+  const webUrl = env.REVIEW_ROUTER_WEB_URL;
+  const runtimeImage = env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE;
+  if (
+    !clientId ||
+    !clientSecret ||
+    !webUrl ||
+    !runtimeImage ||
+    !getTokenEncryptionStatus(env).configured ||
+    (env.GITLAB_OAUTH_BASE_URL &&
+      env.GITLAB_OAUTH_BASE_URL.replace(/\/+$/u, "") !== "https://gitlab.com")
+  )
+    throw new Error("gitlab_review_dispatch_config_invalid");
+  let callbackUrl: string;
+  try {
+    const url = new URL(webUrl);
+    if (
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      (url.pathname !== "/" && url.pathname !== "")
+    )
+      throw new Error();
+    callbackUrl = new URL("/api/connections/gitlab/callback", url).toString();
+    renderGitLabProtectedReviewCiConfig({ runtimeImage });
+  } catch {
+    throw new Error("gitlab_review_dispatch_config_invalid");
+  }
+  const configuration: GitLabConnectionConfiguration = {
+    sourceBaseUrl: "https://gitlab.com",
+    clientId,
+    callbackUrl,
+  };
+  const oauth = new OpenIdGitLabConnectionOAuth(configuration, clientSecret);
+  const scopes = new GitLabReviewDispatchScope(input.prisma);
+  const leases = new GitLabAutomationCredentialLeases(
+    new PrismaGitLabAutomationStore(input.prisma, env),
+    oauth,
+    configuration,
+  );
+  const authority = new GitLabReviewDispatchAuthorityAdapter(
+    scopes,
+    leases,
+    clientId,
+  );
+  const ingressScopes = new GitLabReviewIngressScopes(input.prisma);
+  return {
+    dispatch: new GitLabReviewRequestedDispatchGateway(
+      authority,
+      new GitLabProtectedReviewConfigStore(input.prisma),
+      runtimeImage,
+    ),
+    ingressAuthority: new GitLabReviewIngressAuthorityAdapter(
+      ingressScopes,
+      leases,
+      clientId,
+    ),
+    metadataSync: new GitLabRepositoryMetadataSynchronizer(
+      input.prisma,
+      ingressScopes,
+      leases,
+      clientId,
+    ),
+    publisherRotation: new GitLabPublisherRotationSweep({
+      store: new PrismaGitLabPublisherRotationStore(
+        input.prisma,
+        clientId,
+        env,
+      ),
+      scopes: ingressScopes,
+      leases,
+      clientId,
+      apiBaseUrl: resolveReviewRouterPublicApiUrl(env),
+      audience: env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter",
+      env,
+      now: () => new Date(),
+    }),
+    activationInventory: new GitLabProtectedActivationInventory(
+      input.prisma,
+      ingressScopes,
+      leases,
+      clientId,
+      runtimeImage,
+      fetch,
+      (scope) =>
+        gitLabWebhookConfigurationDigest(
+          { ...scope, apiBaseUrl: resolveReviewRouterPublicApiUrl(env) },
+          env,
+        ),
+    ),
+    publicationLifecycle: new GitLabPublicationLifecycleAuthority(
+      input.prisma,
+      ingressScopes,
+      leases,
+      clientId,
+    ),
+  };
+}
+
+export function createGitLabReviewDispatch(
+  input: Parameters<typeof createGitLabReviewComponents>[0],
+) {
+  return createGitLabReviewComponents(input).dispatch;
+}

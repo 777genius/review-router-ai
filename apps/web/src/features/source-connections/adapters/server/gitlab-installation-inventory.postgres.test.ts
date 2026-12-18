@@ -132,6 +132,129 @@ describe.skipIf(!adminUrl)(
       expect(await prisma.repositoryConnection.count()).toBe(1);
     });
 
+    it("rolls back inventory if managed receipt finalization refuses the snapshot", async () => {
+      await expect(
+        inventory.record({
+          ...snapshot(),
+          finalize: async (tx, installationId) => {
+            expect(
+              await tx.repositoryConnection.findFirst({
+                where: { gitlabInstallationId: installationId },
+              }),
+            ).toMatchObject({ externalRepositoryId: "101", selected: true });
+            throw new Error("managed_receipt_refused");
+          },
+        }),
+      ).rejects.toThrow("managed_receipt_refused");
+      expect(await prisma.gitLabInstallation.count()).toBe(0);
+      expect(await prisma.repositoryConnection.count()).toBe(0);
+    });
+
+    it("renames only the same selected project and rolls back if receipt admission fails", async () => {
+      const original = project("101");
+      const first = await inventory.record({
+        ...snapshot(
+          "workspace_1",
+          ["101"],
+          new Date("2026-10-31T10:00:00Z"),
+          original.fullName,
+        ),
+        sourceKind: "project",
+      });
+      const renamed = {
+        ...original,
+        fullName: "new-group/renamed",
+        name: "renamed",
+        defaultBranch: "trunk",
+      };
+      const next = {
+        ...snapshot(
+          "workspace_1",
+          ["101"],
+          new Date("2026-10-31T10:00:01Z"),
+          renamed.fullName,
+        ),
+        sourceKind: "project" as const,
+        selectedProjects: [renamed],
+        renameInstallation: {
+          id: first.installationId,
+          oldNamespacePath: original.fullName,
+        },
+      };
+      await expect(
+        inventory.assertProjectsNotOwned({
+          workspaceId: "workspace_1",
+          sourceBaseUrl: "https://gitlab.com",
+          namespacePath: renamed.fullName,
+          projects: [renamed],
+          expectedInstallationId: first.installationId,
+        }),
+      ).resolves.toBeUndefined();
+      await expect(
+        inventory.assertProjectsNotOwned({
+          workspaceId: "workspace_1",
+          sourceBaseUrl: "https://gitlab.com",
+          namespacePath: renamed.fullName,
+          projects: [renamed],
+          expectedInstallationId: "different",
+        }),
+      ).rejects.toThrow("gitlab_repository_installation_conflict");
+      await expect(
+        inventory.record({
+          ...next,
+          finalize: async () => {
+            throw new Error("grant_changed");
+          },
+        }),
+      ).rejects.toThrow("grant_changed");
+      expect(
+        await prisma.gitLabInstallation.findUniqueOrThrow({
+          where: { id: first.installationId },
+        }),
+      ).toMatchObject({ namespacePath: original.fullName });
+      expect(
+        await prisma.repositoryConnection.findFirstOrThrow(),
+      ).toMatchObject({ fullName: original.fullName, selected: true });
+      await inventory.record({
+        ...next,
+        finalize: async (_tx, id) => {
+          expect(id).toBe(first.installationId);
+        },
+      });
+      expect(await prisma.gitLabInstallation.count()).toBe(1);
+      expect(
+        await prisma.gitLabInstallation.findUniqueOrThrow({
+          where: { id: first.installationId },
+        }),
+      ).toMatchObject({ namespacePath: renamed.fullName });
+      expect(
+        await prisma.repositoryConnection.findFirstOrThrow(),
+      ).toMatchObject({
+        externalRepositoryId: "101",
+        fullName: renamed.fullName,
+        defaultBranch: "trunk",
+        selected: true,
+      });
+      const stale = {
+        ...renamed,
+        fullName: "other/competing",
+        name: "competing",
+      };
+      await expect(
+        inventory.record({
+          ...next,
+          namespacePath: stale.fullName,
+          selectedProjects: [stale],
+          finalize: async () => {},
+        }),
+      ).rejects.toThrow("gitlab_project_setup_changed");
+      expect(
+        await prisma.gitLabInstallation.findUniqueOrThrow({
+          where: { id: first.installationId },
+        }),
+      ).toMatchObject({ namespacePath: renamed.fullName });
+    });
+
     it("rolls back deselections and new repository inserts when an existing inventory update fails", async () => {
       const first = await inventory.record(snapshot("workspace_1", ["101"]));
       const before = await prisma.gitLabInstallation.findUniqueOrThrow({

@@ -25,6 +25,7 @@ export * from "./application/use-cases/manage-scm-repository-identities";
 export * from "./application/use-cases/manage-review-mutation-authority";
 export * from "./application/use-cases/admit-legacy-review-mutation";
 export * from "./application/services/review-mutation-authority-proof-collector";
+export * from "./application/services/attest-compiled-producer-contract";
 export * from "./application/use-cases/manage-review-safety-controls";
 export * from "./application/use-cases/resolve-review-safety-policy";
 export * from "./application/use-cases/manage-review-run-authorizations";

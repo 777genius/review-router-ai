@@ -5,7 +5,10 @@ import type {
   DashboardRepositoryReadiness,
   ProviderLineSummary,
 } from "../../features/provider-setup/server";
-import type { RepositorySetupFilter } from "../../features/repository/public";
+import type {
+  RepositoryProviderFilter,
+  RepositorySetupFilter,
+} from "../../features/repository/public";
 import type { DashboardWorkspace } from "../../features/source-connections/public";
 import type { DashboardWorkspaceData } from "./dashboard-workspace-data";
 import type { ProviderDialogProps } from "./repository-setup-progress";
@@ -31,7 +34,9 @@ export type RepositoryTableProps = {
   readonly initialWorkspaceParam: string | null;
   readonly searchQuery: string;
   readonly searchFilter: RepositorySetupFilter;
+  readonly searchProvider: RepositoryProviderFilter;
   readonly selectedRepositoryFullName: string | null;
+  readonly selectedRepositoryId: string | null;
   readonly directConfigRepositoryIds: ReadonlySet<string> | null;
   readonly hostedPool: DashboardWorkspaceData["hostedPool"];
   readonly hostedPoolMutationsEnabled: boolean;

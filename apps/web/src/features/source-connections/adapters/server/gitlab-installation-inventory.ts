@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type {
   GitLabBulkProvisionResult,
@@ -32,6 +33,7 @@ export class PrismaGitLabInstallationInventory {
       GitLabGroupProject,
       "projectId" | "fullName"
     >[];
+    readonly expectedInstallationId?: string | undefined;
   }): Promise<void> {
     const projectIds = new Set(
       input.projects.map((project) => project.projectId),
@@ -65,6 +67,7 @@ export class PrismaGitLabInstallationInventory {
         workspaceId: true,
         gitlabInstallation: {
           select: {
+            id: true,
             workspaceId: true,
             sourceBaseUrl: true,
             namespacePath: true,
@@ -83,7 +86,9 @@ export class PrismaGitLabInstallationInventory {
         ({ gitlabInstallation }) =>
           gitlabInstallation?.workspaceId !== input.workspaceId ||
           gitlabInstallation.sourceBaseUrl !== input.sourceBaseUrl ||
-          gitlabInstallation.namespacePath !== input.namespacePath,
+          (input.expectedInstallationId
+            ? gitlabInstallation.id !== input.expectedInstallationId
+            : gitlabInstallation.namespacePath !== input.namespacePath),
       )
     ) {
       throw new Error("gitlab_repository_installation_conflict");
@@ -108,9 +113,17 @@ export class PrismaGitLabInstallationInventory {
     readonly sourceBaseUrl: string;
     readonly namespacePath: string;
     readonly sourceKind: "group" | "project";
+    readonly renameInstallation?:
+      | { readonly id: string; readonly oldNamespacePath: string }
+      | undefined;
     readonly requestStartedAt: Date;
     readonly selectedProjects: readonly GitLabGroupProject[];
     readonly provision: GitLabBulkProvisionResult;
+    /** Optional database-only completion of a managed publisher receipt. */
+    readonly finalize?: (
+      tx: Prisma.TransactionClient,
+      installationId: string,
+    ) => Promise<void>;
   }): Promise<{ readonly installationId: string }> {
     if (!Number.isFinite(input.requestStartedAt.getTime())) {
       throw new Error("gitlab_inventory_request_time_invalid");
@@ -120,11 +133,33 @@ export class PrismaGitLabInstallationInventory {
       sourceBaseUrl: input.sourceBaseUrl,
       namespacePath: input.namespacePath,
     };
-    const lockKey = `gitlab-installation-inventory-v1:${JSON.stringify([
-      input.workspaceId,
-      input.sourceBaseUrl,
-      input.namespacePath,
-    ])}`;
+    if (
+      input.renameInstallation &&
+      (input.sourceKind !== "project" ||
+        input.sourceBaseUrl !== "https://gitlab.com" ||
+        input.selectedProjects.length !== 1 ||
+        input.selectedProjects[0]?.fullName !== input.namespacePath ||
+        input.renameInstallation.oldNamespacePath === input.namespacePath ||
+        !input.renameInstallation.oldNamespacePath ||
+        !input.renameInstallation.id ||
+        !input.finalize)
+    ) {
+      throw new Error("gitlab_inventory_rename_invalid");
+    }
+    const lockKey = (namespace: string) =>
+      `gitlab-installation-inventory-v1:${JSON.stringify([
+        input.workspaceId,
+        input.sourceBaseUrl,
+        namespace,
+      ])}`;
+    const lockKeys = [
+      ...new Set([
+        lockKey(input.namespacePath),
+        ...(input.renameInstallation
+          ? [lockKey(input.renameInstallation.oldNamespacePath)]
+          : []),
+      ]),
+    ].sort();
     const selectedProjectIds = [
       ...new Set(input.selectedProjects.map((project) => project.projectId)),
     ];
@@ -137,13 +172,33 @@ export class PrismaGitLabInstallationInventory {
             result.result.mode !== "skipped",
         ),
     );
+    if (input.renameInstallation && successfulProjects.length !== 1)
+      throw new Error("gitlab_inventory_rename_invalid");
 
     return this.prisma.$transaction(
       async (tx) => {
-        await tx.$queryRaw`
-          SELECT 1 AS "locked"
-          FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
-        `;
+        for (const key of lockKeys) {
+          await tx.$queryRaw`
+            SELECT 1 AS "locked"
+            FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))
+          `;
+        }
+        if (input.renameInstallation) {
+          const changed = await tx.gitLabInstallation.updateMany({
+            where: {
+              id: input.renameInstallation.id,
+              workspaceId: input.workspaceId,
+              sourceBaseUrl: input.sourceBaseUrl,
+              sourceKind: "project",
+              status: "active",
+              installedByUserId: input.installedByUserId,
+              namespacePath: input.renameInstallation.oldNamespacePath,
+            },
+            data: { namespacePath: input.namespacePath },
+          });
+          if (changed.count !== 1)
+            throw new Error("gitlab_project_setup_changed");
+        }
         const previous = await tx.gitLabInstallation.findUnique({
           where: {
             workspaceId_sourceBaseUrl_namespacePath: installationKey,
@@ -231,6 +286,7 @@ export class PrismaGitLabInstallationInventory {
           throw new Error("gitlab_inventory_apply_incomplete");
         }
 
+        await input.finalize?.(tx, installation.id);
         return { installationId: installation.id };
       },
       { isolationLevel: "ReadCommitted", timeout: 15_000 },

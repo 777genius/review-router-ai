@@ -68,22 +68,40 @@ export function mergeReviewRouterInclude(
     return appendBlock(text, includeContent);
   }
   if (documents.length > 1) {
-    throw unparseable("the file has several YAML documents and an include");
+    const header = documents[0]?.contents;
+    if (
+      documents.length !== 2 ||
+      !isMap(header) ||
+      header.items.length !== 1 ||
+      !keyIs(header.items[0]?.key, "spec") ||
+      !isMap(header.items[0]?.value)
+    ) {
+      throw unparseable("the file has an unsupported YAML header");
+    }
   }
 
   const included = effective?.include;
   const items = Array.isArray(included) ? included : [included];
+  if (
+    ours.kind === "remote" &&
+    items.some(isExistingProjectReviewRouterInclude)
+  ) {
+    throw unparseable(
+      "the existing ReviewRouter include uses a different control source",
+    );
+  }
   const matching = items.filter((item) => isOurs(item, ours));
   if (matching.length > 0) {
     if (
       matching.some((item) => {
         const record = item as Record<string, unknown>;
-        return (
-          record.ref !== ours.raw.ref ||
-          Object.keys(record).some(
-            (key) => key !== "project" && key !== "file" && key !== "ref",
-          )
-        );
+        return ours.kind === "remote"
+          ? record.remote !== ours.raw.remote ||
+              Object.keys(record).some((key) => key !== "remote")
+          : record.ref !== ours.raw.ref ||
+              Object.keys(record).some(
+                (key) => key !== "project" && key !== "file" && key !== "ref",
+              );
       })
     ) {
       throw unparseable(
@@ -101,7 +119,10 @@ export function mergeReviewRouterInclude(
       document.createNode(isEmptyInclude ? [ours.raw] : [current, ours.raw]),
     );
   }
-  return { content: printDocument(document), changed: true };
+  return {
+    content: documents.map(printDocument).join(""),
+    changed: true,
+  };
 }
 
 function printDocument(document: Document.Parsed): string {
@@ -123,12 +144,15 @@ function keyIs(key: unknown, name: string): boolean {
   return (isScalar(key) ? key.value : key) === name;
 }
 
-function isOurs(
-  item: unknown,
-  ours: { readonly project: string; readonly file: string },
-): boolean {
+function isOurs(item: unknown, ours: IncludeItem): boolean {
   if (typeof item !== "object" || item === null) return false;
   const record = item as Record<string, unknown>;
+  if (ours.kind === "remote") {
+    return (
+      typeof record.remote === "string" &&
+      (record.remote === ours.remote || isReviewRouterRemote(record.remote))
+    );
+  }
   const files = Array.isArray(record.file) ? record.file : [record.file];
   const normalize = (value: unknown) =>
     typeof value === "string" ? value.replace(/^\/+/, "") : value;
@@ -139,19 +163,64 @@ function isOurs(
   );
 }
 
+function isReviewRouterRemote(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      url.hostname === "raw.githubusercontent.com" &&
+      /^\/777genius\/review-router-ai\/[^/]+\/deploy\/gitlab\/reviewrouter\.yml$/u.test(
+        url.pathname,
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isExistingProjectReviewRouterInclude(item: unknown): boolean {
+  if (!item || typeof item !== "object") return false;
+  const record = item as Record<string, unknown>;
+  const files = Array.isArray(record.file) ? record.file : [record.file];
+  return (
+    typeof record.project === "string" &&
+    files.some(
+      (file) =>
+        typeof file === "string" &&
+        file.replace(/^\/+/, "") === ".gitlab/reviewrouter.yml",
+    )
+  );
+}
+
 function unparseable(message: string): Error {
   return new Error(`gitlab_ci_unparseable: ${message.split("\n")[0]}`);
 }
 
-function readIncludeItem(includeContent: string): {
-  readonly project: string;
-  readonly file: string;
-  readonly raw: Record<string, unknown>;
-} {
+type IncludeItem =
+  | {
+      readonly kind: "project";
+      readonly project: string;
+      readonly file: string;
+      readonly raw: Record<string, unknown>;
+    }
+  | {
+      readonly kind: "remote";
+      readonly remote: string;
+      readonly raw: Record<string, unknown>;
+    };
+
+function readIncludeItem(includeContent: string): IncludeItem {
   const parsed = parseDocument(includeContent).toJS() as {
     include?: readonly Record<string, unknown>[];
   } | null;
   const item = parsed?.include?.[0];
+  if (
+    item &&
+    typeof item.remote === "string" &&
+    isReviewRouterRemote(item.remote)
+  ) {
+    return { kind: "remote", remote: item.remote, raw: item };
+  }
   if (
     !item ||
     typeof item.project !== "string" ||
@@ -159,7 +228,7 @@ function readIncludeItem(includeContent: string): {
   ) {
     throw new Error("gitlab_setup_include_invalid");
   }
-  return { project: item.project, file: item.file, raw: item };
+  return { kind: "project", project: item.project, file: item.file, raw: item };
 }
 
 function stripBom(value: string): string {

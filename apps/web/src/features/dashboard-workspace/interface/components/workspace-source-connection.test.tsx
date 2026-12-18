@@ -31,6 +31,116 @@ afterEach(() => {
 });
 
 describe("WorkspaceSourceConnectionPanel", () => {
+  it("groups GitHub repositories by installation identity", () => {
+    render(
+      <WorkspaceSourceConnectionPanel
+        workspaceId="w"
+        workspaceKey="team"
+        hasWorkspaceWideAccess
+        mutationsEnabled
+        gitLabInstallations={[]}
+        installations={[
+          {
+            id: "current",
+            accountLogin: "team",
+            accountType: "Organization",
+            accountAvatarUrl: null,
+            githubInstallationId: "123",
+            status: "active",
+            repositorySelection: "selected",
+          },
+        ]}
+        repositories={[
+          {
+            selected: true,
+            fullName: "team/stale",
+            provider: "github",
+            installationId: "old",
+          },
+          {
+            selected: true,
+            fullName: "team/current",
+            provider: "github",
+            installationId: "current",
+          },
+        ]}
+      />,
+    );
+    expect(screen.queryByText("team/stale")).toBeNull();
+    expect(screen.getByText("team/current")).toBeTruthy();
+  });
+  it("does not attribute GitLab projects to a GitHub organization with the same name", () => {
+    render(
+      <WorkspaceSourceConnectionPanel
+        workspaceId="w"
+        workspaceKey="team"
+        hasWorkspaceWideAccess
+        mutationsEnabled
+        gitLabInstallations={[]}
+        installations={[
+          {
+            accountLogin: "team",
+            accountType: "Organization",
+            accountAvatarUrl: null,
+            githubInstallationId: "123",
+            status: "active",
+            repositorySelection: "selected",
+          },
+        ]}
+        repositories={[
+          { selected: true, fullName: "team/gitlab-only", provider: "gitlab" },
+        ]}
+      />,
+    );
+    expect(screen.queryByText("team/gitlab-only")).toBeNull();
+  });
+  it("offers the configured GitLab account connection", () => {
+    render(
+      <WorkspaceSourceConnectionPanel
+        workspaceId="w"
+        workspaceKey="team"
+        installations={[]}
+        gitLabInstallations={[]}
+        repositories={[]}
+        hasWorkspaceWideAccess
+        mutationsEnabled
+        gitLabAccountAvailable
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Connect GitLab" }).getAttribute("href"),
+    ).toBe("/account/repositories");
+    expect(screen.queryByText(/GitLab setup is in development/)).toBeNull();
+  });
+  it("links existing GitLab sources to account repository management", () => {
+    render(
+      <WorkspaceSourceConnectionPanel
+        workspaceId="workspace-1"
+        workspaceKey="team"
+        hasWorkspaceWideAccess
+        mutationsEnabled
+        repositories={[]}
+        installations={[]}
+        gitLabInstallations={[
+          {
+            id: "g1",
+            namespacePath: "team/project",
+            sourceKind: "project",
+            status: "active",
+            selectedProjects: 1,
+          },
+        ]}
+      />,
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "Manage GitLab repositories" })
+        .getAttribute("href"),
+    ).toBe("/account/repositories");
+    expect(
+      screen.queryByText(/GitLab token and Codex auth are not stored/),
+    ).toBeNull();
+  });
   it("explains that GitHub is the repository source, not ChatGPT accounts", () => {
     render(
       <WorkspaceSourceConnectionPanel

@@ -59,6 +59,7 @@ export class ProviderNeutralReviewV2ScmCredentialRouter implements ReviewV2ScmCr
       purpose: input.purpose,
       permit: input.permit,
       capability: input.capability,
+      claim: input.claim,
     });
     const gateway = createProviderGateway(input.provider, session.client);
     if (input.purpose === ReviewV2ScmCredentialPurpose.Mutate) {

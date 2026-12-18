@@ -13,6 +13,7 @@ import {
   effectiveReviewSettings,
 } from "@reviewrouter/features-review-config";
 import { WorkspaceSourceConnectionPanel } from "../../features/dashboard-workspace/server";
+import { isGitLabAccountConnectionConfigured } from "../../features/source-connections/server";
 import {
   type DashboardRepositoryAccessScope,
   OrgRulesetAdvancedCard,
@@ -36,6 +37,7 @@ import {
 import {
   isRepositoryAvailableForSetup,
   readRepositorySetupFilter,
+  readRepositoryProviderFilter,
   showsFirstRunGuide,
   summarizeRepositorySetup,
   isSetupRecoveryIssue,
@@ -309,6 +311,7 @@ export function WorkspaceCard({
     initialIntent: keySetupIntent ?? undefined,
   } as const;
   const requestedRepositoryFullName = readParam(params.repository);
+  const requestedRepositoryId = readParam(params.repository_id);
   const providerSecretCheckFailedRepositoryFullName =
     isProviderSecretCheckError(readParam(params.error))
       ? requestedRepositoryFullName
@@ -317,11 +320,18 @@ export function WorkspaceCard({
   const repositorySearchFilter = readRepositorySetupFilter((name) =>
     readParam(params[name]),
   );
-  const requestedRepository = requestedRepositoryFullName
+  const matchingRepositories = repositories.filter(
+    (repository) => repository.fullName === requestedRepositoryFullName,
+  );
+  const requestedRepository = requestedRepositoryId
     ? repositories.find(
-        (repository) => repository.fullName === requestedRepositoryFullName,
+        (repository) =>
+          repository.id === requestedRepositoryId &&
+          repository.fullName === requestedRepositoryFullName,
       )
-    : undefined;
+    : matchingRepositories.length === 1
+      ? matchingRepositories[0]
+      : undefined;
   const selectedRepository = requestedRepository ?? null;
   const selectedRepositoryLegacy =
     selectedRepository != null &&
@@ -341,16 +351,23 @@ export function WorkspaceCard({
       );
       return {
         ...repository,
-        setupStatus: projectRepositorySetupStatus({
-          workflowProvisioningStatus: repositoryProvisioning?.status ?? null,
-          legacySetupStatus: repository.setupStatus,
-        }),
-        setupNeedsAttention: isSetupRecoveryIssue(
-          repositoryProvisioning?.errorMessage ?? null,
-        ),
+        setupStatus:
+          repository.provider === "gitlab"
+            ? repository.setupStatus
+            : projectRepositorySetupStatus({
+                workflowProvisioningStatus:
+                  repositoryProvisioning?.status ?? null,
+                legacySetupStatus: repository.setupStatus,
+              }),
+        setupNeedsAttention:
+          repository.provider === "github" &&
+          isSetupRecoveryIssue(repositoryProvisioning?.errorMessage ?? null),
         installedWorkflowRequirement:
           repositoryProvisioning?.installedWorkflowRequirement ?? null,
-        workflowProvisioning: repositoryProvisioning ?? null,
+        workflowProvisioning:
+          repository.provider === "github"
+            ? (repositoryProvisioning ?? null)
+            : null,
       };
     }),
     health,
@@ -469,6 +486,7 @@ export function WorkspaceCard({
               workspaceKey={workspaceKey}
               installations={activeInstallations}
               gitLabInstallations={workspace.gitLabInstallations}
+              gitLabAccountAvailable={isGitLabAccountConnectionConfigured()}
               repositories={repositories}
               scanQueryKey={
                 repositoryScan
@@ -506,7 +524,11 @@ export function WorkspaceCard({
               initialWorkspaceParam={readParam(params.workspace) || null}
               searchQuery={repositorySearchQuery}
               searchFilter={repositorySearchFilter}
+              searchProvider={readRepositoryProviderFilter(
+                readParam(params.provider),
+              )}
               selectedRepositoryFullName={selectedRepository?.fullName ?? null}
+              selectedRepositoryId={selectedRepository?.id ?? null}
               directConfigRepositoryIds={
                 hasWorkspaceWideAccess
                   ? null

@@ -85,6 +85,9 @@ const repositoryWebhookAuthorityMigrationName =
 const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
 const centralOwnerAdoptionName = "000174_central_owner_adoption";
 const gitLabInventoryApplyName = "000175_gitlab_inventory_apply";
+const gitLabAccountConnectionName = "000176_gitlab_account_connection";
+const gitLabSetupName = "000177_gitlab_setup_consent";
+const gitLabRotationName = "000178_gitlab_publisher_rotation";
 const identityCheckoutMigrationNames = [
   "000169_central_identity_sessions",
   "000170_github_connection_consent",
@@ -110,7 +113,10 @@ const readJoinedCheckout182Inventory = () =>
     (row) =>
       row.migrationName !== "000173_review_scheduling_pause" &&
       row.migrationName !== centralOwnerAdoptionName &&
-      row.migrationName !== gitLabInventoryApplyName,
+      row.migrationName !== gitLabInventoryApplyName &&
+      row.migrationName !== gitLabAccountConnectionName &&
+      row.migrationName !== gitLabSetupName &&
+      row.migrationName !== gitLabRotationName,
   );
 // Preserve the qualified Identity178 and main179 predecessors by their exact names.
 const readIdentityCheckout178Inventory = () =>
@@ -325,6 +331,9 @@ const canonicalPrismaMigrationNames =
       name !== "000173_review_scheduling_pause" &&
       name !== centralOwnerAdoptionName &&
       name !== gitLabInventoryApplyName &&
+      name !== gitLabAccountConnectionName &&
+      name !== gitLabSetupName &&
+      name !== gitLabRotationName &&
       !runtimeAuthorityMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
@@ -3720,6 +3729,9 @@ describe("complete filesystem checkout inventory", () => {
         "000173_review_scheduling_pause",
         centralOwnerAdoptionName,
         gitLabInventoryApplyName,
+        gitLabAccountConnectionName,
+        gitLabSetupName,
+        gitLabRotationName,
       ])
         rmSync(join(migrations, name), { recursive: true });
     if (count !== undefined) {
@@ -3838,10 +3850,10 @@ describe("complete filesystem checkout inventory", () => {
     };
   }
 
-  it("reads the exact current185 SQL checkout with its canonical inventory", async () => {
+  it("reads the exact current186 SQL checkout with its canonical inventory", async () => {
     const fixture = await checkout(undefined, true);
     const inventory = readdirSync(fixture.migrations).sort();
-    expect(inventory).toHaveLength(185);
+    expect(inventory).toHaveLength(188);
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
     expect(fixture.read()).toEqual(catalog);
     expect(
@@ -3851,13 +3863,16 @@ describe("complete filesystem checkout inventory", () => {
     ).toEqual([]);
   });
 
-  it("preserves main179 and Identity178 from the complete current185 SQL checkout", async () => {
+  it("preserves main179 and Identity178 from the complete current186 SQL checkout", async () => {
     const incoming = await checkout(undefined, true);
     for (const name of [
       ...centralIdentityMigrationNames,
       "000173_review_scheduling_pause",
       centralOwnerAdoptionName,
       gitLabInventoryApplyName,
+      gitLabAccountConnectionName,
+      gitLabSetupName,
+      gitLabRotationName,
     ])
       rmSync(join(incoming.migrations, name), { recursive: true });
     expect(readdirSync(incoming.migrations)).toHaveLength(179);
@@ -3878,13 +3893,16 @@ describe("complete filesystem checkout inventory", () => {
     expect(identity.read()).toEqual(catalog);
   });
 
-  it("checks every current185 SQL tail before any historical projection", async () => {
+  it("checks every current186 SQL tail before any historical projection", async () => {
     const fixture = await checkout(undefined, true);
     for (const name of [
       ...joinedCheckoutMigrationNames,
       "000173_review_scheduling_pause",
       centralOwnerAdoptionName,
       gitLabInventoryApplyName,
+      gitLabAccountConnectionName,
+      gitLabSetupName,
+      gitLabRotationName,
     ]) {
       const sql = join(fixture.migrations, name, "migration.sql");
       const original = readFileSync(sql);

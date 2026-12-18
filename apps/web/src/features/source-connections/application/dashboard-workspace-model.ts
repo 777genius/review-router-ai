@@ -5,6 +5,7 @@ export type DashboardWorkspace = {
   readonly name: string;
   readonly slug: string;
   readonly installations: readonly {
+    readonly id?: string;
     readonly accountLogin: string;
     readonly accountType: string;
     readonly accountAvatarUrl: string | null;

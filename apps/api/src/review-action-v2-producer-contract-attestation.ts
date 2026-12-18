@@ -1,5 +1,6 @@
 import {
   ProducerReleaseAttestationStatus,
+  attestCompiledProducerContract,
   type ProducerReleaseAttestationPort,
   type ProducerReleaseAttestationResult,
 } from "@reviewrouter/features-review-run-control";
@@ -26,24 +27,10 @@ export async function attestCompiledReviewActionV2ProducerContract(
   actionCommitSha: string,
   schemaDigest: string,
 ): Promise<CompiledProducerContractAttestation> {
-  for (const contract of reviewActionV2SupportedContracts()) {
-    if (contract.schemaDigest !== schemaDigest) continue;
-    const attested = await attestations.attest({
-      actionCommitSha,
-      expectedSchemaDigest: schemaDigest,
-      expectedCanonicalizerDigest: contract.canonicalizerDigest,
-    });
-    if (attested.status === ProducerReleaseAttestationStatus.Attested) {
-      if (
-        attested.release.schemaDigest !== schemaDigest ||
-        attested.release.actionCommitSha !== actionCommitSha.toLowerCase()
-      )
-        return { status: ProducerReleaseAttestationStatus.Mismatch };
-      return { ...attested, contract };
-    }
-    // A different compiled canonicalizer may match this schema. No other denial permits fallback.
-    if (attested.status !== ProducerReleaseAttestationStatus.Mismatch)
-      return attested;
-  }
-  return { status: ProducerReleaseAttestationStatus.Mismatch };
+  return attestCompiledProducerContract(
+    attestations,
+    reviewActionV2SupportedContracts(),
+    actionCommitSha,
+    schemaDigest,
+  );
 }

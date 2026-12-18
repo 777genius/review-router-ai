@@ -1,10 +1,84 @@
 import { describe, expect, it } from "vitest";
+import { parseAllDocuments } from "yaml";
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
 
 const INCLUDE =
   'include:\n  - project: "reviewrouter/control"\n    file: "/.gitlab/reviewrouter.yml"\n';
 
 describe("mergeReviewRouterInclude", () => {
+  it("preserves pipeline inputs when extending an existing include list", () => {
+    const original = [
+      "spec:",
+      "  inputs:",
+      "    environment:",
+      '      default: "staging"',
+      "---",
+      "include:",
+      "  - local: existing.yml",
+      "job:",
+      '  script: echo "$[[ inputs.environment ]]"',
+      "",
+    ].join("\n");
+    const merged = mergeReviewRouterInclude(original, INCLUDE);
+    const [header, pipeline] = parseAllDocuments(merged.content);
+    expect(header?.toJS()).toEqual({
+      spec: { inputs: { environment: { default: "staging" } } },
+    });
+    expect(pipeline?.toJS()).toEqual({
+      include: [
+        { local: "existing.yml" },
+        { project: "reviewrouter/control", file: "/.gitlab/reviewrouter.yml" },
+      ],
+      job: { script: 'echo "$[[ inputs.environment ]]"' },
+    });
+    expect(mergeReviewRouterInclude(merged.content, INCLUDE).changed).toBe(
+      false,
+    );
+  });
+
+  it("refuses an unsupported multi-document header when an include needs editing", () => {
+    expect(() =>
+      mergeReviewRouterInclude("unknown: true\n---\ninclude: a.yml\n", INCLUDE),
+    ).toThrow(/gitlab_ci_unparseable/);
+  });
+  it("adds the repository-hosted include without replacing other includes", () => {
+    const url =
+      "https://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml";
+    const desired = `include:\n  - remote: "${url}"\n`;
+    const merged = mergeReviewRouterInclude(
+      "include:\n  - local: a.yml\njob:\n  script: [x]\n",
+      desired,
+    );
+    expect(merged.changed).toBe(true);
+    expect(merged.content).toContain("local: a.yml");
+    expect(mergeReviewRouterInclude(merged.content, desired).changed).toBe(
+      false,
+    );
+    expect(() =>
+      mergeReviewRouterInclude(
+        `include:\n  - remote: "${url.replace("/main/", "/old/")}"\n`,
+        desired,
+      ),
+    ).toThrow(/gitlab_ci_unparseable/);
+    expect(() =>
+      mergeReviewRouterInclude(
+        'include:\n  - project: "777genius/review-router"\n    file: "/.gitlab/reviewrouter.yml"\n',
+        desired,
+      ),
+    ).toThrow(/gitlab_ci_unparseable/);
+    expect(() =>
+      mergeReviewRouterInclude(
+        'include:\n  - project: "custom/control"\n    file: "/.gitlab/reviewrouter.yml"\n',
+        desired,
+      ),
+    ).toThrow(/gitlab_ci_unparseable/);
+    expect(() =>
+      mergeReviewRouterInclude(
+        desired + "    rules: [{ when: never }]\n",
+        desired,
+      ),
+    ).toThrow(/gitlab_ci_unparseable/);
+  });
   it("never leaves two top-level include keys, whatever the project wrote", () => {
     for (const existing of [
       "\uFEFFinclude:\n  - local: a.yml\n",

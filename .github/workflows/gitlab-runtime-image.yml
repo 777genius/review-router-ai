@@ -18,7 +18,9 @@ on:
 
 permissions:
   actions: read
+  attestations: write
   contents: read
+  id-token: write
   packages: write
 
 concurrency:
@@ -59,6 +61,13 @@ jobs:
           fi
 
           SHA="${WORKFLOW_RUN_SHA:-$GITHUB_SHA}"
+          # GitHub attests the triggering workflow's source SHA. A delayed
+          # workflow_run may point at an older completed CI commit, which must
+          # not be mislabeled as the newer attested source.
+          if [[ "$SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::CI commit differs from the attesting workflow commit; wait for current main CI"
+            exit 1
+          fi
           SHORT_SHA="${SHA:0:12}"
           TAG="${DISPATCH_TAG:-v1}"
 
@@ -85,6 +94,33 @@ jobs:
           REVIEW_ROUTER_RELEASE_GATE_SHA: ${{ steps.target.outputs.sha }}
         run: node scripts/release-gate-evidence.mjs verify
 
+      - name: Read pinned review engine commit
+        id: review-engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          ENGINE_SHA="$(cat deploy/gitlab/review-engine.commit)"
+          [[ "$ENGINE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          echo "sha=$ENGINE_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout pinned review engine
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: 777genius/review-router
+          ref: ${{ steps.review-engine.outputs.sha }}
+          path: .gitlab-review-engine
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify review engine source
+        shell: bash
+        env:
+          ENGINE_SHA: ${{ steps.review-engine.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C .gitlab-review-engine rev-parse HEAD)" = "$ENGINE_SHA"
+          git -C .gitlab-review-engine merge-base --is-ancestor "$ENGINE_SHA" refs/remotes/origin/main
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@68827325e0b33c7199eb31dd4e31fbe9023e06e3
 
@@ -99,6 +135,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push
+        id: image
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
         with:
           context: .
@@ -111,13 +148,50 @@ jobs:
             IMAGE_SOURCE=https://github.com/${{ github.repository }}
             IMAGE_REVISION=${{ steps.target.outputs.sha }}
             IMAGE_VERSION=${{ steps.target.outputs.tag }}
+            REVIEW_ENGINE_REVISION=${{ steps.review-engine.outputs.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.target.outputs.sha }}
             org.opencontainers.image.version=${{ steps.target.outputs.tag }}
           tags: |
-            ${{ env.IMAGE_NAME }}:${{ steps.target.outputs.tag }}
-            ${{ env.IMAGE_NAME }}:sha-${{ steps.target.outputs.short_sha }}
+            ${{ env.IMAGE_NAME }}:candidate-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Attest immutable runtime image
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+        with:
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+
+      - name: Verify runtime image attestation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          SOURCE_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          gh attestation verify "oci://${IMAGE_NAME}@${IMAGE_DIGEST}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/gitlab-runtime-image.yml" \
+            --source-ref refs/heads/main --source-digest "$SOURCE_SHA" \
+            --deny-self-hosted-runners
+
+      - name: Promote verified image
+        shell: bash
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          RELEASE_TAG: ${{ steps.target.outputs.tag }}
+          SHORT_SHA: ${{ steps.target.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create \
+            --metadata-file "$RUNNER_TEMP/gitlab-runtime-promotion.json" \
+            --tag "$IMAGE_NAME:$RELEASE_TAG" --tag "$IMAGE_NAME:sha-$SHORT_SHA" \
+            "$IMAGE_NAME@$IMAGE_DIGEST"
+          node -e 'const m=require(process.argv[1]); if(m["containerimage.descriptor"]?.digest!==process.argv[2]) process.exit(1)' \
+            "$RUNNER_TEMP/gitlab-runtime-promotion.json" "$IMAGE_DIGEST"
 
       - name: Verify anonymous pull
         shell: bash
@@ -140,5 +214,6 @@ jobs:
             echo "- Stable tag: \`${{ env.IMAGE_NAME }}:${{ steps.target.outputs.tag }}\`"
             echo "- Commit tag: \`${{ env.IMAGE_NAME }}:sha-${{ steps.target.outputs.short_sha }}\`"
             echo "- Source SHA: \`${{ steps.target.outputs.sha }}\`"
+            echo "- Attested image digest: \`${{ steps.image.outputs.digest }}\`"
             echo "- Anonymous pull verified"
           } >> "$GITHUB_STEP_SUMMARY"

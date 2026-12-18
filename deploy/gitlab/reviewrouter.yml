@@ -1,0 +1,22 @@
+reviewrouter:review:
+  image: "ghcr.io/777genius/review-router-gitlab-runtime:v1"
+  timeout: 30m
+  resource_group: "reviewrouter-review-$CI_MERGE_REQUEST_IID"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID && $CI_MERGE_REQUEST_IID'
+      when: on_success
+    - when: never
+  variables:
+    GIT_DEPTH: "0"
+    REVIEWROUTER_SCM_PROVIDER: "gitlab"
+    REVIEWROUTER_FINDINGS_ARTIFACT_PATH: "reviewrouter-findings.json"
+  id_tokens:
+    REVIEWROUTER_ID_TOKEN:
+      aud: $REVIEWROUTER_ID_TOKEN_AUDIENCE
+  script:
+    - reviewrouter-gitlab-review
+  artifacts:
+    when: always
+    paths:
+      - reviewrouter-findings.json
+    expire_in: 7 days

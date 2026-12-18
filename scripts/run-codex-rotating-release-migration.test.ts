@@ -557,6 +557,18 @@ describe("canonical exclusive release migration caller", () => {
     expect(roleProvisioningSql(configuration)).toContain(boundary);
   });
 
+  it("projects GitLab publisher rotation as worker-only authority", () => {
+    const sql = activationAuthorityProvisioningSql();
+    for (const [name, argumentsSql] of [
+      ["rr_gitlab_rotation_candidates", "text, integer"],
+      ["rr_gitlab_rotation_read", "jsonb"],
+      ["rr_gitlab_rotation_change", "jsonb, text, jsonb"],
+    ])
+      expect(sql).toContain(
+        `WHEN proname='${name}' THEN role_kind='worker' AND argument_types='${argumentsSql}'`,
+      );
+  });
+
   it("binds repository webhook execution to the reviewed body and API role", () => {
     const configuration = resolveReleaseMigrationConfiguration(environment());
     const grants = runtimeGrantSql(configuration);
@@ -1779,8 +1791,11 @@ describe("canonical exclusive release migration caller", () => {
     expect(provisioning).toContain(
       "reviewrouter_bootstrap.consume_migration_evidence",
     );
-    // Three runtime table grants/defaults plus the explicit WEB-only MCP table grant.
-    expect(grants.match(/SELECT, INSERT, UPDATE, DELETE/g)).toHaveLength(7);
+    // Three runtime table grants/defaults and explicit Web-owned tables.
+    expect(grants.match(/SELECT, INSERT, UPDATE, DELETE/g)).toHaveLength(8);
+    expect(grants).toContain(
+      'REVOKE ALL ON TABLE public."GitLabProjectPublisherCredential"',
+    );
     expect(grants).toContain("REVOKE ALL ON FUNCTION %s FROM PUBLIC");
     expect(grants).not.toContain("GRANT reviewrouter_release_migration");
     expect(grants).not.toContain("GRANT EXECUTE ON FUNCTION public.digest");

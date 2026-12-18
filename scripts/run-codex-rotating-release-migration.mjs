@@ -2782,7 +2782,7 @@ BEGIN
       JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace
       JOIN pg_attribute attribute ON attribute.attrelid=relation.oid
       WHERE namespace.nspname='public' AND relation.relname IN (
-        'RepositoryConnection','CodexOAuthChildIdentityQuarantine','CodexOAuthLease',
+        'RepositoryConnection','GitLabUserAuthorization','GitLabProjectProvisioning','GitLabProjectPublisherCredential','CodexOAuthChildIdentityQuarantine','CodexOAuthLease',
         'CodexOAuthProviderIdentityQuarantine','CodexOAuthProviderInstance','CodexOAuthSecretNamespace',
         'CodexOAuthSetupDispatchAttempt','CodexOAuthSetupManifest','CodexOAuthSetupPayloadClaim',
         'CodexOAuthSetupRecoveryRequest','CodexOAuthWritebackIntent','CodexOAuthWorkflowCompatibility',
@@ -2833,6 +2833,9 @@ BEGIN
          OR has_schema_privilege(role_name,'public','CREATE'))
        OR EXISTS (SELECT 1 FROM table_facts WHERE
          can_select IS DISTINCT FROM (CASE
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent') THEN role_kind='web'
+         WHEN relname='GitLabProjectPublisherCredential' THEN role_kind IN ('api','web')
+         WHEN relname='GitLabProjectProvisioning' THEN role_kind IN ('api','web')
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','web','worker')
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan') THEN role_kind IN ('web','worker')
@@ -2848,6 +2851,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind IN ('api','web'))
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_insert IS DISTINCT FROM (CASE
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning','GitLabProjectPublisherCredential') THEN role_kind='web'
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','worker')
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan',${reviewSkillsRuntimeTables.map((name) => `'${name}'`).join(",")}) THEN role_kind='web'
@@ -2864,6 +2868,8 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind = 'web')
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_update IS DISTINCT FROM (CASE
+         WHEN relname='GitLabProjectPublisherCredential' THEN false
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning') THEN role_kind='web'
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','web','worker')
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan',${reviewSkillsRuntimeTables.map((name) => `'${name}'`).join(",")}) THEN false
@@ -2880,6 +2886,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind = 'web')
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_delete IS DISTINCT FROM (CASE
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning','GitLabProjectPublisherCredential') THEN role_kind='web'
          WHEN relname IN ('${conversationMetadataTable}',${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN false
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan') THEN role_kind='worker'
          WHEN relname IN (${reviewSkillsRuntimeTables.map((name) => `'${name}'`).join(",")}) THEN role_kind='web' AND relname='ReviewSkillBinding'
@@ -2900,7 +2907,14 @@ BEGIN
        OR EXISTS (
          SELECT 1 FROM column_facts
          JOIN table_facts USING (role_name,role_kind,relname)
-         WHERE column_facts.can_select IS DISTINCT FROM table_facts.can_select
+         WHERE column_facts.can_select IS DISTINCT FROM CASE
+           WHEN column_facts.role_kind='api' AND column_facts.relname='GitLabUserAuthorization'
+             AND column_facts.attname IN ('id','userId','status','scope','sourceBaseUrl','accessTokenExpiresAt') THEN true
+           WHEN column_facts.role_kind='worker' AND column_facts.relname='GitLabUserAuthorization'
+             AND column_facts.attname IN ('id','userId','status','scope','sourceBaseUrl','accessTokenExpiresAt','clientId','externalUserId','revision') THEN true
+           WHEN column_facts.role_kind='worker' AND column_facts.relname='GitLabProjectProvisioning'
+             AND column_facts.attname IN ('projectId','workspaceId','authorizationId','userId','phase','accountId','managedBranchName','managedBranchCommitSha','managedBranchState') THEN true
+           ELSE table_facts.can_select END
            OR column_facts.can_insert IS DISTINCT FROM table_facts.can_insert
            OR column_facts.can_reference IS DISTINCT FROM table_facts.can_reference
            OR column_facts.can_update IS DISTINCT FROM CASE
@@ -2973,6 +2987,17 @@ BEGIN
          WHEN proname='rr_installation_inventory_advance' THEN role_kind='worker' AND argument_types='text, text, bigint'
          WHEN proname='rr_removed_installation_unselect_repositories' THEN role_kind='api' AND argument_types='text'
          WHEN proname='rr_gitlab_inventory_apply' THEN role_kind='web' AND argument_types='text, text, text, timestamp without time zone, jsonb, jsonb'
+         WHEN proname='rr_gitlab_webhook_scope' THEN role_kind='api' AND argument_types='text'
+         WHEN proname='rr_gitlab_automation_lock' THEN role_kind='worker' AND argument_types='jsonb'
+         WHEN proname='rr_gitlab_automation_transition' THEN role_kind='worker' AND argument_types='jsonb, text, jsonb'
+         WHEN proname='rr_gitlab_automation_fail' THEN role_kind='worker' AND argument_types='text, integer, text, uuid'
+         WHEN proname='rr_gitlab_inventory_rename' THEN role_kind='worker' AND argument_types='jsonb, timestamp without time zone, text, text, text, text'
+         WHEN proname='rr_gitlab_project_suspend' THEN role_kind='worker' AND argument_types='jsonb, timestamp without time zone'
+         WHEN proname='rr_gitlab_publication_credential' THEN role_kind='worker' AND argument_types='text, text, text, text, text, bigint, text'
+         WHEN proname='rr_gitlab_activation_publisher_ready' THEN role_kind='worker' AND argument_types='jsonb'
+         WHEN proname='rr_gitlab_rotation_candidates' THEN role_kind='worker' AND argument_types='text, integer'
+         WHEN proname='rr_gitlab_rotation_read' THEN role_kind='worker' AND argument_types='jsonb'
+         WHEN proname='rr_gitlab_rotation_change' THEN role_kind='worker' AND argument_types='jsonb, text, jsonb'
          WHEN proname='rr_repository_webhook_apply' THEN role_kind='api' AND argument_types='text, text, text, bigint, text, text, text, text, text, timestamp without time zone, boolean, timestamp without time zone, jsonb'
          WHEN proname='rr_review_skills_repository_lock' THEN role_kind='web' AND argument_types='text, text[]'
          ELSE false END)
@@ -5210,6 +5235,9 @@ export function runtimeGrantStatements(
     .join(",");
   const staleColumnAclLiterals = [
     "RepositoryConnection",
+    "GitLabUserAuthorization",
+    "GitLabProjectProvisioning",
+    "GitLabProjectPublisherCredential",
     ...rotatingEvidenceTables,
     ...fullyProtectedRuntimeTables,
     ...runtimeAuthorityReadOnlyTables,
@@ -5481,6 +5509,31 @@ GRANT EXECUTE ON FUNCTION public."codex_oauth_authorize_runtime_completion"(text
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${username};
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${username};
 REVOKE ALL ON TABLE public."_prisma_migrations" FROM ${username};
+-- Account connection credentials are web-owned. The canonical blanket table
+-- grant above must never give other roles access to these tables.
+DO $gitlab_account_connection_acl$
+DECLARE relation_name text;
+BEGIN
+  FOREACH relation_name IN ARRAY ARRAY['GitLabUserAuthorization', 'GitLabConnectionIntent', 'GitLabProjectProvisioning'] LOOP
+    IF pg_catalog.to_regclass(pg_catalog.format('public.%I', relation_name)) IS NOT NULL THEN
+      EXECUTE pg_catalog.format('REVOKE ALL ON TABLE public.%I FROM %I', relation_name, ${quoted(username)});
+      ${role === "web" ? `EXECUTE pg_catalog.format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO %I', relation_name, ${quoted(username)});` : ""}
+      ${role === "api" ? `IF relation_name = 'GitLabProjectProvisioning' THEN EXECUTE pg_catalog.format('GRANT SELECT ON TABLE public.%I TO %I', relation_name, ${quoted(username)}); END IF;` : ""}
+    END IF;
+  END LOOP;
+END
+$gitlab_account_connection_acl$;
+-- Migration 180 protects the encrypted bot credential, but the blanket grant
+-- above is reapplied on every release. Restore its dedicated custody ACL.
+DO $gitlab_publisher_credential_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."GitLabProjectPublisherCredential"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public."GitLabProjectPublisherCredential" FROM ${username};
+    ${role === "web" ? `GRANT SELECT, INSERT, DELETE ON TABLE public."GitLabProjectPublisherCredential" TO ${username};` : ""}
+    ${role === "api" ? `GRANT SELECT ON TABLE public."GitLabProjectPublisherCredential" TO ${username};` : ""}
+  END IF;
+END
+$gitlab_publisher_credential_acl$;
 DO $runtime_acl$
 DECLARE protected_column record;
 BEGIN
@@ -5503,6 +5556,36 @@ BEGIN
   END LOOP;
 END
 $runtime_acl$;
+-- API admits protected GitLab jobs using non-secret authorization state.
+-- OAuth ciphertext and refresh metadata remain inaccessible to this role.
+${
+  role === "api"
+    ? `DO $gitlab_authorization_status_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."GitLabUserAuthorization"') IS NOT NULL THEN
+    GRANT SELECT ("id", "userId", "status", "scope", "sourceBaseUrl", "accessTokenExpiresAt")
+      ON TABLE public."GitLabUserAuthorization" TO ${username};
+  END IF;
+END
+$gitlab_authorization_status_acl$;`
+    : ""
+}
+${
+  role === "worker"
+    ? `DO $gitlab_worker_scope_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."GitLabUserAuthorization"') IS NOT NULL THEN
+    GRANT SELECT ("id", "userId", "status", "scope", "sourceBaseUrl", "accessTokenExpiresAt", "clientId", "externalUserId", "revision")
+      ON TABLE public."GitLabUserAuthorization" TO ${username};
+  END IF;
+  IF pg_catalog.to_regclass('public."GitLabProjectProvisioning"') IS NOT NULL THEN
+    GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId", "managedBranchName", "managedBranchCommitSha", "managedBranchState")
+      ON TABLE public."GitLabProjectProvisioning" TO ${username};
+  END IF;
+END
+$gitlab_worker_scope_acl$;`
+    : ""
+}
 REVOKE INSERT, UPDATE, DELETE ON TABLE public."RepositoryConnection" FROM ${username};
 GRANT SELECT ON TABLE public."RepositoryConnection" TO ${username};
 DO $runtime_authority_acl$

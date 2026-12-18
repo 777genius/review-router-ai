@@ -6053,6 +6053,18 @@
       "kind": "composition",
       "target": "src/composition/dashboard-workspace/dashboard-workspace-data.ts"
     },
+    "src/composition/dashboard-workspace/gitlab-managed-repository-status.ts": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/gitlab-managed-repository-status.ts"
+    },
+    "src/composition/dashboard-workspace/gitlab-repository-details.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/gitlab-repository-details.tsx"
+    },
     "src/composition/dashboard-workspace/provider-usage-section.tsx": {
       "feature": null,
       "sub": null,
@@ -6821,6 +6833,176 @@
       "sub": null,
       "kind": "test",
       "target": "src/features/account-settings/application/account-sections.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/scm-connection-principals.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/scm-connection-principals.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-account-install.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/server/gitlab-account-install.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/gitlab-account-install.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-account-install.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-project-webhook-provisioner.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-webhook-provisioner.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-protected-account-install.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-protected-account-install.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-protected-account-install.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/server/gitlab-protected-account-install.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/gitlab-protected-publisher-credential.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-protected-publisher-credential.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-project-publisher-journal.postgres.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-publisher-journal.postgres.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/gitlab-project-publisher-journal.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-publisher-journal.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-account-connection.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-account-connection.ts"
+    },
+    "src/features/source-connections/adapters/inbound-http/gitlab-account-connection-routes.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/inbound-http/gitlab-account-connection-routes.ts"
+    },
+    "app/api/connections/gitlab/begin/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/begin/route.ts"
+    },
+    "app/api/connections/gitlab/callback/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/callback/route.ts"
+    },
+    "app/api/connections/gitlab/disconnect/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/disconnect/route.ts"
+    },
+    "app/api/connections/gitlab/projects/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/projects/route.ts"
+    },
+    "src/features/source-connections/adapters/inbound-http/gitlab-account-connection-routes.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/inbound-http/gitlab-account-connection-routes.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/account-settings/interface/components/gitlab-account-controls.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/gitlab-account-controls.tsx"
+    },
+    "src/features/account-settings/interface/components/gitlab-repository-catalogue.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/gitlab-repository-catalogue.tsx"
+    },
+    "src/features/account-settings/interface/components/gitlab-account-controls.test.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/account-settings/interface/components/gitlab-account-controls.test.tsx",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/inbound-http/gitlab-account-install-route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/inbound-http/gitlab-account-install-route.ts"
+    },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-setup.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-setup.tsx"
+    },
+    "app/api/connections/gitlab/install/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/install/route.ts"
+    },
+    "app/api/connections/gitlab/setup-consent/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/setup-consent/route.ts"
+    },
+    "src/features/source-connections/adapters/inbound-http/gitlab-account-install-route.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/inbound-http/gitlab-account-install-route.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-setup.test.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-setup.test.tsx",
       "testHow": "stem"
     }
   }

@@ -1,9 +1,13 @@
+import { gitLabProtectedReviewEnvironment } from "./gitlab-protected-review-config";
+
 export const defaultReviewRouterControlProjectConfigPath =
   ".gitlab/reviewrouter.yml";
 export const defaultReviewRouterSetupBranchPrefix = "reviewrouter/setup";
 export const defaultReviewRouterSetupFilePath = ".gitlab-ci.yml";
 export const defaultGitLabReviewRuntimeImage =
   "ghcr.io/777genius/review-router-gitlab-runtime:v1";
+export const defaultReviewRouterRemoteCiConfig =
+  "https://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml";
 
 export type GitLabProjectInstallationSettings = {
   readonly projectId: string;
@@ -60,6 +64,7 @@ export type GitLabCiVariableSpec = {
   readonly protected?: boolean | undefined;
   readonly raw?: boolean | undefined;
   readonly variableType?: "env_var" | "file" | undefined;
+  readonly environmentScope?: string | undefined;
 };
 
 export type GitLabSetupMergeRequestFile = {
@@ -107,6 +112,8 @@ export function buildGitLabCiConfigPath(input: {
   readonly configPath?: string | undefined;
   readonly ref?: string | undefined;
 }): string {
+  const remote = normalizeReviewRouterRemoteCiConfig(input);
+  if (remote) return remote;
   const configPath = normalizeRelativePath(
     input.configPath ?? defaultReviewRouterControlProjectConfigPath,
     "gitlab_control_project_config_path_invalid",
@@ -121,6 +128,8 @@ export function renderGitLabReviewRouterSetupInclude(input: {
   readonly configPath?: string | undefined;
   readonly ref?: string | undefined;
 }): string {
+  const remote = normalizeReviewRouterRemoteCiConfig(input);
+  if (remote) return `include:\n  - remote: ${yamlString(remote)}\n`;
   const configPath = normalizeRelativePath(
     input.configPath ?? defaultReviewRouterControlProjectConfigPath,
     "gitlab_control_project_config_path_invalid",
@@ -139,6 +148,39 @@ export function renderGitLabReviewRouterSetupInclude(input: {
   return `${lines.join("\n")}\n`;
 }
 
+/** The installer accepts only the repository-owned public template as a URL. */
+function normalizeReviewRouterRemoteCiConfig(input: {
+  readonly controlProjectPath: string;
+  readonly configPath?: string | undefined;
+  readonly ref?: string | undefined;
+}): string | null {
+  const value = input.controlProjectPath.trim();
+  if (!value.includes("://")) return null;
+  if (input.configPath || input.ref)
+    throw new Error("gitlab_control_project_path_invalid");
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("gitlab_control_project_path_invalid");
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== "raw.githubusercontent.com" ||
+    url.port ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !/^\/777genius\/review-router-ai\/(?:main|[a-f0-9]{40})\/deploy\/gitlab\/reviewrouter\.yml$/u.test(
+      url.pathname,
+    )
+  ) {
+    throw new Error("gitlab_control_project_path_invalid");
+  }
+  return url.href;
+}
+
 export function renderGitLabReviewRouterControlCiConfig(
   input: {
     readonly runtimeImage?: string | undefined;
@@ -154,6 +196,9 @@ export function renderGitLabReviewRouterControlCiConfig(
     "reviewrouter:review:",
     `  image: ${yamlString(runtimeImage)}`,
     "  timeout: 30m",
+    // Serialize jobs for the same MR so concurrent pipelines cannot both
+    // observe a missing note and publish duplicates. Different MRs may run.
+    '  resource_group: "reviewrouter-review-$CI_MERGE_REQUEST_IID"',
     "  rules:",
     "    - if: '$CI_PIPELINE_SOURCE == \"merge_request_event\" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID && $CI_MERGE_REQUEST_IID'",
     "      when: on_success",
@@ -181,7 +226,10 @@ export function buildGitLabReviewRouterVariables(input: {
   readonly apiBaseUrl: string;
   readonly idTokenAudience: string;
   readonly reviewToken?: string | undefined;
+  readonly credentialKey?: string | undefined;
 }): readonly GitLabCiVariableSpec[] {
+  if (input.reviewToken && input.credentialKey)
+    throw new Error("gitlab_review_credentials_conflict");
   const variables: GitLabCiVariableSpec[] = [
     {
       target: input.target,
@@ -218,7 +266,43 @@ export function buildGitLabReviewRouterVariables(input: {
       variableType: "env_var",
     });
   }
+  if (input.credentialKey) {
+    variables.push({
+      target: input.target,
+      key: "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+      value: assertNonEmpty(
+        input.credentialKey,
+        "gitlab_credential_key_invalid",
+      ),
+      masked: true,
+      protected: false,
+      raw: true,
+      variableType: "env_var",
+    });
+  }
   return variables;
+}
+
+/** Create-only managed credentials for the qualified protected job. */
+export function buildGitLabProtectedReviewRouterVariables(input: {
+  readonly target: GitLabCiVariableTarget;
+  readonly apiBaseUrl: string;
+  readonly idTokenAudience: string;
+  readonly credentialKey: string;
+}): readonly GitLabCiVariableSpec[] {
+  if (input.target.kind !== "project")
+    throw new Error("gitlab_protected_variable_target_invalid");
+  if (!/^[A-Za-z0-9_-]{43}$/u.test(input.credentialKey))
+    throw new Error("gitlab_credential_key_invalid");
+  return buildGitLabReviewRouterVariables(input).map((variable) =>
+    variable.key === "REVIEWROUTER_GITLAB_CREDENTIAL_KEY"
+      ? {
+          ...variable,
+          protected: true,
+          environmentScope: gitLabProtectedReviewEnvironment,
+        }
+      : variable,
+  );
 }
 
 export function buildGitLabInstallPlan(input: {

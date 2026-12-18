@@ -7,6 +7,7 @@ import {
 import { getPrisma } from "../../../../../../platform/database/prisma";
 import { LogoMark } from "../../../../../site-identity/ui";
 import { GitLabConnectWizard } from "./gitlab-connect-wizard";
+import { GitLabAccountSetup } from "./gitlab-account-setup";
 
 type GitLabSetupPageProps = {
   readonly searchParams?: Promise<
@@ -19,10 +20,12 @@ export async function GitLabSetupPage({
 }: GitLabSetupPageProps): Promise<React.ReactElement> {
   const params = searchParams ? await searchParams : {};
   const requestedWorkspaceId = readParam(params.workspaceId);
+  const projectId = readParam(params.projectId);
   const requestedInstallationId = readParam(params.installationId);
   const callbackUrl = gitLabSetupCallbackUrl({
     workspaceId: requestedWorkspaceId,
     installationId: requestedInstallationId,
+    projectId,
   });
   const [mutationStatus, workspaceScope] = await Promise.all([
     getDashboardMutationStatus(),
@@ -34,6 +37,38 @@ export async function GitLabSetupPage({
   }
   if (!mutationStatus.enabled) {
     redirect("/dashboard?error=dashboard_mutations_disabled");
+  }
+
+  if (/^[1-9]\d*$/.test(projectId)) {
+    const where =
+      workspaceScope.kind === "all"
+        ? {}
+        : {
+            id: {
+              in:
+                workspaceScope.kind === "workspace_ids"
+                  ? [...workspaceScope.workspaceIds]
+                  : [],
+            },
+          };
+    const workspaces = await getPrisma().workspace.findMany({
+      where,
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    });
+    return (
+      <main className="mx-auto w-full max-w-5xl px-4 py-8">
+        <GitLabAccountSetup
+          projectId={projectId}
+          workspaces={workspaces}
+          initialWorkspaceId={
+            workspaces.some((w) => w.id === requestedWorkspaceId)
+              ? requestedWorkspaceId
+              : ""
+          }
+        />
+      </main>
+    );
   }
 
   const workspaceId = await resolveWorkspaceId({
@@ -142,9 +177,11 @@ function readParam(value: string | string[] | undefined): string {
 function gitLabSetupCallbackUrl(input: {
   readonly workspaceId: string;
   readonly installationId: string;
+  readonly projectId: string;
 }): string {
   const query = new URLSearchParams();
   if (input.workspaceId) query.set("workspaceId", input.workspaceId);
+  if (input.projectId) query.set("projectId", input.projectId);
   if (input.installationId) query.set("installationId", input.installationId);
   const suffix = query.toString();
   return suffix ? `/setup/gitlab?${suffix}` : "/setup/gitlab";

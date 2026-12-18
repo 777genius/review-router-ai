@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Clock } from "@reviewrouter/shared";
 import type {
   GitLabInstallationPort,
@@ -269,6 +269,64 @@ describe("discoverGitLabGroupProjects", () => {
 });
 
 describe("provisionGitLabReviewRouterProject", () => {
+  it("creates a project publisher only after CI validation and never returns its token", async () => {
+    const installation = new InMemoryInstallation();
+    const prepareReviewToken = vi.fn(async () => {
+      expect(installation.lintCalls).toBe(1);
+      expect(installation.variables).toHaveLength(0);
+      return "test-project-publisher-secret";
+    });
+    const result = await provisionGitLabReviewRouterProject(
+      {
+        projectId: "123",
+        controlProjectPath: "reviewrouter/control",
+        reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+        idTokenAudience: "reviewrouter",
+        variableTarget: { kind: "project", id: "123" },
+        prepareReviewToken,
+      },
+      { installation, clock },
+    );
+    expect(prepareReviewToken).toHaveBeenCalledOnce();
+    expect(
+      installation.variables.find(
+        (value) => value.key === "REVIEWROUTER_GITLAB_TOKEN",
+      ),
+    ).toMatchObject({
+      value: "test-project-publisher-secret",
+      masked: true,
+      target: { kind: "project", id: "123" },
+    });
+    expect(JSON.stringify(result)).not.toContain(
+      "test-project-publisher-secret",
+    );
+  });
+
+  it("never creates a publisher for a refused pipeline or a different project", async () => {
+    const installation = new InMemoryInstallation();
+    const prepareReviewToken = vi.fn(async () => "unused-secret");
+    const request = {
+      projectId: "123",
+      controlProjectPath: "reviewrouter/control",
+      reviewRouterApiBaseUrl: "https://reviewrouter.example.com",
+      idTokenAudience: "reviewrouter",
+      variableTarget: { kind: "project" as const, id: "123" },
+      prepareReviewToken,
+    };
+    installation.lint = { valid: false, errors: ["invalid"] };
+    await expect(
+      provisionGitLabReviewRouterProject(request, { installation, clock }),
+    ).resolves.toMatchObject({ mode: "skipped" });
+    expect(prepareReviewToken).not.toHaveBeenCalled();
+    installation.lint = { valid: true, errors: [] };
+    await expect(
+      provisionGitLabReviewRouterProject(
+        { ...request, variableTarget: { kind: "project", id: "456" } },
+        { installation, clock },
+      ),
+    ).rejects.toThrow("gitlab_project_publisher_precondition_failed");
+    expect(prepareReviewToken).not.toHaveBeenCalled();
+  });
   it("uses ci_config_path after CI lint dry-run succeeds", async () => {
     const installation = new InMemoryInstallation();
 

@@ -98,6 +98,9 @@ const checkoutOnlyMigrations = Object.freeze([
   "000173_review_scheduling_pause",
   "000174_central_owner_adoption",
   "000175_gitlab_inventory_apply",
+  "000176_gitlab_account_connection",
+  "000177_gitlab_setup_consent",
+  "000178_gitlab_publisher_rotation",
 ]);
 
 /** @returns {ReadonlyArray<Readonly<{migrationName: string, checksum: string}>>} */
@@ -135,6 +138,18 @@ export function readRenderHistorical96CheckoutInventory() {
     !(
       checkout.length === 185 &&
       checkout.at(-1)?.migrationName === "000175_gitlab_inventory_apply"
+    ) &&
+    !(
+      checkout.length === 186 &&
+      checkout.at(-1)?.migrationName === "000176_gitlab_account_connection"
+    ) &&
+    !(
+      checkout.length === 187 &&
+      checkout.at(-1)?.migrationName === "000177_gitlab_setup_consent"
+    ) &&
+    !(
+      checkout.length === 188 &&
+      checkout.at(-1)?.migrationName === "000178_gitlab_publisher_rotation"
     )
   )
     throw new Error("render_historical96_checkout_rejected:count");

@@ -34,6 +34,10 @@ export function CentralSignIn({
 }): React.ReactElement {
   const available =
     brokerHints.github !== undefined || brokerHints.gitlab !== undefined;
+  const providers = [
+    ...(brokerHints.github === undefined ? [] : ["GitHub"]),
+    ...(brokerHints.gitlab === undefined ? [] : ["GitLab"]),
+  ].join(" or ");
   return (
     <main
       aria-labelledby="central-signin-title"
@@ -50,8 +54,8 @@ export function CentralSignIn({
         {!available
           ? "Sign-in isn't available right now. Please try again later."
           : accountCreation === "automatic"
-            ? "Use your GitHub or GitLab account. New here? Your account is created on first sign-in."
-            : "Use your GitHub or GitLab account."}
+            ? `Use your ${providers} account. New here? Your account is created on first sign-in.`
+            : `Use your ${providers} account.`}
       </p>
       {error === undefined ? null : (
         <p

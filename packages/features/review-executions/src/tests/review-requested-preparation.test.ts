@@ -64,6 +64,65 @@ async function claim(
 }
 
 describe("pre-submission preparation recovery", () => {
+  it("allows a provider-specific bounded preparation without changing the default", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = new InMemoryReviewRequestedIntentStore();
+      await store.registerIntent({
+        candidate: candidate("slow-provider", "1"),
+      });
+      const submit = vi
+        .fn()
+        .mockResolvedValue({
+          status: ReviewRequestedDispatchSubmissionStatus.Accepted,
+          sourceRunId: "100",
+          sourceRunAttempt: "200",
+        });
+      let entered!: () => void;
+      const started = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const dispatcher = new DispatchDueReviewRequestedIntents(
+        store,
+        store,
+        {
+          preparationWaitMs: 30_000,
+          async prepare() {
+            entered();
+            await new Promise<void>((resolve) => setTimeout(resolve, 6_000));
+            return { submit };
+          },
+          async findByRequestIdentity() {
+            return { status: ReviewRequestedDispatchLookupStatus.Inconclusive };
+          },
+          async inspectKnownRun() {
+            return { status: ReviewRequestedDispatchRunStatus.Pending };
+          },
+          async inspectRunnerWait() {
+            return {
+              waitingForRunner: false,
+              neverStarted: false,
+              revisionCurrent: true,
+            };
+          },
+          async cancelKnownRun() {},
+        },
+        { now: () => initial },
+        { nextClaimId: () => "claim", nextRequestId: () => "next" },
+        { digestUtf8: async () => "a".repeat(64) },
+      );
+      const result = dispatcher.execute({
+        ownerIdHash: "a".repeat(64),
+        limit: 1,
+      });
+      await started;
+      await vi.advanceTimersByTimeAsync(6_000);
+      await expect(result).resolves.toMatchObject({ dispatched: 1, failed: 0 });
+      expect(submit).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("drains a raced dispatch claim and stops before claiming another request", async () => {
     const store = new InMemoryReviewRequestedIntentStore();
     await store.registerIntent({ candidate: candidate("first", "1") });

@@ -151,6 +151,7 @@ describe("PrismaGitLabInstallationInventory", () => {
         workspaceId: true,
         gitlabInstallation: {
           select: {
+            id: true,
             workspaceId: true,
             sourceBaseUrl: true,
             namespacePath: true,

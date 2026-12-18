@@ -1,12 +1,37 @@
+import {
+  generateSealedSecretKey,
+  openSealedSecret,
+  sealSecret,
+  type ScmRepositoryCatalogPage,
+} from "@reviewrouter/shared";
+import { z } from "zod";
+import type { GitLabAccountProjectsPort } from "../../application/ports/gitlab-account-projects-port";
+import { mapGitLabAccountProjects } from "./gitlab-account-projects";
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
+import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
+import { attestGitLabProtectedReviewJob } from "./gitlab-protected-ci-attestation";
+import { GitLabProtectedBranchPolicyGateway } from "./gitlab-protected-branch-policy-gateway";
+import {
+  gitLabProtectedReviewEnvironment,
+  renderGitLabProtectedReviewCiConfig,
+} from "../../domain/gitlab-protected-review-config";
 import type {
   GitLabInstallationPort,
   GitLabPreparedSetup,
   GitLabSetupMergeRequestValidation,
+  GitLabSetupMergeRequestResult,
 } from "../../application/ports/gitlab-installation-port";
+import {
+  buildGitLabCiConfigPath,
+  buildGitLabReviewRouterVariables,
+  buildGitLabSetupBranchName,
+  normalizeOptionalCiConfigPath,
+  renderGitLabReviewRouterSetupInclude,
+} from "../../domain/gitlab-installation";
 import type {
   GitLabCiLintResult,
   GitLabGroupProjectsPage,
+  GitLabGroupProject,
   GitLabCiVariableSpec,
   GitLabProjectInstallationSettings,
   GitLabSetupMergeRequestFile,
@@ -15,6 +40,25 @@ import type {
 const defaultGitLabApiBaseUrl = "https://gitlab.com/api/v4";
 const maintainerAccessLevel = 40;
 const developerAccessLevel = 30;
+const productReviewVariableKeys = [
+  "REVIEWROUTER_API_URL",
+  "REVIEWROUTER_ID_TOKEN_AUDIENCE",
+  "REVIEWROUTER_GITLAB_TOKEN",
+  "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+] as const;
+const selectedProjectSchema = z.object({
+  id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  path_with_namespace: z.string().min(3).max(1024),
+  name: z.string().min(1).max(255),
+  default_branch: z.string().min(1).max(1024),
+  visibility: z.enum(["private", "internal", "public"]),
+  archived: z.literal(false),
+  web_url: z.string().url().max(2048),
+});
+const selectedMemberSchema = z.object({
+  id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  access_level: z.number().int().min(0).max(50),
+});
 
 type GitLabTokenAuthMode = "private-token" | "bearer";
 
@@ -53,6 +97,7 @@ type GitLabCiLintApiResponse = {
   readonly status?: string | undefined;
   readonly valid?: boolean | undefined;
   readonly errors?: readonly string[] | undefined;
+  readonly merged_yaml?: string | undefined;
 };
 
 type GitLabRepositoryFileApiResponse = {
@@ -82,13 +127,18 @@ export type GitLabInstallationGatewayOptions = {
   readonly tokenAuthMode?: GitLabTokenAuthMode | undefined;
   readonly apiBaseUrl?: string | undefined;
   readonly fetchImpl?: typeof fetch | undefined;
+  /** Optional session and workspace fence for every provider request. */
+  readonly assertCurrent?: (() => Promise<void>) | undefined;
 };
 
-export class GitLabInstallationGateway implements GitLabInstallationPort {
+export class GitLabInstallationGateway
+  implements GitLabInstallationPort, GitLabAccountProjectsPort
+{
   private readonly token: string;
   private readonly tokenAuthMode: GitLabTokenAuthMode;
   private readonly apiBaseUrl: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly assertCurrent: (() => Promise<void>) | undefined;
   private userId: number | undefined;
 
   constructor(options: GitLabInstallationGatewayOptions) {
@@ -102,6 +152,246 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
       "",
     );
     this.fetchImpl = options.fetchImpl ?? fetch;
+    this.assertCurrent = options.assertCurrent;
+  }
+
+  async listAccountProjects(input: {
+    readonly page: number;
+    readonly perPage: number;
+    readonly search?: string | undefined;
+  }): Promise<ScmRepositoryCatalogPage> {
+    if (this.tokenAuthMode !== "bearer") {
+      throw new Error("gitlab_account_oauth_required");
+    }
+    // The initial product consent is registered with GitLab.com only.
+    // Never route that account credential to a caller-configured instance.
+    if (this.apiBaseUrl !== defaultGitLabApiBaseUrl) {
+      throw new Error("gitlab_account_oauth_origin_unsupported");
+    }
+    // GitLab's simple project representation omits fields required by the
+    // catalogue (notably archived); request the full project representation.
+    const params = new URLSearchParams({
+      membership: "true",
+      archived: "false",
+      order_by: "id",
+      sort: "asc",
+      page: String(input.page),
+      per_page: String(input.perPage),
+    });
+    if (input.search) {
+      params.set("search", input.search);
+      params.set("search_namespaces", "true");
+    }
+    const response = await this.request({
+      method: "GET",
+      path: `/projects?${params.toString()}`,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    await ensureOk(response);
+    return mapGitLabAccountProjects({
+      payload: await response.json(),
+      headers: response.headers,
+      sourceBaseUrl: "https://gitlab.com",
+      page: input.page,
+      perPage: input.perPage,
+    });
+  }
+
+  /** Build and attest the protected root CI change without mutating GitLab. */
+  async prepareProtectedReviewSetup(input: {
+    readonly projectId: string;
+    readonly fullName: string;
+    readonly runtimeImage: string;
+    readonly trustedRuntimeImages?: readonly string[] | undefined;
+    readonly managedBranch?:
+      | Readonly<{ name: string; commitSha: string }>
+      | undefined;
+  }): Promise<{
+    readonly protectedBranch: string;
+    readonly configSha: string;
+    readonly configRefUri: string;
+    readonly changed: boolean;
+    readonly prepared: GitLabPreparedSetup;
+  }> {
+    this.assertProductOAuthProject(input.projectId);
+    const policy = new GitLabProtectedBranchPolicyGateway(
+      this.token,
+      this.fetchImpl,
+    );
+    await this.assertCurrent?.();
+    const before = await policy.inspect(input);
+    await this.assertCurrent?.();
+    const existing = await this.getRepositoryFile({
+      projectId: input.projectId,
+      path: ".gitlab-ci.yml",
+      ref: before.configSha,
+    });
+    const merged = mergeGitLabProtectedReviewCi({
+      existingContent: existing?.content ?? "",
+      runtimeImage: input.runtimeImage,
+      ...(input.trustedRuntimeImages
+        ? { trustedRuntimeImages: input.trustedRuntimeImages }
+        : {}),
+    });
+    const lint = await this.requestJson<GitLabCiLintApiResponse>({
+      method: "POST",
+      path: `/projects/${input.projectId}/ci/lint?include_merged_yaml=true`,
+      body: {
+        content: merged.content,
+        include_merged_yaml: true,
+        ref: before.configSha,
+      },
+    });
+    if (lint.valid !== true || typeof lint.merged_yaml !== "string")
+      throw new Error("gitlab_protected_ci_lint_invalid");
+    attestGitLabProtectedReviewJob({
+      rootContent: merged.content,
+      mergedYaml: lint.merged_yaml,
+      runtimeImage: input.runtimeImage,
+    });
+    await this.assertCurrent?.();
+    const after = await policy.inspect(input);
+    await this.assertCurrent?.();
+    if (
+      before.protectedBranch !== after.protectedBranch ||
+      before.configSha !== after.configSha ||
+      before.configRefUri !== after.configRefUri
+    )
+      throw new Error("gitlab_protected_ci_changed");
+    return {
+      protectedBranch: before.protectedBranch,
+      configSha: before.configSha,
+      configRefUri: before.configRefUri,
+      changed: merged.changed,
+      prepared: {
+        baseSha: before.configSha,
+        files: [
+          {
+            path: ".gitlab-ci.yml",
+            action: existing ? "update" : "create",
+            content: merged.content,
+          },
+        ],
+      },
+    };
+  }
+
+  /** Check the immutable base and the standalone managed CI before claiming
+   * a branch. The caller must journal the claim before any provider mutation. */
+  async inspectManagedReviewBranchBase(input: {
+    readonly projectId: string;
+    readonly fullName: string;
+    readonly runtimeImage: string;
+  }): Promise<{ readonly baseSha: string; readonly baseHasRootCi: boolean }> {
+    this.assertProductOAuthProject(input.projectId);
+    const policy = new GitLabProtectedBranchPolicyGateway(
+      this.token,
+      this.fetchImpl,
+    );
+    await this.assertCurrent?.();
+    const before = await policy.inspectManagedBase(input);
+    const existing = await this.getRepositoryFile({
+      projectId: input.projectId,
+      path: ".gitlab-ci.yml",
+      ref: before.configSha,
+    });
+    const content = renderGitLabProtectedReviewCiConfig({
+      runtimeImage: input.runtimeImage,
+    });
+    const lint = await this.requestJson<GitLabCiLintApiResponse>({
+      method: "POST",
+      path: `/projects/${input.projectId}/ci/lint?include_merged_yaml=true`,
+      body: { content, include_merged_yaml: true, ref: before.configSha },
+    });
+    if (lint.valid !== true || typeof lint.merged_yaml !== "string")
+      throw new Error("gitlab_protected_ci_lint_invalid");
+    attestGitLabProtectedReviewJob({
+      rootContent: content,
+      mergedYaml: lint.merged_yaml,
+      runtimeImage: input.runtimeImage,
+    });
+    await this.assertCurrent?.();
+    const after = await policy.inspectManagedBase(input);
+    await this.assertCurrent?.();
+    if (
+      before.protectedBranch !== after.protectedBranch ||
+      before.configSha !== after.configSha ||
+      before.configRefUri !== after.configRefUri
+    )
+      throw new Error("gitlab_protected_ci_changed");
+    return { baseSha: before.configSha, baseHasRootCi: existing !== null };
+  }
+
+  /** Resolve an explicitly selected ID again with current provider authority. */
+  async resolveSelectedAccountProject(input: {
+    readonly projectId: string;
+    readonly externalUserId: string;
+  }): Promise<GitLabGroupProject> {
+    this.assertProductOAuthProject(input.projectId);
+    if (
+      !/^[1-9][0-9]{0,15}$/u.test(input.externalUserId) ||
+      !Number.isSafeInteger(Number(input.externalUserId))
+    ) {
+      throw new Error("gitlab_project_selection_invalid");
+    }
+    const projectResponse = await this.request({
+      method: "GET",
+      path: `/projects/${input.projectId}`,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    await ensureOk(projectResponse);
+    const projectPayload: unknown = await projectResponse.json();
+    const archivedProject = z
+      .object({
+        id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+        archived: z.literal(true),
+      })
+      .safeParse(projectPayload);
+    if (
+      archivedProject.success &&
+      String(archivedProject.data.id) === input.projectId
+    )
+      throw new Error("gitlab_project_archived");
+    const project = selectedProjectSchema.safeParse(projectPayload);
+    if (
+      !project.success ||
+      String(project.data.id) !== input.projectId ||
+      !/^https:\/\/gitlab\.com\//u.test(project.data.web_url) ||
+      /[\u0000-\u001f\u007f]/u.test(project.data.path_with_namespace) ||
+      project.data.path_with_namespace
+        .split("/")
+        .some((part) => !part || part === "." || part === "..")
+    ) {
+      throw new Error("gitlab_project_selection_unavailable");
+    }
+    const memberResponse = await this.request({
+      method: "GET",
+      path: `/projects/${input.projectId}/members/all/${input.externalUserId}`,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (memberResponse.status === 403 || memberResponse.status === 404) {
+      throw new Error("gitlab_project_permission_required");
+    }
+    await ensureOk(memberResponse);
+    const member = selectedMemberSchema.safeParse(await memberResponse.json());
+    if (!member.success || String(member.data.id) !== input.externalUserId) {
+      throw new Error("gitlab_project_selection_unavailable");
+    }
+    if (member.data.access_level < 40) {
+      throw new Error("gitlab_project_permission_required");
+    }
+    return {
+      projectId: input.projectId,
+      fullName: project.data.path_with_namespace,
+      name: project.data.name,
+      defaultBranch: project.data.default_branch,
+      webUrl: project.data.web_url,
+      visibility: project.data.visibility,
+      archived: false,
+    };
   }
 
   async listGroupProjects(input: {
@@ -254,6 +544,900 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     await ensureOk(created);
   }
 
+  /** Automatic setup must never overwrite pre-existing project variables. */
+  async assertProjectReviewVariablesAbsent(projectId: string): Promise<void> {
+    this.assertProductOAuthProject(projectId);
+    for (const key of productReviewVariableKeys) {
+      const response = await this.request({
+        method: "GET",
+        path: `/projects/${projectId}/variables/${key}`,
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+      // Do not read or log existing values, even when they belong to us.
+      if (response.ok) throw new Error("gitlab_project_variable_conflict");
+      if (response.status !== 404) await ensureOk(response);
+    }
+    const response = await this.request({
+      method: "GET",
+      path: `/projects/${projectId}/secure_files?per_page=100&page=1`,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok || response.headers.get("x-next-page")?.trim())
+      throw new Error("gitlab_project_setup_repair_required");
+    const files: unknown = await response.json();
+    if (!Array.isArray(files) || files.length >= 100)
+      throw new Error("gitlab_project_setup_repair_required");
+    for (const file of files) {
+      if (!file || typeof file !== "object" || typeof file.name !== "string")
+        throw new Error("gitlab_project_setup_repair_required");
+      if (
+        file.name.startsWith(`reviewrouter-publisher-${projectId}-`) ||
+        file.name.startsWith(`reviewrouter-publisher-lock-${projectId}-`)
+      )
+        throw new Error("gitlab_project_variable_conflict");
+    }
+  }
+
+  /** POST only: a concurrent or user-owned variable is a conflict, not an update. */
+  async createProjectReviewVariable(
+    variable: GitLabCiVariableSpec,
+  ): Promise<void> {
+    if (variable.target.kind !== "project") {
+      throw new Error("gitlab_project_variable_target_invalid");
+    }
+    this.assertProductOAuthProject(variable.target.id);
+    if (
+      !productReviewVariableKeys.includes(
+        variable.key as (typeof productReviewVariableKeys)[number],
+      )
+    ) {
+      throw new Error("gitlab_project_variable_key_invalid");
+    }
+    const body = variableBody(variable);
+    let response: Response;
+    try {
+      response = await this.request({
+        method: "POST",
+        path: `/projects/${variable.target.id}/variables`,
+        body: { key: variable.key, ...body },
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      throw new Error("gitlab_project_variable_repair_required");
+    }
+    if (response.status >= 500 || response.status === 408) {
+      throw new Error("gitlab_project_variable_repair_required");
+    }
+    await ensureOk(response);
+  }
+
+  /** Creates a new encrypted file; an uncertain upload is never replayed. */
+  async createEncryptedProjectPublisher(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly tokenId: string;
+    readonly token: string;
+  }): Promise<string> {
+    this.assertProductOAuthProject(input.projectId);
+    if (
+      ![input.accountId, input.tokenId].every(
+        (id) =>
+          /^[1-9][0-9]{0,15}$/u.test(id) && Number.isSafeInteger(Number(id)),
+      ) ||
+      !input.token ||
+      input.token !== input.token.trim() ||
+      input.token.length > 16_384
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    const name = `reviewrouter-publisher-${input.projectId}-${input.accountId}-${input.tokenId}.json`;
+    const key = generateSealedSecretKey();
+    const sealed = await sealSecret({
+      key,
+      plaintext: input.token,
+      associatedData: `reviewrouter.gitlab.publisher.v1\n${input.projectId}\n${input.accountId}\n${input.tokenId}`,
+    });
+    const content = JSON.stringify({
+      version: 1,
+      projectId: input.projectId,
+      accountId: input.accountId,
+      tokenId: input.tokenId,
+      ...sealed,
+    });
+    const checksum = Array.from(
+      new Uint8Array(
+        await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(content),
+        ),
+      ),
+      (byte) => byte.toString(16).padStart(2, "0"),
+    ).join("");
+    const body = new FormData();
+    body.set("name", name);
+    body.set(
+      "file",
+      new Blob([content], { type: "application/json" }),
+      "credential.json",
+    );
+    let response: Response;
+    try {
+      await this.assertCurrent?.();
+      response = await this.fetchImpl(
+        `${this.apiBaseUrl}/projects/${input.projectId}/secure_files`,
+        {
+          method: "POST",
+          headers: { Accept: "application/json", ...this.authHeaders() },
+          body,
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+      await this.assertCurrent?.();
+    } catch {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    if (!response.ok) throw new Error("gitlab_project_setup_repair_required");
+    let metadata: unknown;
+    try {
+      metadata = await response.json();
+    } catch {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    const parsed = z
+      .object({
+        id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+        name: z.literal(name),
+        checksum_algorithm: z.literal("sha256"),
+        checksum: z.literal(checksum),
+      })
+      .safeParse(metadata);
+    if (!parsed.success)
+      throw new Error("gitlab_project_setup_repair_required");
+    // GitLab permits multiple secure files with the same name. The journal
+    // serializes our installers, but a conflicting external write must not be
+    // reported as a successful installation. This check is not a lock.
+    try {
+      const list = await this.request({
+        method: "GET",
+        path: `/projects/${input.projectId}/secure_files?per_page=100&page=1`,
+      });
+      if (!list.ok || list.headers.get("x-next-page")?.trim())
+        throw new Error("invalid");
+      const files = z
+        .array(
+          z.object({
+            id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+            name: z.string(),
+          }),
+        )
+        .max(100)
+        .parse(await list.json());
+      const managed = files.filter(
+        (file) =>
+          file.name.startsWith(`reviewrouter-publisher-${input.projectId}-`) ||
+          file.name.startsWith(
+            `reviewrouter-publisher-lock-${input.projectId}-`,
+          ),
+      );
+      if (
+        managed.length !== 1 ||
+        managed[0]?.id !== parsed.data.id ||
+        managed[0]?.name !== name
+      )
+        throw new Error("invalid");
+    } catch {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    return key;
+  }
+
+  /** Caller must claim the durable rotation journal before invoking this mutation. */
+  async replaceEncryptedProjectPublisher(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly oldTokenId: string;
+    readonly newTokenId: string;
+    readonly newToken: string;
+    readonly now: Date;
+  }): Promise<void> {
+    this.assertProductOAuthProject(input.projectId);
+    const validId = (id: string) =>
+      /^[1-9][0-9]{0,15}$/u.test(id) && Number.isSafeInteger(Number(id));
+    if (
+      ![input.accountId, input.oldTokenId, input.newTokenId].every(validId) ||
+      input.oldTokenId === input.newTokenId ||
+      !input.newToken ||
+      input.newToken !== input.newToken.trim() ||
+      input.newToken.length > 16_384 ||
+      !Number.isFinite(input.now.getTime())
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    try {
+      // A successful create response alone does not prove the token remains
+      // active or belongs to the recorded publisher at handover time.
+      await this.assertCurrent?.();
+      const self = await this.fetchImpl(
+        `${defaultGitLabApiBaseUrl}/personal_access_tokens/self`,
+        {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+            "PRIVATE-TOKEN": input.newToken,
+          },
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+      await this.assertCurrent?.();
+      if (!self.ok) throw new Error("invalid");
+      const identity = z
+        .object({
+          id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+          user_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+          active: z.literal(true),
+          revoked: z.literal(false),
+          scopes: z.array(z.string()),
+          expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+        })
+        .parse(await self.json());
+      const expiry = new Date(`${identity.expires_at}T00:00:00.000Z`);
+      if (
+        String(identity.id) !== input.newTokenId ||
+        String(identity.user_id) !== input.accountId ||
+        identity.scopes.length !== 1 ||
+        identity.scopes[0] !== "api" ||
+        !Number.isFinite(expiry.getTime()) ||
+        expiry.toISOString().slice(0, 10) !== identity.expires_at ||
+        expiry.getTime() <= input.now.getTime()
+      )
+        throw new Error("invalid");
+      const key = await this.readPublisherSecretVariable(
+        input.projectId,
+        "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+      );
+      if (
+        !key ||
+        (await this.readPublisherSecretVariable(
+          input.projectId,
+          "REVIEWROUTER_GITLAB_TOKEN",
+        ))
+      )
+        throw new Error("invalid");
+      // Authenticate the existing envelope before making a provider mutation.
+      await this.readEncryptedPublisherForReconciliation({
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.oldTokenId,
+        key,
+      });
+      const prefix = `reviewrouter-publisher-${input.projectId}-`;
+      const lockPrefix = `reviewrouter-publisher-lock-${input.projectId}-`;
+      const oldName = `${prefix}${input.accountId}-${input.oldTokenId}.json`;
+      const newName = `${prefix}${input.accountId}-${input.newTokenId}.json`;
+      const base = `/projects/${input.projectId}/secure_files`;
+      const listManaged = async () => {
+        const response = await this.request({
+          method: "GET",
+          path: `${base}?per_page=100&page=1`,
+        });
+        if (!response.ok || response.headers.get("x-next-page")?.trim())
+          throw new Error("invalid");
+        const files = z
+          .array(
+            z.object({
+              id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+              name: z.string(),
+            }),
+          )
+          .max(100)
+          .parse(await response.json());
+        return {
+          count: files.length,
+          managed: files.filter(
+            (file) =>
+              file.name.startsWith(prefix) || file.name.startsWith(lockPrefix),
+          ),
+        };
+      };
+      const before = await listManaged();
+      if (
+        before.count >= 100 ||
+        before.managed.length !== 1 ||
+        before.managed[0]?.name !== oldName
+      )
+        throw new Error("invalid");
+      const oldId = before.managed[0].id;
+      const sealed = await sealSecret({
+        key,
+        plaintext: input.newToken,
+        associatedData: `reviewrouter.gitlab.publisher.v1\n${input.projectId}\n${input.accountId}\n${input.newTokenId}`,
+      });
+      const content = JSON.stringify({
+        version: 1,
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.newTokenId,
+        ...sealed,
+      });
+      const checksum = Array.from(
+        new Uint8Array(
+          await crypto.subtle.digest(
+            "SHA-256",
+            new TextEncoder().encode(content),
+          ),
+        ),
+        (byte) => byte.toString(16).padStart(2, "0"),
+      ).join("");
+      const body = new FormData();
+      body.set("name", newName);
+      body.set(
+        "file",
+        new Blob([content], { type: "application/json" }),
+        "credential.json",
+      );
+      await this.assertCurrent?.();
+      const upload = await this.fetchImpl(`${this.apiBaseUrl}${base}`, {
+        method: "POST",
+        headers: { Accept: "application/json", ...this.authHeaders() },
+        body,
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+      await this.assertCurrent?.();
+      if (!upload.ok) throw new Error("invalid");
+      const metadata = z
+        .object({
+          id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+          name: z.literal(newName),
+          checksum_algorithm: z.literal("sha256"),
+          checksum: z.literal(checksum),
+        })
+        .parse(await upload.json());
+      const staged = await listManaged();
+      if (
+        metadata.id === oldId ||
+        staged.managed.length !== 2 ||
+        !staged.managed.some(
+          (file) => file.id === oldId && file.name === oldName,
+        ) ||
+        !staged.managed.some(
+          (file) => file.id === metadata.id && file.name === newName,
+        )
+      )
+        throw new Error("invalid");
+      const removal = await this.request({
+        method: "DELETE",
+        path: `${base}/${oldId}`,
+      });
+      if (removal.status !== 204) throw new Error("invalid");
+      const after = await listManaged();
+      if (
+        after.managed.length !== 1 ||
+        after.managed[0]?.id !== metadata.id ||
+        after.managed[0]?.name !== newName
+      )
+        throw new Error("invalid");
+      const saved = await this.readEncryptedPublisherForReconciliation({
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.newTokenId,
+        key,
+      });
+      if (saved !== input.newToken) throw new Error("invalid");
+    } catch {
+      // A write or its response may have succeeded. Never replay blindly.
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+  }
+
+  /** Read-only reconciliation of a previously completed project-owned publisher. */
+  async assertProtectedProjectPublisher(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly tokenId: string;
+    readonly token: string;
+    readonly expiresAt: Date;
+    readonly apiBaseUrl: string;
+    readonly audience: string;
+  }): Promise<void> {
+    this.assertProductOAuthProject(input.projectId);
+    if (
+      ![input.accountId, input.tokenId].every(
+        (id) =>
+          /^[1-9][0-9]{0,15}$/u.test(id) && Number.isSafeInteger(Number(id)),
+      ) ||
+      !input.token ||
+      input.token !== input.token.trim() ||
+      input.token.length > 16_384 ||
+      !(input.expiresAt instanceof Date) ||
+      !Number.isFinite(input.expiresAt.getTime())
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    const specs = buildGitLabReviewRouterVariables({
+      target: { kind: "project", id: input.projectId },
+      apiBaseUrl: input.apiBaseUrl,
+      idTokenAudience: input.audience,
+    });
+    for (const spec of specs) {
+      const response = await this.request({
+        method: "GET",
+        path: `/projects/${input.projectId}/variables/${spec.key}`,
+      });
+      if (!response.ok) throw new Error("gitlab_project_setup_repair_required");
+      const value = z
+        .object({
+          key: z.literal(spec.key),
+          value: z.string(),
+          environment_scope: z.literal("*"),
+          masked: z.literal(false),
+          protected: z.literal(false),
+          raw: z.literal(true),
+          variable_type: z.literal("env_var"),
+        })
+        .safeParse(await response.json());
+      if (!value.success || value.data.value !== spec.value)
+        throw new Error("gitlab_project_setup_repair_required");
+    }
+    for (const key of [
+      "REVIEWROUTER_GITLAB_TOKEN",
+      "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+    ])
+      if (await this.readPublisherSecretVariable(input.projectId, key))
+        throw new Error("gitlab_project_setup_repair_required");
+    const memberResponse = await this.request({
+      method: "GET",
+      path: `/projects/${input.projectId}/members/all/${input.accountId}`,
+    });
+    if (!memberResponse.ok)
+      throw new Error("gitlab_project_setup_repair_required");
+    const member = z
+      .object({ id: z.number().int().positive(), access_level: z.literal(30) })
+      .safeParse(await memberResponse.json());
+    if (!member.success || String(member.data.id) !== input.accountId)
+      throw new Error("gitlab_project_setup_repair_required");
+    if (input.expiresAt.getTime() <= Date.now()) {
+      const expiresAt = await this.readExpiredProjectPublisher({
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.tokenId,
+        now: new Date(),
+      });
+      if (expiresAt.getTime() !== input.expiresAt.getTime())
+        throw new Error("gitlab_project_setup_repair_required");
+      return;
+    }
+    let response: Response;
+    try {
+      await this.assertCurrent?.();
+      response = await this.fetchImpl(
+        `${defaultGitLabApiBaseUrl}/personal_access_tokens/self`,
+        {
+          method: "GET",
+          headers: { Accept: "application/json", "PRIVATE-TOKEN": input.token },
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+      await this.assertCurrent?.();
+    } catch {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    if (!response.ok) throw new Error("gitlab_project_setup_repair_required");
+    const token = z
+      .object({
+        id: z.number().int().positive(),
+        user_id: z.number().int().positive(),
+        active: z.literal(true),
+        revoked: z.literal(false),
+        scopes: z.array(z.string()),
+        expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+      })
+      .safeParse(await response.json());
+    if (
+      !token.success ||
+      String(token.data.id) !== input.tokenId ||
+      String(token.data.user_id) !== input.accountId ||
+      token.data.scopes.length !== 1 ||
+      token.data.scopes[0] !== "api" ||
+      `${token.data.expires_at}T00:00:00.000Z` !==
+        input.expiresAt.toISOString() ||
+      input.expiresAt.getTime() <= Date.now()
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+  }
+
+  /** Read-only reconciliation of a previously completed legacy publisher. */
+  async assertExistingProjectPublisher(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly tokenId: string;
+    readonly controlProjectPath: string;
+    readonly controlProjectConfigPath?: string | undefined;
+    readonly controlProjectRef?: string | undefined;
+    readonly apiBaseUrl: string;
+    readonly audience: string;
+    readonly now: Date;
+    readonly onPublisherValidated?: (value: {
+      readonly expiresAt: Date;
+      readonly encrypted: boolean;
+    }) => void;
+  }): Promise<GitLabSetupMergeRequestResult | void> {
+    this.assertProductOAuthProject(input.projectId);
+    if (
+      ![input.accountId, input.tokenId].every(
+        (id) =>
+          /^[1-9][0-9]{0,15}$/u.test(id) && Number.isSafeInteger(Number(id)),
+      ) ||
+      !Number.isFinite(input.now.getTime())
+    ) {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    const settings = await this.getProjectSettings({
+      projectId: input.projectId,
+    });
+    if (
+      settings.projectId !== input.projectId ||
+      !settings.canEditProjectSettings
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    const desiredPath = buildGitLabCiConfigPath({
+      controlProjectPath: input.controlProjectPath,
+      configPath: input.controlProjectConfigPath,
+      ref: input.controlProjectRef,
+    });
+    const include = renderGitLabReviewRouterSetupInclude({
+      controlProjectPath: input.controlProjectPath,
+      configPath: input.controlProjectConfigPath,
+      ref: input.controlProjectRef,
+    });
+    const existingPath = normalizeOptionalCiConfigPath(settings.ciConfigPath);
+    let pending: GitLabSetupMergeRequestResult | undefined;
+    if (existingPath === desiredPath) {
+      const lint = await this.lintCiConfig({
+        projectId: input.projectId,
+        ref: settings.defaultBranch,
+        content: include,
+      });
+      if (!lint.valid) throw new Error("gitlab_project_setup_repair_required");
+    } else if (existingPath === null && settings.hasRootCiConfig) {
+      const validation = await this.validateSetupMergeRequest({
+        projectId: input.projectId,
+        targetBranch: settings.defaultBranch,
+        files: [{ path: ".gitlab-ci.yml", content: include }],
+      });
+      if (validation.status === "ready") {
+        const open = await this.findOpenSetupMergeRequest({
+          projectId: input.projectId,
+          sourceBranch: buildGitLabSetupBranchName({
+            projectId: input.projectId,
+            now: input.now,
+          }),
+          targetBranch: settings.defaultBranch,
+          title: "Install ReviewRouter",
+        });
+        if (
+          !open ||
+          !/^[1-9][0-9]*$/u.test(open.iid) ||
+          open.webUrl !==
+            `https://gitlab.com/${settings.fullName}/-/merge_requests/${open.iid}` ||
+          !(await this.carriesActions(
+            input.projectId,
+            open.sourceBranch,
+            validation.prepared.files.map((file) => ({
+              action: file.action,
+              file_path: file.path,
+              content: file.content,
+            })),
+          ))
+        ) {
+          throw new Error("gitlab_project_setup_repair_required");
+        }
+        // An existing setup MR is still awaiting the user's merge. Validate
+        // the publisher too, but do not claim the default branch is ready.
+        pending = { iid: open.iid, webUrl: open.webUrl };
+      } else if (validation.status !== "unchanged") {
+        throw new Error("gitlab_project_setup_repair_required");
+      }
+    } else {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    const specs = buildGitLabReviewRouterVariables({
+      target: { kind: "project", id: input.projectId },
+      apiBaseUrl: input.apiBaseUrl,
+      idTokenAudience: input.audience,
+    });
+    for (const spec of specs) {
+      const response = await this.request({
+        method: "GET",
+        path: `/projects/${input.projectId}/variables/${spec.key}`,
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) throw new Error("gitlab_project_setup_repair_required");
+      const value: unknown = await response.json();
+      const parsed = z
+        .object({
+          key: z.literal(spec.key),
+          value: z.string().min(1).max(16_384),
+          environment_scope: z.literal("*"),
+          masked: z.boolean(),
+          protected: z.boolean(),
+          raw: z.boolean(),
+          variable_type: z.literal("env_var"),
+        })
+        .safeParse(value);
+      if (
+        !parsed.success ||
+        parsed.data.masked !== (spec.masked ?? false) ||
+        parsed.data.protected !== (spec.protected ?? false) ||
+        parsed.data.raw !== (spec.raw ?? true)
+      )
+        throw new Error("gitlab_project_setup_repair_required");
+      if (parsed.data.value !== spec.value)
+        throw new Error("gitlab_project_setup_repair_required");
+    }
+    const legacyToken = await this.readPublisherSecretVariable(
+      input.projectId,
+      "REVIEWROUTER_GITLAB_TOKEN",
+    );
+    const encryptionKey = await this.readPublisherSecretVariable(
+      input.projectId,
+      "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
+    );
+    if (Boolean(legacyToken) === Boolean(encryptionKey))
+      throw new Error("gitlab_project_setup_repair_required");
+    const publisherToken =
+      legacyToken ??
+      (await this.readEncryptedPublisherForReconciliation({
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.tokenId,
+        key: encryptionKey!,
+      }));
+    const memberResponse = await this.request({
+      method: "GET",
+      path: `/projects/${input.projectId}/members/all/${input.accountId}`,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!memberResponse.ok)
+      throw new Error("gitlab_project_setup_repair_required");
+    const member = z
+      .object({
+        id: z.number().int().positive(),
+        access_level: z.literal(30),
+      })
+      .safeParse(await memberResponse.json());
+    if (!member.success || String(member.data.id) !== input.accountId)
+      throw new Error("gitlab_project_setup_repair_required");
+    await this.assertCurrent?.();
+    let tokenResponse: Response;
+    try {
+      tokenResponse = await this.fetchImpl(
+        `${defaultGitLabApiBaseUrl}/personal_access_tokens/self`,
+        {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+            "PRIVATE-TOKEN": publisherToken,
+          },
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+    } catch {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    await this.assertCurrent?.();
+    if (
+      tokenResponse.status === 401 &&
+      encryptionKey &&
+      input.onPublisherValidated
+    ) {
+      const expiresAt = await this.readExpiredProjectPublisher({
+        projectId: input.projectId,
+        accountId: input.accountId,
+        tokenId: input.tokenId,
+        now: input.now,
+      });
+      input.onPublisherValidated({ expiresAt, encrypted: true });
+      return pending;
+    }
+    if (!tokenResponse.ok)
+      throw new Error("gitlab_project_setup_repair_required");
+    const token = z
+      .object({
+        id: z.number().int().positive(),
+        user_id: z.number().int().positive(),
+        active: z.literal(true),
+        revoked: z.literal(false),
+        scopes: z.array(z.string()),
+        expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+      })
+      .safeParse(await tokenResponse.json());
+    if (
+      !token.success ||
+      String(token.data.id) !== input.tokenId ||
+      String(token.data.user_id) !== input.accountId ||
+      token.data.scopes.length !== 1 ||
+      token.data.scopes[0] !== "api" ||
+      !Number.isFinite(
+        new Date(`${token.data.expires_at}T00:00:00.000Z`).getTime(),
+      ) ||
+      new Date(`${token.data.expires_at}T00:00:00.000Z`)
+        .toISOString()
+        .slice(0, 10) !== token.data.expires_at ||
+      new Date(`${token.data.expires_at}T00:00:00.000Z`).getTime() <=
+        input.now.getTime()
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    input.onPublisherValidated?.({
+      expiresAt: new Date(`${token.data.expires_at}T00:00:00.000Z`),
+      encrypted: Boolean(encryptionKey),
+    });
+    return pending;
+  }
+
+  /** An expired token cannot authenticate itself; use the scoped OAuth list. */
+  private async readExpiredProjectPublisher(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly tokenId: string;
+    readonly now: Date;
+  }): Promise<Date> {
+    const response = await this.request({
+      method: "GET",
+      path: `/projects/${input.projectId}/service_accounts/${input.accountId}/personal_access_tokens?state=inactive&per_page=100&page=1`,
+    });
+    if (!response.ok || response.headers.get("x-next-page")?.trim())
+      throw new Error("gitlab_project_setup_repair_required");
+    const rows = z
+      .array(
+        z
+          .object({
+            id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+          })
+          .passthrough(),
+      )
+      .max(100)
+      .safeParse(await response.json());
+    if (!rows.success) throw new Error("gitlab_project_setup_repair_required");
+    const matching = rows.data.filter(
+      (row) => String(row.id) === input.tokenId,
+    );
+    const parsed = z
+      .object({
+        user_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+        active: z.literal(false),
+        revoked: z.literal(false),
+        scopes: z.array(z.string()),
+        expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+      })
+      .safeParse(matching[0]);
+    if (
+      matching.length !== 1 ||
+      !parsed.success ||
+      String(parsed.data.user_id) !== input.accountId ||
+      parsed.data.scopes.length !== 1 ||
+      parsed.data.scopes[0] !== "api"
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    const token = parsed.data;
+    const expiresAt = new Date(`${token.expires_at}T00:00:00.000Z`);
+    if (
+      !Number.isFinite(expiresAt.getTime()) ||
+      expiresAt.toISOString().slice(0, 10) !== token.expires_at ||
+      expiresAt.getTime() > input.now.getTime()
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    return expiresAt;
+  }
+
+  private async readPublisherSecretVariable(
+    projectId: string,
+    key: string,
+  ): Promise<string | undefined> {
+    const response = await this.request({
+      method: "GET",
+      path: `/projects/${projectId}/variables/${key}`,
+    });
+    if (response.status === 404) return undefined;
+    if (!response.ok) throw new Error("gitlab_project_setup_repair_required");
+    const parsed = z
+      .object({
+        key: z.literal(key),
+        value: z.string().min(1).max(16_384),
+        environment_scope: z.literal("*"),
+        masked: z.literal(true),
+        protected: z.literal(false),
+        raw: z.literal(true),
+        variable_type: z.literal("env_var"),
+      })
+      .safeParse(await response.json());
+    if (!parsed.success)
+      throw new Error("gitlab_project_setup_repair_required");
+    return parsed.data.value;
+  }
+
+  private async readEncryptedPublisherForReconciliation(input: {
+    readonly projectId: string;
+    readonly accountId: string;
+    readonly tokenId: string;
+    readonly key: string;
+  }): Promise<string> {
+    const base = `/projects/${input.projectId}/secure_files`;
+    const list = await this.request({
+      method: "GET",
+      path: `${base}?per_page=100&page=1`,
+    });
+    if (!list.ok || list.headers.get("x-next-page")?.trim())
+      throw new Error("gitlab_project_setup_repair_required");
+    const data: unknown = await list.json();
+    const files = z
+      .array(z.object({ id: z.number().int().positive(), name: z.string() }))
+      .max(100)
+      .safeParse(data);
+    if (!files.success) throw new Error("gitlab_project_setup_repair_required");
+    const prefix = `reviewrouter-publisher-${input.projectId}-${input.accountId}-`;
+    const lock = `reviewrouter-publisher-lock-${input.projectId}-${input.accountId}`;
+    const matching = files.data.filter((file) => file.name.startsWith(prefix));
+    if (
+      files.data.some((file) => file.name === lock) ||
+      matching.length !== 1 ||
+      matching[0]!.name !== `${prefix}${input.tokenId}.json`
+    )
+      throw new Error("gitlab_project_setup_repair_required");
+    const response = await this.request({
+      method: "GET",
+      path: `${base}/${matching[0]!.id}/download`,
+    });
+    if (!response.ok) throw new Error("gitlab_project_setup_repair_required");
+    let envelope: unknown;
+    try {
+      const text = await response.text();
+      if (text.length > 65_536) throw new Error("invalid");
+      envelope = JSON.parse(text);
+    } catch {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+    const parsed = z
+      .object({
+        version: z.literal(1),
+        projectId: z.literal(input.projectId),
+        accountId: z.literal(input.accountId),
+        tokenId: z.literal(input.tokenId),
+        iv: z.string(),
+        ciphertext: z.string(),
+      })
+      .strict()
+      .safeParse(envelope);
+    if (!parsed.success)
+      throw new Error("gitlab_project_setup_repair_required");
+    try {
+      return await openSealedSecret({
+        key: input.key,
+        sealed: parsed.data,
+        associatedData: `reviewrouter.gitlab.publisher.v1\n${input.projectId}\n${input.accountId}\n${input.tokenId}`,
+      });
+    } catch {
+      throw new Error("gitlab_project_setup_repair_required");
+    }
+  }
+
+  private assertProductOAuthProject(projectId: string): void {
+    if (
+      this.tokenAuthMode !== "bearer" ||
+      this.apiBaseUrl !== defaultGitLabApiBaseUrl ||
+      !/^[1-9][0-9]{0,15}$/u.test(projectId) ||
+      !Number.isSafeInteger(Number(projectId))
+    ) {
+      throw new Error("gitlab_project_variable_target_invalid");
+    }
+  }
+
   async createSetupMergeRequest(input: {
     readonly projectId: string;
     readonly sourceBranch: string;
@@ -282,7 +1466,7 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
       body: {
         branch: input.sourceBranch,
         start_sha: input.prepared.baseSha,
-        commit_message: "Install ReviewRouter GitLab CI include",
+        commit_message: "Configure ReviewRouter GitLab CI",
         actions,
       },
     });
@@ -574,23 +1758,37 @@ export class GitLabInstallationGateway implements GitLabInstallationPort {
     readonly path: string;
     readonly body?: unknown | undefined;
     readonly allowNotFound?: boolean | undefined;
+    readonly redirect?: RequestRedirect | undefined;
+    readonly signal?: AbortSignal | undefined;
   }): Promise<Response> {
     const headers: Record<string, string> = {
       Accept: "application/json",
       ...this.authHeaders(),
     };
+    // All product OAuth calls, including legacy shared CI helpers, keep
+    // their authority on the registered instance and have a finite deadline.
+    const redirect = this.tokenAuthMode === "bearer" ? "error" : input.redirect;
+    const signal =
+      input.signal ??
+      (this.tokenAuthMode === "bearer"
+        ? AbortSignal.timeout(10_000)
+        : undefined);
     const init: RequestInit = {
       method: input.method,
       headers,
+      ...(redirect === undefined ? {} : { redirect }),
+      ...(signal === undefined ? {} : { signal }),
     };
     if (input.body !== undefined) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(input.body);
     }
+    await this.assertCurrent?.();
     const response = await this.fetchImpl(
       `${this.apiBaseUrl}${input.path}`,
       init,
     );
+    await this.assertCurrent?.();
     if (input.allowNotFound && response.status === 404) {
       return response;
     }
@@ -613,12 +1811,26 @@ function variableEndpoint(variable: GitLabCiVariableSpec): string {
 }
 
 function variableBody(variable: GitLabCiVariableSpec): Record<string, unknown> {
+  if (
+    variable.environmentScope !== undefined &&
+    (variable.target.kind !== "project" ||
+      variable.key !== "REVIEWROUTER_GITLAB_CREDENTIAL_KEY" ||
+      variable.environmentScope !== gitLabProtectedReviewEnvironment ||
+      variable.protected !== true ||
+      variable.masked !== true ||
+      variable.raw !== true ||
+      (variable.variableType ?? "env_var") !== "env_var")
+  )
+    throw new Error("gitlab_protected_variable_invalid");
   return {
     value: variable.value,
     protected: variable.protected ?? false,
     masked: variable.masked ?? false,
     raw: variable.raw ?? true,
     variable_type: variable.variableType ?? "env_var",
+    ...(variable.environmentScope !== undefined
+      ? { environment_scope: variable.environmentScope }
+      : {}),
   };
 }
 

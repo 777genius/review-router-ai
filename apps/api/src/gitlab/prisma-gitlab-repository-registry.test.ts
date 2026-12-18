@@ -24,6 +24,9 @@ describe("PrismaGitLabRepositoryRegistry", () => {
     const findUnique = vi.fn().mockResolvedValue(repository());
     const registry = new PrismaGitLabRepositoryRegistry({
       repositoryConnection: { findUnique },
+      gitLabProjectProvisioning: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
     } as never);
 
     await expect(
@@ -55,6 +58,9 @@ describe("PrismaGitLabRepositoryRegistry", () => {
     const findUnique = vi.fn().mockResolvedValue(null);
     const registry = new PrismaGitLabRepositoryRegistry({
       repositoryConnection: { findUnique },
+      gitLabProjectProvisioning: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
     } as never);
     await expect(
       registry.findRepositoryByGitLabProjectIdentity({
@@ -79,6 +85,9 @@ describe("PrismaGitLabRepositoryRegistry", () => {
     const findUnique = vi.fn().mockResolvedValue(repository(false));
     const registry = new PrismaGitLabRepositoryRegistry({
       repositoryConnection: { findUnique },
+      gitLabProjectProvisioning: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
     } as never);
     await expect(
       registry.findRepositoryByGitLabProjectIdentity(gitlabIdentity),
@@ -91,9 +100,70 @@ describe("PrismaGitLabRepositoryRegistry", () => {
   it("returns null only when no database record exists", async () => {
     const registry = new PrismaGitLabRepositoryRegistry({
       repositoryConnection: { findUnique: vi.fn().mockResolvedValue(null) },
+      gitLabProjectProvisioning: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
     } as never);
     await expect(
       registry.findRepositoryByGitLabProjectIdentity(gitlabIdentity),
     ).resolves.toBeNull();
+  });
+
+  it("denies unfinished, revoked or workspace-mismatched managed setups", async () => {
+    for (const setup of [
+      { workspaceId: "workspace_1", phase: "installing" },
+      { workspaceId: "workspace_1", phase: "repair_required" },
+      { workspaceId: "workspace_1", phase: "suspended" },
+      { workspaceId: "another_workspace", phase: "completed" },
+    ]) {
+      const registry = new PrismaGitLabRepositoryRegistry({
+        repositoryConnection: {
+          findUnique: vi.fn().mockResolvedValue(repository()),
+        },
+        gitLabProjectProvisioning: {
+          findUnique: vi.fn().mockResolvedValue(setup),
+        },
+      } as never);
+      await expect(
+        registry.findRepositoryByGitLabProjectIdentity(gitlabIdentity),
+      ).resolves.toMatchObject({ selected: false });
+    }
+  });
+
+  it("requires a live job token for a completed managed setup", async () => {
+    const registry = new PrismaGitLabRepositoryRegistry({
+      repositoryConnection: {
+        findUnique: vi.fn().mockResolvedValue(repository()),
+      },
+      gitLabProjectProvisioning: {
+        findUnique: vi.fn().mockResolvedValue({
+          workspaceId: "workspace_1",
+          phase: "completed",
+          accountId: "57",
+        }),
+      },
+    } as never);
+    await expect(
+      registry.findRepositoryByGitLabProjectIdentity(gitlabIdentity),
+    ).resolves.toMatchObject({
+      selected: true,
+      requiresJobToken: true,
+      publisherAccountId: "57",
+    });
+  });
+
+  it("does not fall back to static configuration for a pending managed project", async () => {
+    const registry = new PrismaGitLabRepositoryRegistry({
+      repositoryConnection: { findUnique: vi.fn().mockResolvedValue(null) },
+      gitLabProjectProvisioning: {
+        findUnique: vi.fn().mockResolvedValue({
+          workspaceId: "workspace_1",
+          phase: "account_pending",
+        }),
+      },
+    } as never);
+    await expect(
+      registry.findRepositoryByGitLabProjectIdentity(gitlabIdentity),
+    ).rejects.toThrow("repository_not_selected");
   });
 });

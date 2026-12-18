@@ -558,6 +558,9 @@ importers:
       '@reviewrouter/features-github-installations':
         specifier: workspace:*
         version: link:../../packages/features/github-installations
+      '@reviewrouter/features-gitlab-integration':
+        specifier: workspace:*
+        version: link:../../packages/features/gitlab-integration
       '@reviewrouter/features-memory':
         specifier: workspace:*
         version: link:../../packages/features/memory
@@ -633,6 +636,9 @@ importers:
       '@reviewrouter/platform-signed-capabilities':
         specifier: workspace:*
         version: link:../../packages/platform/signed-capabilities
+      '@reviewrouter/protocol-review-action-v2':
+        specifier: workspace:*
+        version: link:../../packages/protocol-review-action-v2
       '@reviewrouter/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -1300,6 +1306,9 @@ importers:
       '@reviewrouter/platform-signed-capabilities':
         specifier: workspace:*
         version: link:../../platform/signed-capabilities
+      '@reviewrouter/protocol-review-action-v2':
+        specifier: workspace:*
+        version: link:../../protocol-review-action-v2
       '@reviewrouter/shared':
         specifier: workspace:*
         version: link:../../shared
