@@ -1,0 +1,215 @@
+/* Nine supported hosted providers, centered across two rows. */
+.v94-root .v8-provider-row{left:150px;right:150px;top:452px;display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+.v94-root .v8-provider-card{height:216px;padding:12px 4px;gap:10px}
+.v94-root .v8-provider-card strong{font-size:26px}
+.v94-root .v8-provider-emblem{height:80px;width:104px;margin-top:4px}
+.v94-root .v8-provider-card:not(.v87-custom-text-only) .v8-provider-emblem{margin-top:22px}
+.v94-root .v8-agent-mark{transform:scale(.88)}
+.v94-root .v8-provider-bottom{top:930px}
+
+.v94-root .v8-provider-card{width:calc((100% - 64px)/5);box-sizing:border-box}
+.v94-root .v82-severity.major{color:#ffe2ad;border-color:#caaa65;background:#463d2d}
+.v94-root .v82-severity.minor{color:#b6dbff;border-color:#6689aa;background:#263c52}
+
+/* Keep the original commit reveal; center it and remove competing findings rows. */
+.v94-root .v83-commit-layout{left:560px;right:560px;top:414px;display:block}
+.v94-root .v83-commit-row{height:106px}
+.v94-root .v83-commit-name strong{font-size:30px}
+.v94-root .v83-commit-name small{font-size:17px}
+.v94-root .v97-incremental-note{margin-top:30px;text-align:center;color:#a9c8d4;font-size:22px;letter-spacing:-.01em}
+
+/* A second, unframed hero beat gives the core capabilities room to read. */
+.v94-root .v98-intro{position:absolute;left:250px;right:250px;top:222px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.v94-root .v98-intro-label{color:#76eef1;font:700 21px "RR Mono",monospace;letter-spacing:.17em}
+.v94-root .v98-intro-title{margin-top:28px;font-size:77px;font-weight:700;letter-spacing:-.06em;line-height:1.1}
+.v94-root .v98-feature-grid{display:flex;flex-wrap:wrap;justify-content:center;column-gap:90px;row-gap:48px;margin-top:86px;max-width:1340px}
+.v94-root .v98-feature{width:330px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.v94-root .v98-feature-dot{width:10px;height:10px;border-radius:50%;background:#a6ff9a;box-shadow:0 0 20px #a6ff9a80;margin-bottom:5px}
+.v94-root .v98-feature strong{font-size:32px;color:#f1f8ff;letter-spacing:-.035em;font-weight:650}
+.v94-root .v98-feature small{font-size:22px;color:#9bb8c6}
+
+/* Enlarge the timeline; place the rows, not a counter, on the centre axis. */
+.v94-root .v83-commit-layout{left:450px;right:450px;top:412px}
+.v94-root .v83-history-title{justify-content:flex-start;font-size:24px}
+.v94-root .v83-commit-row{height:116px;gap:29px}
+.v94-root .v83-commit-node{width:52px;height:52px;flex-basis:52px}
+.v94-root .v83-commit-history:before{left:52px;top:86px;bottom:43px}
+.v94-root .v83-commit-name strong{font-size:39px}
+.v94-root .v83-commit-name small{font-size:21px}
+.v94-root .v97-incremental-note{margin-top:24px;font-size:22px}
+
+/* A restrained GitHub-like thread, then a separate editable memory view. */
+.v94-root .v98-thread{position:absolute;top:402px;left:290px;right:290px;border:1px solid #324c5b;border-radius:18px;background:#0b1523;overflow:hidden;box-shadow:0 22px 80px #0005}
+.v94-root .v98-thread-head{padding:18px 28px;display:flex;align-items:center;gap:12px;background:#122233;color:#8ab5c0;font:700 16px "RR Mono",monospace;letter-spacing:.12em}
+.v94-root .v98-message{display:flex;gap:18px;padding:19px 28px;border-top:1px solid #243847;min-height:92px;align-items:flex-start}
+.v94-root .v98-message-last{padding-bottom:22px}
+.v94-root .v98-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:0 0 44px;font-size:22px;font-weight:700}
+.v94-root .v98-bot{background:#101b29;border:1px solid #42616c}.v94-root .v98-person{background:#314c62;color:#e8f9ff}
+.v94-root .v98-message-meta{display:flex;align-items:center;gap:18px;font-size:19px}.v94-root .v98-message-meta strong{color:#e8f6ff;font-weight:700}.v94-root .v98-message-meta span{color:#a8becb}
+.v94-root .v98-message p{margin:8px 0 0;font-size:29px;line-height:1.2;color:#e8f5ff;letter-spacing:-.02em}
+.v94-root .v98-memory-bridge{position:absolute;top:920px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:14px;color:#9beff0;font:700 19px "RR Mono",monospace;letter-spacing:.07em}
+.v94-root .v98-memory-bridge span{font-size:29px;color:#a6ff9a}
+.v94-root .v98-memory-panel{position:absolute;top:435px;left:330px;right:330px;border:1px solid #334e5d;border-radius:18px;overflow:hidden;background:#0b1725;box-shadow:0 22px 80px #0005}
+.v94-root .v98-memory-head{display:flex;align-items:center;gap:15px;padding:24px 30px;background:#122536;color:#a6ff9a}
+.v94-root .v98-memory-head strong{font-size:28px;color:#eaf7ff}.v94-root .v98-memory-head span{margin-left:auto;font-size:19px;color:#9db9c5}
+.v94-root .v98-memory-row{display:flex;align-items:center;justify-content:space-between;gap:25px;padding:39px 32px 43px;min-height:140px;transition:none}
+.v94-root .v98-memory-kicker{font:700 15px "RR Mono",monospace;letter-spacing:.13em;color:#83b7bd;margin-bottom:12px}
+.v94-root .v98-memory-rule{font-size:29px;font-weight:600;color:#edf8ff;letter-spacing:-.025em}
+.v94-root .v98-memory-actions{display:flex;gap:15px;flex-shrink:0;color:#a9c4cf}
+.v94-root .v98-memory-actions span{display:flex;align-items:center;gap:8px;padding:11px 14px;border:1px solid #3b5968;border-radius:9px;font-size:18px}
+.v94-root .v98-memory-actions .v98-action-active{color:#b5ffac;border-color:#95e7ad;background:#163b33}
+.v94-root .v98-memory-empty{position:absolute;left:33px;top:135px;color:#a5c3ca;font-size:27px}
+.v94-root .v98-memory-foot{position:absolute;top:790px;left:0;right:0;text-align:center;color:#9ebdca;font-size:24px}
+.v94-root .v98-preview-marker{position:absolute;top:970px;left:0;right:0;text-align:center;color:#91afbd;font:700 20px "RR Mono",monospace;letter-spacing:.07em}
+.v94-root .v98-memory-confirm{position:absolute;top:76px;left:28%;right:28%;padding:22px 26px;border:1px solid #6a7f89;border-radius:14px;background:#1a2a38;box-shadow:0 18px 45px #000b;display:flex;flex-direction:column;gap:12px}
+.v94-root .v98-memory-confirm strong{font-size:26px;color:#f1f8ff}.v94-root .v98-memory-confirm>span{font-size:19px;color:#a9c2ce}.v94-root .v98-memory-confirm div{display:flex;justify-content:flex-end;gap:18px;align-items:center;font-size:17px;color:#c7dce4}.v94-root .v98-memory-confirm b{padding:9px 16px;border-radius:8px;background:#653f48;color:#fff}
+
+/* Readable on a 960px preview and visually centred on the timeline content. */
+.v94-root .v98-feature{width:350px}
+.v94-root .v98-feature-grid{column-gap:70px}
+.v94-root .v98-feature strong{font-size:38px}
+.v94-root .v98-feature small{font-size:26px}
+.v94-root .v83-commit-layout{left:650px;right:300px;top:400px}
+.v94-root .v83-commit-row{height:138px;gap:32px}
+.v94-root .v83-commit-node{width:64px;height:64px;flex-basis:64px}
+.v94-root .v83-commit-history:before{left:58px;top:91px;bottom:50px}
+.v94-root .v83-commit-name strong{font-size:50px}
+.v94-root .v83-commit-name small{font-size:25px}
+
+/* v99: fixed geometry; all motion is derived from frame, never browser wall time. */
+.v94-root .v99-feature-icon{color:#a6d9dc;margin-bottom:7px}
+.v94-root .v84-count{will-change:auto;transform:none;filter:none}
+.v94-root .v99-thread{position:absolute;left:290px;right:290px;top:405px}
+.v94-root .v99-finding{border:1px solid #385361;border-radius:13px;background:#0b1725;padding:23px 28px}
+.v94-root .v99-finding-head{display:flex;gap:16px;align-items:center;font-size:21px}
+.v94-root .v99-finding-head strong{color:#e8f6ff}
+.v94-root .v99-finding-head>span{margin-left:auto;color:#e9ca8f;font-size:18px}
+.v94-root .v99-finding p,.v94-root .v99-reply p{font-size:29px;line-height:1.25;margin:12px 0 0;color:#e8f5ff;letter-spacing:-.02em}
+.v94-root .v99-replies{margin-left:50px;padding-left:30px;border-left:2px solid #34515f;padding-top:9px}
+.v94-root .v99-reply{display:flex;gap:18px;padding:24px 0 20px}
+.v94-root .v99-memory-panel{top:425px;left:290px;right:290px}
+.v94-root .v99-memory-clip{overflow:hidden;will-change:height,opacity,transform}
+.v94-root .v99-memory-row{box-sizing:border-box;height:122px;min-height:0;padding:20px 30px;border-top:1px solid #263d4b}
+.v94-root .v99-memory-row .v98-memory-rule{font-size:28px}
+.v94-root .v99-memory-row .v98-memory-kicker{font-size:13px;margin-bottom:8px}
+.v94-root .v99-memory-foot{position:absolute;top:905px;left:0;right:0;text-align:center;color:#9ebdca;font-size:24px}
+
+/* v100: match the source finding labels, keep replies clear, confirm the saved memory. */
+.v94-root .v100-finding-badges{display:flex;align-items:center;gap:8px}
+.v94-root .v100-finding-badges i{width:11px;height:11px;border-radius:50%;background:#f7cf61;display:inline-block}
+.v94-root .v100-finding-badges b{font-weight:400;color:#819ba8;margin:0 4px}
+.v94-root .v99-replies{border-left:0}
+.v94-root .v100-saved-reply{display:flex;align-items:center;gap:15px}
+.v94-root .v100-saved-check{width:34px;height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:center;color:#a6ff9a;border:1px solid #80c89555;border-radius:50%;background:#163126}
+
+/* v101: caption is centred on the 1920px scene, independent of the list's layout box. */
+.v94-root .v101-incremental-note{position:absolute;left:0;right:0;top:880px;text-align:center;color:#a9c8d4;font-size:24px;letter-spacing:-.01em}
+
+/* v102: continuous benchmark docking, with unscaled source attribution. */
+.v94-root .v102-upstream{position:absolute;left:0;right:0;margin:0;font-size:17px;line-height:22px}
+.v94-root .v102-intro{top:188px;left:100px;right:100px}
+.v94-root .v102-intro .v98-intro-title{font-size:70px;line-height:1.1;margin-top:26px}
+.v94-root .v102-intro .v98-feature-grid{flex-wrap:nowrap;gap:32px;max-width:none;width:100%;margin-top:82px;align-items:flex-start}
+.v94-root .v102-intro .v98-feature{flex:1 1 0;width:0;min-width:0;gap:9px}
+.v94-root .v102-intro .v98-feature strong{font-size:32px;white-space:nowrap}
+.v94-root .v102-intro .v98-feature small{font-size:22px;white-space:nowrap}
+.v94-root .v102-intro .v99-feature-icon{margin-bottom:7px}
+
+/* v103: reserve the complete reply's geometry while revealing only its text. */
+.v103-typed{position:relative;display:inline-block;white-space:nowrap}
+.v103-typed-ghost{visibility:hidden}
+.v103-typed-live{position:absolute;left:0;top:0;white-space:nowrap}
+/* Keep the original content-box/bar geometry; draw the same final border on top. */
+.v94-root .v103-chart{border-bottom-color:transparent}
+.v103-chart-baseline{position:absolute;left:0;right:0;bottom:-1px;height:1px;background:#3f6576;transform-origin:left center;pointer-events:none}
+
+/* v104: evidence enters once; capabilities become a persistent compact timeline. */
+.v104-hero-evidence{position:absolute;inset:0}
+.v104-hero-title{position:absolute;left:100px;right:100px;top:150px;text-align:center;font-size:64px;line-height:1.1;letter-spacing:-.055em;font-weight:700}
+.v104-fair-use{position:absolute;left:0;right:0;top:252px;justify-content:center;font-size:20px}
+.v104-evidence-grid{position:absolute;left:180px;right:180px;top:318px;display:grid;grid-template-columns:1fr 1fr;gap:120px}
+.v104-evidence-number{font-size:108px;font-weight:750;line-height:1;letter-spacing:-.075em;text-align:center}
+.v104-evidence-label{display:block;margin-top:10px;text-align:center;font-size:26px;letter-spacing:-.025em}
+.v104-evidence-comparisons{margin-top:32px}
+.v104-evidence-row{display:flex;justify-content:space-between;align-items:center;font:22px "RR Mono",monospace;color:#b4cbd5}
+.v104-evidence-row>span{display:flex;align-items:center;gap:9px}
+.v104-evidence-row b{font-weight:600}
+.v104-evidence-baseline{margin-top:24px}.v104-evidence-baseline b{color:#e99096}
+.v104-evidence-track{height:12px;margin-top:10px;background:#1a2a38;border-radius:3px;overflow:hidden}
+.v104-evidence-track i{display:block;height:100%;border-radius:3px}
+.v104-upstream{position:absolute;top:666px;left:0;right:0;margin:0;font-size:17px;line-height:22px}
+.v104-timeline{position:absolute;z-index:60;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;pointer-events:none;text-align:center}
+.v104-timeline-track{position:absolute;left:10%;right:10%;height:1px;background:#456575}
+.v104-timeline-item{position:relative;display:flex;align-items:center;flex-direction:column;min-width:0}
+.v104-timeline-icon{display:flex;align-items:center;justify-content:center;border-radius:50%;background:#050914;outline:6px solid #050914}
+.v104-timeline-item strong{font-weight:650;line-height:1.2;letter-spacing:-.025em;white-space:nowrap}
+.v104-timeline-item small{display:block;overflow:hidden;font-size:22px;line-height:27px;color:#9bb8c6;white-space:nowrap}
+.v104-root .v8-outro-brand{top:225px}
+.v104-root .v8-outro-pitch{top:350px}
+.v104-root .v8-deploy-choices{top:450px}
+.v104-root .v86-choice-or{top:541px}
+.v104-root .v84-price-in-cta{top:730px}
+.v104-root .v93-typed{top:810px}
+
+/* v105: seven capabilities share the same centre-to-centre progress track. */
+.v105-timeline{grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+.v105-timeline .v104-timeline-track{left:calc(100% / 14);right:calc(100% / 14);height:2px}
+.v105-timeline .v104-timeline-track i{display:block;height:100%;background:#a6ff9a;transform-origin:left center}
+.v105-timeline .v104-timeline-item small{font-size:19px}
+/* Replies keep their existing entrances and typing, inside matching inset cards. */
+.v94-root .v99-replies{margin-left:80px;padding:0;display:flex;flex-direction:column;gap:16px;margin-top:18px}
+.v94-root .v99-reply{box-sizing:border-box;border:1px solid #385361;border-radius:13px;background:#0b1725;padding:23px 28px;min-height:126px}
+
+/* Expanded qualified provider inventory: five columns, four readable rows. */
+.v94-root .v8-provider-row{left:150px;right:150px;top:425px;gap:10px}
+.v94-root .v8-provider-card{width:calc((100% - 40px)/5);height:112px;padding:5px 4px;gap:4px;justify-content:center}
+.v94-root .v8-provider-card:not(.v87-custom-text-only) .v8-provider-emblem{margin-top:0}
+.v94-root .v8-provider-emblem{height:35px;width:64px;margin:0}
+.v94-root .v8-provider-card strong{font-size:20px;letter-spacing:-.035em}
+.v94-root .v89-access-tags{gap:4px}
+.v94-root .v89-access-tags small{font-size:10px;padding:3px 5px}
+.v94-root .v8-provider-bottom{top:918px;font-size:17px}
+.v94-root .v89-access-tags{flex-direction:row;min-height:20px;margin-top:0}
+.v94-root .v8-provider-emblem{flex-shrink:0}
+.v94-root .v8-provider-emblem img[src*="/openai.svg"],
+.v94-root .v8-provider-emblem img[src*="/grok.svg"],
+.v94-root .v8-provider-emblem img[src*="/kimi.svg"],
+.v94-root .v8-provider-emblem img[src*="/mimo.svg"],
+.v94-root .v8-provider-emblem img[src*="/opencode.svg"],
+.v94-root .v8-provider-emblem img[src*="/commandcode.svg"],
+.v94-root .v8-provider-emblem img[src*="/cline.svg"]{filter:invert(1)}
+
+/* Compact provider grid; selection stays inside each card. */
+.v94-root .v8-provider-row{left:270px;right:270px;column-gap:20px;row-gap:12px}
+.v94-root .v8-provider-card{width:calc((100% - 80px)/5)}
+.v94-root .v8-selection-check{right:9px;top:9px;width:25px;height:25px;box-shadow:none}
+.v94-root .v89-access-tags{gap:8px}
+
+.v94-root .v105-logo-light,.v94-root .v105-logo-plain{width:42px;height:42px;display:grid;place-items:center;flex-shrink:0}
+.v94-root .v105-logo-light{background:#fff;border-radius:8px}
+.v94-root .v105-logo-light img{filter:none!important}
+
+/* Soft directional outline and shadow, with breathing room under the marks. */
+.v94-root .v8-provider-row{top:414px}
+.v94-root .v8-provider-card{height:120px;gap:7px;border:1px solid transparent;background:linear-gradient(#142235,#111d2d) padding-box,linear-gradient(135deg,#a2c6d477 0%,#526f8166 40%,#29405199 100%) border-box;box-shadow:0 7px 18px #0005,0 1px 2px #0004}
+.v94-root .v8-provider-card.v8-selected{background:linear-gradient(#17383e,#123039) padding-box,linear-gradient(135deg,#b8ffff,#56cfd5 55%,#386f80) border-box;box-shadow:inset 0 -3px #75ebeb,0 7px 18px #0005}
+.v94-root .v8-provider-emblem{height:42px}
+.v94-root .v8-provider-bottom{top:955px}
+
+/* Explicit access types stay legible and distinguish plans from API billing. */
+.v94-root .v89-access-tags{gap:6px}
+.v94-root .v89-access-tags small{font-size:13px;line-height:1.1;padding:3px 6px;letter-spacing:0;border-color:#567b8d;background:#10212f;color:#d6e9f0}
+.v94-root .v89-access-tags small[data-subscription="true"]{border-color:#88cd927a;background:#1c3a31;color:#baffbd}
+.v94-root .v89-access-tags{gap:12px}
+.v94-root .v8-provider-card.v8-selected .v89-access-tags small[data-subscription="true"]{color:#baffbd;border-color:#88cd927a}
+/* v90 removes these badges with !important; restore individually separated pills. */
+.v94-root .v89-access-tags{gap:9px}
+.v94-root .v89-access-tags small{display:inline-flex;align-items:center;justify-content:center;border:1px solid #628698 !important;border-radius:5px !important;padding:3px 6px !important;background:#142c3a !important;font-size:12px}
+.v94-root .v89-access-tags small[data-subscription="true"]{border-color:#88cd92 !important;background:#234437 !important;color:#c5ffc8}
+.v94-root .v8-provider-card.v8-selected .v89-access-tags small[data-subscription="true"]{color:#c5ffc8}
+
+/* Frame-driven card entrances and an interior selection sheen. */
+.v94-root .v8-provider-card:not(.v8-selected){opacity:var(--provider-entry,1)!important}
+.v94-root .v8-provider-card{overflow:hidden}
+.v94-root .provider-selection-sheen{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(105deg,transparent 30%,rgba(192,255,245,.16) 50%,transparent 70%)}
+.v94-root .v100-saved-check{width:50px;height:50px;flex-basis:50px}

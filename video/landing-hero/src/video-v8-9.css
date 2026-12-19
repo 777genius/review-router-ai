@@ -1,0 +1,55 @@
+/* V8.9: quieter starfield, access-mode tags, compact repo list with large setup steps,
+   real MCP logos and tracked-findings view for incremental reviews. */
+
+/* Background: layered stars plus two very soft nebula glows (no blur filters). */
+.v89-space-layer{z-index:0;overflow:hidden}
+.v89-nebula{position:absolute;border-radius:50%;pointer-events:none}
+.v89-nebula-a{left:-380px;top:-300px;width:1100px;height:900px;opacity:.5;
+  background:radial-gradient(ellipse,#1b4a7a55,#1b4a7a1a 45%,transparent 70%)}
+.v89-nebula-b{right:-420px;bottom:-420px;width:1200px;height:960px;opacity:.45;
+  background:radial-gradient(ellipse,#4a3a8c4d,#4a3a8c18 45%,transparent 70%)}
+
+/* Providers: access modes as small chips, fixed height so cards align. */
+.v89-root .v8-provider-card{justify-content:flex-start;padding-top:26px}
+.v89-root .v8-provider-card.v87-custom-text-only{justify-content:center;padding-top:14px}
+.v89-access-tags{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:58px;margin-top:2px}
+.v89-root .v89-access-tags small{font:600 12.5px "RR Mono",monospace;letter-spacing:.04em;color:#bcd6e2;
+  border:1px solid #4a6b7e;border-radius:6px;padding:3px 9px;background:#0d1a28}
+.v89-root .v8-provider-card.v8-selected .v89-access-tags small{border-color:#5ec9cc;color:#dff8fb}
+
+/* Repositories: three compact cards in a row, big three-step setup underneath. */
+.v89-root .v8-provider-bottom{justify-content:center}
+.v89-root .v81-repo-grid{top:410px;left:190px;right:190px;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.v89-root .v81-repo-item{height:88px;gap:20px;padding:0 24px}
+.v89-root .v81-github-mark{width:48px;height:48px}
+.v89-root .v81-repo-text strong{font-size:28px}
+.v89-root .v81-setup-caption{top:628px;font-size:34px}
+.v89-root .v81-step-flow{top:708px;left:140px;right:140px}
+.v89-root .v81-step{width:360px;gap:22px}
+.v89-root .v81-step-circle{width:112px;height:112px;border-width:3px;font-size:48px}
+.v89-root .v81-step.active .v81-step-circle{box-shadow:0 0 44px #75e9eb5e}
+.v89-root .v81-step-label{font-size:32px;max-width:340px;letter-spacing:-.02em}
+.v89-root .v81-connector{flex:0 0 130px;margin-top:30px}
+
+/* MCP: 2x2 grid of real logos plus the custom-server row. */
+.v89-mcp-grid{position:absolute;left:300px;top:458px;width:1320px;display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px}
+.v89-mcp-grid .v82-mcp-row{gap:22px;padding:0 26px}
+.v89-mcp-grid .v82-mcp-row strong{font-size:32px}
+.v89-mcp-logo{width:72px;height:72px;flex:none;display:grid;place-items:center;border-radius:16px;background:#f3f7fa;
+  box-shadow:0 6px 18px #0006}
+.v89-mcp-custom{grid-column:1 / -1}
+
+/* Incremental review: commits on the left, tracked findings on the right. */
+.v89-findings{min-width:0;display:flex;flex-direction:column;position:relative}
+.v89-findings-title{height:41px;display:flex;align-items:center;gap:12px;color:#9bd9e6;font:20px "RR Mono",monospace;letter-spacing:.02em;margin-bottom:0}
+.v89-finding-row{height:91px;display:flex;align-items:center;gap:18px;padding:0 19px;border-bottom:1px solid #456271}
+.v89-finding-row strong{flex:1;font-size:25px;font-weight:650;letter-spacing:-.03em;color:#edf9ff;white-space:nowrap}
+.v89-finding-row.resolved strong{color:#b5dfc4}
+.v89-finding-row.resolved{border-bottom-color:#5aa77a}
+.v89-status{position:relative;width:168px;height:38px;flex:none}
+.v89-status>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:7px;
+  font:700 16px "RR Mono",monospace;letter-spacing:.05em;border-radius:8px}
+.v89-status-open{color:#ffc36a;border:1px solid #ffc36a77;background:#ffc36a12}
+.v89-status-done{color:#0c2417;background:#a6ff9a}
+.v89-incremental-note{margin-top:26px;padding-left:19px;color:#a9c8d4;font-size:23px;letter-spacing:-.01em}

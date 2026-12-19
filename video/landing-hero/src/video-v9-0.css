@@ -1,0 +1,14 @@
+/* V9.0: plain-text access modes, animated setup steps, red "bad" benchmark values. */
+.v90-root .v89-access-tags{gap:3px}
+.v90-root .v89-access-tags small{border:0!important;background:none!important;padding:0!important;border-radius:0;
+  font:600 14px "RR Mono",monospace;letter-spacing:.06em;color:#9fbccb}
+.v90-root .v8-provider-card.v8-selected .v89-access-tags small{color:#c9eef1}
+
+/* Setup steps: connector is a line that fills when the previous step completes. */
+.v90-connector{flex:0 0 150px;height:112px;display:flex;align-items:center;justify-content:center;gap:0}
+.v90-conn-track{position:relative;flex:1;height:4px;border-radius:2px;background:#2f4a5b;overflow:hidden}
+.v90-conn-fill{position:absolute;inset:0;background:#a6ff9a;transform-origin:left center;border-radius:2px}
+.v90-root .v81-step{gap:24px}
+
+/* Benchmark: the baseline numbers read as the "worse" side. */
+.v90-root .v90-bad{color:#ff6b6b}

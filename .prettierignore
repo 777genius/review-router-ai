@@ -35,3 +35,6 @@ ai-docs/design/impeccable/NOTICE.md
 
 # Generated with pinned TypeScript; generator --check verifies exact bytes.
 scripts/check-runtime-db-privileges.mjs
+
+# Standalone Remotion project with its own toolchain
+video

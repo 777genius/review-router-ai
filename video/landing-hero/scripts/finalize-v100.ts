@@ -1,0 +1,27 @@
+import {spawnSync} from 'node:child_process';
+import {mkdirSync,writeFileSync,copyFileSync,readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+const external='/Volumes/Transcend/tmp/reviewrouter-v100';
+const delivery=resolve(process.cwd(),'..');
+const jobs='/Users/belief/.codex/plugins/data/agent-plugins/1c1e9d402d2702d970a503b8b40bb29f94f43144d4dd7f794c2ba39db32ac96b/jobs';
+const waiter='/Users/belief/.codex/plugins/cache/agentplugins-75d2b20431eb/agent-wait-on/0.3.0/bin/agent-wait-on';
+function run(cmd:string,args:string[]){const p=spawnSync(cmd,args,{encoding:'utf8',maxBuffer:30*1024*1024});if(p.status!==0)throw new Error(`${cmd} exit ${p.status}: ${p.stderr}`);return p;}
+const watched=run(waiter,['--root',jobs,'wait','--forever','27ea922d88597b8f920074e6830ba21e']);
+writeFileSync(resolve(delivery,'render-result.json'),watched.stdout);
+const result=JSON.parse(watched.stdout);
+if(result.exit_code!==0)throw new Error(`render exit ${result.exit_code}`);
+const video=resolve(external,'reviewrouter-v100-preview.mp4');
+const qa=resolve(delivery,'qa');mkdirSync(qa,{recursive:true});
+const detected=run('python3',['/Users/belief/dev/projects/review-router/tmp/video-motion-audit-20261122/detect_tiled_frames.py',video]);
+writeFileSync(resolve(qa,'all-frame-tiles.json'),detected.stdout);
+const tileResult=JSON.parse(detected.stdout);if(tileResult.hits.length)throw new Error(`tiled frames: ${JSON.stringify(tileResult.hits)}`);
+const decode=run('ffmpeg',['-v','error','-i',video,'-f','null','-']);writeFileSync(resolve(qa,'decode.txt'),decode.stderr||'Full audio/video decode passed.\n');
+const peak=run('ffmpeg',['-hide_banner','-i',video,'-af','ebur128=peak=true','-f','null','-']);writeFileSync(resolve(qa,'audio-levels.txt'),peak.stderr);
+const probe=run('ffprobe',['-v','error','-show_streams','-show_format','-of','json',video]);writeFileSync(resolve(qa,'media.json'),probe.stdout);
+const frames=[210,433,986,1002,1011,1091,1119,1127,1137,1160,1473,1703];
+run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',video,'-vf',`select='${frames.map(n=>`eq(n,${n})`).join('+')}'`,'-vsync','0',resolve(qa,'key-%02d.png')]);
+writeFileSync(resolve(qa,'keyframes.json'),JSON.stringify(frames.map((frame,index)=>({file:`key-${String(index+1).padStart(2,'0')}.png`,frame,seconds:frame/30})),null,2));
+run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',video,'-vf',"select='between(n,384,411)',scale=480:270,tile=7x4",'-frames:v','1',resolve(qa,'providers-transition-all-frames.jpg')]);
+run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',video,'-vf',"select='between(n,1108,1160)*not(mod(n-1108,3))',scale=480:270,tile=6x3",'-frames:v','1',resolve(qa,'memory-collapse-frames.jpg')]);
+copyFileSync(video,resolve(delivery,'reviewrouter-v100-preview.mp4'));
+console.log(JSON.stringify({complete:true,video:resolve(delivery,'reviewrouter-v100-preview.mp4'),frames:tileResult.frames_decoded,tiledHits:0,qa},null,2));

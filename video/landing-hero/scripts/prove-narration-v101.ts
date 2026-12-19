@@ -1,0 +1,11 @@
+import {spawnSync} from 'node:child_process';
+import {writeFileSync} from 'node:fs';
+const decode=(path:string)=>{const p=spawnSync('ffmpeg',['-v','error','-i',path,'-f','s16le','-c:a','pcm_s16le','-'],{maxBuffer:20*1024*1024});if(p.status!==0)throw Error('PCM decode failed');return p.stdout;};
+const before=decode('../../v100/source/public/v100-audio/voiceover.wav');
+const after=decode('public/v101-audio/voiceover.wav');
+const prefixEqual=before.subarray(0,1912000*4).equals(after.subarray(0,1912000*4));
+const suffixEqual=before.subarray(2113600*4).equals(after.subarray(2113600*4));
+const proof={sampleRate:48000,channels:2,bytesPerSampleFrame:4,editedSampleRange:[1912000,2113600],totalSamples:after.length/4,prefixEqual,suffixEqual};
+writeFileSync('../narration-preservation.json',JSON.stringify(proof,null,2)+'\n');
+if(!prefixEqual||!suffixEqual||after.length/4!==2744000)throw Error('Narration preservation failed');
+console.log(JSON.stringify(proof));

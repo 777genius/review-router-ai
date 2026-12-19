@@ -1,0 +1,14 @@
+node_modules/
+out/
+render/
+*.mp4
+*.mov
+*.webm
+*.m4v
+.remotion/
+.cache/
+# Derived or licensed audio, rebuilt by scripts/prepare-audio.sh
+public/v105-audio/*.wav
+public/v98-audio/
+public/v96-sfx/
+public/mixkit-local/
