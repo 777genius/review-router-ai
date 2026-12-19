@@ -43,6 +43,8 @@ export enum ReviewActionV2InternalFailureStage {
   InvestigationTurnCommitRestore = "investigation_turn_commit_restore",
   InvestigationTurnCommitAggregate = "investigation_turn_commit_aggregate",
   InvestigationTurnCommitMutation = "investigation_turn_commit_mutation",
+  ExecutionStartWorkSlots = "execution_start_work_slots",
+  ExecutionStartAdmission = "execution_start_admission",
 }
 
 const internalFailureStages = new WeakMap<
