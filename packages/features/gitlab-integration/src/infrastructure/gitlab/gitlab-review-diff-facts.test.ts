@@ -192,4 +192,34 @@ describe("GitLab review diff facts", () => {
     ).resolves.toEqual({ additions: 200, deletions: 100 });
     expect(fetchImpl).toHaveBeenCalledTimes(8);
   });
+
+  it("waits out a GitLab burst throttle before giving up", async () => {
+    const sleep = vi.fn(async () => undefined);
+    const responses = [
+      new Response("{}", { status: 429, headers: { "retry-after": "6" } }),
+      new Response("{}", { status: 429, headers: { "retry-after": "60" } }),
+      new Response(JSON.stringify(mr), { status: 200 }),
+    ];
+    const fetchImpl = vi.fn(async () => responses.shift() as Response);
+    const facts = new GitLabReviewDiffFacts(
+      "token",
+      fetchImpl as unknown as typeof fetch,
+      sleep,
+    );
+    const response = await (
+      facts as unknown as { request(path: string): Promise<Response> }
+    ).request("/projects/123");
+    expect(response.status).toBe(200);
+    expect(sleep.mock.calls).toEqual([[6_000], [8_000]]);
+    const exhausted = vi.fn(
+      async () => new Response("{}", { status: 429 }),
+    ) as unknown as typeof fetch;
+    await expect(
+      (
+        new GitLabReviewDiffFacts("token", exhausted, sleep) as unknown as {
+          request(path: string): Promise<Response>;
+        }
+      ).request("/projects/123"),
+    ).rejects.toThrow("gitlab_diff_facts_unavailable");
+  });
 });
