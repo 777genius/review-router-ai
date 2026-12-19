@@ -13,6 +13,9 @@ export class GitLabReviewDiffFacts {
   constructor(
     private readonly token: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly sleep: (milliseconds: number) => Promise<void> = (
+      milliseconds,
+    ) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   ) {
     if (!token || token !== token.trim())
       throw new Error("gitlab_diff_facts_unavailable");
@@ -156,20 +159,24 @@ export class GitLabReviewDiffFacts {
   }
 
   private async request(path: string): Promise<Response> {
-    try {
-      const response = await this.fetchImpl(
-        `https://gitlab.com/api/v4${path}`,
-        {
+    for (let attempt = 0; ; attempt += 1) {
+      let response: Response;
+      try {
+        response = await this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
           method: "GET",
           redirect: "error",
           signal: AbortSignal.timeout(10_000),
           headers: { Accept: "application/json", "PRIVATE-TOKEN": this.token },
-        },
-      );
-      if (!response.ok) throw new Error();
-      return response;
-    } catch {
-      throw new Error("gitlab_diff_facts_unavailable");
+        });
+      } catch {
+        throw new Error("gitlab_diff_facts_unavailable");
+      }
+      if (response.ok) return response;
+      // GitLab.com throttles a free-plan user in short bursts (429 with
+      // Retry-After); parallel lease checks hit it, so wait and retry briefly.
+      if (response.status !== 429 || attempt >= rateLimitRetries)
+        throw new Error("gitlab_diff_facts_unavailable");
+      await this.sleep(retryAfterMilliseconds(response));
     }
   }
   private async json(path: string): Promise<unknown> {
@@ -287,4 +294,14 @@ function countDiffLines(diff: string): {
   if (oldRemaining !== 0 || newRemaining !== 0)
     throw new Error("gitlab_diff_facts_unavailable");
   return { additions, deletions };
+}
+
+const rateLimitRetries = 2;
+const maxRetryAfterMilliseconds = 8_000;
+
+function retryAfterMilliseconds(response: Response): number {
+  const seconds = Number(response.headers.get("retry-after"));
+  const requested =
+    Number.isFinite(seconds) && seconds > 0 ? seconds * 1_000 : 2_000;
+  return Math.min(requested, maxRetryAfterMilliseconds);
 }
