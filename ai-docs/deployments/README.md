@@ -390,6 +390,8 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[Plain-language progress comment](2026-12-19-progress-comment-plain-language.md) - the GitHub progress comment shows a step bar while the review runs, ends as one short line, and explains unusual endings simply; counts move to a hidden state line read by the hosted canary. Worker-only ordinary rollout; staging and production `pending`. No migration or configuration.
+
 [Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — shared Identity contracts `0.1.0` are now published with verified registry integrity, signatures and attestations; ReviewRouter R6 production composition remains under exact-head native/actual-host qualification. Joint SSO uses the pinned GetTok consumer. Staging is pending. Production is `installed` on RR `5fc2a884` (2026-12-11) with the central selection and GitHub/GitLab brokers (Google is not offered); the owner's real GitHub sign-in is verified, a completed GitLab sign-in and real sign-ins of the 11 migrated owners are not. See the [adoption rollout](2026-12-04-shared-identity-adoption.md#production-rollout-2026-12-11-actual).
 
 [Coordinated Action 1.0.246 release](2026-12-01-paired-action-246.md) — production runtime `d524c09d` / image `8fc0b00b`, Gateway `0cd89a48` and Native `8f47de2c` installed; legacy16 drain and 12 migrations/ACL verified. Action 246 is registered and `workflow-v1` is promoted; ordinary-case exact 246 App publication/native closure are verified (1/1, one Major,7/7 ACK). The intentionally buggy fixture correctly blocked merge; legacy quality issues remain tracked. Staging is unverified.

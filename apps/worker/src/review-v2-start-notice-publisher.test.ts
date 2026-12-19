@@ -26,7 +26,7 @@ describe("GitHubReviewRequestedStartNoticePublisher", () => {
     const patch = f.calls.find(([route]) => route.startsWith("PATCH"));
     expect(patch?.[1]).toMatchObject({ comment_id: 501 });
     const body = String(patch?.[1]?.body);
-    expect(body).toContain("**Phase:** Not started");
+    expect(body).toContain("the review did not start");
     expect(body).toContain("a runner within 90 minutes");
     expect(body).toContain(
       "re-run [the ReviewRouter run](https://github.com/777genius/social-monitor/actions/runs/701)",
@@ -35,7 +35,7 @@ describe("GitHubReviewRequestedStartNoticePublisher", () => {
     expect(f.calls.some(([route]) => route.startsWith("POST"))).toBe(false);
   });
 
-  it("writes the waiting status with the absolute end of the wait", async () => {
+  it("writes the waiting status with the length of the wait and no clock times", async () => {
     const f = fixture({ commentId: 501n });
     await expect(
       f.publish(ReviewRequestedStartNotice.WaitingForRunner),
@@ -43,8 +43,9 @@ describe("GitHubReviewRequestedStartNoticePublisher", () => {
     const body = String(
       f.calls.find(([route]) => route.startsWith("PATCH"))?.[1]?.body,
     );
-    expect(body).toContain("since 2026-11-21 10:00:00 UTC");
-    expect(body).toContain("until about 2026-11-21 11:30:00 UTC");
+    expect(body).toContain("waiting to start");
+    expect(body).toContain("within about 90 minutes");
+    expect(body).not.toContain("UTC");
   });
 
   it("skips a repository that live progress would not write to", async () => {

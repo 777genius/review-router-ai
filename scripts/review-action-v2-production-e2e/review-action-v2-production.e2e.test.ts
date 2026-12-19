@@ -837,7 +837,7 @@ describeWithDatabase.sequential(
         published: 1,
       });
       expect(progressComments(fixture)[0]?.body).toContain(
-        "Progress: 1 of 3 parts reviewed (33%)",
+        "parts=1/3 ",
       );
       const initial =
         await fixture.prisma.reviewProgressPublicationV1.findFirstOrThrow({
@@ -975,7 +975,7 @@ describeWithDatabase.sequential(
       const staleBody = formatGithubProgressComment(
         parseSnapshot(stale.snapshot),
       );
-      expect(staleBody).toContain("Progress: 2 of 3 parts reviewed (66%)");
+      expect(staleBody).toContain("parts=2/3 ");
       // Leave the expired claim fence present for real worker takeover.
       await fixture.prisma.reviewProgressPublicationV1.updateMany({
         where: stale.scope,
@@ -1021,7 +1021,7 @@ describeWithDatabase.sequential(
       });
       const comment = progressComments(fixture)[0]!;
       const latestBody = comment.body;
-      expect(latestBody).toContain("Progress: 3 of 3 parts reviewed (100%)");
+      expect(latestBody).toContain("parts=3/3 ");
       const settled =
         await fixture.prisma.reviewProgressPublicationV1.findFirstOrThrow({
           where: { activeExecutionId: flow.executionId },
@@ -1149,10 +1149,10 @@ describeWithDatabase.sequential(
       const comments = progressComments(fixture);
       expect(comments).toHaveLength(1);
       expect(comments[0]?.body).toContain(
-        "Progress: 42 of 72 parts reviewed (58%)",
+        "parts=42/72 ",
       );
-      expect(comments[0]?.body).toContain("Files fully reviewed: 84 of 108");
-      expect(comments[0]?.body).toContain("Parts being retried: 6");
+      expect(comments[0]?.body).toContain("files=84/108 ");
+      expect(comments[0]?.body).toContain("retrying=6 ");
 
       await fixture.setProgressFixture({
         executionId: flow.executionId,
@@ -1165,10 +1165,10 @@ describeWithDatabase.sequential(
       expect(recoveredPublication).toMatchObject({ published: 1 });
       expect(progressComments(fixture)).toHaveLength(1);
       expect(progressComments(fixture)[0]?.body).toContain(
-        "Progress: 72 of 72 parts reviewed (100%)",
+        "parts=72/72 ",
       );
       expect(progressComments(fixture)[0]?.body).toContain(
-        "Parts finished after a retry: 6",
+        "recovered=6 ",
       );
 
       fixture.fakeGitHub.seedAppComment(progressComments(fixture)[0]!.body);
@@ -1237,7 +1237,7 @@ describeWithDatabase.sequential(
       expect(progressComments(fixture)[0]?.body).toContain(
         "Assembling results",
       );
-      // The comment now waits at "Assembling results". The sweep alone must
+      // The comment now waits at the assembling step. The sweep alone must
       // promote the durably settled attempt, exactly once.
       await expect(fixture.sweepProgressPromotion()).resolves.toBeGreaterThan(
         0,
@@ -1253,10 +1253,10 @@ describeWithDatabase.sequential(
       });
       expect(progressComments(fixture)).toHaveLength(1);
       const body = progressComments(fixture)[0]?.body ?? "";
-      expect(body).toContain("**Phase:** Review incomplete");
-      expect(body).toContain("Progress: 3 of 4 parts reviewed (75%)");
-      expect(body).toContain("Parts that could not be finished: 1");
-      expect(body).not.toContain("reviewed (100%)");
+      expect(body).toContain("terminal=complete_with_gaps ");
+      expect(body).toContain("the review is not complete");
+      expect(body).toContain("parts=3/4 unfinished=1 ");
+      expect(body).not.toContain("parts=3/3 ");
     }, 60_000);
 
     it("ends the progress comment incomplete when the published review is incomplete with every part finished", async () => {
@@ -1301,9 +1301,9 @@ describeWithDatabase.sequential(
         published: 1,
       });
       const body = progressComments(fixture)[0]?.body ?? "";
-      expect(body).toContain("**Phase:** Review incomplete");
-      expect(body).toContain("Progress: 2 of 2 parts reviewed (100%)");
-      expect(body).not.toContain("Parts that could not be finished");
+      expect(body).toContain("terminal=complete_with_gaps ");
+      expect(body).toContain("the review is not complete");
+      expect(body).toContain("parts=2/2 unfinished=0 ");
     }, 60_000);
 
     it("finalizes exhausted work without regressing durable progress", async () => {

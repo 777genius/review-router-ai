@@ -5,6 +5,10 @@ import { readFile } from "node:fs/promises";
 export const liveProgressMarker = "<!-- review-router-live-progress -->";
 export const liveProgressSourceMarkerPrefix =
   "<!-- review-router-live-progress-source ";
+// The visible text is plain language without counts; the counts live in this
+// hidden line (packages/features/review-progress github-progress-comment.ts).
+export const liveProgressStateMarkerPrefix =
+  "<!-- review-router-live-progress-state ";
 const pinnedTarget = Object.freeze({
   repository: "777genius/review-router-saas-e2e",
   repositoryId: 1228051727,
@@ -20,13 +24,6 @@ const pinnedTarget = Object.freeze({
   sourceWorkflowPath: ".github/workflows/reviewrouter-codex.yml",
 });
 const expectedActionReleaseTag = "v1.0.113";
-const terminalPhases = new Set([
-  "Complete",
-  "Review incomplete",
-  "Failed",
-  "Cancelled",
-  "Superseded",
-]);
 
 export function readCanaryConfig(env = process.env) {
   if (env.REVIEW_ROUTER_RUN_HOSTED_PROGRESS_CANARY !== "1")
@@ -170,7 +167,7 @@ export async function verifyHostedProgressCanary(
     }
     if (
       source.status === "completed" &&
-      terminalPhases.has(observations.at(-1)?.phase)
+      observations.at(-1)?.phase === "terminal"
     )
       break;
     await sleep(config.pollIntervalMs);
@@ -181,18 +178,18 @@ export async function verifyHostedProgressCanary(
     throw new Error("hosted_progress_canary_rerun_not_successful");
   if (
     observations.length < 2 ||
-    !observations.some((item) => !terminalPhases.has(item.phase))
+    !observations.some((item) => item.phase !== "terminal")
   )
     throw new Error("hosted_progress_canary_dynamic_update_missing");
   const final = observations.at(-1);
   if (
-    final.phase !== "Complete" ||
+    final.terminal !== "complete" ||
     final.completedUnits !== config.expectedReviewUnits ||
     final.totalUnits !== config.expectedReviewUnits ||
     final.coveredFiles !== config.expectedReviewedFiles ||
     final.totalFiles !== config.expectedReviewedFiles ||
     final.unassignedFiles !== 0 ||
-    // A Complete comment never lists unfinished parts, so Review incomplete
+    // A complete review never counts unfinished parts, so complete_with_gaps
     // is what a required part that did not finish fails here.
     final.excludedFiles !== config.expectedExcludedFiles
   )
@@ -202,7 +199,7 @@ export async function verifyHostedProgressCanary(
     sourceRunAttempt: receipt.sourceRunAttempt + 1,
     commentId,
     progressUpdates: observations.length,
-    terminal: final.phase,
+    terminal: final.terminal,
   };
 }
 
@@ -239,33 +236,52 @@ export function parseProgressComment(comment, config, expectedSource) {
       sourceIdentity.sourceRunAttempt !== expectedSource.sourceRunAttempt)
   )
     throw new Error("hosted_progress_canary_comment_source_mismatch");
-  const units = numbers(
-    comment.body,
-    /Progress: (\d+) of (\d+) parts? reviewed/u,
-  );
-  // An incomplete review with accepted parts has no file count (plan 87).
-  const files = /Files fully reviewed: /u.test(comment.body ?? "")
-    ? numbers(comment.body, /Files fully reviewed: (\d+) of (\d+)/u)
-    : [null, null];
+  const state = parseProgressState(comment.body);
+  // An old-format baseline comment from before the plain-language text has
+  // no state line; every observed update of the rerun must carry one.
+  if (state === null && expectedSource !== undefined)
+    throw new Error("hosted_progress_canary_comment_metric_missing");
   return {
     commentId: comment.id,
     updatedAt: instant(comment.updated_at),
-    phase: capture(comment.body, /\*\*Phase:\*\* ([^\n]+)/u),
-    completedUnits: units[0],
-    totalUnits: units[1],
-    coveredFiles: files[0],
-    totalFiles: files[1],
-    unassignedFiles: metric(comment.body, "Files not assigned to any part"),
-    excludedFiles: metric(
-      comment.body,
-      "Files skipped \\(unavailable or excluded\\)",
-    ),
-    // The comment shows retry lines only when their count is not zero.
-    exhaustedUnits: optionalMetric(
-      comment.body,
-      "Parts that could not be finished",
-    ),
+    phase: state?.phase ?? null,
+    terminal: state?.terminal ?? null,
+    completedUnits: state?.completedUnits ?? null,
+    totalUnits: state?.totalUnits ?? null,
+    coveredFiles: state?.coveredFiles ?? null,
+    totalFiles: state?.totalFiles ?? null,
+    unassignedFiles: state?.unassignedFiles ?? null,
+    excludedFiles: state?.excludedFiles ?? null,
+    exhaustedUnits: state?.exhaustedUnits ?? null,
     sourceIdentity,
+  };
+}
+
+export function parseProgressState(body) {
+  const lines = (body ?? "")
+    .split(/\r?\n/u)
+    .filter((line) => line.includes(liveProgressStateMarkerPrefix));
+  if (lines.length === 0) return null;
+  if (lines.length !== 1)
+    throw new Error("hosted_progress_canary_comment_state_invalid");
+  const match =
+    /^<!-- review-router-live-progress-state phase=(preparing|reviewing|assembling|publishing|terminal) terminal=(none|complete|complete_with_gaps|failed|cancelled|superseded) parts=(\d+)\/(\d+) unfinished=(\d+) retrying=(\d+) recovered=(\d+)(?: files=(\d+)\/(\d+) unassigned=(\d+) excluded=(\d+))? -->$/u.exec(
+      lines[0],
+    );
+  if (!match) throw new Error("hosted_progress_canary_comment_state_invalid");
+  const count = (value) => (value === undefined ? null : Number(value));
+  return {
+    phase: match[1],
+    terminal: match[2],
+    completedUnits: Number(match[3]),
+    totalUnits: Number(match[4]),
+    exhaustedUnits: Number(match[5]),
+    retryingUnits: Number(match[6]),
+    recoveredUnits: Number(match[7]),
+    coveredFiles: count(match[8]),
+    totalFiles: count(match[9]),
+    unassignedFiles: count(match[10]),
+    excludedFiles: count(match[11]),
   };
 }
 
@@ -657,23 +673,6 @@ function sha(value) {
     throw new Error("hosted_progress_canary_sha_invalid");
   return value;
 }
-function capture(body, regex) {
-  const value = body?.match(regex)?.[1];
-  if (!value) throw new Error("hosted_progress_canary_comment_metric_missing");
-  return value;
-}
-function numbers(body, regex) {
-  const match = body?.match(regex);
-  if (!match) throw new Error("hosted_progress_canary_comment_metric_missing");
-  return [Number(match[1]), Number(match[2])];
-}
-function metric(body, label) {
-  return Number(capture(body, new RegExp(`${label}: (\\d+)`, "u")));
-}
-function optionalMetric(body, label) {
-  const value = body?.match(new RegExp(`${label}: (\\d+)`, "u"))?.[1];
-  return value === undefined ? 0 : Number(value);
-}
 function instant(value) {
   if (!Number.isFinite(Date.parse(value)))
     throw new Error("hosted_progress_canary_instant_invalid");
@@ -685,15 +684,11 @@ function occurrences(body, marker) {
 function phaseRank(phase) {
   return (
     {
-      Preparing: 0,
-      Reviewing: 1,
-      "Assembling results": 2,
-      "Publishing results": 3,
-      Complete: 4,
-      "Review incomplete": 4,
-      Failed: 4,
-      Cancelled: 4,
-      Superseded: 4,
+      preparing: 0,
+      reviewing: 1,
+      assembling: 2,
+      publishing: 3,
+      terminal: 4,
     }[phase] ?? -1
   );
 }
