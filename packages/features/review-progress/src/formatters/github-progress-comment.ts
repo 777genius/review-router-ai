@@ -1,4 +1,7 @@
-import type { ProgressPhase, ProgressSnapshot } from "../domain/review-progress";
+import type {
+  ProgressPhase,
+  ProgressSnapshot,
+} from "../domain/review-progress";
 
 export const githubProgressCommentMarker =
   "<!-- review-router-live-progress -->";

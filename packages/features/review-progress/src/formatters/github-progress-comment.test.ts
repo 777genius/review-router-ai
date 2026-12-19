@@ -71,8 +71,16 @@ const settledFallback = snapshot({
         requiredCoveringSlotIds: ["second-1"],
       },
       // Two files no part was assigned to.
-      { pathId: "lost-1", disposition: "reviewable", requiredCoveringSlotIds: [] },
-      { pathId: "lost-2", disposition: "reviewable", requiredCoveringSlotIds: [] },
+      {
+        pathId: "lost-1",
+        disposition: "reviewable",
+        requiredCoveringSlotIds: [],
+      },
+      {
+        pathId: "lost-2",
+        disposition: "reviewable",
+        requiredCoveringSlotIds: [],
+      },
     ],
     uncoveredCount: 2,
     excludedCount: 1,
@@ -83,7 +91,9 @@ describe("formatGithubProgressComment", () => {
   it("renders a running single-part review with a step bar", () => {
     expect(
       formatGithubProgressComment(
-        snapshot({ slots: [{ slotId: "only", required: true, state: "running" }] }),
+        snapshot({
+          slots: [{ slotId: "only", required: true, state: "running" }],
+        }),
       ),
     ).toBe(
       [
@@ -100,7 +110,10 @@ describe("formatGithubProgressComment", () => {
   });
 
   it("moves the bar through every step and with settled parts", () => {
-    const bar = (phase: ProgressSnapshot["phase"], states: ReviewSlotProgressInput["state"][]) =>
+    const bar = (
+      phase: ProgressSnapshot["phase"],
+      states: ReviewSlotProgressInput["state"][],
+    ) =>
       visibleText(
         formatGithubProgressComment(
           snapshot({
@@ -112,12 +125,13 @@ describe("formatGithubProgressComment", () => {
             })),
           }),
         ),
-      ).match(/`\[[■□]{10}\]` (\d+)% - (.+)/u)?.slice(1);
+      )
+        .match(/`\[[■□]{10}\]` (\d+)% - (.+)/u)
+        ?.slice(1);
     expect(bar("preparing", ["pending"])).toEqual(["10", "Getting ready"]);
-    expect(bar("reviewing", ["accepted", "running", "pending", "pending"])).toEqual([
-      "32",
-      "Reviewing the changes",
-    ]);
+    expect(
+      bar("reviewing", ["accepted", "running", "pending", "pending"]),
+    ).toEqual(["32", "Reviewing the changes"]);
     // A part that will not finish is settled: the bar does not wait for it.
     expect(bar("reviewing", ["accepted", "exhausted"])).toEqual([
       "70",
@@ -160,13 +174,17 @@ describe("formatGithubProgressComment", () => {
       );
     const incomplete = ending("complete_with_gaps");
     expect(incomplete).toContain("the review is not complete");
-    expect(incomplete).toContain("The review summary explains what is missing.");
+    expect(incomplete).toContain(
+      "The review summary explains what is missing.",
+    );
     expect(incomplete).toContain("3 files were skipped and not reviewed.");
     expect(incomplete).toContain("push a new commit or re-run");
     expect(ending("failed")).toContain("the review failed");
     expect(ending("failed")).toContain("push a new commit or re-run");
     expect(ending("cancelled")).toContain("stopped before it finished");
-    expect(ending("superseded")).toContain("A newer review of this pull request");
+    expect(ending("superseded")).toContain(
+      "A newer review of this pull request",
+    );
     expect(ending("superseded")).not.toContain("re-run");
 
     // The skipped-file sentence appears only when a file was skipped.
@@ -324,7 +342,9 @@ describe("start notices in the progress comment (plan 88)", () => {
       expect(comment).not.toContain("UTC");
       expect(comment).not.toContain("Phase:");
     }
-    expect(waiting).toContain("is waiting for GitHub Actions to give it a runner");
+    expect(waiting).toContain(
+      "is waiting for GitHub Actions to give it a runner",
+    );
     expect(waiting).toContain("within about 90 minutes");
     expect(notReached).toContain(
       "the review job did not reach ReviewRouter within 30 minutes.",

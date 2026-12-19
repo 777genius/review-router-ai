@@ -836,9 +836,7 @@ describeWithDatabase.sequential(
       await expect(fixture.publishProgress()).resolves.toMatchObject({
         published: 1,
       });
-      expect(progressComments(fixture)[0]?.body).toContain(
-        "parts=1/3 ",
-      );
+      expect(progressComments(fixture)[0]?.body).toContain("parts=1/3 ");
       const initial =
         await fixture.prisma.reviewProgressPublicationV1.findFirstOrThrow({
           where: { activeExecutionId: flow.executionId },
@@ -1148,9 +1146,7 @@ describeWithDatabase.sequential(
       expect(initialPublication).toMatchObject({ published: 1 });
       const comments = progressComments(fixture);
       expect(comments).toHaveLength(1);
-      expect(comments[0]?.body).toContain(
-        "parts=42/72 ",
-      );
+      expect(comments[0]?.body).toContain("parts=42/72 ");
       expect(comments[0]?.body).toContain("files=84/108 ");
       expect(comments[0]?.body).toContain("retrying=6 ");
 
@@ -1164,12 +1160,8 @@ describeWithDatabase.sequential(
       const recoveredPublication = await fixture.publishProgress();
       expect(recoveredPublication).toMatchObject({ published: 1 });
       expect(progressComments(fixture)).toHaveLength(1);
-      expect(progressComments(fixture)[0]?.body).toContain(
-        "parts=72/72 ",
-      );
-      expect(progressComments(fixture)[0]?.body).toContain(
-        "recovered=6 ",
-      );
+      expect(progressComments(fixture)[0]?.body).toContain("parts=72/72 ");
+      expect(progressComments(fixture)[0]?.body).toContain("recovered=6 ");
 
       fixture.fakeGitHub.seedAppComment(progressComments(fixture)[0]!.body);
       fixture.fakeGitHub.seedAppComment(progressComments(fixture)[0]!.body);
