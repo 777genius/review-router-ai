@@ -2,7 +2,9 @@
 
 Source of the ReviewRouter landing hero video. Composition: `ReviewRouterV94` in `src/video-v9-4.tsx` (1410 frames, 30 fps, 1920x1080, about 47 s). The sign-in scene shows both "Continue with GitHub" and "Continue with GitLab"; its voice-over sentence is muted.
 
-**Source of truth for the published video is Mux, not this directory.** Current playback ID (before the GitLab update ships): `tOiEMS00iLuVtkCfCSgmtjYw00NCQYXh3QmdHJdnVuV3w` (`https://stream.mux.com/<playbackId>.m3u8`). Record the new playback ID here when the GitLab version is uploaded.
+**Source of truth for the published video is Mux, not this directory.** Current video (GitHub and GitLab sign-in): asset id `BN9LW502sAYA01WdK7XbT02RaWnFCwJh001ZckgRg02tGEX00`, playback ID `9Qpn9EszeGs6100pvUAMBVrdl9wOAwuqe00q3lvh5nJpI` (`https://stream.mux.com/<playbackId>.m3u8`).
+
+Previous video (GitHub only), kept until the rollout is done and then to be deleted: asset id `9gf93658n00MQga7jbw9of4XJOcgQxGjvsOjq64Ymt4M`, playback ID `tOiEMS00iLuVtkCfCSgmtjYw00NCQYXh3QmdHJdnVuV3w`.
 
 ## Render
 
