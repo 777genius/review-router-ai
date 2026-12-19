@@ -282,6 +282,10 @@
     },
     {
       "from": "marketing",
+      "to": "auth"
+    },
+    {
+      "from": "marketing",
       "to": "provider-catalog"
     },
     {
