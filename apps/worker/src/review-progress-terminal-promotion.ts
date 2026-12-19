@@ -20,7 +20,7 @@ export type ReviewProgressPromotionStore = Pick<
  * lost when its promotion transaction fails, when another worker settles the
  * attempt later, or when the worker restarts, and nothing would replay it.
  * One bounded page of a sweep over every publication scope therefore runs on
- * each pass, so a settled review cannot stay at "Assembling results".
+ * each pass, so a settled review cannot stay at the assembling step.
  *
  * Only this pass's settlements can fail the phase. A swept candidate is
  * retried on every pass over all scopes, so its failure is logged instead:

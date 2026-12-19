@@ -17,6 +17,7 @@
 
 `pending` means no verified completion is recorded, not that deployment was
 observed to be absent. Use the [status contract](README.md#status-contract).
+Record steps separately for each environment; do not share completion checkmarks.
 
 ## Applicability and prerequisites
 
@@ -32,7 +33,7 @@ Ordinary worker code rollout. No migration, configuration, feature flag, Gateway
 
 - One comment with `<!-- review-router-live-progress -->`, edited in place: running text with the step bar, then the one line "Review finished. See the review summary and any comments on the code." No new comment and no deletion.
 - The hidden `<!-- review-router-live-progress-state ... -->` line is present and ends with `terminal=complete` or `terminal=complete_with_gaps`, matching the summary verdict.
-- If the hosted progress canary is run, it reads the state line (`scripts/run-hosted-live-progress-canary.mjs`); an old-format comment is accepted only as its baseline.
+- Run the hosted progress canary only after the new worker is deployed: an older worker writes no state line, and the canary fails with `hosted_progress_canary_comment_metric_missing`. The canary (`scripts/run-hosted-live-progress-canary.mjs`) tolerates an old-format comment that is already on the PR when it starts, but every update it records must carry the state line.
 - Failure signals: `review_progress_snapshot_invalid` in `lastErrorCode`, duplicate progress comments, `ReviewRouter worker phases failed` for `review_v2.progress_*`.
 
 ## Retry, partial completion, and rollback

@@ -44,7 +44,7 @@ describe("GitHubReviewRequestedStartNoticePublisher", () => {
       f.calls.find(([route]) => route.startsWith("PATCH"))?.[1]?.body,
     );
     expect(body).toContain("waiting to start");
-    expect(body).toContain("within about 90 minutes");
+    expect(body).toContain("within about 90 minutes of being requested");
     expect(body).not.toContain("UTC");
   });
 

@@ -145,6 +145,35 @@ describe("formatGithubProgressComment", () => {
       "90",
       "Posting the results",
     ]);
+    // No required parts yet: the review step starts at its floor.
+    expect(bar("reviewing", [])).toEqual(["20", "Reviewing the changes"]);
+  });
+
+  it("never fills the bar before the review has ended", () => {
+    const settled: ReviewSlotProgressInput["state"][] = [
+      "accepted",
+      "exhausted",
+      "cancelled",
+    ];
+    for (const phase of [
+      "preparing",
+      "reviewing",
+      "assembling",
+      "publishing",
+    ] as const) {
+      const comment = formatGithubProgressComment(
+        snapshot({
+          phase,
+          slots: settled.map((state, index) => ({
+            slotId: `part-${index}`,
+            required: true,
+            state,
+          })),
+        }),
+      );
+      expect(comment).not.toContain("100%");
+      expect(comment).not.toContain("[■■■■■■■■■■]");
+    }
   });
 
   it("ends a complete review with one short line and no numbers", () => {
@@ -177,7 +206,7 @@ describe("formatGithubProgressComment", () => {
     expect(incomplete).toContain(
       "The review summary explains what is missing.",
     );
-    expect(incomplete).toContain("3 files were skipped and not reviewed.");
+    expect(incomplete).toContain("3 changed files were not part of this review.");
     expect(incomplete).toContain("push a new commit or re-run");
     expect(ending("failed")).toContain("the review failed");
     expect(ending("failed")).toContain("push a new commit or re-run");
@@ -197,7 +226,7 @@ describe("formatGithubProgressComment", () => {
         excluded: 0,
       },
     });
-    expect(noSkips).not.toContain("skipped");
+    expect(noSkips).not.toContain("not part of this review");
     expect(
       ending("complete_with_gaps", {
         fileCoverage: {
@@ -208,7 +237,7 @@ describe("formatGithubProgressComment", () => {
           excluded: 0,
         },
       }),
-    ).toContain("1 file was skipped and not reviewed.");
+    ).toContain("1 changed file was not part of this review.");
   });
 
   it("never shows the removed technical text in any state", () => {
@@ -345,7 +374,7 @@ describe("start notices in the progress comment (plan 88)", () => {
     expect(waiting).toContain(
       "is waiting for GitHub Actions to give it a runner",
     );
-    expect(waiting).toContain("within about 90 minutes");
+    expect(waiting).toContain("within about 90 minutes of being requested");
     expect(notReached).toContain(
       "the review job did not reach ReviewRouter within 30 minutes.",
     );

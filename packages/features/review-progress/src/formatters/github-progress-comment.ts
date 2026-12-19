@@ -144,9 +144,11 @@ function skippedFilesLines(snapshot: ProgressSnapshot): string[] {
   if (skipped === 0) return [];
   return [
     "",
+    // Excluded files can be left out on purpose (configuration, binary or
+    // unavailable files), so say only that they were not part of the review.
     skipped === 1
-      ? "1 file was skipped and not reviewed."
-      : `${skipped} files were skipped and not reviewed.`,
+      ? "1 changed file was not part of this review."
+      : `${skipped} changed files were not part of this review.`,
   ];
 }
 
@@ -239,7 +241,7 @@ export function formatGithubProgressWaitingForRunnerComment(input: {
     githubProgressCommentMarker,
     "**ReviewRouter is waiting to start**",
     "",
-    `The review of commit \`${shortHeadSha(input.headSha)}\` is waiting for GitHub Actions to give it a runner. It starts by itself as soon as one is free. If it has not started within about ${waitMinutes} minutes, it will not run, and this comment will say so.`,
+    `The review of commit \`${shortHeadSha(input.headSha)}\` is waiting for GitHub Actions to give it a runner. It starts by itself as soon as one is free. If it has not started within about ${waitMinutes} minutes of being requested, it will not run, and this comment will say so.`,
   ].join("\n");
 }
 
