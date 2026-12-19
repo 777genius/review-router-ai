@@ -54,9 +54,10 @@ export function parseGithubProgressSourceIdentity(
 
 /**
  * The live progress comment, written for anyone reading the pull request.
- * While the review runs it shows a step and a bar; at the end it becomes one
- * short line, because the results are in the review summary and the inline
- * comments. Unusual endings say what happened and what to do next.
+ * While the review runs it shows a step and a bar. At the end the worker
+ * writes the terminal text and then deletes the comment, so only the review
+ * results stay; the terminal text remains only when GitHub refuses the DELETE
+ * or no outcome notice could be posted (see github-review-outcome-notice).
  */
 export function formatGithubProgressComment(
   snapshot: ProgressSnapshot,

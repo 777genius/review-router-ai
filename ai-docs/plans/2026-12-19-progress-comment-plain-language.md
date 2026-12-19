@@ -10,8 +10,8 @@ The hosted GitHub progress comment is read by everyone on the pull request, not 
 
 1. Broad audience, no technical details: no "Files not assigned to any part", "Files skipped (unavailable or excluded)", "Parts not needed", UTC times, "How progress is measured", "Updates are best effort".
 2. It is a progress message: while the review runs, the same comment is edited in place and shows a progress bar.
-3. When the review is done, do not write "review finished, N files reviewed": the result already lives in the summary and inline comments. Edit the existing comment into one short line. Do not delete it and do not post a new one.
-4. Unusual endings (incomplete, failed, cancelled, replaced, waiting for a runner, not started) stay visible and are explained simply. A skipped-file count appears only when it is above zero, as one sentence.
+3. When the review is done, do not write "review finished, N files reviewed": the result already lives in the summary and inline comments. Edit the existing comment into one short line. Do not delete it and do not post a new one. Superseded on 2026-12-20 by the owner: a finished review now removes the progress comment, see [progress comment removal](../deployments/2026-12-20-progress-comment-removal.md).
+4. Unusual endings (incomplete, failed, cancelled, replaced, waiting for a runner, not started) stay visible and are explained simply. Since 2026-12-20 the incomplete ending is carried by the review summary and failed/cancelled endings by a separate outcome notice; waiting for a runner and not started are unchanged. A skipped-file count appears only when it is above zero, as one sentence.
 
 ## Verified facts
 

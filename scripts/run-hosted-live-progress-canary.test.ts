@@ -340,6 +340,42 @@ describe("hosted live-progress canary", () => {
     });
   });
 
+  it.each([
+    ["publishing", 72, 108, null],
+    ["reviewing", 42, 63, "hosted_progress_canary_final_coverage_incomplete"],
+  ] as const)(
+    "accepts a removed comment only after full coverage (%s)",
+    async (phase, completed, covered, error) => {
+      const github = fakeGitHub();
+      const comments = [
+        [comment(41, progress("reviewing", 12, 72, 18, 108), 1)],
+        [comment(41, progress(phase, completed, 72, covered, 108), 2)],
+        [],
+      ];
+      let index = 0;
+      github.getWorkflowRunAttempt.mockImplementation(async () => ({
+        ...rerunAttempt(),
+        status: index >= 2 ? "completed" : "in_progress",
+        conclusion: index >= 2 ? "success" : null,
+      }));
+      github.listComments.mockImplementation(
+        async () => comments[Math.min(index++, 2)],
+      );
+      const result = verifyHostedProgressCanary(configFixture(), receipt(), {
+        github,
+        now: tickingClock(),
+        sleep: async () => undefined,
+      });
+      if (error) await expect(result).rejects.toThrow(error);
+      else
+        await expect(result).resolves.toMatchObject({
+          commentId: 41,
+          progressUpdates: 2,
+          terminal: "retired",
+        });
+    },
+  );
+
   it("rejects foreign bot or App identity", async () => {
     const github = readyVerifierGitHub();
     const foreign = comment(41, progress("reviewing", 1, 2, 54, 108), 1);
@@ -551,7 +587,7 @@ function comment(id: number, body: string, second = 0) {
   };
 }
 function progress(
-  state: "reviewing" | "complete",
+  state: "reviewing" | "publishing" | "complete",
   completed: number,
   total: number,
   covered: number,
@@ -560,7 +596,7 @@ function progress(
   const lifecycle =
     state === "complete"
       ? "phase=terminal terminal=complete"
-      : "phase=reviewing terminal=none";
+      : `phase=${state} terminal=none`;
   return `<!-- review-router-live-progress -->\n<!-- review-router-live-progress-source run-id=123 run-attempt=2 -->\n<!-- review-router-live-progress-state ${lifecycle} parts=${completed}/${total} unfinished=0 retrying=0 recovered=0 files=${covered}/${files} unassigned=0 excluded=0 -->\n**ReviewRouter is reviewing this pull request**`;
 }
 function observation(

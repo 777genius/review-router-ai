@@ -123,6 +123,9 @@ export async function verifyHostedProgressCanary(
   let attempt;
   let commentId = receipt.baselineCommentId ?? undefined;
   let lastFingerprint;
+  // A finished review removes its progress comment, so the comment going
+  // away after observed updates is the expected end of the review.
+  let retired = false;
 
   while (now() <= deadline) {
     const source = await github.getWorkflowRunAttempt(
@@ -145,6 +148,19 @@ export async function verifyHostedProgressCanary(
       await github.listComments(config.repository, config.pullRequest),
       config,
     );
+    if (comments.length === 0) {
+      // Before the rerun posts, there is nothing to observe yet.
+      if (observations.length === 0) {
+        await sleep(config.pollIntervalMs);
+        continue;
+      }
+      retired = true;
+      // The run settles after the comment goes away.
+      if (source.status === "completed") break;
+      await sleep(config.pollIntervalMs);
+      continue;
+    }
+    if (retired) throw new Error("hosted_progress_canary_comment_reappeared");
     if (comments.length !== 1)
       throw new Error("hosted_progress_canary_marker_cardinality_invalid");
     const comment = comments[0];
@@ -170,6 +186,7 @@ export async function verifyHostedProgressCanary(
       observations.at(-1)?.phase === "terminal"
     )
       break;
+
     await sleep(config.pollIntervalMs);
   }
 
@@ -182,8 +199,14 @@ export async function verifyHostedProgressCanary(
   )
     throw new Error("hosted_progress_canary_dynamic_update_missing");
   const final = observations.at(-1);
+  // A removed comment ends a successful review; its last observed update
+  // must already carry the full coverage, as the terminal text would.
   if (
-    final.terminal !== "complete" ||
+    (retired
+      ? final.phase !== "assembling" &&
+        final.phase !== "publishing" &&
+        final.terminal !== "complete"
+      : final.terminal !== "complete") ||
     final.completedUnits !== config.expectedReviewUnits ||
     final.totalUnits !== config.expectedReviewUnits ||
     final.coveredFiles !== config.expectedReviewedFiles ||
@@ -199,7 +222,7 @@ export async function verifyHostedProgressCanary(
     sourceRunAttempt: receipt.sourceRunAttempt + 1,
     commentId,
     progressUpdates: observations.length,
-    terminal: final.terminal,
+    terminal: retired ? "retired" : final.terminal,
   };
 }
 
