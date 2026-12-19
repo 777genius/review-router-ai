@@ -293,7 +293,7 @@ export function parseSourceIdentity(body) {
   if (lines.length !== 1)
     throw new Error("hosted_progress_canary_comment_source_invalid");
   const match =
-    /^<!-- review-router-live-progress-source run-id=([1-9][0-9]{0,19}) run-attempt=([1-9][0-9]{0,9}) -->$/u.exec(
+    /^<!-- review-router-live-progress-source run-id=([1-9][0-9]{0,19}) run-attempt=([1-9][0-9]{0,19}) -->$/u.exec(
       lines[0],
     );
   if (!match) throw new Error("hosted_progress_canary_comment_source_invalid");

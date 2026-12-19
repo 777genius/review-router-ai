@@ -26,7 +26,7 @@ export function formatGithubProgressSourceIdentityMarker(
   if (!/^[1-9][0-9]{0,19}$/u.test(sourceRunId)) {
     throw new Error("progress_source_run_id_invalid");
   }
-  if (!/^[1-9][0-9]{0,9}$/u.test(sourceRunAttempt)) {
+  if (!/^[1-9][0-9]{0,19}$/u.test(sourceRunAttempt)) {
     throw new Error("progress_source_run_attempt_invalid");
   }
   return `${githubProgressSourceIdentityMarkerPrefix}run-id=${sourceRunId} run-attempt=${sourceRunAttempt} -->`;
@@ -43,7 +43,7 @@ export function parseGithubProgressSourceIdentity(
     throw new Error("progress_source_identity_marker_invalid");
   }
   const match =
-    /^<!-- review-router-live-progress-source run-id=([1-9][0-9]{0,19}) run-attempt=([1-9][0-9]{0,9}) -->$/u.exec(
+    /^<!-- review-router-live-progress-source run-id=([1-9][0-9]{0,19}) run-attempt=([1-9][0-9]{0,19}) -->$/u.exec(
       sourceLines[0]!,
     );
   if (match === null) {
