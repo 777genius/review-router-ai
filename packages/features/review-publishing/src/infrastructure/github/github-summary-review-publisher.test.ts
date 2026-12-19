@@ -39,6 +39,17 @@ describe("GitHubSummaryReviewPublisher", () => {
       if (href.endsWith("/repos/owner/repo/issues/7/comments?per_page=100")) {
         return jsonResponse([]);
       }
+      if (
+        href.endsWith("/repos/owner/repo/pulls/7/files?per_page=100&page=1")
+      ) {
+        return jsonResponse([
+          {
+            filename: "db/migrations/002.sql",
+            additions: 20,
+            deletions: 4,
+          },
+        ]);
+      }
       if (href.endsWith("/repos/owner/repo/issues/7/comments")) {
         return jsonResponse({ id: 1001 });
       }
@@ -64,8 +75,13 @@ describe("GitHubSummaryReviewPublisher", () => {
       "POST https://github.test/repos/owner/repo/issues/7/comments",
     );
     expect(bodies[0]).toContain("reviewrouter:review:v1 summary");
-    expect(JSON.parse(bodies[0]!).body).toContain("<picture>");
-    expect(methods).toHaveLength(2);
+    const body = JSON.parse(bodies[0]!).body as string;
+    expect(body).toContain("<picture>");
+    expect(body).toContain("risk=2");
+    expect(body).toContain(
+      "Why this score: 1 major finding; touches database migrations.",
+    );
+    expect(methods).toHaveLength(3);
   });
 
   it("updates an existing marker-based summary comment", async () => {
@@ -134,8 +150,10 @@ describe("GitHubSummaryReviewPublisher", () => {
     await publisher.publishReview(createPlan());
 
     expect(refreshToken).toHaveBeenCalledTimes(1);
+    // Comment lookup (401, retry), file list for the score, then the POST.
     expect(authorizations).toEqual([
       "Bearer ghs-expired-token",
+      "Bearer ghs-refreshed-token",
       "Bearer ghs-refreshed-token",
       "Bearer ghs-refreshed-token",
     ]);
