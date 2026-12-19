@@ -3,8 +3,8 @@
 - Task ID: `2026-12-19-progress-comment-plain-language`.
 - Goal: the GitHub progress comment shows a step bar in plain words while the review runs, ends as one short line when the review is complete, and explains unusual endings simply; no counts, UTC times or measurement notes are visible.
 - Affected services/targets: worker (live progress and start notices). The API ships the same package but does not render the comment.
-- Implementation PR/issue: pending (Draft PR on branch `feat/progress-comment-plain-language`).
-- Implementation reference: pending merge.
+- Implementation PR/issue: [PR #1119](https://github.com/777genius/review-router-ai/pull/1119) (Draft).
+- Implementation reference: `ea041461d1397ebbd5b440042d401c118c34fd07` on branch `feat/progress-comment-plain-language` ([PR #1119](https://github.com/777genius/review-router-ai/pull/1119)); not proof of merge or release.
 - Dependencies: none. Plan: [2026-12-19-progress-comment-plain-language](../plans/2026-12-19-progress-comment-plain-language.md).
 - Last updated: `2026-12-19`.
 
