@@ -1227,7 +1227,7 @@ describeWithDatabase.sequential(
         published: 1,
       });
       expect(progressComments(fixture)[0]?.body).toContain(
-        "Assembling results",
+        "phase=assembling ",
       );
       // The comment now waits at the assembling step. The sweep alone must
       // promote the durably settled attempt, exactly once.
