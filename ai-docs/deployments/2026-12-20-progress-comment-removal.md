@@ -3,7 +3,7 @@
 - Task ID: `2026-12-20-progress-comment-removal`.
 - Goal: when a review ends (complete, complete_with_gaps, failed, cancelled, superseded) the live progress comment is deleted, so the pull request keeps only the review results. A failed or cancelled review, which has no summary, gets a separate outcome notice (`<!-- review-router-review-outcome -->`) with what happened and how to re-run; a later review removes an earlier notice.
 - Affected services/targets: worker (`review-progress-publisher`, `review-progress-github-gateway`). GitHub only: GitLab has no live progress comment.
-- Implementation PR/issue: Draft PR (branch `feat/progress-comment-removal`).
+- Implementation PR/issue: [PR #1128](https://github.com/777genius/review-router-ai/pull/1128) (Draft).
 - Dependencies: builds on [plain-language progress comment](2026-12-19-progress-comment-plain-language.md); ship in the same or a later worker batch.
 - Last updated: `2026-12-20`.
 
