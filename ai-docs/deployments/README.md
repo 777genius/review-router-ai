@@ -591,6 +591,7 @@ sign-in); erasure does not exist and was not exercised.
 [Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — the original nine-case qualification remains historical. Ordinary run `46297744909` on consumer `2365b0d6` passed the current 15-browser, 25-PostgreSQL, three-workspace-unit and eight-closure-unit contract, strict before/after Next, owned cleanup and full source custody using checked-in source and the frozen lock. Natural resulting-main verification remains required. This task installs repository CI; it does not select production policy or activate application authentication.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
+[Landing walkthrough with GitLab sign-in](2026-12-19-landing-video-gitlab.md) — new Mux asset ready, Web rollout and production playback verification pending.
 
 [Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — merged as `ef1d8be5`; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Source qualification checkpoints keep their original bindings. Additive indexes 165/166 were applied in the paired 246 migration window (2026-12-02); production code is `installed` on RR `5fc2a884` (2026-12-11). Task-specific rollout acceptance and staging remain unverified.
 

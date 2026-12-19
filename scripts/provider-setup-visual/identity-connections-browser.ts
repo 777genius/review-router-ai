@@ -298,7 +298,7 @@ function isControlledHomePoster(
 ): boolean {
   if (
     request.url() !==
-      "https://image.mux.com/tOiEMS00iLuVtkCfCSgmtjYw00NCQYXh3QmdHJdnVuV3w/thumbnail.webp?time=2.5&width=1280&fit_mode=preserve" ||
+      "https://image.mux.com/9Qpn9EszeGs6100pvUAMBVrdl9wOAwuqe00q3lvh5nJpI/thumbnail.webp?time=2.5&width=1280&fit_mode=preserve" ||
     request.method() !== "GET" ||
     request.resourceType() !== "image" ||
     request.postData() !== null ||
