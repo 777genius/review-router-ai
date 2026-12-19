@@ -105,7 +105,10 @@ async function createProvider() {
         });
       }
       if (request.url === "/api/v4/user") {
-        return send({ id: ownerId, username: ownerId === 42 ? "test-user" : "user-" + ownerId });
+        return send({
+          id: ownerId,
+          username: ownerId === 42 ? "test-user" : "user-" + ownerId,
+        });
       }
       return send({}, 404);
     })().catch(() => response.destroy());

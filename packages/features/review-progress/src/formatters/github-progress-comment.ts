@@ -1,13 +1,23 @@
 import type {
   ProgressPhase,
   ProgressSnapshot,
-  ProgressTerminal,
 } from "../domain/review-progress";
 
 export const githubProgressCommentMarker =
   "<!-- review-router-live-progress -->";
 export const githubProgressSourceIdentityMarkerPrefix =
   "<!-- review-router-live-progress-source ";
+/**
+ * Hidden machine-readable counts of the snapshot (plan 2026-12-19). The
+ * visible text is written for people and carries no counts, so operator tools
+ * such as the hosted progress canary read this line instead of the prose.
+ * Every value is an enum or a non-negative integer.
+ */
+export const githubProgressStateMarkerPrefix =
+  "<!-- review-router-live-progress-state ";
+
+const retryHint =
+  "To try again, push a new commit or re-run the ReviewRouter check.";
 
 export function formatGithubProgressSourceIdentityMarker(
   sourceRunId: string,
@@ -42,61 +52,15 @@ export function parseGithubProgressSourceIdentity(
   return { sourceRunId: match[1]!, sourceRunAttempt: match[2]! };
 }
 
+/**
+ * The live progress comment, written for anyone reading the pull request.
+ * While the review runs it shows a step and a bar; at the end it becomes one
+ * short line, because the results are in the review summary and the inline
+ * comments. Unusual endings say what happened and what to do next.
+ */
 export function formatGithubProgressComment(
   snapshot: ProgressSnapshot,
 ): string {
-  const { counts } = snapshot;
-  // A review the server covered counts only the parts that covered it. An
-  // ordered fallback completes once one reviewer covers the review: the parts
-  // of later reviewers were not needed. A part that did not finish there (an
-  // optional part such as the PR description, or a reviewer that another one
-  // covered: an ordered fallback or a quota skip, plans 67 and 69) left no gap,
-  // so it is not listed as unfinished. The summary can still call such a
-  // review incomplete (for example unverified native spans).
-  const terminal = snapshot.phase === "terminal";
-  const covered =
-    terminal &&
-    (snapshot.terminal === "complete" ||
-      (snapshot.terminal === "complete_with_gaps" &&
-        snapshot.requiredCoverageComplete === true));
-  const incomplete = terminal && snapshot.terminal === "complete_with_gaps";
-  const partsNotNeeded = covered ? counts.requiredCancelled : 0;
-  const partsTotal = covered ? counts.requiredCompleted : counts.requiredTotal;
-  const multiPart = partsTotal >= 2;
-  const details = [
-    // Same verdict as the summary's "Review incomplete"; parts can all be
-    // finished while some findings could not be verified.
-    ...(incomplete
-      ? [
-          "Some of the review could not be finished or verified. The review summary explains why.",
-        ]
-      : []),
-    ...(multiPart
-      ? partsProgressLines(counts.requiredCompleted, partsTotal)
-      : []),
-    ...nonZeroLine("Parts not needed", partsNotNeeded),
-    ...(snapshot.fileCoverage.valid
-      ? [
-          // Counts follow accepted parts. An incomplete review can accept a
-          // part that stopped early (plan 87), so only the summary knows which
-          // files were really reviewed; never claim them here. With no part
-          // accepted, "0 of N" is still a true count.
-          ...(incomplete && counts.requiredCompleted > 0
-            ? []
-            : [
-                `Files fully reviewed: ${snapshot.fileCoverage.covered} of ${snapshot.fileCoverage.total}`,
-              ]),
-          `Files not assigned to any part: ${snapshot.fileCoverage.uncovered}`,
-          `Files skipped (unavailable or excluded): ${snapshot.fileCoverage.excluded}`,
-        ]
-      : []),
-    ...nonZeroLine("Parts being retried", counts.retrying),
-    ...nonZeroLine("Parts finished after a retry", counts.recovered),
-    ...nonZeroLine(
-      "Parts that could not be finished",
-      covered ? 0 : counts.exhausted,
-    ),
-  ];
   return [
     githubProgressCommentMarker,
     ...(snapshot.sourceIdentity === undefined
@@ -107,46 +71,178 @@ export function formatGithubProgressComment(
             snapshot.sourceIdentity.sourceRunAttempt,
           ),
         ]),
-    "## ReviewRouter",
-    "",
-    `**Phase:** ${phaseLabel(snapshot.phase, snapshot.terminal)}`,
-    "",
-    ...(details.length === 0 ? [] : [...details, ""]),
-    ...(snapshot.startedAt === undefined
-      ? []
-      : [`Started: ${formatUtc(snapshot.startedAt)}`]),
-    `Last update: ${formatUtc(snapshot.updatedAt)}`,
-    "",
-    "<details>",
-    "<summary>How progress is measured</summary>",
-    "",
-    multiPart
-      ? "The review is split into parts, and the percentage is the share of parts that are finished, not a time estimate."
-      : "The comment shows the review phase; a percentage appears only when the review is split into two or more parts.",
-    "Updates are best effort, so this comment can lag a little behind the review.",
-    "",
-    "</details>",
+    formatGithubProgressStateMarker(snapshot),
+    ...(snapshot.phase === "terminal"
+      ? terminalLines(snapshot)
+      : runningLines(snapshot, snapshot.phase)),
   ].join("\n");
+}
+
+type RunningPhase = Exclude<ProgressPhase, "terminal">;
+
+function runningLines(
+  snapshot: ProgressSnapshot,
+  phase: RunningPhase,
+): string[] {
+  const percent = stepPercent(snapshot, phase);
+  return [
+    "**ReviewRouter is reviewing this pull request**",
+    "",
+    `\`${progressBar(percent)}\` ${percent}% - ${stepLabel(phase)}`,
+    "",
+    "This comment updates by itself while the review runs.",
+  ];
+}
+
+function terminalLines(snapshot: ProgressSnapshot): string[] {
+  switch (snapshot.terminal) {
+    case "complete":
+    case "none":
+      // The summary and inline comments carry the result; repeating counts
+      // here would only compete with them.
+      return [
+        "**ReviewRouter:** Review finished. See the review summary and any comments on the code.",
+      ];
+    case "complete_with_gaps":
+      return [
+        "**ReviewRouter: the review is not complete**",
+        "",
+        "Part of the review could not be finished or checked, so some changes may have no comments. The review summary explains what is missing.",
+        ...skippedFilesLines(snapshot),
+        "",
+        retryHint,
+      ];
+    case "failed":
+      return [
+        "**ReviewRouter: the review failed**",
+        "",
+        "Something went wrong and the review could not finish.",
+        "",
+        retryHint,
+      ];
+    case "cancelled":
+      return [
+        "**ReviewRouter: the review was cancelled**",
+        "",
+        "The review was stopped before it finished.",
+        "",
+        retryHint,
+      ];
+    case "superseded":
+      return [
+        "**ReviewRouter: this review was replaced**",
+        "",
+        "A newer review of this pull request took its place, so there is nothing to do here.",
+      ];
+  }
+}
+
+function skippedFilesLines(snapshot: ProgressSnapshot): string[] {
+  if (!snapshot.fileCoverage.valid) return [];
+  const skipped =
+    snapshot.fileCoverage.uncovered + snapshot.fileCoverage.excluded;
+  if (skipped === 0) return [];
+  return [
+    "",
+    // Excluded files can be left out on purpose (configuration, binary or
+    // unavailable files), so say only that they were not part of the review.
+    skipped === 1
+      ? "1 changed file was not part of this review."
+      : `${skipped} changed files were not part of this review.`,
+  ];
+}
+
+/**
+ * The bar follows the review's steps, and while it reviews, the share of
+ * required parts that are settled. It is not a time estimate: one part can take
+ * most of the review, so the bar may rest on a step for a while.
+ */
+function stepPercent(snapshot: ProgressSnapshot, phase: RunningPhase): number {
+  switch (phase) {
+    case "preparing":
+      return 10;
+    case "reviewing": {
+      const { requiredTotal } = snapshot.counts;
+      if (requiredTotal === 0) return 20;
+      const settled = Math.min(
+        requiredTotal,
+        snapshot.counts.requiredCompleted +
+          snapshot.counts.requiredExhausted +
+          snapshot.counts.requiredCancelled,
+      );
+      return 20 + Math.floor((settled / requiredTotal) * 50);
+    }
+    case "assembling":
+      return 80;
+    case "publishing":
+      return 90;
+  }
+}
+
+function stepLabel(phase: RunningPhase): string {
+  return {
+    preparing: "Getting ready",
+    reviewing: "Reviewing the changes",
+    assembling: "Putting the findings together",
+    publishing: "Posting the results",
+  }[phase];
+}
+
+/**
+ * Counts for tools, with the meaning the comment's visible counts used to
+ * have. A review the server covered counts only the parts that covered it: an
+ * ordered fallback completes once one reviewer covers the review, and a part
+ * that did not finish there (an optional part, or a reviewer that another one
+ * covered, plans 67 and 69) left no gap.
+ */
+function formatGithubProgressStateMarker(snapshot: ProgressSnapshot): string {
+  const { counts } = snapshot;
+  const covered =
+    snapshot.phase === "terminal" &&
+    (snapshot.terminal === "complete" ||
+      (snapshot.terminal === "complete_with_gaps" &&
+        snapshot.requiredCoverageComplete === true));
+  const partsTotal = covered ? counts.requiredCompleted : counts.requiredTotal;
+  const fields = [
+    `phase=${snapshot.phase}`,
+    `terminal=${snapshot.terminal}`,
+    `parts=${counts.requiredCompleted}/${partsTotal}`,
+    `unfinished=${covered ? 0 : counts.exhausted}`,
+    `retrying=${counts.retrying}`,
+    `recovered=${counts.recovered}`,
+    ...(snapshot.fileCoverage.valid
+      ? [
+          `files=${snapshot.fileCoverage.covered}/${snapshot.fileCoverage.total}`,
+          `unassigned=${snapshot.fileCoverage.uncovered}`,
+          `excluded=${snapshot.fileCoverage.excluded}`,
+        ]
+      : []),
+  ];
+  return `${githubProgressStateMarkerPrefix}${fields.join(" ")} -->`;
 }
 
 /**
  * Plan 88: the progress comment while the review's GitHub Actions job is
  * still queued without a runner. The review's own progress replaces it once
- * the job starts; the absolute end time shows when the text is outdated.
+ * the job starts, and the not-started notice replaces it when the wait ends.
  */
 export function formatGithubProgressWaitingForRunnerComment(input: {
   readonly headSha: string;
   readonly queuedSince: string;
   readonly queuedUntil: string;
-  readonly updatedAt: string;
 }): string {
-  return startNoticeComment(
-    "Waiting for a runner",
-    [
-      `The review of commit \`${shortHeadSha(input.headSha)}\` has been waiting for a GitHub Actions runner since ${formatUtc(input.queuedSince)}. It starts by itself when GitHub assigns one. ReviewRouter keeps it queued until about ${formatUtc(input.queuedUntil)}.`,
-    ],
-    input.updatedAt,
+  const waitMinutes = Math.round(
+    (Date.parse(input.queuedUntil) - Date.parse(input.queuedSince)) / 60_000,
   );
+  if (!Number.isSafeInteger(waitMinutes) || waitMinutes < 1) {
+    throw new Error("progress_start_notice_window_invalid");
+  }
+  return [
+    githubProgressCommentMarker,
+    "**ReviewRouter is waiting to start**",
+    "",
+    `The review of commit \`${shortHeadSha(input.headSha)}\` is waiting for GitHub Actions to give it a runner. It starts by itself as soon as one is free. If it has not started within about ${waitMinutes} minutes of being requested, it will not run, and this comment will say so.`,
+  ].join("\n");
 }
 
 /**
@@ -160,7 +256,6 @@ export function formatGithubProgressNotStartedComment(input: {
   readonly waitedMinutes: number;
   readonly runnerAssigned: boolean;
   readonly runUrl: string;
-  readonly updatedAt: string;
 }): string {
   if (!Number.isSafeInteger(input.waitedMinutes) || input.waitedMinutes < 1) {
     throw new Error("progress_start_notice_minutes_invalid");
@@ -171,31 +266,13 @@ export function formatGithubProgressNotStartedComment(input: {
   const cause = input.runnerAssigned
     ? `the review job did not reach ReviewRouter within ${input.waitedMinutes} minutes.`
     : `GitHub Actions did not give the review job a runner within ${input.waitedMinutes} minutes.`;
-  return startNoticeComment(
-    "Not started",
-    [
-      `The review of commit \`${shortHeadSha(input.headSha)}\` did not start: ${cause}`,
-      "",
-      `To try again, push a new commit or re-run [the ReviewRouter run](${input.runUrl}).`,
-    ],
-    input.updatedAt,
-  );
-}
-
-function startNoticeComment(
-  phase: string,
-  details: readonly string[],
-  updatedAt: string,
-): string {
   return [
     githubProgressCommentMarker,
-    "## ReviewRouter",
+    "**ReviewRouter: the review did not start**",
     "",
-    `**Phase:** ${phase}`,
+    `The review of commit \`${shortHeadSha(input.headSha)}\` did not start because ${cause}`,
     "",
-    ...details,
-    "",
-    `Last update: ${formatUtc(updatedAt)}`,
+    `To try again, push a new commit or re-run [the ReviewRouter run](${input.runUrl}).`,
   ].join("\n");
 }
 
@@ -206,50 +283,7 @@ function shortHeadSha(headSha: string): string {
   return headSha.slice(0, 12);
 }
 
-function phaseLabel(phase: ProgressPhase, terminal: ProgressTerminal): string {
-  if (phase !== "terminal") {
-    return {
-      preparing: "Preparing",
-      reviewing: "Reviewing",
-      assembling: "Assembling results",
-      publishing: "Publishing results",
-    }[phase];
-  }
-  return {
-    none: "Finished",
-    complete: "Complete",
-    complete_with_gaps: "Review incomplete",
-    failed: "Failed",
-    cancelled: "Cancelled",
-    superseded: "Superseded",
-  }[terminal];
-}
-
-/**
- * Most reviews run as one part, where a percentage would only jump from 0% to
- * 100%, so callers show the part count and bar only for two or more parts.
- */
-function partsProgressLines(completed: number, total: number): string[] {
-  const percent = percentage(completed, total);
-  return [
-    `Progress: ${completed} of ${total} parts reviewed (${percent}%)`,
-    `${progressBar(percent)} ${percent}%`,
-  ];
-}
-
-function nonZeroLine(label: string, value: number): string[] {
-  return value === 0 ? [] : [`${label}: ${value}`];
-}
-
-function percentage(completed: number, total: number): number {
-  return Math.floor((completed / total) * 100);
-}
-
 function progressBar(percent: number): string {
   const filled = Math.floor(percent / 10);
   return `[${"■".repeat(filled)}${"□".repeat(10 - filled)}]`;
-}
-
-function formatUtc(value: string): string {
-  return value.replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
 }
