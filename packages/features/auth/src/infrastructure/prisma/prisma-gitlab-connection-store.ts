@@ -262,14 +262,18 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
           ) {
             throw new Error("gitlab_connection_intent_unavailable");
           }
+          // A different GitLab user may take over the row only after the
+          // owner explicitly disconnected the previous one.
+          const identityChanged =
+            previous !== null &&
+            previous.externalUserId !== grant.externalUserId;
           if (
             !(await this.nativeOwnerMatches(
               tx,
               actor.userId,
               grant.externalUserId,
             )) ||
-            (previous !== null &&
-              previous.externalUserId !== grant.externalUserId)
+            (identityChanged && previous?.status !== "revoked")
           ) {
             throw new Error("gitlab_connection_owner_conflict");
           }
@@ -301,7 +305,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
               where: { id: previous.id },
               data: { ...data, revision: { increment: 1 } },
             });
-            if (grant.scope !== "api") {
+            if (grant.scope !== "api" || identityChanged) {
               await suspendManagedProjects(tx, previous.id);
             }
           }
