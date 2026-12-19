@@ -70,6 +70,9 @@ const settledFallback = snapshot({
         disposition: "reviewable",
         requiredCoveringSlotIds: ["second-1"],
       },
+      // Two files no part was assigned to.
+      { pathId: "lost-1", disposition: "reviewable", requiredCoveringSlotIds: [] },
+      { pathId: "lost-2", disposition: "reviewable", requiredCoveringSlotIds: [] },
     ],
     uncoveredCount: 2,
     excludedCount: 1,
@@ -236,7 +239,7 @@ describe("formatGithubProgressComment", () => {
     });
     // A covered review counts only the parts it needed (plans 67 and 69).
     expect(lines[2]).toBe(
-      "<!-- review-router-live-progress-state phase=terminal terminal=complete_with_gaps parts=2/2 unfinished=0 retrying=0 recovered=0 files=1/1 unassigned=2 excluded=1 -->",
+      "<!-- review-router-live-progress-state phase=terminal terminal=complete_with_gaps parts=2/2 unfinished=0 retrying=0 recovered=0 files=1/3 unassigned=2 excluded=1 -->",
     );
     // Without the server's coverage fact the same counts are real gaps.
     expect(
