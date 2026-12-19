@@ -206,7 +206,9 @@ describe("formatGithubProgressComment", () => {
     expect(incomplete).toContain(
       "The review summary explains what is missing.",
     );
-    expect(incomplete).toContain("3 changed files were not part of this review.");
+    expect(incomplete).toContain(
+      "3 changed files were not part of this review.",
+    );
     expect(incomplete).toContain("push a new commit or re-run");
     expect(ending("failed")).toContain("the review failed");
     expect(ending("failed")).toContain("push a new commit or re-run");
