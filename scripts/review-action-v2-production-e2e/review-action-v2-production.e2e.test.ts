@@ -1226,9 +1226,7 @@ describeWithDatabase.sequential(
       await expect(fixture.publishProgress()).resolves.toMatchObject({
         published: 1,
       });
-      expect(progressComments(fixture)[0]?.body).toContain(
-        "phase=assembling ",
-      );
+      expect(progressComments(fixture)[0]?.body).toContain("phase=assembling ");
       // The comment now waits at the assembling step. The sweep alone must
       // promote the durably settled attempt, exactly once.
       await expect(fixture.sweepProgressPromotion()).resolves.toBeGreaterThan(
