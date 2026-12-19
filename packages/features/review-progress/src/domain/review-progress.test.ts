@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertProgressSourceIdentity,
   assertProgressTransition,
   computeProgressSnapshot,
   type ComputeProgressSnapshotInput,
@@ -469,5 +470,20 @@ describe("assertProgressTransition", () => {
         fileCoverage: { valid: false },
       }),
     ).toThrow("progress_file_coverage_became_invalid");
+  });
+
+  it("accepts GitLab job ids as the source run attempt", () => {
+    expect(() =>
+      assertProgressSourceIdentity({
+        sourceRunId: "3221945855",
+        sourceRunAttempt: "19143492794",
+      }),
+    ).not.toThrow();
+    expect(() =>
+      assertProgressSourceIdentity({
+        sourceRunId: "3221945855",
+        sourceRunAttempt: "0",
+      }),
+    ).toThrow("progress_source_run_attempt_invalid");
   });
 });
