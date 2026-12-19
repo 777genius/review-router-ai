@@ -594,6 +594,7 @@ sign-in); erasure does not exist and was not exercised.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
 [Landing walkthrough with GitLab sign-in](2026-12-19-landing-video-gitlab.md) — new Mux asset ready, Web rollout and production playback verification pending.
+[Already connected OAuth account sign-in](2026-12-20-oauth-already-connected-sign-in.md) - an unconfirmed new OAuth sign-in points to refreshing the existing connection. Web-only ordinary rollout; staging and production `pending`.
 
 [Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — merged as `ef1d8be5`; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Source qualification checkpoints keep their original bindings. Additive indexes 165/166 were applied in the paired 246 migration window (2026-12-02); production code is `installed` on RR `5fc2a884` (2026-12-11). Task-specific rollout acceptance and staging remain unverified.
 

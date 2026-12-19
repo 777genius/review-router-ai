@@ -1857,6 +1857,89 @@ test("an expired device code stops being offered without starting another sign-i
   expect(api.beginGatewayOAuth).toHaveBeenCalledTimes(1);
 });
 
+// Regression: a new sign-in of an already connected provider account ends
+// unconfirmed forever (the Gateway binds one provider identity to one
+// connection). Check status cannot change that; point to the existing one.
+test("an unconfirmed new sign-in offers to refresh the existing connection instead of waiting", async () => {
+  page.accounts = [{ ...row("active"), label: "main Codex" }];
+  page.profiles.find((p) => p.id === oauthProfileId)!.canReconnect = true;
+  const api = {
+    ...personalApi(),
+    pollGatewayOAuth: vi
+      .fn<NonNullable<AccountGatewayManagementApi["pollGatewayOAuth"]>>()
+      .mockImplementation(async (_scope, nonce) => ({
+        status: "ok",
+        value: {
+          nonce,
+          state: "unknown",
+          oauthMethod: "device_code",
+          cleanup: "unresolved",
+        },
+      })),
+  };
+  api.readGatewayOperation.mockImplementation(async (_scope, nonce) => ({
+    status: "ok",
+    value: {
+      nonce,
+      state: "unknown",
+      oauthMethod: "device_code",
+      cleanup: "unresolved",
+    },
+  }));
+  api.beginGatewayOAuth.mockImplementation(async (_scope, intent) => ({
+    status: "ok",
+    value: {
+      operation: {
+        nonce: intent.nonce,
+        state: "pending",
+        oauthMethod: "device_code",
+        cleanup: "unresolved",
+      },
+      deviceAuthorization: {
+        userCode: "WXYZ-1234",
+        verificationURL: "https://auth.openai.com/codex/device",
+        expiresAt: new Date(Date.now() + 600000).toISOString(),
+        intervalSeconds: 1,
+      },
+    },
+  }));
+  render(
+    <AccountGatewayControls
+      bootstrap={{ context, page: { status: "ok", value: page } }}
+      api={api}
+      managementScope="personal"
+      connectOnly
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign in to Codex" }),
+  );
+  await screen.findByText(
+    /A provider account can be connected only once/,
+    {},
+    { timeout: 5000 },
+  );
+  expect(
+    screen.queryByText(/Check this request before starting again/),
+  ).toBeNull();
+  expect(screen.getByText("main Codex")).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh Codex sign-in" }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Refresh Codex sign-in · main Codex",
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Sign in to Codex" }),
+  );
+  await waitFor(() => expect(api.beginGatewayOAuth).toHaveBeenCalledTimes(2));
+  expect(api.beginGatewayOAuth.mock.calls[1]![1]).toMatchObject({
+    connectionId: "codex-connection",
+    gatewayRevision: 1,
+    mirrorRevision: 1,
+  });
+});
+
 test("device sign-in stays in one dialog, polls through promotion and recovers unavailable account details without replay", async () => {
   const code = "ABCD-EFGH";
   const poll = vi

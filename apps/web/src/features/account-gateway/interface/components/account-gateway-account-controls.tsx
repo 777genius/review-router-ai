@@ -448,6 +448,9 @@ function Controls({
                   beginNative(submission, nonce)
                 }
                 profiles={data?.status === "ok" ? data.value.profiles : []}
+                accounts={data?.status === "ok" ? data.value.accounts : []}
+                refreshExisting={disabled ? undefined : beginOAuth}
+                submitExisting={disabled ? undefined : submit}
                 inline={connectOnly}
                 cancel={
                   // Leaves a waiting sign-in as a receipt in Connections.
