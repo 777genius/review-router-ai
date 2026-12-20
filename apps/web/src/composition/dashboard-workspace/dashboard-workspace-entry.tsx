@@ -26,6 +26,7 @@ import {
   getProviderModelCatalogs,
 } from "../../features/provider-catalog/server";
 import { NavigationContentReady } from "../../features/site-chrome/ui";
+import { dashboardHasNoSession } from "../../features/auth/server";
 import { DashboardInstallRequestToast } from "../../features/source-connections/ui";
 import {
   dashboardClientNavigationHref,
@@ -91,14 +92,20 @@ export async function DashboardWorkspacePage({
     buildPendingOrganizationInstallRequest(params);
   if (workspaces.length === 0) {
     if (!mutationStatus.signedIn)
-      // The sign-in page keeps this destination: an ended Identity session
-      // returns here without a click, and a failed or impossible silent
-      // return still lands back on this dashboard view after one click.
+      // Without a session the sign-in page keeps this destination: an ended
+      // Identity session returns here without a click, and a failed silent
+      // return lands back here after one click. A live session without a
+      // usable owner goes home; sign-in would only loop.
       redirect(
-        "/auth/signin?" +
-          new URLSearchParams({
-            callbackUrl: dashboardPathFromSearchParams(params, forcedSection),
-          }).toString(),
+        (await dashboardHasNoSession())
+          ? "/auth/signin?" +
+              new URLSearchParams({
+                callbackUrl: dashboardPathFromSearchParams(
+                  params,
+                  forcedSection,
+                ),
+              }).toString()
+          : "/",
       );
     if (readParam(params.workspace) || readParam(params.installation_id))
       notFound();

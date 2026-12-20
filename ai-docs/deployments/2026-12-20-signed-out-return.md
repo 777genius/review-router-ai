@@ -20,7 +20,7 @@ observed to be absent. Use the [status contract](README.md#status-contract).
 
 ## Applicability and prerequisites
 
-Ordinary Web code rollout. No migration, feature flag or configuration change. Session lifetime and security checks are unchanged.
+Ordinary Web code rollout. No migration, feature flag or configuration change. Session lifetime and session checks are unchanged; the behavior change is only where a browser without a session is sent. The sign-in destination keeps a same-origin path only (never `/auth/` or `/api/`) and the sign-in page validates it again. A live session without a usable owner, an unreadable session or a disabled dashboard is never sent to sign-in, so there is no sign-in loop.
 
 Production evidence (2026-12-20, read-only): web runs `IDENTITY_SESSION_MAX_AGE_SECONDS=300` and `IDENTITY_LOCAL_SESSION_MAX_AGE_MS=300000` (Identity admits a human proof for at most five minutes, by design), the live proof is process-local (lost on every web restart, by design), and the Keycloak `identity` realm has SSO Session Idle 1800 s with SSO Session Max 28800 s and no per-client override. A silent return therefore fails after 30 minutes without a ReviewRouter navigation, although the code assumes an eight-hour return window.
 

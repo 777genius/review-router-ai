@@ -408,8 +408,9 @@ export function dashboardSignInPath(
         !url.pathname.startsWith("//") &&
         !url.pathname.startsWith("/auth/") &&
         !url.pathname.startsWith("/api/")
-      )
+      ) {
         callbackUrl = url.pathname + url.search;
+      }
     } catch {
       // A missing or foreign page keeps the dashboard destination.
     }
@@ -418,19 +419,32 @@ export function dashboardSignInPath(
 }
 
 /**
+ * True only when the session was read and there is none. A live session
+ * without a usable principal (an unavailable owner, a native session of a
+ * bound owner) is not signed out: sending it to sign-in would loop.
+ */
+export async function dashboardHasNoSession(): Promise<boolean> {
+  if (!webAuth.environment().configured) return false;
+  try {
+    return (await webAuth.readSession()).session === null;
+  } catch {
+    // An unreadable session never redirects; keep only a closed diagnostic.
+    process.stderr.write('{"webDashboardSession":"read-failure"}\n');
+    return false;
+  }
+}
+
+/**
  * Where a server action sends a browser whose session has ended, or `null`
  * while a session exists or cannot be read. The short Identity session ends
  * while a page stays open; reporting that as a permission change leaves the
  * page stuck, while the sign-in page returns through Identity without a click.
- * A disabled or unconfigured dashboard never redirects (no sign-in loop).
+ * A disabled dashboard never redirects.
  */
 export async function dashboardSignInRedirectWhenSignedOut(): Promise<
   string | null
 > {
-  if (!webAuth.environment().configured || !dashboardMutationsEnabled())
-    return null;
-  const authenticated = await webAuth.readSession().catch(() => undefined);
-  if (authenticated === undefined || authenticated.session !== null)
+  if (!dashboardMutationsEnabled() || !(await dashboardHasNoSession()))
     return null;
   return dashboardSignInPath(
     (await headers()).get("referer"),

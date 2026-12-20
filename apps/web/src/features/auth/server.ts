@@ -9,6 +9,7 @@ export {
   assertDashboardActorCurrent,
   assertDashboardWorkspaceAdminAllowed,
   dashboardLocalAdminGithubLogins,
+  dashboardHasNoSession,
   dashboardMutationsEnabled,
   dashboardSignInRedirectWhenSignedOut,
   getDashboardMutationStatus,
