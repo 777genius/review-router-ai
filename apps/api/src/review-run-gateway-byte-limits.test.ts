@@ -41,6 +41,7 @@ import {
   registerReviewRunGatewayRelayRoutes,
   readReviewRunCompanionDispatchContext,
 } from "./review-run-gateway-relay";
+import type { ReviewRunSourceRepository } from "./review-run-source-repository";
 import {
   createReviewRunHostedModelRoute,
   registerReviewRunHostedModelRoute,
@@ -2797,16 +2798,30 @@ it("allows NVIDIA relay for an ordinary authorized repository and preserves pre-
     model,
     authKind: "api_key" as const,
   };
-  const repository = {
-    githubRepositoryId: "456",
-    repositoryFullName: "customer/private-source",
+  const github: ReviewRunSourceRepository = {
+    provider: "github",
+    target: {
+      githubInstallationId: "1",
+      githubRepositoryId: "456",
+      repositoryFullName: "customer/private-source",
+    },
   };
-  for (const failure of [
-    null,
-    "missing repository",
-    "foreign authority",
-    "stale allocation",
+  const gitlab: ReviewRunSourceRepository = {
+    provider: "gitlab",
+    target: {
+      projectId: "123",
+      repositoryConnectionId: "repository-1",
+      scmRepositoryIdentityId: "identity-1",
+    },
+  };
+  for (const [failure, repository] of [
+    [null, github],
+    [null, gitlab],
+    ["missing repository", github],
+    ["foreign authority", gitlab],
+    ["stale allocation", github],
   ] as const) {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const f = await fixture(
       32768,
       0,
@@ -2820,6 +2835,7 @@ it("allows NVIDIA relay for an ordinary authorized repository and preserves pre-
       undefined,
       failure === "missing repository" ? null : repository,
     );
+    log.mockClear();
     try {
       if (failure === "foreign authority") f.revoke("authorization-1");
       if (failure === "stale allocation")
@@ -2839,6 +2855,25 @@ it("allows NVIDIA relay for an ordinary authorized repository and preserves pre-
         expect(f.intents).toHaveLength(0);
         expect(f.admissions).toHaveLength(0);
         expect(f.requestBodies).toHaveLength(0);
+        // The local refusal before native preparation is now observable.
+        // Only an authorized run refused by the source gate is logged;
+        // revoked authority and stale allocations stay silent per request.
+        const events = log.mock.calls.map(([line]) => JSON.parse(String(line)));
+        const resolveEvents = events.filter(
+          (event) => event?.stage === "resolve",
+        );
+        expect(resolveEvents).toEqual(
+          failure === "missing repository"
+            ? [
+                {
+                  event: "review_run_gateway_request_failed",
+                  stage: "resolve",
+                  relayCode: "authorization_denied",
+                },
+              ]
+            : [],
+        );
+        expect(JSON.stringify(log.mock.calls)).not.toContain("authorization-1");
       } else {
         const response = await pending;
         expect(response.kind).toBe("stream");
@@ -2850,6 +2885,7 @@ it("allows NVIDIA relay for an ordinary authorized repository and preserves pre-
         expect(f.requestBodies).toHaveLength(1);
       }
     } finally {
+      log.mockRestore();
       await f.relay.shutdown();
     }
   }
@@ -2879,8 +2915,12 @@ it("releases NVIDIA relay capacity when repository lookup stalls and caller abor
         return new Promise<never>(() => {});
       }
       return {
-        githubRepositoryId: "1390973362",
-        repositoryFullName: "777genius/rr-hosted-pool-e2e-20260927",
+        provider: "github" as const,
+        target: {
+          githubInstallationId: "1",
+          githubRepositoryId: "1390973362",
+          repositoryFullName: "777genius/rr-hosted-pool-e2e-20260927",
+        },
       };
     },
   );
@@ -2976,14 +3016,8 @@ async function fixture(
   },
   nativeRefusalStatus?: number,
   nvidiaRepository?:
-    | {
-        readonly githubRepositoryId: string;
-        readonly repositoryFullName: string;
-      }
-    | (() => Promise<{
-        readonly githubRepositoryId: string;
-        readonly repositoryFullName: string;
-      } | null>)
+    | ReviewRunSourceRepository
+    | (() => Promise<ReviewRunSourceRepository | null>)
     | null,
 ) {
   const retryProofCalls: { requestRef: string; executionRef: string }[] = [];
@@ -3631,7 +3665,7 @@ async function fixture(
       },
     },
     queries: queries as never,
-    resolveNvidiaRepository: async () =>
+    resolveSourceRepository: async () =>
       typeof nvidiaRepository === "function"
         ? nvidiaRepository()
         : (nvidiaRepository ?? null),
