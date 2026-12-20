@@ -34,6 +34,9 @@ export function useInlineGatewayConnect({
   const place = usePersonalConnectPlace();
   const [open, setOpen] = useState(false);
   const [nonce, setNonce] = useState<string | null>(null);
+  // Only a request in progress holds the provider choice; an unconfirmed or
+  // declined one stays a status line and lets the user choose again.
+  const [held, setHeld] = useState(false);
   const [connectedBinding, setConnectedBinding] = useState<string | null>(null);
   // An open form outlives a failed reread of the dialog's lists, so a typed
   // key is not lost, and an open request outlives anything (its device code).
@@ -59,9 +62,10 @@ export function useInlineGatewayConnect({
     supported,
     show,
     /** A request in progress: the provider choice must not change. */
-    locked: nonce !== null,
+    locked: nonce !== null && held,
     nonce,
     setNonce,
+    setHeld,
     connectedBinding,
     connected,
     openForm: () => setOpen(true),
@@ -70,6 +74,7 @@ export function useInlineGatewayConnect({
     reset: () => {
       setOpen(false);
       setConnectedBinding(null);
+      if (!held) setNonce(null);
     },
   };
 }
@@ -78,7 +83,7 @@ type InlineGatewayConnectState = ReturnType<typeof useInlineGatewayConnect>;
 
 /**
  * Connecting a provider's account without leaving the provider dialog (79):
- * "New connection" beside the account list, the Connections form narrowed to
+ * "Connect another account" beside the account list, the Connections form narrowed to
  * this provider, and what happens once the new connection is added here.
  */
 export function InlineGatewayConnect({
@@ -108,10 +113,17 @@ export function InlineGatewayConnect({
   readonly deniedReason: string | undefined;
   readonly disabled: boolean;
 }): React.ReactElement | null {
-  const { nonce, setNonce, connected, connectedBinding } = inline;
+  const { nonce, setNonce, setHeld, connected, connectedBinding } = inline;
   const target = useMemo(
-    () => ({ provider, empty, nonce, setNonce, onConnected: connected }),
-    [provider, empty, nonce, setNonce, connected],
+    () => ({
+      provider,
+      empty,
+      nonce,
+      setNonce,
+      setHeld,
+      onConnected: connected,
+    }),
+    [provider, empty, nonce, setNonce, setHeld, connected],
   );
   if (!inline.supported) return null;
   const label = providerLabel ?? getSetupProvider(provider).label;
@@ -132,7 +144,7 @@ export function InlineGatewayConnect({
           disabled={disabled}
           onClick={inline.openForm}
         >
-          New connection
+          Connect another {label} account
         </Button>
       ) : null}
       {!inline.show || !inline.place ? null : deniedReason ? (
@@ -150,7 +162,7 @@ export function InlineGatewayConnect({
           <ConnectTargetContext.Provider value={target}>
             <PersonalConnectPanel place={inline.place} />
           </ConnectTargetContext.Provider>
-          {hasAccounts && !nonce ? (
+          {hasAccounts && !inline.locked ? (
             <Button
               type="button"
               variant="ghost"
