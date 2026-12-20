@@ -3,7 +3,7 @@
 - Task ID: `2026-12-20-gitlab-publication-managed-branch`.
 - Goal: GitLab reviews whose protected configuration lives on the ready managed review branch (`reviewrouter/managed-<hash>`) publish their result instead of failing with `scm_credential_unavailable`.
 - Affected services/targets: database (migration `000194_gitlab_publication_managed_branch`), the worker custody grant `deploy/hetzner/db-grants/worker-gitlab-automation-custody.sql`. No application image behaviour changes beyond shipping the migration and grant.
-- Implementation PR/issue: Draft PR (link added on creation).
+- Implementation PR/issue: [PR #1137](https://github.com/777genius/review-router-ai/pull/1137) (Draft).
 - Implementation reference: the PR head commit; not proof of merge or installation.
 - Dependencies: `000193_gitlab_managed_review_branch` (managed branch columns) already applied. No runtime/Action release.
 - Last updated: `2026-12-20`.
