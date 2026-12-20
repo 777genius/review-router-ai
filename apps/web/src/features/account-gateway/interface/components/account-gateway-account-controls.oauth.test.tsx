@@ -1260,12 +1260,20 @@ test("fresh OAuth handoff bypasses caches/storage and pending readback never reo
   expect(reserved.close).not.toHaveBeenCalled();
   expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toEqual([nonce]);
   expect(
-    storageWrites.mock.calls.every(([, value]) => {
-      const nonces: unknown = JSON.parse(String(value));
-      return (
-        Array.isArray(nonces) &&
-        nonces.every((n) => typeof n === "string" && /^[0-9a-f-]{36}$/.test(n))
-      );
+    storageWrites.mock.calls.every(([key, value]) => {
+      const saved: unknown = JSON.parse(String(value));
+      // Only nonces, and for each nonce the time it was started.
+      return key.endsWith(":started")
+        ? !!saved &&
+            typeof saved === "object" &&
+            Object.entries(saved).every(
+              ([n, at]) =>
+                /^[0-9a-f-]{36}$/.test(n) && Number.isSafeInteger(at),
+            )
+        : Array.isArray(saved) &&
+            saved.every(
+              (n) => typeof n === "string" && /^[0-9a-f-]{36}$/.test(n),
+            );
     }),
   ).toBe(true);
   await screen.findByText("Waiting for completion");
@@ -1391,7 +1399,7 @@ test("pending OAuth callback is cleared before ingress and lost ACK retains only
   });
   assertNoCallback();
   await act(async () => rejectComplete(new Error(callbackURL)));
-  await screen.findByText("Status unavailable");
+  await screen.findByText("Not confirmed yet");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(
     screen.queryByRole("button", { name: "Resume authorization" }),
@@ -1465,12 +1473,12 @@ test("stale pending readback cannot rearm completion after a lost ACK", async ()
   ).toBe(true);
   assertNoCallback();
   await act(async () => rejectComplete(new Error(callbackURL)));
-  await screen.findByText("Status unavailable");
+  await screen.findByText("Not confirmed yet");
   expect(screen.queryByRole("dialog")).toBeNull();
   await act(async () => releaseStatus(safeOperation(nonce, "pending")));
   // Completion cancels the older status request before publishing its unknown
   // acknowledgment. A late pending response cannot rearm or even replace it.
-  expect(screen.getByText("Status unavailable")).toBeTruthy();
+  expect(screen.getByText("Not confirmed yet")).toBeTruthy();
   expect(screen.queryByText("Waiting for completion")).toBeNull();
   expect(
     screen.queryByRole("button", { name: "Resume authorization" }),
@@ -1527,7 +1535,7 @@ test("lost Begin ACK retains unknown nonce and reconciles only through safe read
   );
   await mount();
   await startEnrollment();
-  await screen.findByText("Status unavailable");
+  await screen.findByText("Not confirmed yet");
   expect(screen.queryByRole("dialog")).toBeNull();
   const nonce = vi.mocked(beginGatewayOAuth).mock.calls[0]![1].nonce;
   expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toEqual([nonce]);
@@ -1656,7 +1664,7 @@ test("failed fresh navigation closes the tab and retains unknown readback withou
   );
   await mount();
   await startEnrollment();
-  await screen.findByText("Status unavailable");
+  await screen.findByText("Not confirmed yet");
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(reserved.close).toHaveBeenCalledTimes(1);
   expect(reserved.location.replace).toHaveBeenCalledExactlyOnceWith(capability);
@@ -1915,13 +1923,22 @@ test("an unconfirmed new sign-in offers to refresh the existing connection inste
     await screen.findByRole("button", { name: "Sign in to Codex" }),
   );
   await screen.findByText(
-    /A provider account can be connected only once/,
+    /each login can be connected only once/,
     {},
     { timeout: 5000 },
   );
+  expect(screen.getByText("Not connected")).toBeTruthy();
+  // The form stays available to sign in with a different login.
   expect(
-    screen.queryByText(/Check this request before starting again/),
-  ).toBeNull();
+    screen.getAllByRole("button", { name: "Sign in to Codex" }),
+  ).toHaveLength(1);
+  // Refreshing an existing connection is a secondary, explicit choice.
+  expect(screen.queryByText("main Codex")).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "I used a login that is already connected",
+    }),
+  );
   expect(screen.getByText("main Codex")).toBeTruthy();
   fireEvent.click(
     screen.getByRole("button", { name: "Refresh Codex sign-in" }),
@@ -1938,6 +1955,67 @@ test("an unconfirmed new sign-in offers to refresh the existing connection inste
     gatewayRevision: 1,
     mirrorRevision: 1,
   });
+});
+
+// Regression: an unconfirmed request saved by an earlier visit replaced the
+// whole Add account form, and Hide/Check status could not bring it back.
+test("a saved unconfirmed request never replaces the connect form and hides itself once stale", async () => {
+  const old = "8f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+  const recent = "1a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c8d";
+  const personalKey = "rr-c3-account-operations:personal:workspace-user";
+  sessionStorage.setItem(personalKey, JSON.stringify([old, recent]));
+  // The recent one has a start time; the old one predates the record.
+  sessionStorage.setItem(
+    `${personalKey}:started`,
+    JSON.stringify({ [recent]: Date.now() - 60_000 }),
+  );
+  const api = personalApi();
+  api.readGatewayOperation.mockImplementation(async (_scope, nonce) => ({
+    status: "ok",
+    value: { nonce, state: "unknown", cleanup: "unresolved" },
+  }));
+  render(
+    <AccountGatewayControls
+      bootstrap={{ context, page: { status: "ok", value: page } }}
+      api={api}
+      managementScope="personal"
+      connectOnly
+    />,
+  );
+  // The latest request is shown as a status line above a usable form.
+  await screen.findByText("Not confirmed yet");
+  expect(
+    await screen.findByRole("button", { name: "Sign in to Codex" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Cancel sign-in" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+  await waitFor(() =>
+    expect(JSON.parse(sessionStorage.getItem(personalKey)!)).toEqual([old]),
+  );
+  expect(screen.getByRole("button", { name: "Sign in to Codex" })).toBeTruthy();
+});
+
+test("a stale unconfirmed request in the status list hides itself", async () => {
+  const old = "8f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+  const personalKey = "rr-c3-account-operations:personal:workspace-user";
+  sessionStorage.setItem(personalKey, JSON.stringify([old]));
+  const api = personalApi();
+  api.readGatewayOperation.mockImplementation(async (_scope, nonce) => ({
+    status: "ok",
+    value: { nonce, state: "unknown", cleanup: "unresolved" },
+  }));
+  render(
+    <AccountGatewayControls
+      bootstrap={{ context, page: { status: "ok", value: page } }}
+      api={api}
+      managementScope="personal"
+    />,
+  );
+  await waitFor(() => expect(api.readGatewayOperation).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(JSON.parse(sessionStorage.getItem(personalKey)!)).toEqual([]),
+  );
+  expect(screen.queryByText("Not confirmed yet")).toBeNull();
 });
 
 test("device sign-in stays in one dialog, polls through promotion and recovers unavailable account details without replay", async () => {

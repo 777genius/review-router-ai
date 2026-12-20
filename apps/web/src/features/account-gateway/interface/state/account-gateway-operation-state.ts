@@ -39,3 +39,22 @@ export function savedConnectWorkspaces(
     }),
   );
 }
+/** An unconfirmed request this old is no longer checked and hides itself. */
+export const staleUnconfirmedMs = 10 * 60_000;
+// When each saved request started, so a stale unconfirmed one can be hidden.
+// Requests from before this record have no time and count as old.
+export function savedStartTimes(
+  key: string,
+  nonces: readonly string[],
+): Record<string, number> {
+  const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? "{}");
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+  return Object.fromEntries(
+    nonces.flatMap((nonce) => {
+      const at = (saved as Record<string, unknown>)[nonce];
+      return typeof at === "number" && Number.isSafeInteger(at) && at > 0
+        ? [[nonce, at] as const]
+        : [];
+    }),
+  );
+}

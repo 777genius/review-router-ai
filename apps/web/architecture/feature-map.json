@@ -3386,6 +3386,12 @@
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-operation-continuations.tsx"
     },
+    "src/features/account-gateway/interface/components/account-gateway-operation-outcome.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-gateway-operation-outcome.tsx"
+    },
     "src/features/account-gateway/interface/components/account-gateway-operation-readback.tsx": {
       "feature": "account-gateway",
       "sub": null,
@@ -3457,6 +3463,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/hooks/use-account-lifecycle-activities.ts"
+    },
+    "src/features/account-gateway/interface/hooks/use-operation-lifetime.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/hooks/use-operation-lifetime.ts"
     },
     "src/features/account-gateway/interface/state/account-gateway-management-api.ts": {
       "feature": "account-gateway",

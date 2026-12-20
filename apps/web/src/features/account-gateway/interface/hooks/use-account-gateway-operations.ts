@@ -32,6 +32,7 @@ import {
   operationsChangedEvent,
   savedConnectWorkspaces,
   savedNonces,
+  savedStartTimes,
 } from "../state/account-gateway-operation-state";
 import type { AccountGatewayManagementApi } from "../state/account-gateway-management-api";
 import type { AccountGatewayInventory } from "./use-account-gateway-inventory";
@@ -58,6 +59,7 @@ export function useAccountGatewayOperations({
   const { client, page, data, failure, refresh, fenceReconnect } = inventory;
   const storageKey = `rr-c3-account-operations:${scope}`;
   const connectWorkspacesKey = `${storageKey}:connect-workspaces`;
+  const startTimesKey = `${storageKey}:started`;
   const [nonces, setNonces] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
@@ -75,6 +77,30 @@ export function useAccountGatewayOperations({
   const [connectWorkspaces, setConnectWorkspaces] = useState<
     Record<string, string>
   >({});
+  const [startTimes, setStartTimes] = useState<Record<string, number>>({});
+  // Requests started in this view. Only these hold the form while their first
+  // result is read; a request restored from an earlier visit never does.
+  const [startedHere, setStartedHere] = useState<readonly string[]>([]);
+  const [operationStates, setOperationStates] = useState<
+    Record<string, AccountOperationView["state"]>
+  >({});
+  const reportState = useCallback(
+    (nonce: string, state: AccountOperationView["state"]) =>
+      setOperationStates((previous) =>
+        previous[nonce] === state ? previous : { ...previous, [nonce]: state },
+      ),
+    [],
+  );
+  const readStartTimes = useCallback(
+    (saved: readonly string[]) => {
+      try {
+        setStartTimes(savedStartTimes(startTimesKey, saved));
+      } catch {
+        /* Without a start time a request only counts as old. */
+      }
+    },
+    [startTimesKey],
+  );
   const [deviceHandoffs, setDeviceHandoffs] = useState<
     Record<string, DeviceAuthorization>
   >({});
@@ -107,13 +133,20 @@ export function useAccountGatewayOperations({
       } catch {
         /* An unreadable record only skips automatic workspace attach. */
       }
+      readStartTimes(saved);
       setReady(true);
     } catch {
       setMessage(
         "Connection status is unavailable in this tab. Enable session storage before starting a connection.",
       );
     }
-  }, [storageKey, connectWorkspacesKey, embedded, setActiveNonce]);
+  }, [
+    storageKey,
+    connectWorkspacesKey,
+    readStartTimes,
+    embedded,
+    setActiveNonce,
+  ]);
   useEffect(() => {
     // The Add dialog and the list beside it are separate views of the same
     // owner. A connection saved or dismissed in one shows its status in both.
@@ -129,13 +162,14 @@ export function useAccountGatewayOperations({
         setConnectWorkspaces(
           savedConnectWorkspaces(connectWorkspacesKey, saved),
         );
+        readStartTimes(saved);
       } catch {
         /* Keep the statuses already shown. */
       }
     };
     window.addEventListener(operationsChangedEvent, sync);
     return () => window.removeEventListener(operationsChangedEvent, sync);
-  }, [storageKey, connectWorkspacesKey, setActiveNonce]);
+  }, [storageKey, connectWorkspacesKey, readStartTimes, setActiveNonce]);
   const offerCompletionHandoff = useCallback((nonce: string) => {
     if (completionHandoffRef.current) return;
     completionHandoffRef.current = nonce;
@@ -173,6 +207,17 @@ export function useAccountGatewayOperations({
       // Persist BEFORE request entry: a lost response/reload preserves the operation identity.
       sessionStorage.setItem(storageKey, JSON.stringify(next));
       setNonces(next);
+      const started = { ...startTimes, [nonce]: Date.now() };
+      setStartTimes(started);
+      try {
+        sessionStorage.setItem(
+          startTimesKey,
+          JSON.stringify(savedStartTimesFor(started, next)),
+        );
+      } catch {
+        /* After a reload this request then only counts as old. */
+      }
+      setStartedHere((previous) => [...previous, nonce]);
       setActiveNonce(nonce);
       setMessage("");
       announceOperationsChanged(storageKey);
@@ -189,6 +234,14 @@ export function useAccountGatewayOperations({
       const next = savedNonces(storageKey).filter((n) => n !== nonce);
       sessionStorage.setItem(storageKey, JSON.stringify(next));
       setNonces(next);
+      try {
+        sessionStorage.setItem(
+          startTimesKey,
+          JSON.stringify(savedStartTimesFor(startTimes, next)),
+        );
+      } catch {
+        /* A leftover start time is pruned with the next saved request. */
+      }
       if (activeNonce === nonce) setActiveNonce(null);
       announceOperationsChanged(storageKey);
       setDeviceHandoffs((previous) => {
@@ -472,6 +525,10 @@ export function useAccountGatewayOperations({
   return {
     nonces,
     message,
+    startTimes,
+    startedHere,
+    operationStates,
+    reportState,
     activeNonce,
     setActiveNonce,
     embedded,
@@ -490,4 +547,15 @@ export function useAccountGatewayOperations({
     detachMutation,
     disabled,
   };
+}
+
+function savedStartTimesFor(
+  times: Record<string, number>,
+  nonces: readonly string[],
+): Record<string, number> {
+  return Object.fromEntries(
+    nonces.flatMap((nonce) =>
+      times[nonce] === undefined ? [] : [[nonce, times[nonce]] as const],
+    ),
+  );
 }
