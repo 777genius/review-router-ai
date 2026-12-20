@@ -13,7 +13,7 @@
 | Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                       |
 | -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------ |
 | Staging / Web        | `pending` | Not verified                    | Not verified        | Merge, then include in the next Web batch. |
-| Production / Web     | `pending` | Not verified                    | Not verified        | Merge, then include in the next Web batch. |
+| Production / Web     | `installed` | Release 2372422a (image sha256:8eaf609a61d6) | 2026-12-20 08:42 | API/worker/web/scan on revision 2372422a, no restarts, ready=200, runtime ACL pass. No migration. Feature acceptance not yet verified. |
 
 ## Applicability and prerequisites
 

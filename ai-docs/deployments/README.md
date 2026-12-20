@@ -390,7 +390,7 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
-[Progress comment removal](2026-12-20-progress-comment-removal.md) - a finished review deletes the GitHub progress comment; failed or cancelled reviews get a separate outcome notice. Worker-only ordinary rollout; staging and production `pending`. No migration or configuration.
+[Progress comment removal](2026-12-20-progress-comment-removal.md) - a finished review deletes the GitHub progress comment; failed or cancelled reviews get a separate outcome notice. Worker-only ordinary rollout; staging `pending`, production `installed` (2372422a, 2026-12-20; feature acceptance unverified). No migration or configuration.
 
 [Review merge-risk score](2026-12-19-review-merge-risk-score.md) - summaries show "Review score N/5" with reasons and the banner shows the score; Web must ship before publishers send `risk`. Staging and production `pending`. No migration or configuration.
 
@@ -598,11 +598,11 @@ sign-in); erasure does not exist and was not exercised.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
 [Landing walkthrough with GitLab sign-in](2026-12-19-landing-video-gitlab.md) — new Mux asset ready, Web rollout and production playback verification pending.
-[Already connected OAuth account sign-in](2026-12-20-oauth-already-connected-sign-in.md) - an unconfirmed new OAuth sign-in points to refreshing the existing connection. Web-only ordinary rollout; staging and production `pending`.
+[Already connected OAuth account sign-in](2026-12-20-oauth-already-connected-sign-in.md) - an unconfirmed new OAuth sign-in points to refreshing the existing connection. Web-only ordinary rollout; staging `pending`, production `installed` (2372422a, 2026-12-20; feature acceptance unverified).
 
-[Consistent GitLab sign-in and flat repository sources](2026-12-20-consistent-signin-flat-sources.md) - the landing GitLab CTA signs in with one click and lands on the dashboard, the account sign-in keeps its subsection, and Repository sources is a flat list. Web-only ordinary rollout; staging and production `pending`.
+[Consistent GitLab sign-in and flat repository sources](2026-12-20-consistent-signin-flat-sources.md) - the landing GitLab CTA signs in with one click and lands on the dashboard, the account sign-in keeps its subsection, and Repository sources is a flat list. Web-only ordinary rollout; staging `pending`, production `installed` (2372422a, 2026-12-20; feature acceptance unverified).
 
-[GitLab authority check transient retry](2026-12-20-gitlab-authority-transient-retry.md) - a throttled, erroring or timed-out gitlab.com revision check returns the retryable 503 instead of a final 401, and a successful check is shared for 10 s. API-only ordinary rollout; staging and production `pending`.
+[GitLab authority check transient retry](2026-12-20-gitlab-authority-transient-retry.md) - a throttled, erroring or timed-out gitlab.com revision check returns the retryable 503 instead of a final 401, and a successful check is shared for 10 s. API-only ordinary rollout; staging `pending`, production `installed` (2372422a, 2026-12-20; feature acceptance unverified).
 
 [Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — merged as `ef1d8be5`; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Source qualification checkpoints keep their original bindings. Additive indexes 165/166 were applied in the paired 246 migration window (2026-12-02); production code is `installed` on RR `5fc2a884` (2026-12-11). Task-specific rollout acceptance and staging remain unverified.
 
