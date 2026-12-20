@@ -390,6 +390,8 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[Progress comment removal](2026-12-20-progress-comment-removal.md) - a finished review deletes the GitHub progress comment; failed or cancelled reviews get a separate outcome notice. Worker-only ordinary rollout; staging and production `pending`. No migration or configuration.
+
 [Review merge-risk score](2026-12-19-review-merge-risk-score.md) - summaries show "Review score N/5" with reasons and the banner shows the score; Web must ship before publishers send `risk`. Staging and production `pending`. No migration or configuration.
 
 [Plain-language progress comment](2026-12-19-progress-comment-plain-language.md) - the GitHub progress comment shows a step bar while the review runs, ends as one short line, and explains unusual endings simply; counts move to a hidden state line read by the hosted canary. Worker-only ordinary rollout; staging and production `pending`. No migration or configuration.

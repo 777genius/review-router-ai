@@ -1241,8 +1241,10 @@ describeWithDatabase.sequential(
       await expect(fixture.publishProgress()).resolves.toMatchObject({
         published: 1,
       });
-      expect(progressComments(fixture)).toHaveLength(1);
-      const body = progressComments(fixture)[0]?.body ?? "";
+      // A finished review removes its progress comment after writing the
+      // final text; the summary carries the incomplete result.
+      expect(progressComments(fixture)).toHaveLength(0);
+      const body = retiredProgressBody(fixture);
       expect(body).toContain("terminal=complete_with_gaps ");
       expect(body).toContain("the review is not complete");
       expect(body).toContain("parts=3/4 unfinished=1 ");
@@ -1290,7 +1292,8 @@ describeWithDatabase.sequential(
       await expect(fixture.publishProgress()).resolves.toMatchObject({
         published: 1,
       });
-      const body = progressComments(fixture)[0]?.body ?? "";
+      expect(progressComments(fixture)).toHaveLength(0);
+      const body = retiredProgressBody(fixture);
       expect(body).toContain("terminal=complete_with_gaps ");
       expect(body).toContain("the review is not complete");
       expect(body).toContain("parts=2/2 unfinished=0 ");
@@ -1749,6 +1752,17 @@ function progressComments(fixture: ReviewActionV2E2EHarness) {
     (comment) =>
       comment.user.login === "reviewrouter-e2e[bot]" &&
       comment.body.includes("<!-- review-router-live-progress -->"),
+  );
+}
+
+/** The final text of the last progress comment removed at the review's end. */
+function retiredProgressBody(fixture: ReviewActionV2E2EHarness): string {
+  return (
+    fixture.fakeGitHub.deletedComments
+      .filter((comment) =>
+        comment.body.includes("<!-- review-router-live-progress -->"),
+      )
+      .at(-1)?.body ?? ""
   );
 }
 
