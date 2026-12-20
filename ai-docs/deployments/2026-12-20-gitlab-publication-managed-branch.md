@@ -29,11 +29,11 @@ AND ((p."managedBranchState" IS NULL AND r."defaultBranch" = cfg."protectedBranc
     AND p."managedBranchCommitSha" = cfg."configSha"))
 ```
 
-Signature, return type, `SECURITY DEFINER`, `search_path`, owner handoff and `REVOKE ... FROM PUBLIC` are unchanged; `CREATE OR REPLACE` keeps the existing owner and the worker `EXECUTE`. No worker privilege is added. The custody grant pins the routine body by SHA-256 of `prosrc`; its expected digest is updated to the new body (`cf0a696a...`), so the release ACL step refuses any other body.
+Signature, return type, `SECURITY DEFINER`, `search_path`, owner handoff and `REVOKE ... FROM PUBLIC` are unchanged; `CREATE OR REPLACE` keeps the worker `EXECUTE`, but not the owner: the repeated `$owner_handoff$` block moves ownership to `reviewrouter_release_schema_owner` (when that role exists), and the custody grant in the same release step moves it back to `reviewrouter`. No worker privilege is added. The custody grant pins the routine body by SHA-256 of `prosrc`; its expected digest is updated to the new body (`cf0a696a...`), so the release ACL step refuses any other body.
 
 Behaviour notes:
 
-- A run dispatched on the default branch while the project already has a `ready` managed branch is now denied, as it already is in the API reader.
+- A run dispatched on the default branch loses its credential in both modes, including `reconcile_only`, as soon as the project gets any non-NULL `managedBranchState` (`create_pending`, `protect_pending`, `ready`, `repair_required`). A managed-branch run loses it when `managedBranchCommitSha` moves away from its `configSha` (or the state leaves `ready`) during publication. Such in-flight publications fail with `scm_credential_unavailable` and their possible effect cannot be reconciled. This matches the API reader; it is fail-closed by design.
 - A managed branch in `create_pending`, `protect_pending` or `repair_required`, another managed branch name, or another commit than the dispatched `configSha` is denied.
 - Publications that already failed with `scm_credential_unavailable` are not retried by this change; only new or still-active attempts benefit.
 
@@ -51,12 +51,15 @@ Follow the [release process](../operations/07-environments-and-release-managemen
 - Grant log ends without `gitlab automation custody routine integrity failed`; `has_function_privilege('reviewrouter_worker', 'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)', 'EXECUTE')` is true and false for `public` and `reviewrouter_api`.
 - One GitLab review on the disposable managed-branch project publishes its summary/discussion; its publication attempt has no `scm_credential_unavailable`.
 - Failure signal: new `scm_credential_unavailable` for a project with `managedBranchState = 'ready'` (check that `managedBranchCommitSha` equals the run's `configSha`).
+- Monitoring: count publication attempts with `lastErrorCode = 'scm_credential_unavailable'` before and for a day after the release. It should drop to near zero for managed-branch projects; remaining ones should line up with managed branch creation, repair or commit changes during an in-flight publication (see Behaviour notes).
 
 ## Retry, partial completion, and rollback
 
 - The migration is idempotent in effect (`CREATE OR REPLACE` of one routine, no data change). The grant file is idempotent and safe to rerun.
 - If the migration applied but the grant step failed, fix and rerun the grant step from the same source; do not edit the routine by hand.
-- Rollback: forward-only. To restore the old behaviour apply the 000189 routine body via a new migration and restore the old digest (`fcdb8b7e...`) in the grant file. Rolling back the image alone does not change the routine and is harmless.
+- Rollback: image only, without `migrate`. Rolling back the images does not change the routine and is harmless.
+- Do not run `release.sh migrate` (or the custody grant) from a revision older than this change once 000194 is applied: its grant file expects the old digest `fcdb8b7e...`, so its deny step revokes `EXECUTE` from all ten GitLab custody routines, its verify step then fails, and the worker loses all GitLab automation until the grant is rerun from this or a later revision.
+- Restoring the old routine is forward-only: a new migration with the 000189 body plus the matching digest in the grant file, shipped together.
 
 ## Related links
 

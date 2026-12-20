@@ -182,6 +182,35 @@ describe.skipIf(!url)(
       );
       expect((await query()).rowCount).toBe(0);
     });
+    it.each(["create_pending", "protect_pending", "repair_required"])(
+      "denies a default-branch run once the project has a %s managed branch",
+      async (state) => {
+        await db.query(
+          `UPDATE "GitLabProjectProvisioning" SET "managedBranchState"=$1`,
+          [state],
+        );
+        expect((await query()).rowCount).toBe(0);
+        expect((await query("reconcile_only")).rowCount).toBe(0);
+      },
+    );
+    it.each([
+      `UPDATE "GitLabProjectProvisioning" SET "managedBranchName"=NULL`,
+      `UPDATE "GitLabProjectProvisioning" SET "managedBranchCommitSha"=NULL`,
+      `UPDATE "GitLabProtectedReviewConfig" SET "configSha"=NULL`,
+    ])(
+      "denies a ready managed branch with a missing value: %s",
+      async (mutation) => {
+        await useManagedBranch();
+        await db.query(mutation);
+        expect((await query()).rowCount).toBe(0);
+        expect((await query("reconcile_only")).rowCount).toBe(0);
+      },
+    );
+    it("denies a default-branch run when the repository default branch is unknown", async () => {
+      await db.query(`UPDATE "RepositoryConnection" SET "defaultBranch"=NULL`);
+      expect((await query()).rowCount).toBe(0);
+      expect((await query("reconcile_only")).rowCount).toBe(0);
+    });
     it("denies a managed branch whose authorization is no longer active", async () => {
       await useManagedBranch();
       await db.query(
