@@ -26,7 +26,6 @@ import {
   getProviderModelCatalogs,
 } from "../../features/provider-catalog/server";
 import { NavigationContentReady } from "../../features/site-chrome/ui";
-import { webAuth } from "../../features/auth/server";
 import { DashboardInstallRequestToast } from "../../features/source-connections/ui";
 import {
   dashboardClientNavigationHref,
@@ -92,18 +91,14 @@ export async function DashboardWorkspacePage({
     buildPendingOrganizationInstallRequest(params);
   if (workspaces.length === 0) {
     if (!mutationStatus.signedIn)
-      // An ended Identity session returns here through the sign-in page
-      // without a click; otherwise the signed-out visitor goes home.
+      // The sign-in page keeps this destination: an ended Identity session
+      // returns here without a click, and a failed or impossible silent
+      // return still lands back on this dashboard view after one click.
       redirect(
-        (await webAuth.canSignInSilently())
-          ? "/auth/signin?" +
-              new URLSearchParams({
-                callbackUrl: dashboardPathFromSearchParams(
-                  params,
-                  forcedSection,
-                ),
-              }).toString()
-          : "/",
+        "/auth/signin?" +
+          new URLSearchParams({
+            callbackUrl: dashboardPathFromSearchParams(params, forcedSection),
+          }).toString(),
       );
     if (readParam(params.workspace) || readParam(params.installation_id))
       notFound();

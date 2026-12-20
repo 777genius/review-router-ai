@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { headers } from "next/headers";
 import {
   assertWorkspaceAdminAllowed,
   listVisibleWorkspaceScope,
@@ -385,4 +386,54 @@ export async function getDashboardWorkspaceScope(): Promise<DashboardWorkspaceSc
   );
   await assertDashboardActorCurrent(actor);
   return result;
+}
+
+/**
+ * The sign-in page for the page that called a server action, or `/dashboard`.
+ * Only a same-origin path of the configured origin is kept; the sign-in page
+ * validates the destination again.
+ */
+export function dashboardSignInPath(
+  referer: string | null,
+  origin: string | undefined,
+): string {
+  let callbackUrl = "/dashboard";
+  if (referer !== null && origin !== undefined) {
+    try {
+      const url = new URL(referer);
+      if (
+        url.origin === new URL(origin).origin &&
+        url.username === "" &&
+        url.password === "" &&
+        !url.pathname.startsWith("//") &&
+        !url.pathname.startsWith("/auth/") &&
+        !url.pathname.startsWith("/api/")
+      )
+        callbackUrl = url.pathname + url.search;
+    } catch {
+      // A missing or foreign page keeps the dashboard destination.
+    }
+  }
+  return "/auth/signin?" + new URLSearchParams({ callbackUrl }).toString();
+}
+
+/**
+ * Where a server action sends a browser whose session has ended, or `null`
+ * while a session exists or cannot be read. The short Identity session ends
+ * while a page stays open; reporting that as a permission change leaves the
+ * page stuck, while the sign-in page returns through Identity without a click.
+ * A disabled or unconfigured dashboard never redirects (no sign-in loop).
+ */
+export async function dashboardSignInRedirectWhenSignedOut(): Promise<
+  string | null
+> {
+  if (!webAuth.environment().configured || !dashboardMutationsEnabled())
+    return null;
+  const authenticated = await webAuth.readSession().catch(() => undefined);
+  if (authenticated === undefined || authenticated.session !== null)
+    return null;
+  return dashboardSignInPath(
+    (await headers()).get("referer"),
+    process.env.NEXTAUTH_URL,
+  );
 }

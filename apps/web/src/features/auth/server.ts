@@ -10,6 +10,7 @@ export {
   assertDashboardWorkspaceAdminAllowed,
   dashboardLocalAdminGithubLogins,
   dashboardMutationsEnabled,
+  dashboardSignInRedirectWhenSignedOut,
   getDashboardMutationStatus,
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,

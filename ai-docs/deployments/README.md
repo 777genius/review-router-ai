@@ -600,6 +600,8 @@ sign-in); erasure does not exist and was not exercised.
 [Landing walkthrough with GitLab sign-in](2026-12-19-landing-video-gitlab.md) — new Mux asset ready, Web rollout and production playback verification pending.
 [Already connected OAuth account sign-in](2026-12-20-oauth-already-connected-sign-in.md) - an unconfirmed new OAuth sign-in points to refreshing the existing connection. Web-only ordinary rollout; staging and production `pending`.
 
+[Signed-out return to sign-in](2026-12-20-signed-out-return.md) - an ended Identity session returns through sign-in instead of the home page or a false "access changed". Web-only ordinary rollout; staging and production `pending`.
+
 [Consistent GitLab sign-in and flat repository sources](2026-12-20-consistent-signin-flat-sources.md) - the landing GitLab CTA signs in with one click and lands on the dashboard, the account sign-in keeps its subsection, and Repository sources is a flat list. Web-only ordinary rollout; staging and production `pending`.
 
 [GitLab authority check transient retry](2026-12-20-gitlab-authority-transient-retry.md) - a throttled, erroring or timed-out gitlab.com revision check returns the retryable 503 instead of a final 401, and a successful check is shared for 10 s. API-only ordinary rollout; staging and production `pending`.

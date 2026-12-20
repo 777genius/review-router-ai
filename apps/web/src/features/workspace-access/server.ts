@@ -14,6 +14,7 @@ export {
   createGitHubAppInstallationOctokit,
   createGitHubUserOctokit,
   dashboardMutationAccessAuditMetadata,
+  dashboardSignInRedirectWhenSignedOut,
   getDashboardMutationStatus,
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,
