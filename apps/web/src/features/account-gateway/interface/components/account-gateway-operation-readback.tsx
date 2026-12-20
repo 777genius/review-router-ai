@@ -13,12 +13,9 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@reviewrouter/ui";
 import { AccountIdentity, AccountProviderLogo } from "./account-identity";
-import { AccountStatusLine } from "./account-status-icon";
 import { readAccountResult } from "../../application/account-read-result";
-import {
-  operationStateText,
-  type OAuthCompletionPresentation,
-} from "../../application/account-connection-presentation";
+import type { OAuthCompletionPresentation } from "../../application/account-connection-presentation";
+import { OperationOutcome } from "./account-gateway-operation-outcome";
 import type {
   AccountOperationView,
   AccountsResult,
@@ -33,7 +30,15 @@ import {
   keyUnconfirmedText,
   statusText,
 } from "./account-gateway-control-presentation";
-import { operationKey } from "../state/account-gateway-operation-state";
+import {
+  operationKey,
+  staleUnconfirmedMs,
+} from "../state/account-gateway-operation-state";
+import {
+  signInWindowMs,
+  unconfirmedRecheckMs,
+  useOperationLifetime,
+} from "../hooks/use-operation-lifetime";
 import {
   ConnectWorkspaceAttach,
   DeviceCodeHandoff,
@@ -47,6 +52,8 @@ export function OperationReadback({
   context,
   scope,
   nonce,
+  startedAt,
+  onState,
   listFailed,
   deviceAuthorization,
   completionProvider,
@@ -72,6 +79,12 @@ export function OperationReadback({
   context: string;
   scope: string;
   nonce: string;
+  /** When this tab started the request; unknown for older saved requests. */
+  startedAt?: number | undefined;
+  /** The latest known state, so the host can keep its form available. */
+  onState?:
+    | ((nonce: string, state: AccountOperationView["state"]) => void)
+    | undefined;
   listFailed: boolean;
   startAnother(): void;
   /** An embedded form may leave a waiting request and start over. */
@@ -99,7 +112,9 @@ export function OperationReadback({
   onConnected?: ((bindingId: string) => void) | undefined;
 }) {
   const client = useQueryClient();
-  const [pollUntil] = useState(() => Date.now() + 15 * 60000);
+  const [pollUntil] = useState(
+    () => (startedAt ?? Date.now()) + signInWindowMs,
+  );
   const promoted = useRef(false);
   const [completionOffered, setCompletionOffered] = useState(false);
   const [completionSpent, setCompletionSpent] = useState(false);
@@ -142,10 +157,30 @@ export function OperationReadback({
           ? Date.parse(deviceAuthorization.expiresAt)
           : pollUntil)
         ? Math.max(3000, (deviceAuthorization?.intervalSeconds ?? 3) * 1000)
-        : false,
+        : // An unconfirmed result can still settle; recheck it for a while.
+          query.state.data?.status === "ok" &&
+            query.state.data.value.state === "unknown" &&
+            startedAt !== undefined &&
+            Date.now() - startedAt < staleUnconfirmedMs
+          ? unconfirmedRecheckMs
+          : false,
   });
   const data = operation.data;
   const state = data?.status === "ok" ? data.value.state : "unresolved";
+  const { expired } = useOperationLifetime({
+    nonce,
+    data,
+    isError: operation.isError,
+    isFetched: operation.isFetched,
+    isFetching: operation.isFetching,
+    startedAt,
+    expiresAt: deviceAuthorization
+      ? Date.parse(deviceAuthorization.expiresAt)
+      : pollUntil,
+    onState,
+    dismiss,
+  });
+  const [showExisting, setShowExisting] = useState(false);
   useEffect(() => {
     if (state === "applied" && !promoted.current) {
       promoted.current = true;
@@ -348,50 +383,27 @@ export function OperationReadback({
         ) : (
           <p className="font-medium text-cyan-50">Account connection</p>
         )}
-        <div className={state === "applied" ? "text-emerald-300" : undefined}>
-          <AccountStatusLine
-            kind={
-              state === "applied"
-                ? "ready"
-                : state === "pending"
-                  ? "confirming"
-                  : state === "rejected"
-                    ? "attention"
-                    : "unknown"
-            }
-            text={operationStateText(state)}
-          />
-        </div>
-        {state === "applied" ? (
-          <p className="text-sm text-slate-400">
-            {data?.status === "ok" && data.value.oauthMethod
-              ? "Sign-in complete."
-              : "Request completed."}{" "}
-            {attachConnected
-              ? null
-              : managementScope === "personal"
-                ? "Organization access can be granted separately via Access."
-                : "Availability for reviews depends on workspace access and model selection."}
-          </p>
-        ) : state === "pending" ? (
-          <p className="text-sm text-slate-400">
-            Waiting for provider confirmation. This page checks automatically;
-            you can close it and return to this request.
-          </p>
-        ) : unconfirmedSignIn ? (
-          <p className="text-sm text-slate-400">
-            Sign-in was not confirmed. A provider account can be connected only
-            once. If you already connected this account, refresh its sign-in
-            instead of adding it again.
-          </p>
-        ) : state === "unknown" ? (
-          <p className="text-sm text-slate-400">
-            The result is not confirmed yet. Check this request before starting
-            again.
-          </p>
-        ) : null}
+        <OperationOutcome
+          state={state}
+          expired={expired}
+          unconfirmedSignIn={unconfirmedSignIn}
+          providerLabel={completion?.label}
+          signIn={data?.status === "ok" && Boolean(data.value.oauthMethod)}
+          attached={Boolean(attachConnected)}
+          managementScope={managementScope}
+        />
       </div>
-      {unconfirmedSignIn ? (
+      {unconfirmedSignIn && !showExisting ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={false}
+          onClick={() => setShowExisting(true)}
+        >
+          I used a login that is already connected
+        </Button>
+      ) : null}
+      {unconfirmedSignIn && showExisting ? (
         <ExistingSignInRefresh
           accounts={existingSignIns}
           profiles={profiles}
@@ -429,14 +441,18 @@ export function OperationReadback({
           Status could not be refreshed. The last confirmed result is shown.
         </p>
       ) : null}
-      {!terminal || listFailed || operation.isError ? (
+      {(!terminal && !expired) || listFailed || operation.isError ? (
         <Button
           variant="outline"
           size="sm"
           disabled={operation.isFetching || keyContinuationBusy}
           onClick={() => void checkStatus()}
         >
-          {state === "applied" ? "Refresh account details" : "Check status"}
+          {operation.isFetching
+            ? "Checking…"
+            : state === "applied"
+              ? "Refresh account details"
+              : "Check status"}
         </Button>
       ) : null}
       {keySubmitFailure ? (
@@ -525,19 +541,21 @@ export function OperationReadback({
           }}
         />
       ) : null}
-      {inline && terminal ? (
+      {inline && state === "applied" ? (
         <Button variant="outline" size="sm" onClick={startAnother}>
           Add another account
         </Button>
       ) : null}
-      {cancel && !terminal ? (
+      {cancel && state === "pending" && !expired ? (
         <Button variant="ghost" size="sm" onClick={cancel}>
           Cancel sign-in
         </Button>
       ) : null}
-      {(terminal && !inline) || state === "unknown" ? (
+      {(terminal && !(inline && state === "applied")) ||
+      state === "unknown" ||
+      expired ? (
         <Button variant="outline" size="sm" onClick={dismiss}>
-          {state === "unknown" ? "Hide" : "Dismiss"}
+          {state === "unknown" || expired ? "Hide" : "Dismiss"}
         </Button>
       ) : null}
     </div>

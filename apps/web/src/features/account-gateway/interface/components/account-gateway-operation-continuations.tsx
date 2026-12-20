@@ -63,14 +63,15 @@ export function ExistingSignInRefresh({
     return (
       <p className="text-sm text-slate-400">
         {listFailed
-          ? "Your connections could not be loaded. Open your connections and refresh the sign-in of the existing account there."
-          : "Open your connections and refresh the sign-in of the existing account there."}
+          ? "Your connections could not be loaded. Open Connections and refresh the sign-in of the existing account there."
+          : "None of your own connections can be refreshed here. If this login is connected as an organization account, refresh it from that organization's connections."}
       </p>
     );
   return (
     <div className="space-y-2 border-t border-cyan-200/10 pt-3">
-      <p className="text-sm font-medium text-cyan-50">
-        Your connected accounts
+      <p className="text-sm text-slate-400">
+        Refresh the sign-in of the connection that uses this login. If it is
+        connected as an organization account, refresh it there instead.
       </p>
       <ul className="space-y-2">
         {accounts.map((account) => (
