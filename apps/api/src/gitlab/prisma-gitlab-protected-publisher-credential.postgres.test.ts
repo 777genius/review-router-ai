@@ -340,6 +340,58 @@ describe.skipIf(!databaseUrl)(
       await client.query(`UPDATE "RepositoryConnection" SET "selected"=false`);
       await expect(read()).resolves.toBeNull();
       await client.query(`UPDATE "RepositoryConnection" SET "selected"=true`);
+      // The relay NVIDIA source gate reuses this reader: every binding fact
+      // below must deny on its own, and a self-managed base URL saved in both
+      // the identity and the connection never widens the trusted source.
+      for (const [deny, restore] of [
+        [
+          `UPDATE "RepositoryConnection" SET "archived"=true`,
+          `UPDATE "RepositoryConnection" SET "archived"=false`,
+        ],
+        [
+          `UPDATE "GitLabInstallation" SET "status"='suspended'`,
+          `UPDATE "GitLabInstallation" SET "status"='active'`,
+        ],
+        [
+          `UPDATE "ScmRepositoryIdentity" SET "unboundAt"=clock_timestamp()`,
+          `UPDATE "ScmRepositoryIdentity" SET "unboundAt"=NULL`,
+        ],
+        [
+          `UPDATE "ScmRepositoryIdentity" SET "currentRepositoryConnectionId"='other-repository'`,
+          `UPDATE "ScmRepositoryIdentity" SET "currentRepositoryConnectionId"='repository'`,
+        ],
+        ...(
+          [
+            ["ScmRepositoryIdentity", "normalizedSourceBaseUrl"],
+            ["RepositoryConnection", "sourceBaseUrl"],
+            ["GitLabUserAuthorization", "sourceBaseUrl"],
+          ] as const
+        ).map(
+          ([table, column]) =>
+            [
+              `UPDATE "${table}" SET "${column}"='https://gitlab.example.test'`,
+              `UPDATE "${table}" SET "${column}"='https://gitlab.com'`,
+            ] as const,
+        ),
+        [
+          `UPDATE "ScmRepositoryIdentity" SET "normalizedSourceBaseUrl"='https://gitlab.example.test'; UPDATE "RepositoryConnection" SET "sourceBaseUrl"='https://gitlab.example.test'; UPDATE "GitLabUserAuthorization" SET "sourceBaseUrl"='https://gitlab.example.test'`,
+          `UPDATE "ScmRepositoryIdentity" SET "normalizedSourceBaseUrl"='https://gitlab.com'; UPDATE "RepositoryConnection" SET "sourceBaseUrl"='https://gitlab.com'; UPDATE "GitLabUserAuthorization" SET "sourceBaseUrl"='https://gitlab.com'`,
+        ] as const,
+      ] as const) {
+        await client.query(deny);
+        await expect(read()).resolves.toBeNull();
+        await client.query(restore);
+        await expect(read()).resolves.not.toBeNull();
+      }
+      await expect(
+        prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe(`SET LOCAL ROLE reviewrouter_api`);
+          return readGitLabRuntimeTarget(tx, {
+            ...identity,
+            workspaceId: "foreign-workspace",
+          });
+        }),
+      ).resolves.toBeNull();
       await client.query(
         `UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt"=clock_timestamp()-interval '1 second'`,
       );
