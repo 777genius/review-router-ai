@@ -73,20 +73,31 @@ function subject(state: { head: string; status?: number }) {
     () => now,
   );
   let current: ReturnType<typeof bound> | null = bound(state.head);
+  const nextBinds: (ReturnType<typeof bound> | null)[] = [];
+  let credential = token;
   vi.spyOn(
     revision as unknown as { readBound: () => Promise<unknown> },
     "readBound",
-  ).mockImplementation(async () => current);
+  ).mockImplementation(async () =>
+    nextBinds.length ? nextBinds.shift()! : current,
+  );
   vi.spyOn(
     (revision as unknown as { credentials: { read: () => Promise<string> } })
       .credentials,
     "read",
-  ).mockImplementation(async () => token);
+  ).mockImplementation(async () => credential);
   return {
     revision,
     fetchImpl,
     bind(value: ReturnType<typeof bound> | null) {
       current = value;
+    },
+    /** Answer the next binding reads with these, then the current one. */
+    bindOnce(...values: (ReturnType<typeof bound> | null)[]) {
+      nextBinds.push(...values);
+    },
+    rotate(value: string) {
+      credential = value;
     },
     advance(milliseconds: number) {
       now += milliseconds;
@@ -199,6 +210,100 @@ describe("GitLabCurrentReviewRevision", () => {
       expect(f.fetchImpl.mock.calls.length).toBe(calls + 6);
     },
   );
+
+  it("never reuses a proof for another credential, MR, project or workspace", async () => {
+    const head = "a".repeat(40);
+    const f = subject({ head });
+    await f.revision.resolve(scope);
+    expect(f.fetchImpl).toHaveBeenCalledTimes(6);
+    f.rotate("synthetic-rotated-token");
+    await f.revision.resolve(scope);
+    expect(f.fetchImpl).toHaveBeenCalledTimes(12);
+    const base = bound(head);
+    const variants = [
+      { ...base, dispatch: { ...base.dispatch, mergeRequestIid: "6" } },
+      { ...base, dispatch: { ...base.dispatch, projectId: "124" } },
+      { ...base, dispatch: { ...base.dispatch, workspaceId: "other" } },
+    ];
+    for (const [index, variant] of variants.entries()) {
+      f.bind(variant);
+      // GitLab answers for MR 5 / project 123 only, so foreign tuples fail; the
+      // point is that each one asks GitLab instead of reusing the proof.
+      await f.revision.resolve(scope);
+      expect(f.fetchImpl.mock.calls.length).toBeGreaterThan(12 + index * 3);
+    }
+    expect(
+      f.fetchImpl.mock.calls.some(([url]) =>
+        String(url).includes("/projects/124/"),
+      ),
+    ).toBe(true);
+    expect(
+      f.fetchImpl.mock.calls.some(([url]) =>
+        String(url).includes("/merge_requests/6"),
+      ),
+    ).toBe(true);
+  });
+
+  it("does not store a proof when the binding changes during the GitLab read", async () => {
+    const head = "a".repeat(40);
+    const f = subject({ head });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    f.bindOnce(bound(head), bound(head, "auth-2"));
+    await expect(f.revision.resolve(scope)).resolves.toEqual({
+      status: "unavailable",
+    });
+    expect(f.fetchImpl).toHaveBeenCalledTimes(6);
+    await expect(f.revision.resolve(scope)).resolves.toMatchObject({
+      status: "found",
+    });
+    expect(f.fetchImpl).toHaveBeenCalledTimes(12);
+  });
+
+  it("rejects every waiter of a failed shared read and leaves the next check clean", async () => {
+    const state: { head: string; status?: number } = {
+      head: "a".repeat(40),
+      status: 503,
+    };
+    const f = subject(state);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const results = await Promise.all([
+      f.revision.resolve(scope),
+      f.revision.resolve(scope),
+      f.revision.resolve(scope),
+    ]);
+    expect(results).toEqual(
+      Array(3).fill({ status: "unavailable", transient: true }),
+    );
+    expect(f.fetchImpl).toHaveBeenCalledTimes(1);
+    delete state.status;
+    await expect(f.revision.resolve(scope)).resolves.toMatchObject({
+      status: "found",
+    });
+    expect(f.fetchImpl).toHaveBeenCalledTimes(7);
+  });
+
+  it.each([
+    ["408", () => new Response("", { status: 408 }), "http"],
+    [
+      "timeout",
+      () => {
+        throw new DOMException("timed out", "TimeoutError");
+      },
+      "timeout",
+    ],
+  ])("treats GitLab %s as transient", async (_name, answer, reason) => {
+    const f = subject({ head: "a".repeat(40) });
+    f.fetchImpl.mockImplementation(async () => answer());
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(f.revision.resolve(scope)).resolves.toEqual({
+      status: "unavailable",
+      transient: true,
+    });
+    expect(JSON.parse(String(warn.mock.calls[0]?.[0]))).toMatchObject({
+      reason,
+      transient: true,
+    });
+  });
 
   it("classifies a network failure as transient", async () => {
     const f = subject({ head: "a".repeat(40) });

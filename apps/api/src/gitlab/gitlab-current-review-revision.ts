@@ -29,7 +29,10 @@ export class GitLabCurrentReviewRevision {
   private readonly credentials: PrismaGitLabProtectedPublisherCredentialReader;
   /** sha256(bound tuple + credential) -> monotonic ms until which it is proven. */
   private readonly verified = new Map<string, number>();
-  private readonly inFlight = new Map<string, Promise<void>>();
+  private readonly inFlight = new Map<
+    string,
+    Promise<{ readonly key: string; readonly until: number }>
+  >();
 
   constructor(
     private readonly prisma: PrismaClient,
@@ -104,15 +107,17 @@ export class GitLabCurrentReviewRevision {
    * every call, so a revoked, expired or superseded run is refused at once.
    * Only the GitLab round trip (6 requests) is shared:
    * - single-flight: concurrent checks of the same bound tuple await one read;
-   * - a successful read is reused for `verifiedRevisionTtlMs`, counted from the
-   *   moment the read started.
+   * - a read is reused for `verifiedRevisionTtlMs`, counted from the moment it
+   *   started, and stored only after the binding and credential recheck that
+   *   follows it still match.
    * Trade-off: a push, close or target-branch move made directly on GitLab that
    * has not yet reached us as a webhook (which supersedes the intent at once),
    * or a bot token revoked on GitLab only, is noticed up to that TTL later.
    * The key covers project, MR, head/target/merge-base SHA, authorization and
    * the credential, so any change there re-reads GitLab. The entry cannot
    * outlive the lease: an expired authorization fails the binding read first.
-   * Failures, changed and stale results are never stored.
+   * Failures, changed and stale results are never stored; a shared read that
+   * fails rejects every waiter and leaves nothing behind.
    */
   async resolve(scope: ReviewExecutionScope) {
     let stage: "binding" | "credential" | "gitlab" | "recheck" = "binding";
@@ -122,7 +127,7 @@ export class GitLabCurrentReviewRevision {
       stage = "credential";
       const token = await this.credentials.read(before.candidate);
       stage = "gitlab";
-      await this.verifyOnce(before, token);
+      const proof = await this.verifyOnce(before, token);
       stage = "recheck";
       const after = await this.readBound(scope);
       if (!after || canonicalJson(before) !== canonicalJson(after))
@@ -130,6 +135,7 @@ export class GitLabCurrentReviewRevision {
       // Recheck bot expiry and custody after network I/O without disclosing it.
       if ((await this.credentials.read(after.candidate)) !== token)
         return this.unavailable(scope, stage, "credential_changed");
+      if (proof) this.rememberVerified(proof.key, proof.until);
       return {
         status: CurrentReviewRevisionStatus.Found,
         revision: {
@@ -157,13 +163,14 @@ export class GitLabCurrentReviewRevision {
       Awaited<ReturnType<GitLabCurrentReviewRevision["readBound"]>>
     >,
     token: string,
-  ): Promise<void> {
+  ): Promise<{ readonly key: string; readonly until: number } | undefined> {
     const key = createHash("sha256")
       .update(canonicalJson({ bound, token }), "utf8")
       .digest("hex");
     const startedAt = this.now();
     const verifiedUntil = this.verified.get(key);
-    if (verifiedUntil !== undefined && verifiedUntil > startedAt) return;
+    if (verifiedUntil !== undefined && verifiedUntil > startedAt)
+      return undefined;
     this.verified.delete(key);
     const pending = this.inFlight.get(key);
     if (pending) return pending;
@@ -176,7 +183,7 @@ export class GitLabCurrentReviewRevision {
         targetSha: bound.dispatch.targetSha,
         mergeBaseSha: bound.dispatch.mergeBaseSha,
       });
-      this.rememberVerified(key, startedAt + verifiedRevisionTtlMs);
+      return { key, until: startedAt + verifiedRevisionTtlMs } as const;
     })().finally(() => this.inFlight.delete(key));
     this.inFlight.set(key, check);
     return check;

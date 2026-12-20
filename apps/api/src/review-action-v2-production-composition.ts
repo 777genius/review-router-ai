@@ -94,9 +94,13 @@ import {
 import { PrismaReviewRunGatewayExecutionBinding } from "./prisma-review-run-gateway-execution-binding";
 import {
   createReviewRunGatewayRelay,
-  ReviewRunAuthorityUnavailableError,
   type ReviewRunGatewayRelay,
 } from "./review-run-gateway-relay";
+import {
+  authorizationRevision,
+  authorizationScope,
+  createReviewRunGatewayCurrentAuthority,
+} from "./review-run-gateway-current-authority";
 import {
   createRepositoryReleaseSelector,
   repositoryReleaseBindingsEnv,
@@ -1639,27 +1643,7 @@ export function composeReviewActionV2ProductionRoutes(input: {
         },
         authorizations: runControl.authorizations,
         queries: repositories.authorizations,
-        checkAuthority: async (authorization, freshness) => {
-          if (freshness === "local")
-            return currentRevision.hasCurrentLocalScope(
-              authorizationScope(authorization),
-            );
-          const revision = await currentRevision.resolve(
-            authorizationScope(authorization),
-          );
-          // Only a check that could not complete is retryable; a stale or
-          // revoked binding stays a final denial.
-          if (
-            revision.status === CurrentReviewRevisionStatus.Unavailable &&
-            revision.transient
-          )
-            throw new ReviewRunAuthorityUnavailableError();
-          return (
-            revision.status === CurrentReviewRevisionStatus.Found &&
-            canonicalJson(revision.revision) ===
-              canonicalJson(authorizationRevision(authorization))
-          );
-        },
+        checkAuthority: createReviewRunGatewayCurrentAuthority(currentRevision),
         confirmAuthority: confirmAccountGatewayAuthority,
         snapshots: runtimeSnapshots,
         bindings: gatewayBindings,
@@ -3228,24 +3212,6 @@ function parseCapabilityKey(
     keyId: row.keyId,
     secret: new Uint8Array(secret),
     verifyUntil,
-  };
-}
-
-function authorizationScope(authorization: ReviewRunAuthorization) {
-  return {
-    workspaceId: authorization.workspaceId,
-    repositoryConnectionId: authorization.repositoryConnectionId,
-    scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
-    pullRequestNumber: authorization.pullRequestNumber,
-  };
-}
-
-function authorizationRevision(authorization: ReviewRunAuthorization) {
-  return {
-    baseSha: authorization.baseSha,
-    mergeBaseSha: authorization.mergeBaseSha,
-    headSha: authorization.headSha,
-    reviewRevisionHash: authorization.reviewRevisionHash,
   };
 }
 

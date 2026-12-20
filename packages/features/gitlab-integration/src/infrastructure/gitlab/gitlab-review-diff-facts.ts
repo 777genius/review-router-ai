@@ -189,12 +189,7 @@ export class GitLabReviewDiffFacts {
           headers: { Accept: "application/json", "PRIVATE-TOKEN": this.token },
         });
       } catch (error) {
-        throw new GitLabReviewDiffFactsTransportError(
-          error instanceof Error &&
-            (error.name === "TimeoutError" || error.name === "AbortError")
-            ? "timeout"
-            : "network",
-        );
+        throw transportFailure(error);
       }
       if (response.ok) return response;
       // GitLab.com throttles a free-plan user in short bursts (429 with
@@ -250,6 +245,14 @@ function object(value: unknown): Record<string, unknown> {
     throw new Error("gitlab_diff_facts_unavailable");
   return value as Record<string, unknown>;
 }
+function transportFailure(error: unknown) {
+  return new GitLabReviewDiffFactsTransportError(
+    error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError")
+      ? "timeout"
+      : "network",
+  );
+}
 async function boundedJson(response: Response): Promise<unknown> {
   try {
     if (!response.body) throw new Error();
@@ -259,7 +262,14 @@ async function boundedJson(response: Response): Promise<unknown> {
     let text = "";
     try {
       for (;;) {
-        const chunk = await reader.read();
+        let chunk: ReadableStreamReadResult<Uint8Array>;
+        try {
+          chunk = await reader.read();
+        } catch (error) {
+          // The 10 s request signal also covers the body: an abort or a cut
+          // connection says nothing about the revision.
+          throw transportFailure(error);
+        }
         if (chunk.done) break;
         size += chunk.value.byteLength;
         if (size > 4_000_000) throw new Error();
@@ -271,8 +281,10 @@ async function boundedJson(response: Response): Promise<unknown> {
     }
     if (!text) throw new Error();
     return JSON.parse(text) as unknown;
-  } catch {
-    throw new Error("gitlab_diff_facts_unavailable");
+  } catch (error) {
+    // Oversized, empty, non-UTF-8 or malformed bodies stay final.
+    if (error instanceof GitLabReviewDiffFactsTransportError) throw error;
+    throw new Error("gitlab_diff_facts_unavailable", { cause: error });
   }
 }
 function countDiffLines(diff: string): {

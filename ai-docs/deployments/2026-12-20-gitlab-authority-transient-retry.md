@@ -22,9 +22,9 @@ Ordinary API code rollout. No migration, configuration or feature flag.
 
 Behaviour after rollout:
 
-- GitLab answered 408/429 (after its 2 retries)/5xx, timed out or the network failed: the check is `transient`. The relay refuses before any native dispatch with 503 `{"error":{"code":"relay_saturated","effect":"not_dispatched"}}` and logs `review_run_gateway_authority_unavailable`. The runtime waits 1 s and retries in the same lease; no attempt, dispatch or usage is spent.
+- GitLab answered 408/429 (after its 2 retries)/5xx, timed out or the network failed, including while reading the response body: the check is `transient`. Malformed, empty or oversized bodies stay final. The relay refuses before any native dispatch with 503 `{"error":{"code":"relay_saturated","effect":"not_dispatched"}}` and logs `review_run_gateway_authority_unavailable`. The runtime waits 1 s and retries in the same lease; no attempt, dispatch or usage is spent.
 - GitLab answered 401/403/404, the MR moved/closed, or the local binding is no longer current: unchanged final 401 `authorization_denied`.
-- A successful gitlab.com proof is shared by concurrent checks and reused for 10 s (key: binding tuple incl. project, MR, head/target/merge-base SHA, authorization, credential). The database binding and credential are re-read on every call.
+- A successful gitlab.com proof is shared by concurrent checks and reused for 10 s (key: binding tuple incl. project, MR, head/target/merge-base SHA, authorization, credential). The database binding and credential are re-read on every call; a proof is stored only after that recheck still matches.
 - Each refused check logs `gitlab_current_revision_unavailable` with `stage`, `reason`, `transient` and `httpStatus` only (no token, body or URL).
 
 Known trade-off: a push, close or target-branch move done on GitLab that has not yet arrived as a webhook, or a bot token revoked only on GitLab, is noticed up to 10 s later. A webhook supersession or an expired/revoked authorization is still refused immediately.
