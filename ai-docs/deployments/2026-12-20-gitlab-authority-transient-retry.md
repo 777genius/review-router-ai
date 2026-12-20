@@ -3,7 +3,7 @@
 - Task ID: `2026-12-20-gitlab-authority-transient-retry`.
 - Goal: a GitLab protected review no longer dies when gitlab.com briefly throttles, errors or times out during the current-revision check. The relay answers such a check with the retryable 503 instead of the final 401 `authorization_denied`, and the GitLab check makes far fewer gitlab.com requests.
 - Affected services/targets: API (Account Gateway relay, `GitLabCurrentReviewRevision`). GitLab protected reviews only; GitHub checks never report a transient result.
-- Implementation PR/issue: PR_PLACEHOLDER (Draft).
+- Implementation PR/issue: [PR #1130](https://github.com/777genius/review-router-ai/pull/1130) (Draft).
 - Dependencies: none. No runtime/Action release needed: the runtime already retries the closed 503 `relay_saturated` envelope in the same lease.
 - Last updated: `2026-12-20`.
 
