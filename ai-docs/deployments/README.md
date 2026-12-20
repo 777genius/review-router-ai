@@ -594,6 +594,7 @@ sign-in); erasure does not exist and was not exercised.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
 [Landing walkthrough with GitLab sign-in](2026-12-19-landing-video-gitlab.md) — new Mux asset ready, Web rollout and production playback verification pending.
+[Already connected OAuth account sign-in](2026-12-20-oauth-already-connected-sign-in.md) - an unconfirmed new OAuth sign-in points to refreshing the existing connection. Web-only ordinary rollout; staging and production `pending`.
 
 [Consistent GitLab sign-in and flat repository sources](2026-12-20-consistent-signin-flat-sources.md) - the landing GitLab CTA signs in with one click and lands on the dashboard, the account sign-in keeps its subsection, and Repository sources is a flat list. Web-only ordinary rollout; staging and production `pending`.
 

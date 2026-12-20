@@ -1,6 +1,9 @@
 "use client";
 
-import { type CredentialImportMethod } from "../../../provider-catalog/public";
+import {
+  type AccountProfileView,
+  type CredentialImportMethod,
+} from "../../../provider-catalog/public";
 import { useEffect, useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Dialog } from "@reviewrouter/ui";
@@ -8,8 +11,10 @@ import { Copy, ExternalLink } from "lucide-react";
 import type { ConnectWorkspaceAttachment } from "../../application/personal-accounts";
 import { type OAuthCompletionPresentation } from "../../application/account-connection-presentation";
 import type {
+  AccountIntent,
   AccountOperationView,
   AccountsResult,
+  AccountView,
 } from "../../application/account-views";
 import {
   AccountMenuItem,
@@ -18,6 +23,8 @@ import {
 } from "../../features/lifecycle/ui";
 import {
   CredentialImportFields,
+  OAuthForm,
+  type OAuthFormIntent,
   validCredentialImportText,
 } from "../../features/native/ui";
 import type {
@@ -26,6 +33,66 @@ import type {
 } from "./account-gateway-account-controls";
 import type { ManagementScope } from "./account-gateway-connection-context";
 import { inputClass, statusText } from "./account-gateway-control-presentation";
+
+/**
+ * An unconfirmed new sign-in may be a provider account that is already
+ * connected: the Gateway binds one provider identity to one connection. Offer
+ * the owner's matching connections so its sign-in is refreshed instead.
+ */
+export function ExistingSignInRefresh({
+  accounts,
+  profiles,
+  listFailed,
+  managementScope,
+  begin,
+  submit,
+}: {
+  accounts: readonly AccountView[];
+  profiles: readonly AccountProfileView[];
+  listFailed: boolean;
+  managementScope: ManagementScope;
+  begin?: ((intent: OAuthFormIntent) => Promise<void>) | undefined;
+  submit?:
+    | ((
+        intent: Omit<AccountIntent, "nonce">,
+        credential?: string,
+      ) => Promise<void>)
+    | undefined;
+}) {
+  if (!begin || !submit || !accounts.length)
+    return (
+      <p className="text-sm text-slate-400">
+        {listFailed
+          ? "Your connections could not be loaded. Open your connections and refresh the sign-in of the existing account there."
+          : "Open your connections and refresh the sign-in of the existing account there."}
+      </p>
+    );
+  return (
+    <div className="space-y-2 border-t border-cyan-200/10 pt-3">
+      <p className="text-sm font-medium text-cyan-50">
+        Your connected accounts
+      </p>
+      <ul className="space-y-2">
+        {accounts.map((account) => (
+          <li
+            key={account.connectionId}
+            className="flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="text-sm text-slate-300">{account.label}</span>
+            <OAuthForm
+              account={account}
+              profiles={profiles.filter((p) => p.id === account.profileId)}
+              disabled={false}
+              begin={begin}
+              submit={submit}
+              managementScope={managementScope}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export type DeviceAuthorization = {
   userCode: string;

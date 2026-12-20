@@ -5,8 +5,11 @@ import {
   NativeConnectionForm,
   type NativeConnectionSubmission,
 } from "../../features/native/ui";
-import { type AccountProfileView } from "../../../provider-catalog/public";
-import { useEffect, useRef, useState } from "react";
+import {
+  accountProviderIdentity,
+  type AccountProfileView,
+} from "../../../provider-catalog/public";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@reviewrouter/ui";
 import { AccountIdentity, AccountProviderLogo } from "./account-identity";
@@ -19,6 +22,7 @@ import {
 import type {
   AccountOperationView,
   AccountsResult,
+  AccountView,
 } from "../../application/account-views";
 import type {
   AccountGatewayManagementApi,
@@ -33,6 +37,7 @@ import { operationKey } from "../state/account-gateway-operation-state";
 import {
   ConnectWorkspaceAttach,
   DeviceCodeHandoff,
+  ExistingSignInRefresh,
   KeyUpdateContinuation,
   OAuthCompletionForm,
   type DeviceAuthorization,
@@ -48,6 +53,9 @@ export function OperationReadback({
   beginContinuation,
   nativeContinuation,
   profiles,
+  accounts = [],
+  refreshExisting,
+  submitExisting,
   inline = false,
   startAnother,
   cancel,
@@ -73,6 +81,11 @@ export function OperationReadback({
   beginContinuation(intent: OAuthFormIntent): Promise<void>;
   nativeContinuation(submission: NativeConnectionSubmission): Promise<void>;
   profiles: readonly AccountProfileView[];
+  /** The owner's current connections, offered when a new sign-in is unconfirmed. */
+  accounts?: readonly AccountView[];
+  /** Refreshes the sign-in of an existing connection (its own new request). */
+  refreshExisting?: ((intent: OAuthFormIntent) => Promise<void>) | undefined;
+  submitExisting?: ComponentProps<typeof ExistingSignInRefresh>["submit"];
   inline?: boolean;
   dismiss(): void;
   refresh(): Promise<void>;
@@ -286,6 +299,32 @@ export function OperationReadback({
         }
     : completionProvider;
   const terminal = state === "applied" || state === "rejected";
+  // A new sign-in the provider account cannot join: the Gateway keeps it
+  // unconfirmed, e.g. when this provider account is already connected here.
+  const unconfirmedSignIn =
+    state === "unknown" &&
+    data?.status === "ok" &&
+    Boolean(data.value.oauthMethod) &&
+    !data.value.account &&
+    !data.value.resume &&
+    !data.value.native;
+  const signInProvider = savedCompletion?.providerId ?? completion?.providerId;
+  const existingSignIns = unconfirmedSignIn
+    ? accounts.filter((account) => {
+        const profile = profiles.find((p) => p.id === account.profileId);
+        return (
+          profile?.authKind === "oauth" &&
+          profile.canReconnect === true &&
+          !profile.connection?.nativeMethods &&
+          account.authKind === "oauth" &&
+          account.canManage === true &&
+          account.state !== "disabled" &&
+          account.state !== "tombstoned" &&
+          (!signInProvider ||
+            accountProviderIdentity(profile) === signInProvider)
+        );
+      })
+    : [];
   const attachConnected =
     addToWorkspace && state === "applied" ? addToWorkspace : undefined;
   return (
@@ -339,6 +378,12 @@ export function OperationReadback({
             Waiting for provider confirmation. This page checks automatically;
             you can close it and return to this request.
           </p>
+        ) : unconfirmedSignIn ? (
+          <p className="text-sm text-slate-400">
+            Sign-in was not confirmed. A provider account can be connected only
+            once. If you already connected this account, refresh its sign-in
+            instead of adding it again.
+          </p>
         ) : state === "unknown" ? (
           <p className="text-sm text-slate-400">
             The result is not confirmed yet. Check this request before starting
@@ -346,6 +391,16 @@ export function OperationReadback({
           </p>
         ) : null}
       </div>
+      {unconfirmedSignIn ? (
+        <ExistingSignInRefresh
+          accounts={existingSignIns}
+          profiles={profiles}
+          listFailed={listFailed}
+          managementScope={managementScope}
+          begin={refreshExisting}
+          submit={submitExisting}
+        />
+      ) : null}
       {attachConnected ? (
         <ConnectWorkspaceAttach
           nonce={nonce}
