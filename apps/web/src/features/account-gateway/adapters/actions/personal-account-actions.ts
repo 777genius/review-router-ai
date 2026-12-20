@@ -3,6 +3,8 @@
 import { productionPersonalAccounts } from "../server/personal-account-composition";
 import { ProviderAccountError } from "@reviewrouter/features-provider-accounts";
 import { ZodError } from "zod";
+import { redirect } from "next/navigation";
+import { dashboardSignInRedirectWhenSignedOut } from "../../../workspace-access/server";
 import type { AccountNativeConnectionIntent } from "../../features/native/public";
 import { snapshotNativeConnectionInputs } from "../../../provider-catalog/public";
 
@@ -32,6 +34,11 @@ async function invoke<T>(
   } catch (error) {
     if (error instanceof ZodError) return { status: "invalid" as const };
     if (error instanceof ProviderAccountError) {
+      // An ended session is not a permission change: return through sign-in.
+      if (error.code === "workspace_forbidden") {
+        const signIn = await dashboardSignInRedirectWhenSignedOut();
+        if (signIn !== null) redirect(signIn);
+      }
       if (
         error.code === "revision_conflict" ||
         error.code === "operation_conflict"

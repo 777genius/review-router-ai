@@ -1,10 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WebAuthSession } from "../../application/composition";
-import { getDashboardMutationStatus } from "./dashboard-principal";
+import {
+  dashboardSignInPath,
+  dashboardSignInRedirectWhenSignedOut,
+  getDashboardMutationStatus,
+} from "./dashboard-principal";
 
 const mocks = vi.hoisted(() => ({
   readSession: vi.fn<() => Promise<WebAuthSession>>(),
   readDashboardUserByLocalId: vi.fn(),
+  referer: vi.fn<() => string | null>(),
+}));
+
+vi.mock("next/headers", () => ({
+  headers: async () => ({ get: () => mocks.referer() }),
 }));
 
 vi.mock("../../application/auth-deployment", () => ({
@@ -80,6 +89,69 @@ describe("dashboard display identity of an Identity session", () => {
       signedIn: true,
       sourceLogin: "Your account",
       githubLogin: null,
+    });
+  });
+});
+
+describe("sign-in return for a server action after the session ended", () => {
+  const origin = "https://reviewrouter.org";
+
+  it("keeps only a same-origin page as the destination", () => {
+    const signIn = (referer: string | null) =>
+      new URL(dashboardSignInPath(referer, origin), origin).searchParams.get(
+        "callbackUrl",
+      );
+    expect(signIn(origin + "/dashboard/setup?workspace=w#x")).toBe(
+      "/dashboard/setup?workspace=w",
+    );
+    expect(signIn("https://evil.example/dashboard")).toBe("/dashboard");
+    expect(signIn("https://reviewrouter.org.evil.example/x")).toBe(
+      "/dashboard",
+    );
+    expect(signIn(origin + "//evil.example/x")).toBe("/dashboard");
+    expect(signIn(origin + "/auth/signin?callbackUrl=%2Fx")).toBe("/dashboard");
+    expect(signIn(origin + "/api/auth/session")).toBe("/dashboard");
+    expect(signIn("not a url")).toBe("/dashboard");
+    expect(signIn(null)).toBe("/dashboard");
+    expect(dashboardSignInPath(origin + "/x", undefined)).toBe(
+      "/auth/signin?callbackUrl=%2Fdashboard",
+    );
+  });
+
+  describe("redirect decision", () => {
+    beforeEach(() => {
+      vi.stubEnv("REVIEW_ROUTER_ENABLE_DASHBOARD_MUTATIONS", "1");
+      vi.stubEnv("NEXTAUTH_URL", origin);
+      mocks.referer.mockReturnValue(origin + "/dashboard/setup");
+      mocks.readSession.mockReset();
+    });
+
+    it("sends a browser without a session to sign-in", async () => {
+      mocks.readSession.mockResolvedValue({
+        session: null,
+        sessionId: null,
+        central: null,
+        authority: null,
+      });
+      await expect(dashboardSignInRedirectWhenSignedOut()).resolves.toBe(
+        "/auth/signin?callbackUrl=%2Fdashboard%2Fsetup",
+      );
+    });
+
+    it("never redirects a live session, an unreadable session or a disabled dashboard", async () => {
+      // A redirect here would loop: sign-in returns a signed-in browser.
+      mocks.readSession.mockResolvedValue(identitySession());
+      await expect(dashboardSignInRedirectWhenSignedOut()).resolves.toBeNull();
+      mocks.readSession.mockRejectedValue(new Error("unavailable"));
+      await expect(dashboardSignInRedirectWhenSignedOut()).resolves.toBeNull();
+      vi.stubEnv("REVIEW_ROUTER_ENABLE_DASHBOARD_MUTATIONS", "0");
+      mocks.readSession.mockResolvedValue({
+        session: null,
+        sessionId: null,
+        central: null,
+        authority: null,
+      });
+      await expect(dashboardSignInRedirectWhenSignedOut()).resolves.toBeNull();
     });
   });
 });
