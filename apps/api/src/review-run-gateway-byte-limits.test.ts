@@ -36,6 +36,7 @@ import type { NativeGatewayRelayPolicyObservation } from "./native-gateway-relay
 import {
   createReviewRunGatewayRelay,
   createReviewRunGatewayTerminalGate,
+  ReviewRunAuthorityUnavailableError,
   prepareReviewRunGatewayResponses,
   registerReviewRunGatewayRelayRoutes,
   readReviewRunCompanionDispatchContext,
@@ -4220,6 +4221,61 @@ async function streamRun(
   }
   return response.kind;
 }
+
+it.each([1, 2, 3])(
+  "answers transient authority failure at full check %i with the retryable closed 503, never 401",
+  async (failingCheck) => {
+    const f = await fixture(MiB);
+    const original = f.relayInput.checkAuthority;
+    let fullChecks = 0;
+    vi.spyOn(f.relayInput, "checkAuthority").mockImplementation(
+      async (auth, freshness) => {
+        if (freshness === "full" && ++fullChecks === failingCheck)
+          throw new ReviewRunAuthorityUnavailableError();
+        return original(auth, freshness);
+      },
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const refusal = await streamRun(f, "authorization-1").catch(
+        (reason: unknown) => reason,
+      );
+      expect(refusal).toMatchObject({
+        code: "relay_saturated",
+        statusCode: 503,
+        effect: "not_dispatched",
+      });
+      // Closed envelope: the runtime retries it only without these fields.
+      expect(refusal).toMatchObject({
+        requestRef: undefined,
+        failureScope: undefined,
+        failureCause: undefined,
+      });
+      expect(f.requestRefs).toHaveLength(0);
+      expect(
+        f.effects.filter(({ effect }) => effect !== "not_dispatched"),
+      ).toEqual([]);
+      expect(
+        warn.mock.calls.some(([line]) =>
+          String(line).includes("review_run_gateway_authority_unavailable"),
+        ),
+      ).toBe(true);
+      // The same lease continues once the check completes again.
+      await expect(streamRun(f, "authorization-1")).resolves.toBe("stream");
+      // A completed check that denies stays a final 401.
+      f.revoke("authorization-1");
+      await expect(streamRun(f, "authorization-1")).rejects.toMatchObject({
+        code: "authorization_denied",
+        statusCode: 401,
+      });
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+      await f.relay.shutdown();
+    }
+  },
+);
 
 const reclaimBatchEvent = "review_run_gateway_relay_reclaim_batch";
 // Independent expected vector: extra fields, double counts and sensitive values

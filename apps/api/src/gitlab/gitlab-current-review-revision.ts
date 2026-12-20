@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
-import { GitLabReviewDiffFacts } from "@reviewrouter/features-gitlab-integration";
+import {
+  GitLabReviewDiffFacts,
+  GitLabReviewDiffFactsTransportError,
+} from "@reviewrouter/features-gitlab-integration";
 import {
   CurrentReviewRevisionStatus,
   type ReviewExecutionScope,
@@ -16,15 +19,23 @@ type Candidate = Readonly<{
   reviewRevisionHash: string;
 }>;
 
+/** Reuse window for a successful GitLab revision proof; see `resolve`. */
+const verifiedRevisionTtlMs = 10_000;
+const maxVerifiedRevisions = 1_024;
+
 /** Current revision for a GitLab run with an existing, active authorization. */
 export class GitLabCurrentReviewRevision {
   private readonly dispatches: PrismaGitLabProtectedReviewDispatch;
   private readonly credentials: PrismaGitLabProtectedPublisherCredentialReader;
+  /** sha256(bound tuple + credential) -> monotonic ms until which it is proven. */
+  private readonly verified = new Map<string, number>();
+  private readonly inFlight = new Map<string, Promise<void>>();
 
   constructor(
     private readonly prisma: PrismaClient,
     env: Readonly<Record<string, string | undefined>>,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly now: () => number = () => performance.now(),
   ) {
     this.dispatches = new PrismaGitLabProtectedReviewDispatch(prisma);
     this.credentials = new PrismaGitLabProtectedPublisherCredentialReader(
@@ -85,25 +96,40 @@ export class GitLabCurrentReviewRevision {
     }
   }
 
+  /**
+   * Current revision, re-proven against GitLab.
+   *
+   * The database binding (intent, authorization state and expiry, supersession,
+   * protected dispatch, revision hash) and the bot credential are re-read on
+   * every call, so a revoked, expired or superseded run is refused at once.
+   * Only the GitLab round trip (6 requests) is shared:
+   * - single-flight: concurrent checks of the same bound tuple await one read;
+   * - a successful read is reused for `verifiedRevisionTtlMs`, counted from the
+   *   moment the read started.
+   * Trade-off: a push, close or target-branch move made directly on GitLab that
+   * has not yet reached us as a webhook (which supersedes the intent at once),
+   * or a bot token revoked on GitLab only, is noticed up to that TTL later.
+   * The key covers project, MR, head/target/merge-base SHA, authorization and
+   * the credential, so any change there re-reads GitLab. The entry cannot
+   * outlive the lease: an expired authorization fails the binding read first.
+   * Failures, changed and stale results are never stored.
+   */
   async resolve(scope: ReviewExecutionScope) {
+    let stage: "binding" | "credential" | "gitlab" | "recheck" = "binding";
     try {
       const before = await this.readBound(scope);
-      if (!before) return unavailable();
+      if (!before) return this.unavailable(scope, stage, "binding_not_current");
+      stage = "credential";
       const token = await this.credentials.read(before.candidate);
-      await new GitLabReviewDiffFacts(token, this.fetchImpl).verifyRevision({
-        projectId: before.dispatch.projectId,
-        mergeRequestIid: before.dispatch.mergeRequestIid,
-        headSha: before.dispatch.headSha,
-        targetBranch: before.dispatch.targetBranch,
-        targetSha: before.dispatch.targetSha,
-        mergeBaseSha: before.dispatch.mergeBaseSha,
-      });
+      stage = "gitlab";
+      await this.verifyOnce(before, token);
+      stage = "recheck";
       const after = await this.readBound(scope);
       if (!after || canonicalJson(before) !== canonicalJson(after))
-        return unavailable();
+        return this.unavailable(scope, stage, "binding_changed");
       // Recheck bot expiry and custody after network I/O without disclosing it.
       if ((await this.credentials.read(after.candidate)) !== token)
-        return unavailable();
+        return this.unavailable(scope, stage, "credential_changed");
       return {
         status: CurrentReviewRevisionStatus.Found,
         revision: {
@@ -113,9 +139,89 @@ export class GitLabCurrentReviewRevision {
           reviewRevisionHash: before.candidate.reviewRevisionHash,
         },
       } as const;
-    } catch {
-      return unavailable();
+    } catch (error) {
+      if (error instanceof GitLabReviewDiffFactsTransportError)
+        return this.unavailable(
+          scope,
+          stage,
+          error.kind,
+          error.transient,
+          error.httpStatus,
+        );
+      return this.unavailable(scope, stage, safeErrorCode(error));
     }
+  }
+
+  private async verifyOnce(
+    bound: NonNullable<
+      Awaited<ReturnType<GitLabCurrentReviewRevision["readBound"]>>
+    >,
+    token: string,
+  ): Promise<void> {
+    const key = createHash("sha256")
+      .update(canonicalJson({ bound, token }), "utf8")
+      .digest("hex");
+    const startedAt = this.now();
+    const verifiedUntil = this.verified.get(key);
+    if (verifiedUntil !== undefined && verifiedUntil > startedAt) return;
+    this.verified.delete(key);
+    const pending = this.inFlight.get(key);
+    if (pending) return pending;
+    const check = (async () => {
+      await new GitLabReviewDiffFacts(token, this.fetchImpl).verifyRevision({
+        projectId: bound.dispatch.projectId,
+        mergeRequestIid: bound.dispatch.mergeRequestIid,
+        headSha: bound.dispatch.headSha,
+        targetBranch: bound.dispatch.targetBranch,
+        targetSha: bound.dispatch.targetSha,
+        mergeBaseSha: bound.dispatch.mergeBaseSha,
+      });
+      this.rememberVerified(key, startedAt + verifiedRevisionTtlMs);
+    })().finally(() => this.inFlight.delete(key));
+    this.inFlight.set(key, check);
+    return check;
+  }
+
+  private rememberVerified(key: string, until: number) {
+    const now = this.now();
+    for (const [entry, expiresAt] of this.verified)
+      if (expiresAt <= now) this.verified.delete(entry);
+    while (this.verified.size >= maxVerifiedRevisions) {
+      const oldest = this.verified.keys().next().value;
+      if (oldest === undefined) break;
+      this.verified.delete(oldest);
+    }
+    if (until > now) this.verified.set(key, until);
+  }
+
+  private unavailable(
+    scope: ReviewExecutionScope,
+    stage: string,
+    reason: string,
+    transient = false,
+    httpStatus?: number,
+  ) {
+    try {
+      console.warn(
+        JSON.stringify({
+          event: "gitlab_current_revision_unavailable",
+          stage,
+          reason,
+          transient,
+          ...(httpStatus === undefined ? {} : { httpStatus }),
+          repositoryConnectionId: scope.repositoryConnectionId,
+          pullRequestNumber: scope.pullRequestNumber,
+        }),
+      );
+    } catch {
+      // Observation cannot change the authority decision.
+    }
+    return transient
+      ? ({
+          status: CurrentReviewRevisionStatus.Unavailable,
+          transient: true,
+        } as const)
+      : unavailable();
   }
 
   private async readBound(scope: ReviewExecutionScope) {
@@ -170,4 +276,10 @@ export class GitLabCurrentReviewRevision {
 
 function unavailable() {
   return { status: CurrentReviewRevisionStatus.Unavailable } as const;
+}
+
+/** Closed error codes only; never messages that could carry SQL or payloads. */
+function safeErrorCode(error: unknown): string {
+  const message = error instanceof Error ? error.message : undefined;
+  return message && /^[a-z][a-z0-9_]{0,79}$/u.test(message) ? message : "error";
 }

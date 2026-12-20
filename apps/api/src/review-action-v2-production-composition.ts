@@ -94,6 +94,7 @@ import {
 import { PrismaReviewRunGatewayExecutionBinding } from "./prisma-review-run-gateway-execution-binding";
 import {
   createReviewRunGatewayRelay,
+  ReviewRunAuthorityUnavailableError,
   type ReviewRunGatewayRelay,
 } from "./review-run-gateway-relay";
 import {
@@ -1646,6 +1647,13 @@ export function composeReviewActionV2ProductionRoutes(input: {
           const revision = await currentRevision.resolve(
             authorizationScope(authorization),
           );
+          // Only a check that could not complete is retryable; a stale or
+          // revoked binding stays a final denial.
+          if (
+            revision.status === CurrentReviewRevisionStatus.Unavailable &&
+            revision.transient
+          )
+            throw new ReviewRunAuthorityUnavailableError();
           return (
             revision.status === CurrentReviewRevisionStatus.Found &&
             canonicalJson(revision.revision) ===
@@ -2500,7 +2508,9 @@ class ProductionCurrentReviewRevisionAdapter implements CurrentReviewRevisionPor
     return (await this.resolveLocalScope(scope)) !== null;
   }
 
-  async resolve(scope: ReviewExecutionScope) {
+  async resolve(
+    scope: ReviewExecutionScope,
+  ): ReturnType<CurrentReviewRevisionPort["resolve"]> {
     const identity =
       await this.dependencies.identities.findScmRepositoryIdentityById(
         scope.scmRepositoryIdentityId,

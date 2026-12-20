@@ -7,6 +7,26 @@ type GitLabRevision = {
   readonly mergeBaseSha: string;
 };
 
+/** GitLab could not be asked (network, timeout or non-2xx status). The message
+ * stays the generic unavailable code; `transient` marks only failures that say
+ * nothing about the revision itself (throttling, GitLab-side errors, no
+ * answer). A 401/403/404 is an authoritative refusal and is never transient. */
+export class GitLabReviewDiffFactsTransportError extends Error {
+  readonly transient: boolean;
+  constructor(
+    readonly kind: "network" | "timeout" | "http",
+    readonly httpStatus?: number,
+  ) {
+    super("gitlab_diff_facts_unavailable");
+    this.name = "GitLabReviewDiffFactsTransportError";
+    this.transient =
+      kind !== "http" ||
+      httpStatus === 408 ||
+      httpStatus === 429 ||
+      (httpStatus !== undefined && httpStatus >= 500 && httpStatus <= 599);
+  }
+}
+
 /** Read exact, complete GitLab MR diff facts for the existing review-size gate.
  * The caller owns admission, credential custody and revalidation. */
 export class GitLabReviewDiffFacts {
@@ -168,14 +188,21 @@ export class GitLabReviewDiffFacts {
           signal: AbortSignal.timeout(10_000),
           headers: { Accept: "application/json", "PRIVATE-TOKEN": this.token },
         });
-      } catch {
-        throw new Error("gitlab_diff_facts_unavailable");
+      } catch (error) {
+        throw new GitLabReviewDiffFactsTransportError(
+          error instanceof Error &&
+            (error.name === "TimeoutError" || error.name === "AbortError")
+            ? "timeout"
+            : "network",
+        );
       }
       if (response.ok) return response;
       // GitLab.com throttles a free-plan user in short bursts (429 with
       // Retry-After); parallel lease checks hit it, so wait and retry briefly.
-      if (response.status !== 429 || attempt >= rateLimitRetries)
-        throw new Error("gitlab_diff_facts_unavailable");
+      if (response.status !== 429 || attempt >= rateLimitRetries) {
+        await response.body?.cancel().catch(() => {});
+        throw new GitLabReviewDiffFactsTransportError("http", response.status);
+      }
       await this.sleep(retryAfterMilliseconds(response));
     }
   }

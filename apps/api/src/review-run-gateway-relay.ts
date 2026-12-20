@@ -170,6 +170,16 @@ class RelayFailure extends Error {
     super(code);
   }
 }
+/** Thrown by `checkAuthority` when the authority check itself could not
+ * complete (SCM throttled/erroring/timing out) and no stale, changed or revoked
+ * fact was observed. It never grants anything: the relay refuses the call before
+ * any native dispatch, but as retryable capacity rather than a final denial. */
+export class ReviewRunAuthorityUnavailableError extends Error {
+  constructor() {
+    super("review_run_authority_unavailable");
+    this.name = "ReviewRunAuthorityUnavailableError";
+  }
+}
 type RelayDiagnostic = {
   stage:
     | "resolve"
@@ -284,6 +294,8 @@ export function createReviewRunGatewayRelay(input: {
     readonly repositoryFullName: string;
   } | null>;
   // Full SCM freshness at phase boundaries; opaque chunks keep every local guard.
+  // `false` is a final denial; a transient check failure throws
+  // ReviewRunAuthorityUnavailableError instead.
   readonly checkAuthority: (
     authorization: ReviewRunAuthorization,
     freshness: "full" | "local",
@@ -381,6 +393,25 @@ export function createReviewRunGatewayRelay(input: {
       );
     } catch {
       // Observation cannot change admission or release retained custody.
+    }
+    return new RelayFailure("relay_saturated", 503);
+  }
+  // The runtime retries, in the same lease and without spending an attempt,
+  // only the closed 503 `relay_saturated` + `not_dispatched` envelope with no
+  // request reference. A transient authority check failure is exactly that
+  // case: nothing was dispatched and nothing was decided, so reuse the envelope
+  // instead of a 401 the runtime must treat as a revoked run. The true cause is
+  // logged here and never added to the body, which must stay closed.
+  function authorityUnavailable(freshness: "full" | "local") {
+    try {
+      console.warn(
+        JSON.stringify({
+          event: "review_run_gateway_authority_unavailable",
+          freshness,
+        }),
+      );
+    } catch {
+      // Observation cannot change the refusal.
     }
     return new RelayFailure("relay_saturated", 503);
   }
@@ -487,7 +518,15 @@ export function createReviewRunGatewayRelay(input: {
         "run",
       );
     const auth = result.authorization;
-    if (!(await input.checkAuthority(auth, freshness)))
+    let current: boolean;
+    try {
+      current = await input.checkAuthority(auth, freshness);
+    } catch (error) {
+      if (error instanceof ReviewRunAuthorityUnavailableError)
+        throw authorityUnavailable(freshness);
+      throw error;
+    }
+    if (!current)
       throw new RelayFailure(
         "authorization_denied",
         401,
@@ -2144,7 +2183,15 @@ export function createReviewRunGatewayRelay(input: {
               requestRef,
             );
             await usageOutcome(
-              error instanceof GatewayError ? error.effect : "effect_unknown",
+              error instanceof GatewayError
+                ? error.effect
+                : // Our own pre-forward check refused before the SDK call.
+                  // Assigned inside the SDK pre-forward callback.
+                  (requestStage as GatewayRequestStage) === "local_authority" &&
+                    error instanceof RelayFailure &&
+                    error.effect === "not_dispatched"
+                  ? "not_dispatched"
+                  : "effect_unknown",
             );
             if (
               !(error instanceof GatewayError) ||
@@ -2193,7 +2240,16 @@ export function createReviewRunGatewayRelay(input: {
       } catch (error) {
         session.aborts.delete(controller);
         const failure = safeFailure(error);
-        if (failure.failureScope || !lane.reviewer) throw error;
+        // A retryable unreferenced refusal keeps its closed envelope so the
+        // runtime can retry it; it is not a reviewer or allocation failure.
+        if (
+          failure.failureScope ||
+          !lane.reviewer ||
+          (failure.code === "relay_saturated" &&
+            failure.effect === "not_dispatched" &&
+            failure.requestRef === undefined)
+        )
+          throw error;
         const allocationFailure =
           !session.preparation.hasSession() ||
           /budget|exhaust|epoch|execution_(?:closed|expired|revoked)|account_revoked/.test(

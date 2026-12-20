@@ -428,7 +428,13 @@ export interface CurrentReviewRevisionPort {
         readonly status: CurrentReviewRevisionStatus.Found;
         readonly revision: ReviewRevision;
       }
-    | { readonly status: CurrentReviewRevisionStatus.Unavailable }
+    | {
+        readonly status: CurrentReviewRevisionStatus.Unavailable;
+        /** The SCM check could not complete (throttled, SCM error, timeout);
+         * no stale, revoked or changed fact was observed. Still never Found:
+         * callers may only retry later, never proceed. */
+        readonly transient?: true;
+      }
   >;
 }
 
