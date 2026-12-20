@@ -602,6 +602,8 @@ sign-in); erasure does not exist and was not exercised.
 
 [Consistent GitLab sign-in and flat repository sources](2026-12-20-consistent-signin-flat-sources.md) - the landing GitLab CTA signs in with one click and lands on the dashboard, the account sign-in keeps its subsection, and Repository sources is a flat list. Web-only ordinary rollout; staging and production `pending`.
 
+[GitLab authority check transient retry](2026-12-20-gitlab-authority-transient-retry.md) - a throttled, erroring or timed-out gitlab.com revision check returns the retryable 503 instead of a final 401, and a successful check is shared for 10 s. API-only ordinary rollout; staging and production `pending`.
+
 [Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — merged as `ef1d8be5`; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Source qualification checkpoints keep their original bindings. Additive indexes 165/166 were applied in the paired 246 migration window (2026-12-02); production code is `installed` on RR `5fc2a884` (2026-12-11). Task-specific rollout acceptance and staging remain unverified.
 
 The [bounded dependency follow-up](2026-11-27-scale-and-recovery.md#bounded-dependency-security-follow-up-2026-11-29)

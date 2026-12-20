@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { GitLabReviewDiffFacts } from "./gitlab-review-diff-facts";
+import {
+  GitLabReviewDiffFacts,
+  GitLabReviewDiffFactsTransportError,
+} from "./gitlab-review-diff-facts";
 
 const headSha = "a".repeat(40);
 const mergeBaseSha = "b".repeat(40);
@@ -221,5 +224,78 @@ describe("GitLab review diff facts", () => {
         }
       ).request("/projects/123"),
     ).rejects.toThrow("gitlab_diff_facts_unavailable");
+  });
+  describe("transport failure classification", () => {
+    const rejection = (answer: () => Response | Promise<Response>) =>
+      new GitLabReviewDiffFacts(
+        "synthetic-bot-token",
+        vi.fn(async () => answer()) as unknown as typeof fetch,
+        async () => {},
+      )
+        .verifyRevision(input)
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+
+    it("keeps a 429 transient after its two retries", async () => {
+      const sleep = vi.fn(async () => {});
+      const fetchImpl = vi.fn(async () => new Response("", { status: 429 }));
+      const error = await new GitLabReviewDiffFacts(
+        "synthetic-bot-token",
+        fetchImpl as unknown as typeof fetch,
+        sleep,
+      )
+        .verifyRevision(input)
+        .catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(GitLabReviewDiffFactsTransportError);
+      expect(error).toMatchObject({
+        kind: "http",
+        httpStatus: 429,
+        transient: true,
+        message: "gitlab_diff_facts_unavailable",
+      });
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+      expect(sleep).toHaveBeenCalledTimes(2);
+    });
+
+    it("treats an aborted or cut body read as transient", async () => {
+      for (const failure of [
+        new DOMException("timed out", "TimeoutError"),
+        new TypeError("terminated"),
+      ])
+        await expect(
+          rejection(
+            () =>
+              new Response(
+                new ReadableStream({
+                  start(controller) {
+                    controller.error(failure);
+                  },
+                }),
+              ),
+          ),
+        ).resolves.toMatchObject({
+          kind: failure instanceof DOMException ? "timeout" : "network",
+          transient: true,
+        });
+    });
+
+    it("keeps malformed, empty and oversized bodies final", async () => {
+      for (const body of ["{", "", "x".repeat(4_000_001)]) {
+        const error = await rejection(() => new Response(body));
+        expect(error).toBeInstanceOf(Error);
+        expect(error).not.toBeInstanceOf(GitLabReviewDiffFactsTransportError);
+        expect(error).toMatchObject({
+          message: "gitlab_diff_facts_unavailable",
+        });
+      }
+    });
+
+    it.each([401, 403, 404])("keeps GitLab %i final", async (status) => {
+      await expect(
+        rejection(() => new Response("", { status })),
+      ).resolves.toMatchObject({ httpStatus: status, transient: false });
+    });
   });
 });

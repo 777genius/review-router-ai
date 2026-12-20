@@ -97,6 +97,11 @@ import {
   type ReviewRunGatewayRelay,
 } from "./review-run-gateway-relay";
 import {
+  authorizationRevision,
+  authorizationScope,
+  createReviewRunGatewayCurrentAuthority,
+} from "./review-run-gateway-current-authority";
+import {
   createRepositoryReleaseSelector,
   repositoryReleaseBindingsEnv,
 } from "./review-action-v2-repository-release-selection";
@@ -1638,20 +1643,7 @@ export function composeReviewActionV2ProductionRoutes(input: {
         },
         authorizations: runControl.authorizations,
         queries: repositories.authorizations,
-        checkAuthority: async (authorization, freshness) => {
-          if (freshness === "local")
-            return currentRevision.hasCurrentLocalScope(
-              authorizationScope(authorization),
-            );
-          const revision = await currentRevision.resolve(
-            authorizationScope(authorization),
-          );
-          return (
-            revision.status === CurrentReviewRevisionStatus.Found &&
-            canonicalJson(revision.revision) ===
-              canonicalJson(authorizationRevision(authorization))
-          );
-        },
+        checkAuthority: createReviewRunGatewayCurrentAuthority(currentRevision),
         confirmAuthority: confirmAccountGatewayAuthority,
         snapshots: runtimeSnapshots,
         bindings: gatewayBindings,
@@ -2500,7 +2492,9 @@ class ProductionCurrentReviewRevisionAdapter implements CurrentReviewRevisionPor
     return (await this.resolveLocalScope(scope)) !== null;
   }
 
-  async resolve(scope: ReviewExecutionScope) {
+  async resolve(
+    scope: ReviewExecutionScope,
+  ): ReturnType<CurrentReviewRevisionPort["resolve"]> {
     const identity =
       await this.dependencies.identities.findScmRepositoryIdentityById(
         scope.scmRepositoryIdentityId,
@@ -3218,24 +3212,6 @@ function parseCapabilityKey(
     keyId: row.keyId,
     secret: new Uint8Array(secret),
     verifyUntil,
-  };
-}
-
-function authorizationScope(authorization: ReviewRunAuthorization) {
-  return {
-    workspaceId: authorization.workspaceId,
-    repositoryConnectionId: authorization.repositoryConnectionId,
-    scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
-    pullRequestNumber: authorization.pullRequestNumber,
-  };
-}
-
-function authorizationRevision(authorization: ReviewRunAuthorization) {
-  return {
-    baseSha: authorization.baseSha,
-    mergeBaseSha: authorization.mergeBaseSha,
-    headSha: authorization.headSha,
-    reviewRevisionHash: authorization.reviewRevisionHash,
   };
 }
 
