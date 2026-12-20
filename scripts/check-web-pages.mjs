@@ -607,7 +607,12 @@ function assertDashboardOrSignedOutSignIn(
     callbackUrl === null ||
     !callbackUrl.startsWith("/dashboard") ||
     callbackUrl.startsWith("//") ||
-    /[\\\u0000-\u001f\u007f]/u.test(callbackUrl) ||
+    [...callbackUrl].some(
+      (character) =>
+        character === "\\" ||
+        character.charCodeAt(0) < 32 ||
+        character.charCodeAt(0) === 127,
+    ) ||
     new URL(callbackUrl, "http://smoke.invalid").origin !==
       "http://smoke.invalid" ||
     !callbackUrl.includes(expectedCallbackFragment)
