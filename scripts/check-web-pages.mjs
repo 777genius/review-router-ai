@@ -13,8 +13,6 @@ const gettingStartedNamespaceFragment = "Server-issued versioned namespace";
 const securityNamespaceFragment = "server-issued versioned namespace";
 const commonTexts = ["ReviewRouter", "Security", "Support"];
 const landingHeroText = "Full control and security";
-// Signed-out dashboard visits stream a redirect to the landing page.
-const signedOutHomeRedirect = "NEXT_REDIRECT;replace;/;307;";
 const githubSignInText = isGitHubAuthConfigured(process.env)
   ? "Continue with GitHub"
   : "GitHub sign-in unavailable";
@@ -286,17 +284,17 @@ try {
     );
   } else if (dashboardPostInstallResponse.ok) {
     const dashboardPostInstallHtml = await dashboardPostInstallResponse.text();
-    assertIncludesAny(
+    assertDashboardOrSignedOutSignIn(
       dashboardPostInstallHtml,
       [
         landingHeroText,
         "Finish ReviewRouter setup",
         "Manage repository review rollout",
         "ReviewRouter is a metadata control plane",
-        signedOutHomeRedirect,
         // Signed-out visitors are handed off to /setup with the install query.
         "NEXT_REDIRECT;replace;/setup?installation_id=123",
       ],
+      "installation_id=123",
       "dashboard post-install should render landing, setup handoff, dashboard, or signed-out metadata shell",
     );
     assertNotIncludes(
@@ -349,14 +347,14 @@ try {
         "stale install query should drop installation_id",
       );
     } else {
-      assertIncludesAny(
+      assertDashboardOrSignedOutSignIn(
         dashboardCleanHtml,
         [
           landingHeroText,
           "Manage repository review rollout",
           "ReviewRouter is a metadata control plane",
-          signedOutHomeRedirect,
         ],
+        "workspace=777genius",
         "stale install query should render landing, dashboard, or signed-out metadata shell",
       );
     }
@@ -466,14 +464,14 @@ try {
     );
   }
   const setupPrDashboardHtml = await setupPrDashboardResponse.text();
-  assertIncludesAny(
+  assertDashboardOrSignedOutSignIn(
     setupPrDashboardHtml,
     [
       landingHeroText,
       "Manage repository review rollout",
       "ReviewRouter is a metadata control plane",
-      signedOutHomeRedirect,
     ],
+    "notice=setup_pr_ready",
     "dashboard setup PR notice should render landing or dashboard",
   );
   assertNotIncludes(
@@ -491,14 +489,14 @@ try {
     );
   }
   const syncDashboardHtml = await syncDashboardResponse.text();
-  assertIncludesAny(
+  assertDashboardOrSignedOutSignIn(
     syncDashboardHtml,
     [
       landingHeroText,
       "Manage repository review rollout",
       "ReviewRouter is a metadata control plane",
-      signedOutHomeRedirect,
     ],
+    "notice=sync_requested",
     "dashboard sync notice should render landing or dashboard",
   );
   assertNotIncludes(
@@ -581,6 +579,40 @@ function assertIncludesAny(input, expectedOptions, message) {
     throw new Error(
       `${message}: expected one of ${expectedOptions.join(", ")}`,
     );
+  }
+}
+
+/**
+ * A signed-out dashboard visit streams a redirect to the sign-in page that
+ * keeps the requested dashboard view as a same-origin callback; otherwise the
+ * page must render one of the expected texts.
+ */
+function assertDashboardOrSignedOutSignIn(
+  input,
+  expectedOptions,
+  expectedCallbackFragment,
+  message,
+) {
+  const location = input.match(
+    /NEXT_REDIRECT;replace;(\/auth\/signin\?[^;"<]*);30\d;/,
+  )?.[1];
+  if (location === undefined) {
+    assertIncludesAny(input, expectedOptions, message);
+    return;
+  }
+  const url = new URL(location, "http://smoke.invalid");
+  const callbackUrl = url.searchParams.get("callbackUrl");
+  if (
+    [...url.searchParams.keys()].join() !== "callbackUrl" ||
+    callbackUrl === null ||
+    !callbackUrl.startsWith("/dashboard") ||
+    callbackUrl.startsWith("//") ||
+    /[\\\u0000-\u001f\u007f]/u.test(callbackUrl) ||
+    new URL(callbackUrl, "http://smoke.invalid").origin !==
+      "http://smoke.invalid" ||
+    !callbackUrl.includes(expectedCallbackFragment)
+  ) {
+    throw new Error(`${message}: unsafe or lossy sign-in redirect ${location}`);
   }
 }
 
