@@ -246,7 +246,7 @@ test("API key storage creates all three GitHub profiles and preserves identity w
   await expect(
     replacement
       .getByRole("region", { name: "Connect Kimi", exact: true })
-      .or(replacement.getByRole("button", { name: "New connection" })),
+      .or(replacement.getByRole("button", { name: /^Connect another .+ account$/ })),
   ).toBeVisible();
   expect(
     (await savedProfiles()).find((profile) => profile.id === original.id),
