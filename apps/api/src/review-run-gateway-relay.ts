@@ -1640,6 +1640,9 @@ export function createReviewRunGatewayRelay(input: {
     // Local refusals before native preparation were silent; later stages keep
     // their own diagnostics. `companionKind` is only known once a lane exists.
     let resolving = true;
+    // Unauthenticated or revoked tokens are refused per request; log only
+    // refusals after the run authority itself resolved.
+    let authorized = false;
     let companionKind: (() => "companion" | "ordinary") | undefined;
     try {
       if (controller.signal.aborted)
@@ -1661,6 +1664,7 @@ export function createReviewRunGatewayRelay(input: {
         ]);
         if (controller.signal.aborted)
           throw new RelayFailure("authorization_denied", 401);
+        authorized = true;
         lane = selected(auth, reviewerId);
         const capability = lane.snapshot.modelDispatchCapability;
         companionKind = () => {
@@ -2300,7 +2304,7 @@ export function createReviewRunGatewayRelay(input: {
       }
     } catch (error) {
       finish();
-      if (resolving) {
+      if (resolving && authorized && !controller.signal.aborted) {
         const failure = safeFailure(error);
         emitRequestFailureDiagnostic(
           error,

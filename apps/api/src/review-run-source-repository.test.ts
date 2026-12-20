@@ -42,6 +42,19 @@ describe("run source repository gate", () => {
     });
   });
 
+  it("propagates a GitHub reader failure without consulting GitLab", async () => {
+    const failure = new Error("database_unavailable");
+    const readGitLab = vi.fn(async () => gitlab);
+    const resolve = createReviewRunSourceRepositoryResolver({
+      github: async () => {
+        throw failure;
+      },
+      gitlab: readGitLab,
+    });
+    await expect(resolve(authorization)).rejects.toBe(failure);
+    expect(readGitLab).not.toHaveBeenCalled();
+  });
+
   it("denies without a binding or with a GitLab row for another repository", async () => {
     for (const row of [
       null,

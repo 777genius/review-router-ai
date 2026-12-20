@@ -2856,17 +2856,23 @@ it("allows NVIDIA relay for an ordinary authorized repository and preserves pre-
         expect(f.admissions).toHaveLength(0);
         expect(f.requestBodies).toHaveLength(0);
         // The local refusal before native preparation is now observable.
+        // Only an authorized run refused by the source gate is logged;
+        // revoked authority and stale allocations stay silent per request.
         const events = log.mock.calls.map(([line]) => JSON.parse(String(line)));
-        expect(events).toContainEqual({
-          event: "review_run_gateway_request_failed",
-          stage: "resolve",
-          relayCode:
-            failure === "missing repository"
-              ? "authorization_denied"
-              : failure === "foreign authority"
-                ? "authorization_denied"
-                : "allocation_authorization_denied",
-        });
+        const resolveEvents = events.filter(
+          (event) => event?.stage === "resolve",
+        );
+        expect(resolveEvents).toEqual(
+          failure === "missing repository"
+            ? [
+                {
+                  event: "review_run_gateway_request_failed",
+                  stage: "resolve",
+                  relayCode: "authorization_denied",
+                },
+              ]
+            : [],
+        );
         expect(JSON.stringify(log.mock.calls)).not.toContain("authorization-1");
       } else {
         const response = await pending;

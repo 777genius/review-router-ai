@@ -360,10 +360,23 @@ describe.skipIf(!databaseUrl)(
           `UPDATE "ScmRepositoryIdentity" SET "currentRepositoryConnectionId"='other-repository'`,
           `UPDATE "ScmRepositoryIdentity" SET "currentRepositoryConnectionId"='repository'`,
         ],
+        ...(
+          [
+            ["ScmRepositoryIdentity", "normalizedSourceBaseUrl"],
+            ["RepositoryConnection", "sourceBaseUrl"],
+            ["GitLabUserAuthorization", "sourceBaseUrl"],
+          ] as const
+        ).map(
+          ([table, column]) =>
+            [
+              `UPDATE "${table}" SET "${column}"='https://gitlab.example.test'`,
+              `UPDATE "${table}" SET "${column}"='https://gitlab.com'`,
+            ] as const,
+        ),
         [
           `UPDATE "ScmRepositoryIdentity" SET "normalizedSourceBaseUrl"='https://gitlab.example.test'; UPDATE "RepositoryConnection" SET "sourceBaseUrl"='https://gitlab.example.test'; UPDATE "GitLabUserAuthorization" SET "sourceBaseUrl"='https://gitlab.example.test'`,
           `UPDATE "ScmRepositoryIdentity" SET "normalizedSourceBaseUrl"='https://gitlab.com'; UPDATE "RepositoryConnection" SET "sourceBaseUrl"='https://gitlab.com'; UPDATE "GitLabUserAuthorization" SET "sourceBaseUrl"='https://gitlab.com'`,
-        ],
+        ] as const,
       ] as const) {
         await client.query(deny);
         await expect(read()).resolves.toBeNull();
