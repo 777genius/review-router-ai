@@ -13,6 +13,9 @@ const gettingStartedNamespaceFragment = "Server-issued versioned namespace";
 const securityNamespaceFragment = "server-issued versioned namespace";
 const commonTexts = ["ReviewRouter", "Security", "Support"];
 const landingHeroText = "Full control and security";
+// A dashboard visit without configured auth, or with a live session but no
+// usable owner, streams a redirect to the landing page.
+const signedOutHomeRedirect = "NEXT_REDIRECT;replace;/;307;";
 const githubSignInText = isGitHubAuthConfigured(process.env)
   ? "Continue with GitHub"
   : "GitHub sign-in unavailable";
@@ -291,6 +294,7 @@ try {
         "Finish ReviewRouter setup",
         "Manage repository review rollout",
         "ReviewRouter is a metadata control plane",
+        signedOutHomeRedirect,
         // Signed-out visitors are handed off to /setup with the install query.
         "NEXT_REDIRECT;replace;/setup?installation_id=123",
       ],
@@ -353,6 +357,7 @@ try {
           landingHeroText,
           "Manage repository review rollout",
           "ReviewRouter is a metadata control plane",
+          signedOutHomeRedirect,
         ],
         "workspace=777genius",
         "stale install query should render landing, dashboard, or signed-out metadata shell",
@@ -470,6 +475,7 @@ try {
       landingHeroText,
       "Manage repository review rollout",
       "ReviewRouter is a metadata control plane",
+      signedOutHomeRedirect,
     ],
     "notice=setup_pr_ready",
     "dashboard setup PR notice should render landing or dashboard",
@@ -495,6 +501,7 @@ try {
       landingHeroText,
       "Manage repository review rollout",
       "ReviewRouter is a metadata control plane",
+      signedOutHomeRedirect,
     ],
     "notice=sync_requested",
     "dashboard sync notice should render landing or dashboard",
