@@ -3,7 +3,7 @@
 - Task ID: `2026-12-20-gitlab-publication-managed-branch`.
 - Goal: GitLab reviews whose protected configuration lives on the ready managed review branch (`reviewrouter/managed-<hash>`) publish their result instead of failing with `scm_credential_unavailable`.
 - Affected services/targets: database (migration `000194_gitlab_publication_managed_branch`), the worker custody grant `deploy/hetzner/db-grants/worker-gitlab-automation-custody.sql`. No application image behaviour changes beyond shipping the migration and grant.
-- Implementation PR/issue: [PR #1137](https://github.com/777genius/review-router-ai/pull/1137) (Draft).
+- Implementation PR/issue: [PR #1137](https://github.com/777genius/review-router-ai/pull/1137) (merged as `9cf99cd3`).
 - Implementation reference: the PR head commit; not proof of merge or installation.
 - Dependencies: `000193_gitlab_managed_review_branch` (managed branch columns) already applied. No runtime/Action release.
 - Last updated: `2026-12-20`.
@@ -13,7 +13,7 @@
 | Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                |
 | -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------------------------- |
 | staging              | `pending` | Not verified                    | Not verified        | Ship with the next release batch (migration + custody grant). |
-| production           | `pending` | Not verified                    | Not verified        | Ship with the next release batch (migration + custody grant). |
+| production           | `installed` | RR `9cf99cd34d41f7c59b81c979a81ffcba98f6c1fe` (api, worker, web, scan) | 2026-12-20 | Migration 000194 applied, grant verified, readiness 200. Feature acceptance (a real managed-branch GitLab publication) is not yet observed. |
 
 `pending` means no verified completion is recorded. Use the [status contract](README.md#status-contract).
 
@@ -73,4 +73,4 @@ Follow the [release process](../operations/07-environments-and-release-managemen
 
 | Time (UTC)   | Environment          | Operator   | Actual version / image | Step and observed result | Evidence | Next action                 |
 | ------------ | -------------------- | ---------- | ---------------------- | ------------------------ | -------- | --------------------------- |
-| Not executed | staging / production | Unassigned | Not verified           | Not deployed.            | None     | Ship with the next release. |
+| 2026-12-20 20:32-20:45 | production | release operator | `9cf99cd3`, image `sha256:07809f37d572` | `release.sh all 9cf99cd3 --apply` from the previous `6f2a83a9`: build, pgBackRest full backup `20261220-203229F` error=false, migrate (ledger 208 rows, 0 unfinished, `000194` finished), canonical ACL and worker/web/API GitLab grants passed, swap applied, verify passed (api, worker, web, scan on `9cf99cd3`, no restarts; runtime ACL checks api 24, worker 61, web 10 pass; `ready=200`). | Read-only DB check: `rr_gitlab_publication_credential` exists, `SECURITY DEFINER`, owner `reviewrouter`, body digest `cf0a696a`; `EXECUTE` true for `reviewrouter_worker`, false for `reviewrouter_api`, `reviewrouter_web` and `public`. | Observe one managed-branch GitLab publication and the `scm_credential_unavailable` count for a day. |
