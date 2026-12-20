@@ -1019,3 +1019,5 @@ Final availability receipt: `/srv/platform/projects/review-router/releases/nvidi
 
 Pending: [Review runtime database permission repair](2026-11-29-review-runtime-acl-repair.md) — API/worker/PostgreSQL; candidate tested in disposable PostgreSQL, production rollout pending; webhook migrations and writer-drain prerequisites reconciled in the task record.
 Production migrations 169/170 and canonical ACL are installed; restricted-role behavior/error-rate acceptance remains separate. See [current production evidence](2026-12-01-paired-action-246.md). Staging is unverified.
+
+[Batch rollout a4b71f34](2026-12-20-batch-a4b71f34.md) - #1125-#1128 with Gateway `efdcd87` and native `1e855791`; production `deployed`, Action for runtime#419 `pending`.
