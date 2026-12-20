@@ -3616,6 +3616,12 @@
       "kind": "module",
       "target": "src/features/account-settings/interface/components/account-shell.tsx"
     },
+    "src/features/account-settings/interface/components/account-sign-in-link.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/account-sign-in-link.tsx"
+    },
     "src/features/account-settings/interface/components/github-consent-controls.tsx": {
       "feature": "account-settings",
       "sub": null,

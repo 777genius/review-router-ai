@@ -392,6 +392,8 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 [Progress comment removal](2026-12-20-progress-comment-removal.md) - a finished review deletes the GitHub progress comment; failed or cancelled reviews get a separate outcome notice. Worker-only ordinary rollout; staging and production `pending`. No migration or configuration.
 
+[Review merge-risk score](2026-12-19-review-merge-risk-score.md) - summaries show "Review score N/5" with reasons and the banner shows the score; Web must ship before publishers send `risk`. Staging and production `pending`. No migration or configuration.
+
 [Plain-language progress comment](2026-12-19-progress-comment-plain-language.md) - the GitHub progress comment shows a step bar while the review runs, ends as one short line, and explains unusual endings simply; counts move to a hidden state line read by the hosted canary. Worker-only ordinary rollout; staging and production `pending`. No migration or configuration.
 
 [Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — shared Identity contracts `0.1.0` are now published with verified registry integrity, signatures and attestations; ReviewRouter R6 production composition remains under exact-head native/actual-host qualification. Joint SSO uses the pinned GetTok consumer. Staging is pending. Production is `installed` on RR `5fc2a884` (2026-12-11) with the central selection and GitHub/GitLab brokers (Google is not offered); the owner's real GitHub sign-in is verified, a completed GitLab sign-in and real sign-ins of the 11 migrated owners are not. See the [adoption rollout](2026-12-04-shared-identity-adoption.md#production-rollout-2026-12-11-actual).
@@ -596,6 +598,9 @@ sign-in); erasure does not exist and was not exercised.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
 [Landing walkthrough with GitLab sign-in](2026-12-19-landing-video-gitlab.md) — new Mux asset ready, Web rollout and production playback verification pending.
+[Already connected OAuth account sign-in](2026-12-20-oauth-already-connected-sign-in.md) - an unconfirmed new OAuth sign-in points to refreshing the existing connection. Web-only ordinary rollout; staging and production `pending`.
+
+[Consistent GitLab sign-in and flat repository sources](2026-12-20-consistent-signin-flat-sources.md) - the landing GitLab CTA signs in with one click and lands on the dashboard, the account sign-in keeps its subsection, and Repository sources is a flat list. Web-only ordinary rollout; staging and production `pending`.
 
 [Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — merged as `ef1d8be5`; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Source qualification checkpoints keep their original bindings. Additive indexes 165/166 were applied in the paired 246 migration window (2026-12-02); production code is `installed` on RR `5fc2a884` (2026-12-11). Task-specific rollout acceptance and staging remain unverified.
 
