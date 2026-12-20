@@ -44,6 +44,7 @@ import {
 } from "./review-run-gateway-close-diagnostic";
 import { createCloseAuthorityGate } from "./review-run-gateway-close-authority-gate";
 import { createReviewRunGatewayCapacity } from "./review-run-gateway-capacity";
+import type { ReviewRunSourceRepository } from "./review-run-source-repository";
 import {
   parseReviewReviewerId,
   reviewerPlanContract,
@@ -201,8 +202,8 @@ type GatewayRequestStage =
 function emitRequestFailureDiagnostic(
   error: unknown,
   kind: "companion" | "ordinary",
-  stage: GatewayRequestStage,
-  requestRef: string,
+  stage: GatewayRequestStage | "resolve",
+  requestRef: string | undefined,
   relayCode?: string,
 ) {
   try {
@@ -229,7 +230,7 @@ function emitRequestFailureDiagnostic(
             ? "review_run_companion_gateway_request_failed"
             : "review_run_gateway_request_failed",
         stage,
-        requestRef,
+        ...(requestRef === undefined ? {} : { requestRef }),
         ...(relayCode === undefined ? {} : { relayCode }),
         ...(sdkCode === undefined ? {} : { sdkCode }),
         ...(effect.success ? { effect: effect.data } : {}),
@@ -286,13 +287,11 @@ export function createReviewRunGatewayRelay(input: {
     | "expireOrRevokeReviewRunAuthorization"
   >;
   readonly queries: ReviewRunAuthorizationQueryPort;
-  /** Resolve the current authorized workspace/installation repository binding before NVIDIA dispatch. */
-  readonly resolveNvidiaRepository?: (
+  /** Resolve the run's current trusted source repository binding (GitHub or
+   * GitLab) before NVIDIA dispatch. `null` is a final local denial. */
+  readonly resolveSourceRepository?: (
     authorization: ReviewRunAuthorization,
-  ) => Promise<{
-    readonly githubRepositoryId: string;
-    readonly repositoryFullName: string;
-  } | null>;
+  ) => Promise<ReviewRunSourceRepository | null>;
   // Full SCM freshness at phase boundaries; opaque chunks keep every local guard.
   // `false` is a final denial; a transient check failure throws
   // ReviewRunAuthorityUnavailableError instead.
@@ -1638,6 +1637,10 @@ export function createReviewRunGatewayRelay(input: {
       throw new RelayFailure("invalid_request", 400);
     const bytes = new Uint8Array(raw); // Capture caller-owned bytes before any await.
     const finish = reserve();
+    // Local refusals before native preparation were silent; later stages keep
+    // their own diagnostics. `companionKind` is only known once a lane exists.
+    let resolving = true;
+    let companionKind: (() => "companion" | "ordinary") | undefined;
     try {
       if (controller.signal.aborted)
         throw new RelayFailure("authorization_denied", 401);
@@ -1659,11 +1662,25 @@ export function createReviewRunGatewayRelay(input: {
         if (controller.signal.aborted)
           throw new RelayFailure("authorization_denied", 401);
         lane = selected(auth, reviewerId);
+        const capability = lane.snapshot.modelDispatchCapability;
+        companionKind = () => {
+          try {
+            return (
+              typeof companionSource === "function"
+                ? companionSource(capability)
+                : companionSource
+            )
+              ? "companion"
+              : "ordinary";
+          } catch {
+            return "ordinary";
+          }
+        };
         // Checkout is not mandatory for every relay caller: require the trusted
         // current repository binding again at the actual inference boundary.
         if (lane.gateway.profileRef === "nvidia-build-chat-apikey-v1") {
           const source = await Promise.race([
-            input.resolveNvidiaRepository?.(auth) ?? Promise.resolve(null),
+            input.resolveSourceRepository?.(auth) ?? Promise.resolve(null),
             cancelled,
           ]);
           if (controller.signal.aborted)
@@ -1922,6 +1939,7 @@ export function createReviewRunGatewayRelay(input: {
                 "effect_unknown",
               ),
             );
+          resolving = false;
           if (diagnostic) diagnostic.stage = "prepare";
           const prepared = await session.preparation.prepare();
           try {
@@ -1947,6 +1965,7 @@ export function createReviewRunGatewayRelay(input: {
               ),
             );
         }
+        resolving = false;
         if (claim) {
           return await scopedResponse(
             auth,
@@ -2281,6 +2300,16 @@ export function createReviewRunGatewayRelay(input: {
       }
     } catch (error) {
       finish();
+      if (resolving) {
+        const failure = safeFailure(error);
+        emitRequestFailureDiagnostic(
+          error,
+          companionKind?.() ?? "ordinary",
+          "resolve",
+          c.reference.safeParse(failure.requestRef).data,
+          failure.code,
+        );
+      }
       throw error;
     }
   }

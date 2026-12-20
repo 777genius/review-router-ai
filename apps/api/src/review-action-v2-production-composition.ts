@@ -1,4 +1,5 @@
 import { readGitLabRuntimeTarget } from "./gitlab/gitlab-runtime-config-target.js";
+import { createReviewRunSourceRepositoryResolver } from "./review-run-source-repository.js";
 import { createGitLabReviewMetadataAccess } from "./gitlab/gitlab-review-metadata-access.js";
 import { createGitLabReviewLifecycleAccess } from "./gitlab/gitlab-review-lifecycle-access.js";
 import {
@@ -1607,8 +1608,12 @@ export function composeReviewActionV2ProductionRoutes(input: {
     ? createReviewRunGatewayRelay({
         policy: accountGatewayRelayPolicy,
         nativePolicySource: nativeGatewayPolicySource,
-        resolveNvidiaRepository: (authorization) =>
-          readCheckoutTarget(prisma, authorization),
+        resolveSourceRepository: createReviewRunSourceRepositoryResolver({
+          github: (authorization: ReviewRunAuthorization) =>
+            readCheckoutTarget(prisma, authorization),
+          gitlab: (authorization: ReviewRunAuthorization) =>
+            readGitLabRuntimeTarget(prisma, authorization),
+        }),
         isSourceRunTerminal: createReviewRunGatewayTerminalRunReader({
           appId: githubAppId,
           privateKey: githubAppPrivateKey,
