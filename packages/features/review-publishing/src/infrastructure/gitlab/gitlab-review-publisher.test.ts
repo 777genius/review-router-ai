@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createReviewPublicationPlan } from "../../domain/review-publication";
 import {
   escapeGitLabQuickActions,
+  gitLabMergeRiskChangeFacts,
   GitLabReviewPublisher,
   mapGitLabReviewCommentPosition,
 } from "./gitlab-review-publisher";
@@ -50,6 +51,24 @@ function createPlan() {
 }
 
 describe("GitLabReviewPublisher", () => {
+  it("measures merge-risk diff facts and marks unmeasurable diffs partial", () => {
+    expect(
+      gitLabMergeRiskChangeFacts([
+        {
+          old_path: "src/old-auth.ts",
+          new_path: "src/auth.ts",
+          diff: "@@ -1,2 +1,2 @@\n-old\n+new\n context\n\\ No newline at end of file",
+        },
+        { old_path: "yarn.lock", new_path: "yarn.lock", too_large: true },
+      ]),
+    ).toEqual({
+      changedFiles: 2,
+      changedLines: 2,
+      partial: true,
+      paths: ["src/old-auth.ts", "src/auth.ts", "yarn.lock"],
+    });
+  });
+
   it("maps the changed lines of a renamed file to the GitLab-verified range", () => {
     expect(
       mapGitLabReviewCommentPosition({

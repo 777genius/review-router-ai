@@ -1,3 +1,4 @@
+import { mergeRiskLabel, type MergeRiskScore } from "@reviewrouter/shared";
 import { legacyReviewBannerSvg } from "./legacy-banner";
 import { reviewBannerLogo } from "./logo";
 import { reviewBannerSvgResponse } from "./response";
@@ -16,6 +17,7 @@ const allowed = new Set([
   "layout",
   "reviewed",
   "total",
+  "risk",
   ...severities,
   ...updateKeys,
   ...verificationKeys,
@@ -28,6 +30,8 @@ export type ReviewBannerInput = {
   readonly layout: "wide" | "compact";
   readonly counts: Readonly<Record<Severity, number>>;
   readonly coverage?: { readonly reviewed: number; readonly total: number };
+  /** Deterministic merge-risk score computed by the publisher (5 = safest). */
+  readonly risk?: MergeRiskScore;
   readonly verification?: {
     readonly fixesVerified: number;
     readonly unverified: number;
@@ -72,6 +76,12 @@ function parseBannerInput(url: URL): ReviewBannerInput | null {
     if (reviewed === null || total === null || reviewed > total) return null;
     coverage = { reviewed, total };
   }
+  let risk: MergeRiskScore | undefined;
+  if (params.has("risk")) {
+    const value = params.get("risk")!;
+    if (!/^[1-5]$/.test(value)) return null;
+    risk = Number(value) as MergeRiskScore;
+  }
   let verification: ReviewBannerInput["verification"];
   if (verificationKeys.some((key) => params.has(key))) {
     const [fixesVerified, unverified, confirmedOpen] = verificationKeys.map(
@@ -89,6 +99,7 @@ function parseBannerInput(url: URL): ReviewBannerInput | null {
       severities.map((key, index) => [key, severityValues[index]!]),
     ) as Record<Severity, number>,
     ...(coverage ? { coverage } : {}),
+    ...(risk ? { risk } : {}),
     ...(verification ? { verification } : {}),
   } as const;
   if (variant === "first") {
@@ -343,8 +354,9 @@ function renderBanner(input: ReviewBannerInput): string {
     size: number,
     color = ink,
     extra = "",
+    maxWidth = width - 56,
   ) =>
-    `<text x="${x}" y="${y}" font-size="${Math.min(size, Math.floor((width - 56) / Math.max(1, value.length * 0.58)))}" fill="${color}"${extra}>${escapeXml(value)}</text>`;
+    `<text x="${x}" y="${y}" font-size="${Math.min(size, Math.floor(maxWidth / Math.max(1, value.length * 0.58)))}" fill="${color}"${extra}>${escapeXml(value)}</text>`;
   const rawTitle = headline(input);
   const title = {
     ...rawTitle,
@@ -397,14 +409,46 @@ function renderBanner(input: ReviewBannerInput): string {
       ? undefined
       : title.second;
   const note = title.note;
+  const risk = input.risk;
   const logoEffect = compact
     ? ""
-    : `<defs><radialGradient id="logoHalo"><stop stop-color="${accent}" stop-opacity="${themeValue("halo-opacity", ".14", ".09")}"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient><filter id="logoGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="13"/></filter><g id="brandLogo">${reviewBannerLogo}</g></defs><g aria-hidden="true"><ellipse cx="1050" cy="134" rx="148" ry="110" fill="url(#logoHalo)"/><g opacity="${themeValue("glow-opacity", ".20", ".13")}" filter="url(#logoGlow)"><use href="#brandLogo" transform="translate(976 63) scale(.287109375)"/></g><use href="#brandLogo" transform="translate(976 63) scale(.287109375)" opacity="${themeValue("logo-opacity", ".30", ".22")}"/></g>`;
+    : risk
+      ? // The score sits over the logo: enlarge it and blur it into a backdrop.
+        `<defs><radialGradient id="logoHalo"><stop stop-color="${accent}" stop-opacity="${themeValue("halo-opacity", ".12", ".08")}"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient><filter id="logoGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="22"/></filter><filter id="logoSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter><g id="brandLogo">${reviewBannerLogo}</g></defs><g aria-hidden="true"><ellipse cx="1050" cy="137" rx="176" ry="128" fill="url(#logoHalo)"/><g opacity="${themeValue("glow-opacity", ".18", ".12")}" filter="url(#logoGlow)"><use href="#brandLogo" transform="translate(957.5 44.5) scale(.359375)"/></g><g filter="url(#logoSoft)"><use href="#brandLogo" transform="translate(957.5 44.5) scale(.359375)" opacity="${themeValue("logo-opacity", ".20", ".15")}"/></g></g>`
+      : `<defs><radialGradient id="logoHalo"><stop stop-color="${accent}" stop-opacity="${themeValue("halo-opacity", ".14", ".09")}"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient><filter id="logoGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="13"/></filter><g id="brandLogo">${reviewBannerLogo}</g></defs><g aria-hidden="true"><ellipse cx="1050" cy="134" rx="148" ry="110" fill="url(#logoHalo)"/><g opacity="${themeValue("glow-opacity", ".20", ".13")}" filter="url(#logoGlow)"><use href="#brandLogo" transform="translate(976 63) scale(.287109375)"/></g><use href="#brandLogo" transform="translate(976 63) scale(.287109375)" opacity="${themeValue("logo-opacity", ".30", ".22")}"/></g>`;
+  const riskColor = !risk
+    ? ink
+    : risk >= 4
+      ? themeValue("risk", "#7ee787", "#1a7f37")
+      : risk === 3
+        ? themeValue("risk", "#e3b341", "#7d4e00")
+        : themeValue("risk", "#ff8f96", "#ad2333");
+  // Wide: a right-hand score block above the divider. Compact: top-right chip
+  // on the status row, so no other row has to move.
+  const riskBlock = !risk
+    ? ""
+    : compact
+      ? text(
+          width - left,
+          38,
+          `Score ${risk}/5`,
+          22,
+          riskColor,
+          ' font-weight="700" text-anchor="end"',
+        )
+      : `${text(width - left, 104, "REVIEW SCORE", 16, muted, ' font-weight="600" letter-spacing="2" text-anchor="end"')}${text(width - left, 160, `${risk}/5`, 56, riskColor, ' font-weight="700" text-anchor="end"')}${text(width - left, 192, mergeRiskLabel(risk), 20, riskColor, ' font-weight="600" text-anchor="end"')}`;
+  // Keep left-hand text clear of the score block.
+  const leftWidth = risk
+    ? compact
+      ? width - left * 2 - 130
+      : width - left * 2 - 270
+    : undefined;
   const svgTitle = [
     status,
     headlineFirst,
     headlineSecond,
     coverage,
+    risk ? `Review score ${risk}/5, ${mergeRiskLabel(risk)}` : "",
     ...((input.variant === "update" && input.update.unverified > 0) ||
     (input.verification &&
       (input.verification.unverified > 0 ||
@@ -415,7 +459,7 @@ function renderBanner(input: ReviewBannerInput): string {
   ]
     .filter(Boolean)
     .join(" · ");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title"><title id="title">${escapeXml(svgTitle)}</title><defs><linearGradient id="background"><stop stop-color="${tint}"/><stop offset="1" stop-color="${background}"/></linearGradient></defs><rect width="${width}" height="${height}" rx="8" fill="url(#background)"/>${action ? `<path d="M2 8V${height - 8}" stroke="${accent}" stroke-width="4"/>` : ""}${logoEffect}<g font-family="Arial,Helvetica,sans-serif">${text(left, compact ? 38 : 43, status, 22, muted, ' font-weight="600" letter-spacing="2"')}${coverage ? text(compact ? left : width - left, compact ? 73 : 43, coverage, compact ? 22 : 20, muted, compact ? "" : ' text-anchor="end"') : ""}${text(left, compact ? 126 : 112, headlineFirst, compact ? 32 : 40, ink, ' font-weight="600" letter-spacing="-0.6"')}${headlineSecond ? text(left, compact ? 168 : 159, headlineSecond, compact ? 28 : 40, ink, ' font-weight="600" letter-spacing="-0.6"') : ""}${text(left, compact ? 211 : 195, note, 22, muted)}${metrics.length > 0 ? `<path d="M${left} ${compact ? 236 : 216}H${width - left}" stroke="${line}"/>` : ""}${metrics.map((metric, index) => text(left + (compact ? (index % 2) * ((width - left * 2) / 2) : index * 282), compact ? 277 + Math.floor(index / 2) * 48 : 255, metric, Math.min(compact ? 26 : 25, Math.floor((compact ? 200 : 264) / (metric.length * 0.58))), input.variant === "first" ? (metric.endsWith(" critical") ? themeValue("critical", "#ff8f96", "#ad2333") : metric.endsWith(" major") ? themeValue("major", "#e3b341", "#7d4e00") : metric.endsWith(" info") ? muted : themeValue("minor", "#79c0ff", "#0969da")) : metric.endsWith(" resolved") ? (input.update.resolved > 0 ? themeValue("resolved", "#7ee787", "#1a7f37") : muted) : metric.endsWith("not verified") ? themeValue("unverified", "#e3b341", "#7d4e00") : accent, ' font-weight="600"')).join("")}</g></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title"><title id="title">${escapeXml(svgTitle)}</title><defs><linearGradient id="background"><stop stop-color="${tint}"/><stop offset="1" stop-color="${background}"/></linearGradient></defs><rect width="${width}" height="${height}" rx="8" fill="url(#background)"/>${action ? `<path d="M2 8V${height - 8}" stroke="${accent}" stroke-width="4"/>` : ""}${logoEffect}<g font-family="Arial,Helvetica,sans-serif">${text(left, compact ? 38 : 43, status, 22, muted, ' font-weight="600" letter-spacing="2"', compact ? leftWidth : undefined)}${riskBlock}${coverage ? text(compact ? left : width - left, compact ? 73 : 43, coverage, compact ? 22 : 20, muted, compact ? "" : ' text-anchor="end"') : ""}${text(left, compact ? 126 : 112, headlineFirst, compact ? 32 : 40, ink, ' font-weight="600" letter-spacing="-0.6"', compact ? undefined : leftWidth)}${headlineSecond ? text(left, compact ? 168 : 159, headlineSecond, compact ? 28 : 40, ink, ' font-weight="600" letter-spacing="-0.6"', compact ? undefined : leftWidth) : ""}${text(left, compact ? 211 : 195, note, 22, muted, "", compact ? undefined : leftWidth)}${metrics.length > 0 ? `<path d="M${left} ${compact ? 236 : 216}H${width - left}" stroke="${line}"/>` : ""}${metrics.map((metric, index) => text(left + (compact ? (index % 2) * ((width - left * 2) / 2) : index * 282), compact ? 277 + Math.floor(index / 2) * 48 : 255, metric, Math.min(compact ? 26 : 25, Math.floor((compact ? 200 : 264) / (metric.length * 0.58))), input.variant === "first" ? (metric.endsWith(" critical") ? themeValue("critical", "#ff8f96", "#ad2333") : metric.endsWith(" major") ? themeValue("major", "#e3b341", "#7d4e00") : metric.endsWith(" info") ? muted : themeValue("minor", "#79c0ff", "#0969da")) : metric.endsWith(" resolved") ? (input.update.resolved > 0 ? themeValue("resolved", "#7ee787", "#1a7f37") : muted) : metric.endsWith("not verified") ? themeValue("unverified", "#e3b341", "#7d4e00") : accent, ' font-weight="600"')).join("")}</g></svg>`;
   if (!auto) return svg;
   // Build declarations after metric rows have registered their colors too.
   const declarations = (theme: "light" | "dark") =>

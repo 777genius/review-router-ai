@@ -1,3 +1,4 @@
+import type { MergeRiskChangeFacts } from "@reviewrouter/shared";
 import {
   createReviewPublicationPlan,
   reviewFindingInlineSkipReason,
@@ -156,6 +157,7 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
       body: renderReviewSummaryMarkdown({
         plan: effectivePlan,
         sourceBaseUrl: this.apiBaseUrl.replace(/\/api\/v4$/, ""),
+        change: gitLabMergeRiskChangeFacts(diffs),
       }),
     });
     externalIds.push(`gitlab:summary:${summaryId}`);
@@ -477,6 +479,32 @@ function mapFindingToGitLabPosition(input: {
     };
   }
   return null;
+}
+
+/** GitLab omits the text of collapsed or oversized diffs; mark them partial. */
+export function gitLabMergeRiskChangeFacts(
+  diffs: readonly GitLabDiff[],
+): MergeRiskChangeFacts {
+  let changedLines = 0;
+  let partial = false;
+  const paths = new Set<string>();
+  for (const diff of diffs) {
+    if (diff.old_path) paths.add(diff.old_path);
+    if (diff.new_path) paths.add(diff.new_path);
+    if (diff.collapsed || diff.too_large || typeof diff.diff !== "string") {
+      partial = true;
+      continue;
+    }
+    // GitLab diffs start at the first hunk, without ---/+++ file headers.
+    for (const line of diff.diff.split("\n"))
+      if (line.startsWith("+") || line.startsWith("-")) changedLines += 1;
+  }
+  return {
+    changedFiles: diffs.length,
+    changedLines,
+    partial,
+    paths: [...paths],
+  };
 }
 
 function findExistingNote(input: {

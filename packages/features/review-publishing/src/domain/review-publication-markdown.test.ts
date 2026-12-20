@@ -275,8 +275,9 @@ describe("compact summary contracts", () => {
     const markdown = renderReviewSummaryMarkdown({
       plan: { ...planWith([finding("one", body)]), outputLanguage: "Chinese" },
     });
+    // Status heading and review score, but no invented preview.
     expect(markdown.split("<details>")[0]!.trim().split(/\n\n/)).toHaveLength(
-      2,
+      3,
     );
     expect(markdown).toContain(body);
   });
@@ -309,7 +310,7 @@ describe("compact summary contracts", () => {
         plan: planWith([finding("one", body)]),
       });
       const preview = markdown.split("<details>")[0]!.trim();
-      expect(preview.split(/\n\n/)).toHaveLength(2);
+      expect(preview.split(/\n\n/)).toHaveLength(3);
     },
   );
 
@@ -511,6 +512,21 @@ describe("compact summary contracts", () => {
     expect(markdown).not.toContain("src/`a``&lt;b&gt;&amp;.ts");
   });
 
+  it("shows a deterministic review score with its reasons", () => {
+    const markdown = renderReviewSummaryMarkdown({
+      plan: planWith([finding("one")]),
+      reviewState: "complete",
+      change: {
+        changedFiles: 2,
+        changedLines: 40,
+        paths: ["src/auth/session.ts", "pnpm-lock.yaml"],
+      },
+    });
+    expect(markdown).toContain(
+      "**Review score: 2/5 · High merge risk**\n<sub>Why this score: 1 major finding; touches authentication and dependency lockfiles.</sub>",
+    );
+  });
+
   it("keeps clean text neutral when completeness is unknown", () => {
     const markdown = renderReviewSummaryMarkdown({ plan: planWith([]) });
     expect(markdown).toContain("**No findings**");
@@ -525,7 +541,7 @@ describe("compact summary contracts", () => {
     });
     expect(markdown).toContain("<picture>");
     expect(markdown).toContain(
-      '<source media="(max-width: 600px)" srcset="https://public.example/review-banner/v1.svg?state=complete&amp;variant=first&amp;critical=0&amp;major=1&amp;minor=0&amp;info=0&amp;theme=auto&amp;layout=compact">',
+      '<source media="(max-width: 600px)" srcset="https://public.example/review-banner/v1.svg?state=complete&amp;variant=first&amp;critical=0&amp;major=1&amp;minor=0&amp;info=0&amp;risk=3&amp;theme=auto&amp;layout=compact">',
     );
     expect(markdown).toContain(
       '<img src="https://public.example/review-banner/v1.svg?',
