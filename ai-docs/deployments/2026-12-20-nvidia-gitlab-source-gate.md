@@ -13,7 +13,7 @@
 | Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker        |
 | -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------- |
 | staging              | `pending` | Not verified                    | Not verified        | Ship with the next API release batch. |
-| production           | `pending` | Not verified                    | Not verified        | Ship with the next API release batch. |
+| production           | `installed` | RR `6f2a83a9` (image `sha256:b71db67f...`) | 2026-12-20 | Release 2026-12-20 18:0x UTC via deploy/hetzner/release.sh all; api/worker/web/scan on revision 6f2a83a9 (image sha256:b71db67f...), no restarts, ready=200; pgBackRest 20261220-180324F, no new migrations (ledger 207), runtime ACL pass. Feature acceptance (see Verification) not yet run. |
 
 `pending` means no verified completion is recorded. Use the [status contract](README.md#status-contract).
 
