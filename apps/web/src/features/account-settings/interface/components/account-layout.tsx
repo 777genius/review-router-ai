@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { LinkButton } from "@reviewrouter/ui";
 import { getDashboardSignedInActor } from "../../../workspace-access/server";
 import { webAuth } from "../../../auth/server";
 import { accountSections } from "../../application/account-sections";
 import { AccountShell } from "./account-shell";
+import { AccountSignInLink } from "./account-sign-in-link";
 
 export async function AccountLayout({
   children,
@@ -21,9 +21,7 @@ export async function AccountLayout({
           Sign in to manage your account.
         </p>
         <div>
-          <LinkButton href="/auth/signin?callbackUrl=%2Faccount">
-            Sign in
-          </LinkButton>
+          <AccountSignInLink />
         </div>
       </main>
     );

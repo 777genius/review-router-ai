@@ -98,6 +98,7 @@ export async function HomePage(): Promise<React.ReactElement> {
   const ctaContext = {
     appInstallUrl,
     hasConnectedApp,
+    signedIn: mutationStatus.signedIn,
     githubHref,
     githubLabel,
   };

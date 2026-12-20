@@ -1,10 +1,8 @@
+import { ChevronRight } from "lucide-react";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "../../../site-chrome/ui";
 import { GitLabConnectButton } from "../../../source-connections/ui";
-import {
-  SourceProviderLabel,
-  SourceProviderLogo,
-} from "../../../provider-catalog/ui";
+import { SourceProviderLogo } from "../../../provider-catalog/ui";
 import { dashboardSectionHref } from "../../../dashboard-navigation/public";
 import { formatAccountTypeLabel } from "../../../source-connections/public";
 import { RepositoryScanRequestForm } from "../../../repository/ui";
@@ -66,17 +64,17 @@ export function WorkspaceSourceConnectionPanel({
   return (
     <details
       {...(addSourceOpen ? { open: true } : {})}
-      className="group rounded-[1.5rem] border border-cyan-200/10 bg-slate-950/60 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]"
+      className="group min-w-0 rounded-[1.5rem] border border-cyan-200/10 bg-slate-950/60 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]"
     >
       <summary className="cursor-pointer list-none rounded-xl outline-none transition focus-visible:ring-2 focus-visible:ring-cyan-300/40">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 basis-60">
             <Badge tone="accent">Repository sources</Badge>
             <p className="mt-2 truncate text-sm text-slate-400">
               {sourceSummary(visibleInstallations, gitLabInstallations)}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <span className="font-mono text-xs uppercase tracking-[0.16em] text-cyan-100">
               {connectedCount} connected
             </span>
@@ -100,10 +98,13 @@ export function WorkspaceSourceConnectionPanel({
         .
       </p>
 
-      {visibleInstallations.length > 0 ? (
-        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {connectedCount > 0 ? (
+        <ul
+          aria-label="Connected sources"
+          className="mt-5 divide-y divide-cyan-200/10 border-y border-cyan-200/10"
+        >
           {visibleInstallations.map((installation) => (
-            <GitHubInstallCard
+            <GitHubSourceRow
               key={`${workspaceId}-${installation.githubInstallationId}`}
               workspaceId={workspaceId}
               installation={installation}
@@ -113,71 +114,56 @@ export function WorkspaceSourceConnectionPanel({
               mutationsEnabled={mutationsEnabled}
             />
           ))}
-        </div>
-      ) : null}
-
-      {gitLabInstallations.length > 0 ? (
-        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {gitLabInstallations.map((installation) => (
-            <GitLabInstallCard
+            <GitLabSourceRow
               key={installation.id}
               installation={installation}
             />
           ))}
-        </div>
+        </ul>
       ) : null}
 
       <details
         {...(addSourceOpen ? { open: true } : {})}
-        className="mt-5 rounded-2xl border border-cyan-200/10 bg-slate-950/55 p-4"
+        className="group/add mt-5"
       >
-        <summary className="cursor-pointer list-none text-sm font-semibold text-cyan-50">
+        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg text-sm font-semibold text-cyan-50 outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/40">
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 shrink-0 text-cyan-200 transition-transform group-open/add:rotate-90"
+          />
           Connect another GitHub or GitLab source
         </summary>
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          <div className="rounded-2xl border border-cyan-200/10 bg-cyan-300/[0.04] p-4 text-sm leading-6 text-slate-300">
-            <p className="inline-flex items-center gap-2 font-semibold text-cyan-50">
-              <SourceProviderLogo provider="github" className="h-4 w-4" />
-              Another GitHub user or organization
-            </p>
-            <p className="mt-1">
-              Install the GitHub App on that username or organization. Each
-              install becomes a separate workspace in the left switcher.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-orange-300/20 bg-orange-300/[0.045] p-4 text-sm leading-6 text-slate-300">
-            <p className="inline-flex items-center gap-2 font-semibold text-cyan-50">
-              <SourceProviderLogo provider="gitlab" className="h-4 w-4" />
-              GitLab group or project
-            </p>
-            {gitLabAccountAvailable ? (
-              <>
-                <p className="mt-1">
-                  Connect your GitLab account, then choose the projects to add.
-                </p>
+        <ul className="mt-3 divide-y divide-cyan-200/10 border-y border-cyan-200/10">
+          <SourceRow
+            leading={<ProviderMark provider="github" />}
+            title="Another GitHub user or organization"
+          >
+            Install the GitHub App on that username or organization. Each
+            install becomes a separate workspace in the left switcher.
+          </SourceRow>
+          <SourceRow
+            leading={<ProviderMark provider="gitlab" />}
+            title="GitLab group or project"
+            action={
+              gitLabAccountAvailable ? (
                 <LinkButton
                   href="/account/repositories"
                   size="sm"
                   variant="outline"
-                  className="mt-3"
                 >
                   Connect GitLab
                 </LinkButton>
-              </>
-            ) : (
-              <>
-                <p className="mt-1">
-                  GitLab account connection is not configured for this
-                  installation.
-                </p>
-                <GitLabConnectButton
-                  size="sm"
-                  className="mt-3 border-orange-300/35"
-                />
-              </>
-            )}
-          </div>
-        </div>
+              ) : (
+                <GitLabConnectButton size="sm" />
+              )
+            }
+          >
+            {gitLabAccountAvailable
+              ? "Connect your GitLab account, then choose the projects to add."
+              : "GitLab account connection is not configured for this installation."}
+          </SourceRow>
+        </ul>
       </details>
     </details>
   );
@@ -198,7 +184,7 @@ function sourceSummary(
   return sources.length > 0 ? sources.join(" / ") : "Connect GitHub or GitLab";
 }
 
-function GitHubInstallCard({
+function GitHubSourceRow({
   workspaceId,
   installation,
   repositories,
@@ -226,131 +212,186 @@ function GitHubInstallCard({
   const visibleSelectedRepositories = selectedRepositories.slice(0, 6);
   const hiddenSelectedRepositoryCount =
     selectedRepositories.length - visibleSelectedRepositories.length;
+  const organization = installation.accountType === "Organization";
 
   return (
-    <div className="grid gap-4 rounded-2xl border border-cyan-200/10 bg-cyan-300/[0.04] p-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <GitHubAccountAvatar
-          avatarUrl={installation.accountAvatarUrl}
-          login={installation.accountLogin}
-          size="sm"
-        />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-cyan-50">
-            {installation.accountLogin}
-          </p>
-          <p className="inline-flex flex-wrap items-center gap-1.5 text-xs uppercase tracking-[0.16em] text-slate-400">
-            <SourceProviderLabel
-              provider="github"
-              label="GitHub"
-              className="inline-flex items-center gap-1.5"
-              logoClassName="h-3.5 w-3.5"
-            />
-            <span>/</span>
-            {formatAccountTypeLabel(installation.accountType)} <span>/</span>
-            {installation.status} / {installation.repositorySelection}
-          </p>
-        </div>
-      </div>
-      {installation.accountType === "Organization" ? (
-        <div className="rounded-xl border border-cyan-200/10 bg-slate-950/55 p-3">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-cyan-100/70">
-            Selected repositories
-          </p>
-          {installation.repositorySelection === "all" ? (
-            <p className="mt-2 text-xs leading-5 text-slate-300">
-              All organization repositories are available. Setup and secrets
-              still apply only to the repository you choose.
-            </p>
-          ) : visibleSelectedRepositories.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {visibleSelectedRepositories.map((repositoryFullName) => (
-                <span
-                  key={repositoryFullName}
-                  className="rounded-full border border-cyan-300/15 bg-cyan-300/[0.08] px-2.5 py-1 text-[0.7rem] font-semibold text-cyan-50"
-                >
-                  {repositoryFullName}
-                </span>
-              ))}
-              {hiddenSelectedRepositoryCount > 0 ? (
-                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[0.7rem] font-semibold text-slate-300">
-                  +{hiddenSelectedRepositoryCount} more
-                </span>
-              ) : null}
-            </div>
-          ) : (
-            <p className="mt-2 text-xs leading-5 text-slate-300">
-              Selected repositories appear here once ReviewRouter has scanned
-              them. The repository list below shows the scan status.
-            </p>
-          )}
-        </div>
+    <SourceRow
+      leading={
+        installation.accountAvatarUrl ? (
+          <GitHubAccountAvatar
+            avatarUrl={installation.accountAvatarUrl}
+            login={installation.accountLogin}
+            size="md"
+          />
+        ) : (
+          <ProviderMark provider="github" />
+        )
+      }
+      title={installation.accountLogin}
+      meta={[
+        "GitHub",
+        formatAccountTypeLabel(installation.accountType),
+        installation.status,
+        `${installation.repositorySelection} repositories`,
+      ]}
+      action={
+        hasWorkspaceWideAccess ? (
+          <RepositoryScanRequestForm
+            workspaceId={workspaceId}
+            githubInstallationId={installation.githubInstallationId}
+            scanQueryKey={scanQueryKey}
+            className="w-full sm:w-auto"
+            disabled={!mutationsEnabled || installation.status !== "active"}
+            idleLabel="Refresh repos"
+            pendingLabel="Refreshing..."
+          />
+        ) : null
+      }
+    >
+      {!organization ? (
+        <p>
+          This install belongs to your personal GitHub account. Use repository
+          Actions secrets for provider credentials.
+        </p>
+      ) : installation.repositorySelection === "all" ? (
+        <p>
+          All organization repositories are available. Setup and secrets still
+          apply only to the repository you choose.
+        </p>
+      ) : visibleSelectedRepositories.length > 0 ? (
+        <ul
+          aria-label="Selected repositories"
+          className="flex flex-wrap gap-1.5"
+        >
+          {visibleSelectedRepositories.map((repositoryFullName) => (
+            <li
+              key={repositoryFullName}
+              title={repositoryFullName}
+              className="max-w-full truncate rounded-md bg-cyan-300/[0.08] px-2 py-0.5 font-mono text-[0.7rem] text-cyan-50"
+            >
+              {repositoryFullName}
+            </li>
+          ))}
+          {hiddenSelectedRepositoryCount > 0 ? (
+            <li className="rounded-md bg-white/[0.04] px-2 py-0.5 text-[0.7rem] text-slate-300">
+              +{hiddenSelectedRepositoryCount} more
+            </li>
+          ) : null}
+        </ul>
       ) : (
-        <div className="rounded-xl border border-cyan-200/10 bg-slate-950/55 p-3">
-          <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-cyan-100/70">
-            Personal repositories
-          </p>
-          <p className="mt-2 text-xs leading-5 text-slate-300">
-            This install belongs to your personal GitHub account. Use repository
-            Actions secrets for provider credentials.
-          </p>
-        </div>
+        <p>
+          Selected repositories appear here once ReviewRouter has scanned them.
+          The repository list below shows the scan status.
+        </p>
       )}
-      {hasWorkspaceWideAccess ? (
-        <RepositoryScanRequestForm
-          workspaceId={workspaceId}
-          githubInstallationId={installation.githubInstallationId}
-          scanQueryKey={scanQueryKey}
-          className="w-full sm:w-auto"
-          disabled={!mutationsEnabled || installation.status !== "active"}
-          idleLabel="Refresh repos"
-          pendingLabel="Refreshing..."
-        />
-      ) : (
-        <p className="rounded-xl border border-cyan-200/10 bg-slate-950/55 p-3 text-xs leading-5 text-slate-400">
+      {hasWorkspaceWideAccess ? null : (
+        <p className="mt-1.5 text-slate-400">
           You can manage repositories where your GitHub role has write,
           maintain, or admin access. Workspace sync and organization-wide
           controls are available to workspace owners and admins.
         </p>
       )}
-    </div>
+    </SourceRow>
   );
 }
 
-function GitLabInstallCard({
+function GitLabSourceRow({
   installation,
 }: {
   readonly installation: WorkspaceGitLabInstallation;
 }): React.ReactElement {
+  const count = installation.selectedProjects;
   return (
-    <div className="grid gap-4 rounded-2xl border border-cyan-200/10 bg-cyan-300/[0.04] p-4">
-      <div>
-        <p className="truncate text-sm font-semibold text-cyan-50">
-          {installation.namespacePath}
-        </p>
-        <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-400">
-          GitLab {installation.sourceKind} / {installation.status}
-        </p>
+    <SourceRow
+      leading={<ProviderMark provider="gitlab" />}
+      title={installation.namespacePath}
+      meta={[
+        "GitLab",
+        installation.sourceKind,
+        installation.status,
+        `${count} project${count === 1 ? "" : "s"} selected`,
+      ]}
+      action={
+        <LinkButton
+          href="/account/repositories"
+          variant="outline"
+          size="sm"
+          className="w-full sm:w-auto"
+        >
+          Manage GitLab repositories
+        </LinkButton>
+      }
+    >
+      <p>
+        Manage your GitLab account and browse its current projects in repository
+        connections.
+      </p>
+    </SourceRow>
+  );
+}
+
+/**
+ * One flat source row: identity on the left, its single action on the right.
+ * Long names truncate inside the row; on narrow screens the action wraps
+ * below and takes the full width.
+ */
+function SourceRow({
+  leading,
+  title,
+  meta,
+  action,
+  children,
+}: {
+  readonly leading: React.ReactNode;
+  readonly title: string;
+  readonly meta?: readonly string[];
+  readonly action?: React.ReactNode;
+  readonly children?: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <li className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="shrink-0">{leading}</span>
+        <div className="min-w-0 flex-1">
+          <p
+            title={title}
+            className="truncate text-sm font-semibold text-cyan-50"
+          >
+            {title}
+          </p>
+          {meta && meta.length > 0 ? (
+            <p className="mt-0.5 text-xs text-slate-400 [overflow-wrap:anywhere]">
+              {meta.join(" · ")}
+            </p>
+          ) : null}
+          {children ? (
+            <div className="mt-1.5 text-xs leading-5 text-slate-300">
+              {children}
+            </div>
+          ) : null}
+        </div>
       </div>
-      <div className="rounded-xl border border-cyan-200/10 bg-slate-950/55 p-3">
-        <p className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-cyan-100/70">
-          Selected projects
-        </p>
-        <p className="mt-2 text-xs leading-5 text-slate-300">
-          {installation.selectedProjects} project
-          {installation.selectedProjects === 1 ? "" : "s"} selected. Manage your
-          GitLab account and browse its current projects in repository
-          connections.
-        </p>
-      </div>
-      <LinkButton
-        href="/account/repositories"
-        variant="outline"
-        size="sm"
-        className="w-fit rounded-xl"
-      >
-        Manage GitLab repositories
-      </LinkButton>
-    </div>
+      {action ? (
+        <div className="grid min-w-0 pl-[3.25rem] sm:flex sm:justify-end sm:pl-0">
+          {action}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function ProviderMark({
+  provider,
+}: {
+  readonly provider: "github" | "gitlab";
+}): React.ReactElement {
+  return (
+    <span className="grid size-10 place-items-center rounded-2xl border border-cyan-200/10 bg-white/[0.03]">
+      {/* The GitHub mark is black artwork; invert it on the dark surface. */}
+      <SourceProviderLogo
+        provider={provider}
+        className={provider === "github" ? "size-5 invert" : "size-5"}
+      />
+    </span>
   );
 }

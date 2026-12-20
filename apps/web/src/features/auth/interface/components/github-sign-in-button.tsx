@@ -6,6 +6,8 @@ import { Button, type ButtonProps } from "@reviewrouter/ui";
 import { endBrowserSession } from "../../application/browser-sign-out";
 import { showActionToast } from "../../../dashboard-mutations/ui";
 import { useAuthSignInConfiguration } from "./auth-sign-in-context";
+import { startCentralSignIn } from "./auth/signin/central-sign-in-button";
+import type { WebAuthPublicConfiguration } from "../../application/composition";
 
 type GitHubSignInButtonProps = Omit<
   ButtonProps,
@@ -53,7 +55,7 @@ export function GitLabSignInButton({
 }
 
 type SourceSignInButtonProps = Omit<GitHubSignInButtonProps, "pendingLabel"> & {
-  readonly provider: "github" | "gitlab";
+  readonly provider: SignInProvider;
   readonly pendingLabel: string;
 };
 
@@ -66,6 +68,7 @@ function SourceSignInButton({
 }: SourceSignInButtonProps): React.ReactElement {
   const [pending, setPending] = useState(false);
   const configuration = useAuthSignInConfiguration();
+  const direct = signsInDirectly(configuration, provider);
 
   return (
     <Button
@@ -75,29 +78,19 @@ function SourceSignInButton({
       aria-busy={pending}
       onClick={() => {
         setPending(true);
-        if (configuration.kind === "central") {
-          window.location.assign(
-            "/auth/signin?" + new URLSearchParams({ callbackUrl }),
-          );
-          return;
-        }
-        startSourceSignIn(provider, callbackUrl, () => {
+        beginSignIn(configuration, provider, callbackUrl, () => {
           setPending(false);
         });
       }}
     >
       {pending ? (
         <ButtonPendingLabel
-          label={
-            configuration.kind === "central"
-              ? "Opening sign-in..."
-              : pendingLabel
-          }
+          label={direct ? pendingLabel : "Opening sign-in..."}
         />
-      ) : configuration.kind === "central" ? (
-        "Sign in"
-      ) : (
+      ) : direct ? (
         children
+      ) : (
+        "Sign in"
       )}
     </Button>
   );
@@ -116,6 +109,7 @@ export function GitHubSignInInlineButton({
 }: GitHubSignInInlineButtonProps): React.ReactElement {
   const [pending, setPending] = useState(false);
   const configuration = useAuthSignInConfiguration();
+  const direct = signsInDirectly(configuration, "github");
 
   return (
     <button
@@ -130,13 +124,7 @@ export function GitHubSignInInlineButton({
         .join(" ")}
       onClick={() => {
         setPending(true);
-        if (configuration.kind === "central") {
-          window.location.assign(
-            "/auth/signin?" + new URLSearchParams({ callbackUrl }),
-          );
-          return;
-        }
-        startSourceSignIn("github", callbackUrl, () => {
+        beginSignIn(configuration, "github", callbackUrl, () => {
           setPending(false);
         });
       }}
@@ -147,16 +135,12 @@ export function GitHubSignInInlineButton({
             aria-hidden="true"
             className="h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent"
           />
-          <span>
-            {configuration.kind === "central"
-              ? "Opening sign-in..."
-              : "Opening GitHub..."}
-          </span>
+          <span>{direct ? "Opening GitHub..." : "Opening sign-in..."}</span>
         </span>
-      ) : configuration.kind === "central" ? (
-        "Sign in"
-      ) : (
+      ) : direct ? (
         children
+      ) : (
+        "Sign in"
       )}
     </button>
   );
@@ -216,8 +200,49 @@ function ButtonPendingLabel({ label }: { readonly label: string }) {
   );
 }
 
+type SignInProvider = "github" | "gitlab";
+
+/**
+ * Whether one click goes straight to the provider. Central sign-in without a
+ * broker for this provider falls back to the sign-in page, where the visitor
+ * chooses among the providers that are configured.
+ */
+function signsInDirectly(
+  configuration: WebAuthPublicConfiguration,
+  provider: SignInProvider,
+): boolean {
+  return (
+    configuration.kind === "native" ||
+    configuration.brokerHints[provider] !== undefined
+  );
+}
+
+/**
+ * Every entry point starts the same provider round trip as the sign-in page,
+ * so GitHub and GitLab both return to `callbackUrl` without a second click.
+ */
+function beginSignIn(
+  configuration: WebAuthPublicConfiguration,
+  provider: SignInProvider,
+  callbackUrl: string,
+  onSettled: () => void,
+): void {
+  if (configuration.kind === "native") {
+    startSourceSignIn(provider, callbackUrl, onSettled);
+    return;
+  }
+  const brokerHint = configuration.brokerHints[provider];
+  if (brokerHint === undefined) {
+    window.location.assign(
+      "/auth/signin?" + new URLSearchParams({ callbackUrl }),
+    );
+    return;
+  }
+  startCentralSignIn(brokerHint, callbackUrl, onSettled);
+}
+
 function startSourceSignIn(
-  provider: "github" | "gitlab",
+  provider: SignInProvider,
   callbackUrl: string,
   onSettled: () => void,
 ): void {
