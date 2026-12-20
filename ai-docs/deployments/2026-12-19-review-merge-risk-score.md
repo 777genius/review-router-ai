@@ -1,12 +1,12 @@
 # Review merge-risk score: deployment
 
-- Task ID: `2026-12-20-review-merge-risk-score`.
+- Task ID: `2026-12-19-review-merge-risk-score`.
 - Goal: review summaries show "Review score N/5 · <level> merge risk" with 1-3 reasons, and the review banner image shows the score in its right corner over a softer, larger logo.
 - Affected services/targets: Web (`/review-banner/v1.svg` and `/v2.svg` accept the optional `risk` parameter); publishers in `@reviewrouter/features-review-publishing` (`reviewrouter-publish-review` GitHub/GitLab CLI and the GitLab managed review), which now add the score line and send `risk` in the banner URL.
 - Implementation PR/issue: Draft PR on branch `feat/review-merge-risk-score`.
 - Implementation reference: branch `feat/review-merge-risk-score`; not proof of merge or release.
 - Dependencies: none. The App-first GitHub summary body is produced by the public Action (`777genius/review-router`) and is not changed here; that needs a separate Action change.
-- Last updated: `2026-12-20`.
+- Last updated: `2026-12-19`.
 
 ## Environment status
 
@@ -36,7 +36,7 @@ Web release.
 
 - Banner URLs without `risk` still render byte-identical SVGs (pinned digests in `modern-banner.test.ts`).
 - A summary published by the updated GitHub or GitLab publisher contains `**Review score: N/5 · ...**` and a `Why this score:` line; the GitHub banner URL contains `risk=N`.
-- Failure signals: banner `Invalid banner parameters`, `github_pull_request_files_lookup_failed` is swallowed by design (the score then omits size and paths).
+- Failure signals: banner `Invalid banner parameters` (HTTP 400 for unknown keys). If the GitHub file-list read fails, the summary still publishes, the score uses findings only (no size or paths), and the CLI writes `warning:github_pull_request_files_unavailable:<code>` to stderr.
 
 ## Retry, partial completion, and rollback
 

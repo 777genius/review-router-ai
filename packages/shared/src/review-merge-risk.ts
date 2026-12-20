@@ -448,8 +448,10 @@ export function classifySensitivePath(path: string): SensitiveChangeArea[] {
       .filter(Boolean),
   );
   const areas: SensitiveChangeArea[] = [];
-  const has = (vocabulary: ReadonlySet<string>) =>
-    [...words].some((word) => vocabulary.has(word));
+  const has = (vocabulary: ReadonlySet<string>) => {
+    for (const word of words) if (vocabulary.has(word)) return true;
+    return false;
+  };
 
   if (
     basename === ".env" ||
