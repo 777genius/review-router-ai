@@ -3,7 +3,7 @@
 - Task ID: `2026-12-20-nvidia-gitlab-source-gate`.
 - Goal: reviews of GitLab repositories with an NVIDIA Build model reach the Gateway instead of a silent 403 `authorization_denied` before dispatch. Local relay refusals before native preparation become visible in API logs.
 - Affected services/targets: API (Account Gateway relay). GitHub behaviour is unchanged.
-- Implementation PR/issue: Draft PR on branch `fix/nvidia-gitlab-source-gate`.
+- Implementation PR/issue: [PR #1133](https://github.com/777genius/review-router-ai/pull/1133) (Draft).
 - Implementation reference: the PR head commit; not proof of merge or installation.
 - Dependencies: none. No runtime/Action release needed.
 - Last updated: `2026-12-20`.
