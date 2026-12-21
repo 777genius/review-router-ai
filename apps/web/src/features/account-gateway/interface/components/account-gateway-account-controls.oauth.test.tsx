@@ -3089,6 +3089,31 @@ test("an explicitly recovered old unknown status survives a reload", async () =>
   expect(beginGatewayOAuth).not.toHaveBeenCalled();
 });
 
+test("an old recovered unknown status is retained in another view of the same tab", async () => {
+  saveSignInRecovery("workspace-user", {
+    nonce: savedNonce,
+    startedAt: Date.now() - 11 * 60_000,
+    connectionId: "codex-connection",
+  });
+  vi.mocked(readGatewayOperation).mockResolvedValue({
+    status: "ok",
+    value: { nonce: savedNonce, state: "unknown", cleanup: "unresolved" },
+  });
+  const bootstrap = { context, page: { status: "ok" as const, value: page } };
+  const first = render(<AccountGatewayControls bootstrap={bootstrap} />);
+  const second = render(<AccountGatewayControls bootstrap={bootstrap} />);
+  fireEvent.click(
+    await within(first.container).findByRole("button", {
+      name: "Check sign-in status",
+    }),
+  );
+  expect(
+    await within(second.container).findByText("Not confirmed yet"),
+  ).toBeTruthy();
+  expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toContain(savedNonce);
+  expect(beginGatewayOAuth).not.toHaveBeenCalled();
+});
+
 test("remount reauthorizes cached inventory before enabling pagination or exposing old limits", async () => {
   const client = new QueryClient();
   clients.add(client);
