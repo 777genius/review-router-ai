@@ -27,6 +27,7 @@ describe.skipIf(!url)(
         throw new Error("gitlab_publication_database_not_empty");
       await db.query(`
       CREATE ROLE gitlab_publication_test_worker NOLOGIN;
+      CREATE ROLE gitlab_publication_test_owner NOLOGIN;
       CREATE TABLE "ReviewPublicationAttemptV2" ("publicationAttemptId" text, "activeClaimId" text, "executionId" text, "authorizationId" text, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "reviewedHeadSha" text, "reviewRevisionHash" text, "producerReleaseId" text, "permitEpoch" bigint, "state" text, "publicationNotAfter" timestamp);
       CREATE TABLE "ReviewPublicationClaimTermV2" ("claimId" text, "publicationAttemptId" text, "fencingToken" bigint, "state" text, "expiresAt" timestamp);
       CREATE TABLE "ReviewPublicationOperationV2" ("publicationOperationId" text, "publicationAttemptId" text, "targetCommitId" text, "reviewRevisionHash" text, "publicationKind" text, "state" text);
@@ -55,6 +56,44 @@ describe.skipIf(!url)(
             "utf8",
           ),
         );
+      // Production's function owner is not the migration/table owner. Exercise
+      // the actual release grants rather than allowing a superuser-owned test
+      // function to mask missing privileges on its dependencies.
+      await db.query(`
+        GRANT USAGE ON SCHEMA public TO gitlab_publication_test_owner;
+        GRANT SELECT ON "ReviewPublicationAttemptV2", "ReviewPublicationClaimTermV2",
+          "ReviewPublicationOperationV2", "ReviewPublicationOperationAttemptV2",
+          "ReviewRequestedIntent", "ReviewRunAuthorization", "RepositoryConnection",
+          "GitLabInstallation", "ScmRepositoryIdentity", "GitLabProjectProvisioning",
+          "GitLabUserAuthorization", "WorkspaceMember", "GitLabProjectPublisherCredential",
+          "ReviewMutationAuthority" TO gitlab_publication_test_owner;
+      `);
+      const custodyGrant = readFileSync(
+        "deploy/hetzner/db-grants/worker-gitlab-automation-custody.sql",
+        "utf8",
+      );
+      for (const table of [
+        "GitLabProtectedReviewConfig",
+        "ReviewSchedulingPause",
+      ]) {
+        const statement = custodyGrant.match(
+          new RegExp(
+            `GRANT SELECT \\([^;]+\\)\\s+ON public\\."${table}" TO reviewrouter;`,
+            "u",
+          ),
+        )?.[0];
+        if (!statement)
+          throw new Error(`missing_publication_owner_grant:${table}`);
+        await db.query(
+          statement.replace(
+            "TO reviewrouter;",
+            "TO gitlab_publication_test_owner;",
+          ),
+        );
+      }
+      await db.query(
+        `ALTER FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) OWNER TO gitlab_publication_test_owner`,
+      );
       await db.query(`GRANT USAGE ON SCHEMA public TO gitlab_publication_test_worker;
       GRANT EXECUTE ON FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) TO gitlab_publication_test_worker`);
     });
