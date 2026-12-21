@@ -29,6 +29,7 @@ import {
 } from "../../features/lifecycle/ui";
 import type { useAccountLifecycleActivities } from "../hooks/use-account-lifecycle-activities";
 import { AccountIdentity } from "./account-identity";
+import { AccountConnectionWarning } from "./account-connection-warning";
 import { accountsGridColumns } from "../../application/accounts-grid";
 import {
   accountsCopy,
@@ -399,13 +400,7 @@ export function PersonalAccountAccessView({
                       account?.state === "tombstoned"
                     }
                   />
-                  {account?.state === "quarantined" ? (
-                    <p className="mt-2 text-xs text-slate-400">
-                      {account.authKind === "oauth"
-                        ? "Sign-in could not be confirmed. If this login is already connected, refresh that existing connection instead. Check the connection status before trying again."
-                        : "Connection could not be confirmed. Check its status before trying again."}
-                    </p>
-                  ) : null}
+                  <AccountConnectionWarning account={account} />
                   {source?.state === "disabled" ||
                   account?.state === "tombstoned" ? (
                     <p className="mt-2 text-xs text-slate-400">

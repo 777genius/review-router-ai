@@ -1,5 +1,7 @@
 "use client";
 
+import { AccountConnectionWarning } from "./account-connection-warning";
+
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { Button } from "@reviewrouter/ui";
@@ -135,13 +137,7 @@ export function AccountGatewayOwnInventory({
                 <WorkspaceUseLine use={bindingWorkspaceUse(account.binding)} />
               )}
             </div>
-            {account.state === "quarantined" ? (
-              <p className="mt-1 text-xs text-slate-400">
-                {account.authKind === "oauth"
-                  ? "Sign-in could not be confirmed. If this login is already connected, refresh that existing connection instead. Check the connection status before trying again."
-                  : "Connection could not be confirmed. Check its status before trying again."}
-              </p>
-            ) : null}
+            <AccountConnectionWarning account={account} />
           </div>
           <div className="space-y-2">
             {!personal &&
