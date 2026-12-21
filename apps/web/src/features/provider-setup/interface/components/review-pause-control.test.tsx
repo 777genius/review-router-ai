@@ -115,3 +115,31 @@ it("does not send a queued change after an unconfirmed save", async () => {
   expect(checkbox.disabled).toBe(true);
   expect(screen.getByRole("status").textContent).toContain("Could not confirm");
 });
+
+it("does not retry an unconfirmed queued save when its debounce timer fires", async () => {
+  let finish!: (value: { params: Record<string, string> }) => void;
+  mocks.save
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockRejectedValueOnce(new Error("transport"));
+  render(<ReviewPauseControl workspaceId="w" paused={false} canEdit />);
+  const checkbox = screen.getByRole("checkbox", { name: /Pause reviews/ });
+  fireEvent.click(checkbox);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(400);
+  });
+  fireEvent.click(checkbox);
+  await act(async () => {
+    finish({ params: {} });
+  });
+  expect(mocks.save).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(400);
+  });
+  expect(mocks.save).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("status").textContent).toContain("Could not confirm");
+});

@@ -48,6 +48,7 @@ export function ReviewPauseControl({
   }, [paused, workspaceId, repositoryId]);
 
   async function flush() {
+    if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (inFlight.current || desired.current === saved.current) {
       if (!inFlight.current && mounted.current) setStatus("idle");
