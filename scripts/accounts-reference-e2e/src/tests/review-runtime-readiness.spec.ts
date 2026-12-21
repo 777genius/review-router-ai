@@ -170,13 +170,18 @@ test.describe("review runtime readiness", () => {
       }
       // The Ready filter holds only the verified current repository. It runs
       // last: a later server refresh renders rich rows for this filter only.
-      const filters = page.getByRole("group", { name: "Repository filters" });
-      await filters.getByRole("button", { name: "Ready", exact: true }).click();
+      const filters = page.getByRole("combobox", {
+        name: "Repository filter",
+        exact: true,
+      });
+      await filters.click();
+      await page.getByRole("option", { name: "Ready", exact: true }).click();
       await expect(page).toHaveURL(/[?&]setup=ready(&|$)/u);
       await expect(repository(page, "current")).toBeVisible();
       for (const key of ["update", "unknown", "failed", "pending"])
         await expect(repository(page, key)).not.toBeVisible();
-      await filters.getByRole("button", { name: "All", exact: true }).click();
+      await filters.click();
+      await page.getByRole("option", { name: "All", exact: true }).click();
       await page
         .getByRole("searchbox", { name: "Find repository", exact: true })
         .fill(`${FIXTURES.identities.foreign.login}/runtime-foreign`);
