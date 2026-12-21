@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   announceOperationsChanged,
+  operationsChangedEvent,
   savedConnectWorkspaces,
   savedNonces,
   savedReconnectTargets,
@@ -42,6 +43,7 @@ export function useSignInRecovery(
     setMessage: Dispatch<SetStateAction<string>>;
   },
 ) {
+  const recoveredKey = `${storageKey}:recovered`;
   const [recoveries, setRecoveries] = useState<SignInRecovery[]>([]);
   const [recoveredNonces, setRecoveredNonces] = useState<string[]>([]);
   const readRecoveries = useCallback(() => {
@@ -56,6 +58,24 @@ export function useSignInRecovery(
     window.addEventListener("storage", readRecoveries);
     return () => window.removeEventListener("storage", readRecoveries);
   }, [readRecoveries]);
+  const readRecovered = useCallback(() => {
+    try {
+      const active = savedNonces(storageKey);
+      setRecoveredNonces(
+        savedNonces(recoveredKey).filter((id) => active.includes(id)),
+      );
+    } catch {
+      setRecoveredNonces([]);
+    }
+  }, [recoveredKey, storageKey]);
+  useEffect(() => {
+    readRecovered();
+    const sync = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === storageKey) readRecovered();
+    };
+    window.addEventListener(operationsChangedEvent, sync);
+    return () => window.removeEventListener(operationsChangedEvent, sync);
+  }, [readRecovered, storageKey]);
 
   function remember(
     nonce: string,
@@ -81,6 +101,13 @@ export function useSignInRecovery(
       readRecoveries();
     } catch {
       // An unavailable persistent store cannot change server state.
+    }
+    try {
+      const remaining = savedNonces(recoveredKey).filter((id) => id !== nonce);
+      sessionStorage.setItem(recoveredKey, JSON.stringify(remaining));
+      setRecoveredNonces(remaining);
+    } catch {
+      // A stale marker cannot authorize an operation.
     }
   }
   function restore(
@@ -109,11 +136,17 @@ export function useSignInRecovery(
     const times = savedStartTimes(timeKey, nonces);
     times[current.nonce] = current.startedAt;
     sessionStorage.setItem(timeKey, JSON.stringify(times));
+    let recovered: string[] = [];
+    try {
+      recovered = savedNonces(recoveredKey).filter((id) => nonces.includes(id));
+    } catch {
+      // A damaged optional marker never changes the original operation.
+    }
+    recovered = [...new Set([...recovered, current.nonce])];
+    sessionStorage.setItem(recoveredKey, JSON.stringify(recovered));
     // Publish the nonce last; partial metadata cannot trigger a read.
     sessionStorage.setItem(storageKey, JSON.stringify(nonces));
-    setRecoveredNonces((previous) => [
-      ...new Set([...previous, current.nonce]),
-    ]);
+    setRecoveredNonces(recovered);
     announceOperationsChanged(storageKey);
     return { nonce: current.nonce, nonces, workspaces, targets, times };
   }

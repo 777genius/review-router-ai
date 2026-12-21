@@ -68,3 +68,41 @@ export function AccountOperationStatuses({
     </div>
   );
 }
+
+export function AccountRowOperations({
+  label,
+  connectionId,
+  nonces,
+  targets,
+  recoveries,
+  renderOperation,
+  recover,
+}: {
+  label: string;
+  connectionId: string;
+  nonces: readonly string[];
+  targets: Readonly<Record<string, string>>;
+  recoveries: readonly SignInRecovery[];
+  renderOperation(nonce: string): React.ReactNode;
+  recover(record: SignInRecovery): void;
+}) {
+  const matching = nonces.filter((nonce) => targets[nonce] === connectionId);
+  const recoverable = recoveries.filter(
+    (record) =>
+      record.connectionId === connectionId && !nonces.includes(record.nonce),
+  );
+  if (!matching.length && !recoverable.length) return null;
+  return (
+    <div
+      className="col-span-full space-y-2 border-t border-cyan-200/10 pt-3"
+      aria-label={`Connection status for ${label}`}
+    >
+      {matching.map(renderOperation)}
+      <AccountSignInRecovery
+        records={recoverable}
+        visibleNonces={nonces}
+        recover={recover}
+      />
+    </div>
+  );
+}

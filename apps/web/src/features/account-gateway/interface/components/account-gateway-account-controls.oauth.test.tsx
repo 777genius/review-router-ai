@@ -1859,8 +1859,13 @@ test("a closed tab can explicitly recover the original reconnect without a new s
   vi.mocked(readGatewayOperation).mockClear();
   await mount();
   expect(readGatewayOperation).not.toHaveBeenCalled();
+  const recoveredAccount = screen
+    .getByText("Workspace Codex")
+    .closest(".py-4") as HTMLElement;
   fireEvent.click(
-    await screen.findByRole("button", { name: "Check sign-in status" }),
+    await within(recoveredAccount).findByRole("button", {
+      name: "Check sign-in status",
+    }),
   );
   await waitFor(() =>
     expect(readGatewayOperation).toHaveBeenCalledWith(context, nonce),
@@ -1873,6 +1878,62 @@ test("a closed tab can explicitly recover the original reconnect without a new s
   ).toBeTruthy();
   expect(beginGatewayOAuth).toHaveBeenCalledTimes(1);
   assertNoCapability();
+});
+
+test("a completed device sign-in is checked against its original reconnect after closing the tab", async () => {
+  page.accounts = [row("active")];
+  page.profiles.find((p) => p.id === oauthProfileId)!.canReconnect = true;
+  vi.mocked(beginGatewayOAuth).mockImplementation(async (_context, intent) => ({
+    status: "ok",
+    value: {
+      operation: {
+        nonce: intent.nonce,
+        state: "pending",
+        oauthMethod: "device_code",
+        cleanup: "unresolved",
+      },
+      deviceAuthorization: {
+        userCode: "WXYZ-1234",
+        verificationURL: "https://auth.openai.com/codex/device",
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+        intervalSeconds: 3,
+      },
+    },
+  }));
+  const view = await mount();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh Codex sign-in" }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Refresh Codex sign-in · Workspace Codex",
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Sign in to Codex" }),
+  );
+  expect(await screen.findByText("WXYZ-1234")).toBeTruthy();
+  const nonce = vi.mocked(beginGatewayOAuth).mock.calls[0]![1].nonce;
+  expect(
+    JSON.stringify({ ...sessionStorage, ...browserLocalStorage }),
+  ).not.toContain("WXYZ-1234");
+  view.unmount();
+  sessionStorage.clear();
+  vi.mocked(readGatewayOperation).mockResolvedValue(
+    safeOperation(nonce, "applied"),
+  );
+  await mount();
+  const account = screen
+    .getByText("Workspace Codex")
+    .closest(".py-4") as HTMLElement;
+  fireEvent.click(
+    await within(account).findByRole("button", {
+      name: "Check sign-in status",
+    }),
+  );
+  await waitFor(() =>
+    expect(readGatewayOperation).toHaveBeenCalledWith(context, nonce),
+  );
+  expect(beginGatewayOAuth).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("WXYZ-1234")).toBeNull();
 });
 
 test("unreadable placement metadata does not prevent a reconnect", async () => {
@@ -3004,6 +3065,28 @@ test("recovering a connect from a different workspace never attaches it here", a
     expect(api.readGatewayOperation).toHaveBeenCalledWith(context, savedNonce),
   );
   expect(addToWorkspace).not.toHaveBeenCalled();
+});
+
+test("an explicitly recovered old unknown status survives a reload", async () => {
+  saveSignInRecovery("workspace-user", {
+    nonce: savedNonce,
+    startedAt: Date.now() - 11 * 60_000,
+    connectionId: "codex-connection",
+  });
+  vi.mocked(readGatewayOperation).mockResolvedValue({
+    status: "ok",
+    value: { nonce: savedNonce, state: "unknown", cleanup: "unresolved" },
+  });
+  const view = await mount();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Check sign-in status" }),
+  );
+  expect(await screen.findByText("Not confirmed yet")).toBeTruthy();
+  view.unmount();
+  await mount();
+  expect(await screen.findByText("Not confirmed yet")).toBeTruthy();
+  expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toContain(savedNonce);
+  expect(beginGatewayOAuth).not.toHaveBeenCalled();
 });
 
 test("remount reauthorizes cached inventory before enabling pagination or exposing old limits", async () => {

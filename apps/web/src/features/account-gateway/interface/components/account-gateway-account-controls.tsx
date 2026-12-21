@@ -47,6 +47,7 @@ import { AccountGatewayRowActions } from "./account-gateway-row-actions";
 import { AccountGatewayOwnInventory } from "./account-gateway-own-inventory";
 import {
   AccountOperationStatuses,
+  AccountRowOperations,
   AccountSignInRecovery,
 } from "./account-signin-recovery";
 import {
@@ -443,19 +444,17 @@ function Controls({
       }
     />
   );
-  const renderAccountStatus = (account: AccountView) => {
-    const matching = shownNonces.filter(
-      (nonce) => reconnectTargets[nonce] === account.connectionId,
-    );
-    return matching.length ? (
-      <div
-        className="col-span-full space-y-2 border-t border-cyan-200/10 pt-3"
-        aria-label={`Connection status for ${account.label}`}
-      >
-        {matching.map(renderOperation)}
-      </div>
-    ) : null;
-  };
+  const renderAccountStatus = (account: AccountView) => (
+    <AccountRowOperations
+      label={account.label}
+      connectionId={account.connectionId}
+      nonces={shownNonces}
+      targets={reconnectTargets}
+      recoveries={recoveries}
+      renderOperation={renderOperation}
+      recover={recoverSignIn}
+    />
+  );
   const statusSection = generalNonces.length ? (
     <AccountOperationStatuses inline={connectOnly} held={formHeld}>
       {generalNonces.map(renderOperation)}
@@ -534,7 +533,11 @@ function Controls({
       ) : null}
       {!connectOnly ? (
         <AccountSignInRecovery
-          records={recoveries}
+          records={recoveries.filter(
+            (record) =>
+              !record.connectionId ||
+              !availableAccountIds.has(record.connectionId),
+          )}
           visibleNonces={nonces}
           recover={recoverSignIn}
           workspaceId={attachWorkspaceId}
