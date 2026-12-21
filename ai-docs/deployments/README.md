@@ -601,6 +601,8 @@ sign-in); erasure does not exist and was not exercised.
 [Already connected OAuth account sign-in](2026-12-20-oauth-already-connected-sign-in.md) - an unconfirmed new OAuth sign-in points to refreshing the existing connection. Web-only ordinary rollout; staging and production `pending`.
 [Unconfirmed sign-in never blocks the connect form](2026-12-20-unconfirmed-signin-never-blocks-connect.md) - an unconfirmed or declined request stays a status line above the form, rechecks itself and hides after 10 minutes; Add provider stays unlocked. Web-only ordinary rollout; staging and production `pending`.
 
+[Repository and connection experience](2026-12-21-repository-and-connection-experience.md) - repository controls, pause autosave and reconnect/recovery presentation; Web rollout `pending`. The principal conflict and Identity redirect remain separate.
+
 [Signed-out return to sign-in](2026-12-20-signed-out-return.md) - an ended Identity session returns through sign-in instead of the home page or a false "access changed". Web-only ordinary rollout; staging and production `pending`.
 
 [Consistent GitLab sign-in and flat repository sources](2026-12-20-consistent-signin-flat-sources.md) - the landing GitLab CTA signs in with one click and lands on the dashboard, the account sign-in keeps its subsection, and Repository sources is a flat list. Web-only ordinary rollout; staging and production `pending`.
