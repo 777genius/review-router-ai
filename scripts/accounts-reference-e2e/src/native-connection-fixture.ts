@@ -69,6 +69,16 @@ export function createNativeConnectionFixture(input: {
     path: string,
     body: ObjectValue,
   ) => Promise<Reply | null>;
+  completeDevice: (input: {
+    operationRef: string;
+    ownerRef: string;
+    displayName: string;
+    accountRef?: string;
+  }) => {
+    accountRef: string;
+    metadataRevision: number;
+    authorizationEpoch: number;
+  };
 }) {
   type Method = ReturnType<
     typeof nativeFixtureCatalog
@@ -81,6 +91,16 @@ export function createNativeConnectionFixture(input: {
     operation: ObjectValue;
   };
   const receipts = new Map<string, Retained>();
+  const deviceRequests = new Map<
+    string,
+    {
+      ownerRef: string;
+      displayName: string;
+      accountRef?: string;
+    }
+  >();
+  let deviceBegins = 0;
+  let deviceCompletions = 0;
   const credentials = new Map<
     string,
     {
@@ -120,11 +140,35 @@ export function createNativeConnectionFixture(input: {
   }
   return {
     credential: (accountRef: string) => credentials.get(accountRef),
+    deviceStats: () => ({
+      begins: deviceBegins,
+      completions: deviceCompletions,
+    }),
+    completeDevices() {
+      for (const [operationRef, request] of deviceRequests) {
+        const retained = receipts.get(operationRef);
+        if (!retained || retained.operation.state !== "pending") continue;
+        const account = input.completeDevice({ operationRef, ...request });
+        retained.operation = {
+          operationRef,
+          state: "applied",
+          result: { kind: "account", ...account },
+        };
+        deviceCompletions++;
+      }
+    },
     async handle(
       method: string,
       path: string,
       body: () => Promise<ObjectValue>,
     ): Promise<Reply | null> {
+      const legacyGet = /^\/v1\/operations\/([^/]+)$/.exec(path);
+      if (method === "GET" && legacyGet) {
+        const operationRef = decodeURIComponent(legacyGet[1]!);
+        const retained = receipts.get(operationRef);
+        if (deviceRequests.has(operationRef) && retained)
+          return { status: 200, body: retained.operation };
+      }
       const get = /^\/v3\/operations\/([^/]+)$/.exec(path);
       if (method === "GET" && get) {
         const retained = receipts.get(decodeURIComponent(get[1]!));
@@ -197,6 +241,31 @@ export function createNativeConnectionFixture(input: {
           method: descriptor,
           operation: { operationRef: request.operationId, state: "pending" },
         };
+        if (descriptor.interaction.kind === "device") {
+          const displayName = target?.displayName ?? request.displayName;
+          if (typeof displayName !== "string" || !displayName)
+            return { status: 400, body: { error: "invalid_display_name" } };
+          deviceRequests.set(request.operationId, {
+            ownerRef,
+            displayName,
+            ...(targetRef ? { accountRef: targetRef } : {}),
+          });
+          deviceBegins++;
+          receipts.set(request.operationId, retained);
+          return {
+            status: 200,
+            body: {
+              ...receipt(retained),
+              challenge: {
+                kind: "device",
+                userCode: "TEST-CODE",
+                verificationURL: "https://auth.openai.com/codex/device",
+                expiresAt: new Date(Date.now() + 600_000).toISOString(),
+                intervalSeconds: 3,
+              },
+            },
+          };
+        }
         const browser = descriptor.interaction.kind === "browser";
         legacyPath = reconnect
           ? `/v1/accounts/${reconnect[1]}/reconnect`

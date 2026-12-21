@@ -85,3 +85,76 @@ test("subscription connections: closed tab sign-in restores the original request
     .toBe(1);
   await expectNetworkViolations(violations);
 });
+
+test("subscription connections: closed tab Codex device sign-in restores its original request", async ({
+  page,
+  context,
+  request,
+}) => {
+  test.skip(process.env.ACCOUNTS_REFERENCE_E2E_ACCOUNT_MODELS !== "1");
+  test.setTimeout(120_000);
+  const violations: string[] = [];
+  const fixture = `${process.env.ACCOUNTS_REFERENCE_E2E_GATEWAY_URL}/__device-signin-fixture`;
+  const configure = async (data: object) => {
+    const response = await request.post(fixture, { data });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const before = await configure({ enabled: true });
+  try {
+    await useViewerSession(context);
+    await installLoopbackOnlyNetworkGuard(page, violations);
+    await openAccounts(page, "rr-e2e-personal-viewer");
+    await connectionsListRegion(page)
+      .getByRole("button", { name: "Connect account", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Connect a provider" });
+    await chooseSetupOption(page, "Provider", "Codex", "combobox");
+    await dialog.getByLabel("Connection name").fill("Recovered device Codex");
+    await dialog
+      .getByRole("button", { name: "Connect Codex", exact: true })
+      .click();
+    await expect
+      .poll(async () => (await (await request.get(fixture)).json()).begins)
+      .toBe(before.begins + 1);
+    await expect(page.getByText("TEST-CODE", { exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(() =>
+        JSON.stringify({
+          local: { ...localStorage },
+          session: { ...sessionStorage },
+        }).includes("TEST-CODE"),
+      ),
+    ).toBe(false);
+    await page.close();
+
+    const completed = await configure({ complete: true });
+    expect(completed.begins - before.begins).toBe(1);
+    expect(completed.completions - before.completions).toBe(1);
+    const reopened = await context.newPage();
+    await installLoopbackOnlyNetworkGuard(reopened, violations);
+    await openAccounts(reopened, "rr-e2e-personal-viewer");
+    await reopened
+      .getByRole("button", { name: "Check sign-in status" })
+      .click();
+    await expect(sourceRow(reopened, "Recovered device Codex")).toBeVisible();
+    await noSecrets(reopened, ["TEST-CODE"]);
+    const after = await (await request.get(fixture)).json();
+    expect(after.begins - before.begins).toBe(1);
+    expect(after.completions - before.completions).toBe(1);
+    await sourceRow(reopened, "Recovered device Codex")
+      .getByRole("button", { name: "Actions for Recovered device Codex" })
+      .click();
+    await reopened
+      .getByRole("menuitem", { name: "Remove connection…" })
+      .click();
+    await reopened
+      .getByRole("dialog")
+      .getByRole("button", { name: "Remove connection permanently" })
+      .click();
+    await expect(sourceRow(reopened, "Recovered device Codex")).toHaveCount(0);
+    await expectNetworkViolations(violations);
+  } finally {
+    await configure({ enabled: false });
+  }
+});
