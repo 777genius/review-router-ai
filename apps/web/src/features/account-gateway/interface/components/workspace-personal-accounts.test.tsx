@@ -144,6 +144,7 @@ test("explains an unconfirmed organization OAuth connection beside its status", 
   expect(
     within(row).getByText(/If this login is already connected/),
   ).toBeTruthy();
+  expect(within(row).getByText(/use that connection for reviews/)).toBeTruthy();
   expect(within(row).getByText("Needs attention")).toBeTruthy();
 });
 test.each([false, true])(
