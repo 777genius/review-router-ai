@@ -30,6 +30,7 @@ import {
 } from "@tanstack/react-query";
 import { Button, Dialog } from "@reviewrouter/ui";
 import { AccountIdentity } from "./account-identity";
+import { AccountConnectionWarning } from "./account-connection-warning";
 import { AccountOwner } from "./account-owner";
 import { AccountUsageLine } from "../../../account-metadata/ui";
 import { readAccountResult } from "../../application/account-read-result";
@@ -423,6 +424,7 @@ function WorkspacePersonalRows({
                 row.state === "tombstoned"
               }
             />
+            <AccountConnectionWarning account={row} />
           </div>
           <AccountOwner account={row} />
           <div className="text-sm text-slate-300">
