@@ -3,17 +3,17 @@
 - Task ID: `2026-12-20-gitlab-publication-managed-branch`.
 - Goal: GitLab reviews whose protected configuration lives on the ready managed review branch (`reviewrouter/managed-<hash>`) publish their result instead of failing with `scm_credential_unavailable`.
 - Affected services/targets: database (migration `000194_gitlab_publication_managed_branch`), the worker custody grant `deploy/hetzner/db-grants/worker-gitlab-automation-custody.sql`. No application image behaviour changes beyond shipping the migration and grant.
-- Implementation PR/issue: [PR #1137](https://github.com/777genius/review-router-ai/pull/1137) (Draft).
+- Implementation PRs: [PR #1137](https://github.com/777genius/review-router-ai/pull/1137) (migration `9cf99cd3`) and [PR #1139](https://github.com/777genius/review-router-ai/pull/1139) (owner ACL `91fcb213`).
 - Implementation reference: the PR head commit; not proof of merge or installation.
 - Dependencies: `000193_gitlab_managed_review_branch` (managed branch columns) already applied. No runtime/Action release.
-- Last updated: `2026-12-20`.
+- Last updated: `2026-12-21`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                                |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------------------------- |
-| staging              | `pending` | Not verified                    | Not verified        | Ship with the next release batch (migration + custody grant). |
-| production           | `pending` | Not verified                    | Not verified        | Ship with the next release batch (migration + custody grant). |
+| Environment / target | Status      | Actual deployed version / image                                                                             | Last verified (UTC) | Evidence / next step / blocker                                                                                                                                                     |
+| -------------------- | ----------- | ----------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending`   | Not verified                                                                                                | Not verified        | Use a release containing PR #1139, and verify the definer owner can read the nine required config and pause columns.                                                               |
+| production           | `installed` | RR image `9cf99cd34d41f7c59b81c979a81ffcba98f6c1fe`; custody ACL `91fcb2137a21eff16111629525dd3ff4b45cfa83` | 2026-12-21          | Migration 000194 and the owner column grants are installed; worker dummy calls no longer fail with 42501, readiness 200. Real publication and inline acceptance remain unverified. |
 
 `pending` means no verified completion is recorded. Use the [status contract](README.md#status-contract).
 
@@ -29,7 +29,9 @@ AND ((p."managedBranchState" IS NULL AND r."defaultBranch" = cfg."protectedBranc
     AND p."managedBranchCommitSha" = cfg."configSha"))
 ```
 
-Signature, return type, `SECURITY DEFINER`, `search_path`, owner handoff and `REVOKE ... FROM PUBLIC` are unchanged; `CREATE OR REPLACE` keeps the worker `EXECUTE`, but not the owner: the repeated `$owner_handoff$` block moves ownership to `reviewrouter_release_schema_owner` (when that role exists), and the custody grant in the same release step moves it back to `reviewrouter`. No worker privilege is added. The custody grant pins the routine body by SHA-256 of `prosrc`; its expected digest is updated to the new body (`cf0a696a...`), so the release ACL step refuses any other body.
+Signature, return type, `SECURITY DEFINER`, `search_path`, owner handoff and `REVOKE ... FROM PUBLIC` are unchanged; `CREATE OR REPLACE` preserves existing ownership and privileges; the migration's explicit `$owner_handoff$` block moves ownership to `reviewrouter_release_schema_owner` (when that role exists), and the custody grant in the same release step moves it back to `reviewrouter`. No worker privilege is added. The custody grant pins the routine body by SHA-256 of `prosrc`; its expected digest is updated to the new body (`cf0a696a...`), so the release ACL step refuses any other body.
+
+The original owner handoff was insufficient on production: the eventual function owner `reviewrouter` did not own `GitLabProtectedReviewConfig` or `ReviewSchedulingPause` and lacked the SELECT privileges used by the routine. A worker Prisma call raised SQLSTATE `42501` before evaluating the publication fence. PR #1139 grants only the five config columns and four pause columns needed by that function to the trusted definer owner; no direct credential table read is granted to the worker. A separate regression test runs with a non-superuser function owner and the production-like grant contract calls the function as the worker LOGIN.
 
 Behaviour notes:
 
@@ -48,16 +50,17 @@ Follow the [release process](../operations/07-environments-and-release-managemen
 ## Verification and completion
 
 - Ledger: `000194_gitlab_publication_managed_branch` finished, no unfinished rows.
+- The staging release includes PR #1139; verify its function owner can SELECT the five configuration and four pause columns.
 - Grant log ends without `gitlab automation custody routine integrity failed`; `has_function_privilege('reviewrouter_worker', 'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)', 'EXECUTE')` is true and false for `public` and `reviewrouter_api`.
 - One GitLab review on the disposable managed-branch project publishes its summary/discussion; its publication attempt has no `scm_credential_unavailable`.
 - Failure signal: new `scm_credential_unavailable` for a project with `managedBranchState = 'ready'` (check that `managedBranchCommitSha` equals the run's `configSha`).
-- Monitoring: count publication attempts with `lastErrorCode = 'scm_credential_unavailable'` before and for a day after the release. It should drop to near zero for managed-branch projects; remaining ones should line up with managed branch creation, repair or commit changes during an in-flight publication (see Behaviour notes).
+- Monitoring: count publication attempts with `lastErrorCode = 'scm_credential_unavailable'` before and for a day after the release. Compare failures with the branch, authorization, credential and definer-owner dependencies; this generic code does not identify which dependency failed.
 
 ## Retry, partial completion, and rollback
 
-- The migration is idempotent in effect (`CREATE OR REPLACE` of one routine, no data change). The grant file is idempotent and safe to rerun.
-- If the migration applied but the grant step failed, fix and rerun the grant step from the same source; do not edit the routine by hand.
-- Rollback: image only, without `migrate`. Rolling back the images does not change the routine and is harmless.
+- The migration is idempotent in effect (`CREATE OR REPLACE` of one routine, no data change). The grant file commits denial before qualifying its pinned function bodies; an integrity refusal can leave worker EXECUTE closed. Diagnose a failed or unknown result and verify the exact source and live ACL before any recovery; do not blindly repeat an uncertain effect.
+- If the migration applied but the grant step failed, establish the actual result, fix the cause and use the same verified source for recovery; do not edit the routine by hand.
+- An image rollback does not remove the owner column grants. Reverting those grants requires an explicit, reviewed REVOKE of the nine added SELECT columns while preserving pre-existing grants; that also returns publication to the observed failure. Rolling back the image does not revert migration 000194.
 - Do not run `release.sh migrate` (or the custody grant) from a revision older than this change once 000194 is applied: its grant file expects the old digest `fcdb8b7e...`, so its deny step revokes `EXECUTE` from all ten GitLab custody routines, its verify step then fails, and the worker loses all GitLab automation until the grant is rerun from this or a later revision.
 - Restoring the old routine is forward-only: a new migration with the 000189 body plus the matching digest in the grant file, shipped together.
 
@@ -71,6 +74,9 @@ Follow the [release process](../operations/07-environments-and-release-managemen
 
 ## Execution log
 
-| Time (UTC)   | Environment          | Operator   | Actual version / image | Step and observed result | Evidence | Next action                 |
-| ------------ | -------------------- | ---------- | ---------------------- | ------------------------ | -------- | --------------------------- |
-| Not executed | staging / production | Unassigned | Not verified           | Not deployed.            | None     | Ship with the next release. |
+| Time (UTC)             | Environment | Operator         | Actual version / image                        | Step and observed result                                                                                                                                                                                                                                                                                                                                                                                                          | Evidence                                                                                                                                                                                                                                  | Next action                                                                                                 |
+| ---------------------- | ----------- | ---------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 2026-12-20 19:32-19:45 | production  | release operator | `9cf99cd3`, image `sha256:07809f37d572`       | `release.sh all 9cf99cd34d41f7c59b81c979a81ffcba98f6c1fe --apply` from the previous `6f2a83a9`: build, pgBackRest full backup `20261220-203229F` error=false, migrate (ledger 208 rows, 0 unfinished, `000194` finished), canonical ACL and worker/web/API GitLab grants passed, swap applied, verify passed (api, worker, web, scan on `9cf99cd3`, no restarts; runtime ACL checks api 24, worker 61, web 10 pass; `ready=200`). | Read-only DB check: `rr_gitlab_publication_credential` exists, `SECURITY DEFINER`, owner `reviewrouter`, body digest `cf0a696a`; `EXECUTE` true for `reviewrouter_worker`, false for `reviewrouter_api`, `reviewrouter_web` and `public`. | Observe one managed-branch GitLab publication and the `scm_credential_unavailable` count for a day.         |
+| 2026-12-21 06:22       | production  | release operator | custody ACL `91fcb213` on RR image `9cf99cd3` | Full pgBackRest backup `20261221-072118F` completed with `error=false`; the tested grant-only wrapper acquired the canonical activation advisory lock, verified ten exact function bodies, applied the grant once and returned `publication_grant_verified`.                                                                                                                                                                      | Worker Prisma dummy calls for both purposes return zero rows without the former 42501; the owner has the nine SELECT columns, worker has EXECUTE but no direct ciphertext SELECT, public/API cannot EXECUTE; `/ready` 200.                | Wait for real managed-branch publication and inspect inline comments before changing status from installed. |
+
+An isolated GitLab acceptance run started on 2026-12-21 at 06:23 UTC (`pipeline 3226769044`, execution `rr:execution:e8d7e0d6d634e29a85e4171bfba75822d4b520cc`). A model request completed, but a subsequent NVIDIA call returned HTTP 429 and the execution became partial. The protected job failed at 06:53 UTC. Publication reached the credential/inventory reconciliation path, then remained `reconciling` with `gitlab_discussion_write_outcome_unknown`; a GitLab readback during reconciliation showed no bot note. The effect is uncertain, so it must not be retried blindly. This is evidence of the owner ACL repair, not evidence of summary or inline publication.

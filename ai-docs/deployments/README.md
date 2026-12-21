@@ -609,7 +609,7 @@ sign-in); erasure does not exist and was not exercised.
 
 [NVIDIA relay GitLab source gate](2026-12-20-nvidia-gitlab-source-gate.md) - the NVIDIA relay gate accepts a bound gitlab.com repository (not only GitHub) and local refusals before native preparation are logged with `stage:"resolve"`. API-only ordinary rollout; staging and production `pending`.
 
-[GitLab publication on the managed review branch](2026-12-20-gitlab-publication-managed-branch.md) - migration 000194 lets the worker publication credential routine accept the ready managed review branch (fixes `scm_credential_unavailable`) and the worker custody grant pins the new body. Migration + grant through the normal release; staging and production `pending`.
+[GitLab publication on the managed review branch](2026-12-20-gitlab-publication-managed-branch.md) - migration 000194 admits the ready managed review branch; the subsequent custody ACL grant gives the trusted definer owner the exact configuration and pause reads it needs. Production image `9cf99cd3` and ACL `91fcb213` are `installed`; real GitLab publication acceptance remains pending; staging `pending`.
 
 [Scale and recovery](2026-11-27-scale-and-recovery.md), [PR #1021](https://github.com/777genius/review-router-ai/pull/1021) — merged as `ef1d8be5`; the integration keeps the fenced webhook default from PR #1027 and ports the distinct failure cases. Source qualification checkpoints keep their original bindings. Additive indexes 165/166 were applied in the paired 246 migration window (2026-12-02); production code is `installed` on RR `5fc2a884` (2026-12-11). Task-specific rollout acceptance and staging remain unverified.
 
