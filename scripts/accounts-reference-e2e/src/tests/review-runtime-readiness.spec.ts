@@ -168,6 +168,20 @@ test.describe("review runtime readiness", () => {
         });
         await page.setViewportSize(viewport);
       }
+      const source = page.getByRole("combobox", {
+        name: "Repository source",
+        exact: true,
+      });
+      await source.click();
+      await page.getByRole("option", { name: "GitLab", exact: true }).click();
+      await expect(page).toHaveURL(/[?&]provider=gitlab(&|$)/u);
+      await expect(page.getByText("No matches", { exact: true })).toBeVisible();
+      await source.click();
+      await page
+        .getByRole("option", { name: "All sources", exact: true })
+        .click();
+      await expect(repository(page, "current")).toBeVisible();
+
       // The Ready filter holds only the verified current repository. It runs
       // last: a later server refresh renders rich rows for this filter only.
       const filters = page.getByRole("combobox", {
