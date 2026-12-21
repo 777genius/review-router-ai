@@ -10,7 +10,7 @@ export function AccountConnectionWarning({
   return (
     <p className="mt-2 text-xs text-slate-400">
       {account.authKind === "oauth"
-        ? "Sign-in could not be confirmed. If this login is already connected, refresh that existing connection instead. Check the connection status before trying again."
+        ? "Sign-in could not be confirmed. If this login is already connected, use that connection for reviews, or refresh its sign-in if needed. Check the connection status before trying again."
         : "Connection could not be confirmed. Check its status before trying again."}
     </p>
   );
