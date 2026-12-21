@@ -96,7 +96,9 @@ test("Add provider connects an API-key account in place and saves it with its mo
   const form = dialog.getByRole("region", { name: "Connect OpenRouter" });
   // Another spec in the same run may have left an OpenRouter connection here:
   // then the form waits behind "Connect another ... account" instead of opening itself.
-  const newConnection = dialog.getByRole("button", { name: /^Connect another .+ account$/ });
+  const newConnection = dialog.getByRole("button", {
+    name: /^Connect another .+ account$/,
+  });
   await expect(form.or(newConnection)).toBeVisible();
   if (await newConnection.isVisible()) await newConnection.click();
   await expect(form).toBeVisible();
@@ -204,7 +206,9 @@ test("Add provider signs in to Grok in place and selects the new account", async
   const startUrl = page.url();
   await choose(page, "Provider", "Grok");
   const form = dialog.getByRole("region", { name: "Connect Grok" });
-  const newConnection = dialog.getByRole("button", { name: /^Connect another .+ account$/ });
+  const newConnection = dialog.getByRole("button", {
+    name: /^Connect another .+ account$/,
+  });
   await expect(form.or(newConnection)).toBeVisible();
   if (await newConnection.isVisible()) await newConnection.click();
   await expect(form).toBeVisible();

@@ -41,7 +41,9 @@ test("Daily limit notice advises a second reviewer for a sole free OpenRouter mo
   const dialog = await openNewProvider(page, workspace);
   await choose(page, "Provider", "OpenRouter");
   const form = dialog.getByRole("region", { name: "Connect OpenRouter" });
-  const newConnection = dialog.getByRole("button", { name: /^Connect another .+ account$/ });
+  const newConnection = dialog.getByRole("button", {
+    name: /^Connect another .+ account$/,
+  });
   await expect(form.or(newConnection)).toBeVisible();
   if (await newConnection.isVisible()) await newConnection.click();
   await form
