@@ -305,6 +305,11 @@ export function RepositorySetupProgressStepItem({
           </p>
           {step.helper ? (
             <p
+              role={
+                step.helper === repositoryWorkflowUpdateCopy.status
+                  ? "status"
+                  : undefined
+              }
               className={
                 step.helper === repositoryWorkflowUpdateCopy.status
                   ? "mt-1 text-xs leading-5 text-amber-200"

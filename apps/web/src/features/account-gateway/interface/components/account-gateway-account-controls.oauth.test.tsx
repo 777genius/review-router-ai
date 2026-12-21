@@ -1875,6 +1875,31 @@ test("a closed tab can explicitly recover the original reconnect without a new s
   assertNoCapability();
 });
 
+test("unreadable placement metadata does not prevent a reconnect", async () => {
+  page.accounts = [row("active")];
+  page.profiles.find((p) => p.id === oauthProfileId)!.canReconnect = true;
+  sessionStorage.setItem(`${storageKey}:reconnect-targets`, "invalid json");
+  await mount();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh Codex sign-in" }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Refresh Codex sign-in · Workspace Codex",
+  });
+  await chooseBrowser(dialog);
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Sign in to Codex" }),
+  );
+  await waitFor(() => expect(beginGatewayOAuth).toHaveBeenCalledTimes(1));
+  const nonce = vi.mocked(beginGatewayOAuth).mock.calls[0]![1].nonce;
+  expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toContain(nonce);
+  expect(
+    JSON.parse(sessionStorage.getItem(`${storageKey}:reconnect-targets`)!),
+  ).toEqual({
+    [nonce]: "codex-connection",
+  });
+});
+
 vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({
   continueAccountLifecycleOperation: vi.fn(),
   mutateAccountLifecycle: vi.fn(),

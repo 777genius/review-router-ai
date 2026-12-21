@@ -143,3 +143,14 @@ it("does not retry an unconfirmed queued save when its debounce timer fires", as
   expect(mocks.save).toHaveBeenCalledTimes(2);
   expect(screen.getByRole("status").textContent).toContain("Could not confirm");
 });
+
+it("refreshes the destination after a pending change is saved on unmount", async () => {
+  mocks.save.mockResolvedValueOnce({ params: {} });
+  const view = render(
+    <ReviewPauseControl workspaceId="w" paused={false} canEdit />,
+  );
+  fireEvent.click(screen.getByRole("checkbox", { name: /Pause reviews/ }));
+  await act(async () => view.unmount());
+  expect(mocks.save).toHaveBeenCalledTimes(1);
+  expect(mocks.refresh).toHaveBeenCalledTimes(1);
+});

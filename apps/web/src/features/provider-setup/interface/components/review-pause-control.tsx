@@ -73,8 +73,8 @@ export function ReviewPauseControl({
       saved.current = value;
       if (desired.current !== value) {
         void flush();
-      } else if (mounted.current) {
-        setStatus("idle");
+      } else {
+        if (mounted.current) setStatus("idle");
         router.refresh();
       }
     } else if (mounted.current) {

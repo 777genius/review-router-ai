@@ -77,6 +77,7 @@ type Props = {
   initialPage?: AccountsResult<AccountsPage> | undefined;
   managementRows?: readonly AccountView[];
   managementActions?: ((account: AccountView) => React.ReactNode) | undefined;
+  managementStatus?: ((account: AccountView) => React.ReactNode) | undefined;
 };
 
 // Rendering is opt-in at trusted server composition; no endpoint discovery or gate activation.
@@ -105,6 +106,7 @@ function WorkspacePersonalRows({
   managementRows = [],
   initialPage,
   managementActions,
+  managementStatus,
   client,
 }: Props & { api: GatewayModelAccountsApi; client: QueryClient }) {
   const lifecycleActivities = useAccountLifecycleActivities(client);
@@ -463,8 +465,17 @@ function WorkspacePersonalRows({
               />
             ) : null}
           </div>
+          {managementStatus?.(row)}
         </article>
       ))}
+      {managementRows
+        .filter(
+          (account) =>
+            !listed.some((row) => row.connectionId === account.connectionId),
+        )
+        .map((account) => (
+          <div key={account.connectionId}>{managementStatus?.(account)}</div>
+        ))}
       {/* In the combined list its toolbar refresh already rereads these rows;
           a separate button stays only to recover from a failed read. */}
       {!ownConnectionIds || failed || pages.hasNextPage ? (
