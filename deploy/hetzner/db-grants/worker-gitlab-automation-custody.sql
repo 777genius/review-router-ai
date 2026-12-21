@@ -119,6 +119,13 @@ GRANT SELECT ("id","projectId","workspaceId","authorizationId","authorizationRev
   UPDATE ("phase","updatedAt","authorizationRevision","rotationAttemptId","replacementTokenId","tokenId")
   ON public."GitLabProjectProvisioning" TO reviewrouter;
 GRANT SELECT, INSERT, DELETE ON public."GitLabProjectPublisherCredential" TO reviewrouter;
+-- The publication routine runs as reviewrouter, not the migration/table owner.
+-- It needs only the configuration and pause columns used by its existing
+-- fenced predicates; do not grant the worker direct access to these tables.
+GRANT SELECT ("requestId", "protectedBranch", "configSha", "runtimeImage", "configRefUri")
+  ON public."GitLabProtectedReviewConfig" TO reviewrouter;
+GRANT SELECT ("workspaceId", "scopeKey", "repositoryConnectionId", "paused")
+  ON public."ReviewSchedulingPause" TO reviewrouter;
 GRANT UPDATE ("namespacePath", "updatedAt") ON public."GitLabInstallation" TO reviewrouter;
 GRANT UPDATE ("owner", "name", "fullName", "defaultBranch", "visibility", "archived", "setupStatus", "lastSyncedAt", "updatedAt")
   ON public."RepositoryConnection" TO reviewrouter;
@@ -147,7 +154,23 @@ END
 $handoff$;
 DO $check$
 DECLARE signature text;
+DECLARE dependency record;
 BEGIN
+  FOR dependency IN SELECT * FROM (VALUES
+    ('public."GitLabProtectedReviewConfig"', 'requestId'),
+    ('public."GitLabProtectedReviewConfig"', 'protectedBranch'),
+    ('public."GitLabProtectedReviewConfig"', 'configSha'),
+    ('public."GitLabProtectedReviewConfig"', 'runtimeImage'),
+    ('public."GitLabProtectedReviewConfig"', 'configRefUri'),
+    ('public."ReviewSchedulingPause"', 'workspaceId'),
+    ('public."ReviewSchedulingPause"', 'scopeKey'),
+    ('public."ReviewSchedulingPause"', 'repositoryConnectionId'),
+    ('public."ReviewSchedulingPause"', 'paused')
+  ) AS required(relation_name, column_name) LOOP
+    IF NOT pg_catalog.has_column_privilege('reviewrouter', dependency.relation_name, dependency.column_name, 'SELECT') THEN
+      RAISE EXCEPTION 'gitlab publication custody owner cannot read dependency';
+    END IF;
+  END LOOP;
   FOREACH signature IN ARRAY ARRAY['public.rr_gitlab_automation_lock(jsonb)',
     'public.rr_gitlab_automation_transition(jsonb,text,jsonb)', 'public.rr_gitlab_automation_fail(text,integer,text,uuid)',
     'public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)',

@@ -208,6 +208,9 @@ for migration in "$MIGRATIONS"/*/; do
   replayed=$((replayed + 1))
 done
 echo "ok - replayed $replayed real migrations"
+# These tables are migration-owned on production, not owned by the eventual
+# SECURITY DEFINER owner. Preserve that topology so missing owner grants fail.
+database -c 'ALTER TABLE public."ReviewSchedulingPause" OWNER TO CURRENT_USER; ALTER TABLE public."GitLabProtectedReviewConfig" OWNER TO CURRENT_USER; ALTER FUNCTION public.initialize_review_scheduling_pause() OWNER TO CURRENT_USER' > /dev/null
 [ "$(scalar "SELECT coalesce(nspacl::text, '') FROM pg_namespace WHERE nspname = 'public'")" = "$schema_before_migration" ] ||
   fail "routine migration left a schema ACL change behind"
 [ "$(scalar "SELECT has_schema_privilege('reviewrouter_release_schema_owner', 'public', 'CREATE')")" = f ] ||
@@ -231,6 +234,12 @@ database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-grant.log
   fail "GitLab automation custody role matrix is invalid"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','ciphertext','SELECT')")" = t ] ||
   fail "GitLab publication custody role matrix is invalid"
+# An empty result still compiles and checks every table dependency with the
+# actual function owner, catching 42501 even before a real review is seeded.
+for purpose in mutate reconcile_only; do
+  [ "$(database -U reviewrouter_worker -qAt -c "SELECT count(*) FROM public.rr_gitlab_publication_credential('missing','missing','missing','missing','missing',1,'$purpose')")" = 0 ] ||
+    fail "GitLab publication custody cannot read its fenced dependencies for $purpose"
+done
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_activation_publisher_ready(jsonb)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','ciphertext','SELECT') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectProvisioning\"','webhookConfigDigest','SELECT')")" = t ] ||
   fail "GitLab activation publisher readiness role matrix is invalid"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_change(jsonb,text,jsonb)','EXECUTE') AND has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_read(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_rotation_read(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_rotation_change(jsonb,text,jsonb)','EXECUTE') AND NOT has_table_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','SELECT,INSERT,UPDATE,DELETE')")" = t ] ||
