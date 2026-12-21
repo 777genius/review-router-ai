@@ -164,7 +164,7 @@ describe("WorkspaceSourceConnectionPanel", () => {
     );
 
     expect(screen.getByText("Repository sources")).toBeTruthy();
-    expect(screen.getByText("GitHub: Padelapp-Club")).toBeTruthy();
+    expect(screen.getAllByText("Padelapp-Club").length).toBeGreaterThan(0);
     expect(
       screen.getAllByText(/GitLab group or project/).length,
     ).toBeGreaterThan(0);
@@ -176,7 +176,7 @@ describe("WorkspaceSourceConnectionPanel", () => {
     ).toBe(
       "/dashboard/setup?workspace=Padelapp-Club#dashboard-section-content",
     );
-    expect(screen.getByText("Padelapp-Club")).toBeTruthy();
+    expect(screen.getAllByText("Padelapp-Club")).toHaveLength(2);
     expect(screen.getByText("Refresh repos")).toBeTruthy();
     expect(screen.queryByText("GitHub App connection")).toBeNull();
     expect(
@@ -217,7 +217,7 @@ describe("WorkspaceSourceConnectionPanel", () => {
     const panel = screen.getByText("Repository sources").closest("details");
     expect(panel?.open).toBe(false);
     expect(screen.getByText("1 connected")).toBeTruthy();
-    expect(screen.getAllByText("777genius")).toHaveLength(1);
+    expect(screen.getAllByText("777genius")).toHaveLength(2);
     expect(screen.getAllByText("Refresh repos")).toHaveLength(1);
   });
 

@@ -1,7 +1,10 @@
 import { ChevronRight } from "lucide-react";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "../../../site-chrome/ui";
-import { GitLabConnectButton } from "../../../source-connections/ui";
+import {
+  ConnectSourceDialog,
+  GitLabConnectButton,
+} from "../../../source-connections/ui";
 import { SourceProviderLogo } from "../../../provider-catalog/ui";
 import { dashboardSectionHref } from "../../../dashboard-navigation/public";
 import { formatAccountTypeLabel } from "../../../source-connections/public";
@@ -40,6 +43,7 @@ export function WorkspaceSourceConnectionPanel({
   installations,
   gitLabInstallations,
   gitLabAccountAvailable = false,
+  appInstallUrl = null,
   repositories,
   scanQueryKey = null,
   hasWorkspaceWideAccess,
@@ -50,6 +54,7 @@ export function WorkspaceSourceConnectionPanel({
   readonly installations: readonly WorkspaceSourceInstallation[];
   readonly gitLabInstallations: readonly WorkspaceGitLabInstallation[];
   readonly gitLabAccountAvailable?: boolean;
+  readonly appInstallUrl?: string | null;
   readonly repositories: readonly WorkspaceSourceRepository[];
   /** The Repositories list's scan query, refetched after Refresh repos. */
   readonly scanQueryKey?: ReturnType<typeof repositoryScanKey> | null;
@@ -70,9 +75,35 @@ export function WorkspaceSourceConnectionPanel({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1 basis-60">
             <Badge tone="accent">Repository sources</Badge>
-            <p className="mt-2 truncate text-sm text-slate-400">
-              {sourceSummary(visibleInstallations, gitLabInstallations)}
-            </p>
+            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-400">
+              {visibleInstallations.map((installation) => (
+                <span
+                  key={installation.githubInstallationId}
+                  className="inline-flex min-w-0 items-center gap-1.5"
+                >
+                  <SourceProviderLogo
+                    provider="github"
+                    className="size-4 shrink-0 invert"
+                  />
+                  <span className="truncate">{installation.accountLogin}</span>
+                  <span className="sr-only">GitHub</span>
+                </span>
+              ))}
+              {gitLabInstallations.map((installation) => (
+                <span
+                  key={installation.id}
+                  className="inline-flex min-w-0 items-center gap-1.5"
+                >
+                  <SourceProviderLogo
+                    provider="gitlab"
+                    className="size-4 shrink-0"
+                  />
+                  <span className="truncate">{installation.namespacePath}</span>
+                  <span className="sr-only">GitLab</span>
+                </span>
+              ))}
+              {connectedCount === 0 ? "Connect GitHub or GitLab" : null}
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <span className="font-mono text-xs uppercase tracking-[0.16em] text-cyan-100">
@@ -138,6 +169,15 @@ export function WorkspaceSourceConnectionPanel({
           <SourceRow
             leading={<ProviderMark provider="github" />}
             title="Another GitHub user or organization"
+            action={
+              <ConnectSourceDialog
+                appInstallUrl={appInstallUrl}
+                workspaceId={workspaceId}
+                triggerLabel="Add workspace"
+                triggerVariant="ghost"
+                triggerSize="sm"
+              />
+            }
           >
             Install the GitHub App on that username or organization. Each
             install becomes a separate workspace in the left switcher.
@@ -167,21 +207,6 @@ export function WorkspaceSourceConnectionPanel({
       </details>
     </details>
   );
-}
-
-function sourceSummary(
-  installations: readonly WorkspaceSourceInstallation[],
-  gitLabInstallations: readonly WorkspaceGitLabInstallation[],
-): string {
-  const sources = [
-    ...installations.map(
-      (installation) => `GitHub: ${installation.accountLogin}`,
-    ),
-    ...gitLabInstallations.map(
-      (installation) => `GitLab: ${installation.namespacePath}`,
-    ),
-  ];
-  return sources.length > 0 ? sources.join(" / ") : "Connect GitHub or GitLab";
 }
 
 function GitHubSourceRow({

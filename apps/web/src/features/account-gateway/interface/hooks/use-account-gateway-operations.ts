@@ -32,6 +32,7 @@ import {
   operationsChangedEvent,
   savedConnectWorkspaces,
   savedNonces,
+  savedReconnectTargets,
   savedStartTimes,
 } from "../state/account-gateway-operation-state";
 import type { AccountGatewayManagementApi } from "../state/account-gateway-management-api";
@@ -60,6 +61,7 @@ export function useAccountGatewayOperations({
   const storageKey = `rr-c3-account-operations:${scope}`;
   const connectWorkspacesKey = `${storageKey}:connect-workspaces`;
   const startTimesKey = `${storageKey}:started`;
+  const reconnectTargetsKey = `${storageKey}:reconnect-targets`;
   const [nonces, setNonces] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
@@ -75,6 +77,9 @@ export function useAccountGatewayOperations({
     followedNonce.current = activeNonce;
   }, [activeNonce]);
   const [connectWorkspaces, setConnectWorkspaces] = useState<
+    Record<string, string>
+  >({});
+  const [reconnectTargets, setReconnectTargets] = useState<
     Record<string, string>
   >({});
   const [startTimes, setStartTimes] = useState<Record<string, number>>({});
@@ -133,6 +138,11 @@ export function useAccountGatewayOperations({
       } catch {
         /* An unreadable record only skips automatic workspace attach. */
       }
+      try {
+        setReconnectTargets(savedReconnectTargets(reconnectTargetsKey, saved));
+      } catch {
+        /* Keep status in the general list. */
+      }
       readStartTimes(saved);
       setReady(true);
     } catch {
@@ -143,6 +153,7 @@ export function useAccountGatewayOperations({
   }, [
     storageKey,
     connectWorkspacesKey,
+    reconnectTargetsKey,
     readStartTimes,
     embedded,
     setActiveNonce,
@@ -162,6 +173,7 @@ export function useAccountGatewayOperations({
         setConnectWorkspaces(
           savedConnectWorkspaces(connectWorkspacesKey, saved),
         );
+        setReconnectTargets(savedReconnectTargets(reconnectTargetsKey, saved));
         readStartTimes(saved);
       } catch {
         /* Keep the statuses already shown. */
@@ -169,7 +181,13 @@ export function useAccountGatewayOperations({
     };
     window.addEventListener(operationsChangedEvent, sync);
     return () => window.removeEventListener(operationsChangedEvent, sync);
-  }, [storageKey, connectWorkspacesKey, readStartTimes, setActiveNonce]);
+  }, [
+    storageKey,
+    connectWorkspacesKey,
+    reconnectTargetsKey,
+    readStartTimes,
+    setActiveNonce,
+  ]);
   const offerCompletionHandoff = useCallback((nonce: string) => {
     if (completionHandoffRef.current) return;
     completionHandoffRef.current = nonce;
@@ -180,7 +198,10 @@ export function useAccountGatewayOperations({
     completionHandoffRef.current = null;
     setCompletionHandoff((current) => (current === nonce ? null : current));
   }, []);
-  function reserveNonce(connectWorkspaceId?: string): string | null {
+  function reserveNonce(
+    connectWorkspaceId?: string,
+    reconnectConnectionId?: string,
+  ): string | null {
     if (!ready || nonces.length >= 8) {
       setMessage(
         ready && embedded
@@ -203,6 +224,12 @@ export function useAccountGatewayOperations({
         records[nonce] = connectWorkspaceId;
         sessionStorage.setItem(connectWorkspacesKey, JSON.stringify(records));
         setConnectWorkspaces(records);
+      }
+      if (reconnectConnectionId) {
+        const targets = savedReconnectTargets(reconnectTargetsKey, next);
+        targets[nonce] = reconnectConnectionId;
+        sessionStorage.setItem(reconnectTargetsKey, JSON.stringify(targets));
+        setReconnectTargets(targets);
       }
       // Persist BEFORE request entry: a lost response/reload preserves the operation identity.
       sessionStorage.setItem(storageKey, JSON.stringify(next));
@@ -234,6 +261,13 @@ export function useAccountGatewayOperations({
       const next = savedNonces(storageKey).filter((n) => n !== nonce);
       sessionStorage.setItem(storageKey, JSON.stringify(next));
       setNonces(next);
+      try {
+        const targets = savedReconnectTargets(reconnectTargetsKey, next);
+        sessionStorage.setItem(reconnectTargetsKey, JSON.stringify(targets));
+        setReconnectTargets(targets);
+      } catch {
+        /* A stale target cannot select a removed nonce. */
+      }
       try {
         sessionStorage.setItem(
           startTimesKey,
@@ -299,6 +333,7 @@ export function useAccountGatewayOperations({
           : null
         : reserveNonce(
             "connectionId" in intent ? undefined : attachWorkspaceId,
+            "connectionId" in intent ? intent.connectionId : undefined,
           );
     } catch {
       tab?.close();
@@ -448,6 +483,7 @@ export function useAccountGatewayOperations({
     if (submitting.current) return;
     const nonce = reserveNonce(
       intent.kind === "connect" ? attachWorkspaceId : undefined,
+      intent.kind === "reconnect" ? intent.connectionId : undefined,
     );
     if (!nonce) return;
     submitting.current = true;
@@ -534,6 +570,7 @@ export function useAccountGatewayOperations({
     embedded,
     followedNonce,
     connectWorkspaces,
+    reconnectTargets,
     deviceHandoffs,
     completionProviders,
     lifecycleActivities,

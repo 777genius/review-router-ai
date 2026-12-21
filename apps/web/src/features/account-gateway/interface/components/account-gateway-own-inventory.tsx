@@ -37,6 +37,7 @@ export function AccountGatewayOwnInventory({
   pageFailed,
   disabled,
   renderActions,
+  renderStatus,
   detach,
 }: {
   readonly accounts: readonly AccountView[];
@@ -53,6 +54,7 @@ export function AccountGatewayOwnInventory({
   readonly pageFailed: boolean;
   readonly disabled: boolean;
   readonly renderActions: (account: AccountView) => ReactNode;
+  readonly renderStatus: (account: AccountView) => ReactNode;
   readonly detach: (account: AccountView) => void;
 }): React.ReactElement {
   return (
@@ -135,8 +137,9 @@ export function AccountGatewayOwnInventory({
             </div>
             {account.state === "quarantined" ? (
               <p className="mt-1 text-xs text-slate-400">
-                Connection could not be confirmed. Use a supported reconnect
-                action if available, or check the original request below.
+                {account.authKind === "oauth"
+                  ? "Sign-in could not be confirmed. If this login is already connected, refresh that existing connection instead. Check the connection status before trying again."
+                  : "Connection could not be confirmed. Check its status before trying again."}
               </p>
             ) : null}
           </div>
@@ -166,6 +169,7 @@ export function AccountGatewayOwnInventory({
               </Button>
             ) : null}
           </div>
+          {renderStatus(account)}
         </div>
       ))}
     </div>

@@ -86,6 +86,7 @@ export function PersonalAccountAccessView({
   workspaceList,
   managementRows,
   managementActions,
+  managementStatus,
   lifecycleActivities,
   selected,
   setSelected,
@@ -115,6 +116,7 @@ export function PersonalAccountAccessView({
   readonly workspaceList: PersonalWorkspaceList | undefined;
   readonly managementRows: readonly AccountView[];
   readonly managementActions: ((account: AccountView) => ReactNode) | undefined;
+  readonly managementStatus: ((account: AccountView) => ReactNode) | undefined;
   readonly lifecycleActivities: ReturnType<
     typeof useAccountLifecycleActivities
   >;
@@ -397,6 +399,13 @@ export function PersonalAccountAccessView({
                       account?.state === "tombstoned"
                     }
                   />
+                  {account?.state === "quarantined" ? (
+                    <p className="mt-2 text-xs text-slate-400">
+                      {account.authKind === "oauth"
+                        ? "Sign-in could not be confirmed. If this login is already connected, refresh that existing connection instead. Check the connection status before trying again."
+                        : "Connection could not be confirmed. Check its status before trying again."}
+                    </p>
+                  ) : null}
                   {source?.state === "disabled" ||
                   account?.state === "tombstoned" ? (
                     <p className="mt-2 text-xs text-slate-400">
@@ -483,6 +492,7 @@ export function PersonalAccountAccessView({
                     </AccountActionsMenu>
                   ) : null}
                 </div>
+                {account ? managementStatus?.(account) : null}
               </article>
             );
           })}

@@ -1,8 +1,8 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Checkbox } from "@reviewrouter/ui";
-import {
-  FormSubmitButton,
-  DashboardActionForm,
-} from "../../../dashboard-mutations/ui";
 import { saveReviewPauseClientAction } from "../../adapters/actions/review-pause-actions";
 
 export function ReviewPauseControl({
@@ -18,6 +18,73 @@ export function ReviewPauseControl({
   readonly workspacePaused?: boolean;
   readonly canEdit: boolean;
 }): React.ReactElement {
+  const router = useRouter();
+  const [checked, setChecked] = useState(paused);
+  const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
+  const desired = useRef(paused);
+  const saved = useRef(paused);
+  const inFlight = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+        void flush();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!inFlight.current && !timer.current) {
+      desired.current = paused;
+      saved.current = paused;
+      setChecked(paused);
+    }
+  }, [paused, workspaceId, repositoryId]);
+
+  async function flush() {
+    timer.current = null;
+    if (inFlight.current || desired.current === saved.current) {
+      if (!inFlight.current && mounted.current) setStatus("idle");
+      return;
+    }
+    const value = desired.current;
+    inFlight.current = true;
+    if (mounted.current) setStatus("saving");
+    const data = new FormData();
+    data.set("workspaceId", workspaceId);
+    if (repositoryId) data.set("repositoryId", repositoryId);
+    if (value) data.set("reviewsPaused", "on");
+    let success: boolean;
+    try {
+      const result = await saveReviewPauseClientAction(data);
+      success = !result.params.error;
+    } catch {
+      success = false;
+    }
+    inFlight.current = false;
+    if (success) {
+      saved.current = value;
+      if (desired.current !== value) {
+        void flush();
+      } else if (mounted.current) {
+        setStatus("idle");
+        router.refresh();
+      }
+    } else if (mounted.current) {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      // The server may have committed before its acknowledgement was lost.
+      // Do not claim that the old value was restored or send another write.
+      setStatus("error");
+    }
+  }
+
   const label = repositoryId
     ? "Pause reviews for this repository"
     : "Pause reviews for this workspace";
@@ -26,54 +93,51 @@ export function ReviewPauseControl({
       aria-label={label}
       className="grid gap-3 border-b border-cyan-200/10 py-5"
     >
-      <DashboardActionForm
-        key={`${workspaceId}:${repositoryId ?? "workspace"}:${paused}`}
-        action={saveReviewPauseClientAction}
-        fallbackParams={{
-          workspace: workspaceId,
-          section: repositoryId ? "repositories" : "other",
-          error: "dashboard_action_failed",
-        }}
-        className="grid gap-3"
-      >
-        <input type="hidden" name="workspaceId" value={workspaceId} />
-        {repositoryId ? (
-          <input type="hidden" name="repositoryId" value={repositoryId} />
-        ) : null}
-        <label className="flex items-start gap-3">
-          <Checkbox
-            name="reviewsPaused"
-            defaultChecked={paused}
-            disabled={!canEdit}
-            className="mt-0.5"
-          />
-          <span>
-            <span className="block text-sm font-semibold text-cyan-50">
-              {label}
-            </span>
-            <span className="mt-1 block max-w-2xl text-sm leading-6 text-slate-400">
-              Stop new automatic and manual reviews. Reviews already running
-              finish normally. Queued reviews wait until resumed, then follow
-              the usual review checks.
-            </span>
+      <label className="flex items-start gap-3">
+        <Checkbox
+          checked={checked}
+          disabled={!canEdit || status === "error"}
+          className="mt-0.5"
+          onChange={(event) => {
+            const value = event.currentTarget.checked;
+            desired.current = value;
+            setChecked(value);
+            setStatus("saving");
+            if (timer.current) clearTimeout(timer.current);
+            timer.current = setTimeout(() => void flush(), 400);
+          }}
+        />
+        <span>
+          <span className="block text-sm font-semibold text-cyan-50">
+            {label}
           </span>
-        </label>
-        <p role="status" className="text-sm text-slate-400">
-          {workspacePaused && repositoryId
-            ? "Workspace reviews are paused. This repository’s setting applies when the workspace resumes."
-            : paused
-              ? "Reviews are paused."
-              : "Reviews are not paused."}
+          <span className="mt-1 block max-w-2xl text-sm leading-6 text-slate-400">
+            Stop new automatic and manual reviews. Reviews already running
+            finish normally. Queued reviews wait until resumed, then follow the
+            usual review checks.
+          </span>
+        </span>
+      </label>
+      {workspacePaused && repositoryId ? (
+        <p className="text-sm text-slate-400">
+          Workspace reviews are paused. This repository’s setting applies when
+          the workspace resumes.
         </p>
-        {canEdit ? (
-          <div>
-            <FormSubmitButton
-              idleLabel="Save review pause"
-              pendingLabel="Saving..."
-            />
-          </div>
-        ) : null}
-      </DashboardActionForm>
+      ) : null}
+      {status !== "idle" ? (
+        <p
+          role="status"
+          className={
+            status === "error"
+              ? "text-sm text-rose-300"
+              : "text-sm text-slate-400"
+          }
+        >
+          {status === "error"
+            ? "Could not confirm this change. Reload the page to check the saved setting."
+            : "Saving…"}
+        </p>
+      ) : null}
     </section>
   );
 }

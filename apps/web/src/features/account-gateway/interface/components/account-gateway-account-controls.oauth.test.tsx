@@ -1788,7 +1788,7 @@ test("OAuth rows hide API-key reconnect and become selectable only after an acti
 test("OAuth reconnect reuses the ordinary handoff and original account revisions", async () => {
   page.accounts = [row("active")];
   page.profiles.find((p) => p.id === oauthProfileId)!.canReconnect = true;
-  await mount();
+  const view = await mount();
   fireEvent.click(
     screen.getByRole("button", { name: "Refresh Codex sign-in" }),
   );
@@ -1817,7 +1817,21 @@ test("OAuth reconnect reuses the ordinary handoff and original account revisions
   await screen.findByRole("dialog", {
     name: "Complete authorization",
   });
+  const rowElement = screen
+    .getByText("Workspace Codex")
+    .closest(".py-4") as HTMLElement;
+  expect(within(rowElement).getByText("Waiting for completion")).toBeTruthy();
   expect(submitGatewayApiKey).not.toHaveBeenCalled();
+  assertNoCapability();
+  view.unmount();
+  await mount();
+  const restoredRow = screen
+    .getByText("Workspace Codex")
+    .closest(".py-4") as HTMLElement;
+  expect(
+    await within(restoredRow).findByText("Waiting for completion"),
+  ).toBeTruthy();
+  expect(beginGatewayOAuth).toHaveBeenCalledTimes(1);
   assertNoCapability();
 });
 

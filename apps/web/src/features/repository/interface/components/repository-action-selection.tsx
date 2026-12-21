@@ -131,7 +131,7 @@ export function RepositorySelectionCheckbox({
   return (
     <div
       data-ignore-repository-row-toggle
-      className="flex h-full min-h-[3.25rem] items-start justify-center pt-3"
+      className="flex h-[3.25rem] items-center justify-center self-start"
       onClick={(event) => event.stopPropagation()}
     >
       <Checkbox
@@ -160,7 +160,7 @@ export function RepositorySelectionToolbar({
   const hidden = selection.ids.filter((id) => !matching.has(id)).length;
   return (
     <div
-      className="flex flex-wrap items-center gap-3 border-b border-cyan-200/10 px-4 py-3 text-sm"
+      className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm"
       aria-label="Repository selection"
     >
       <Button
