@@ -64,7 +64,13 @@ export function savedReconnectTargets(
   key: string,
   nonces: readonly string[],
 ): Record<string, string> {
-  const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? "{}");
+  const raw = sessionStorage.getItem(key) ?? "{}";
+  let saved: unknown;
+  try {
+    saved = JSON.parse(raw);
+  } catch {
+    return {};
+  }
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
   return Object.fromEntries(
     nonces.flatMap((nonce) => {
