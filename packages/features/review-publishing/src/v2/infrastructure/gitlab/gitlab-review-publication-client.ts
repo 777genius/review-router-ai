@@ -588,7 +588,7 @@ function unknownEffect(code: string) {
 }
 // Only snake_case codes are recorded; free-form messages may carry details.
 function prewriteFailureCode(error: unknown) {
-  return error instanceof Error && /^[a-z][a-z_]{1,100}$/u.test(error.message)
+  return error instanceof Error && /^[a-z][a-z0-9_]{1,100}$/u.test(error.message)
     ? error.message
     : "gitlab_publication_prewrite_failed";
 }
