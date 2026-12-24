@@ -36,6 +36,8 @@ type SupportedPayload = DiscussionPayload | LifecyclePayload;
 
 /** Server-side client. The token belongs to the provisioned project bot, never the model. */
 export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicationClientPort {
+  private writesStarted = 0;
+
   constructor(
     private readonly input: {
       readonly projectId: string;
@@ -144,6 +146,26 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
   }
 
   async applyOperation(
+    input: Parameters<
+      ReviewV2ProviderPublicationClientPort["applyOperation"]
+    >[0],
+  ) {
+    const writesBefore = this.writesStarted;
+    try {
+      return await this.apply(input);
+    } catch (error) {
+      // Until a write request is sent, a failure cannot have changed GitLab.
+      // Reporting it as unknown would lose the cause and block the operation.
+      if (
+        error instanceof ReviewV2ScmMutationError ||
+        this.writesStarted !== writesBefore
+      )
+        throw error;
+      throw noEffect(prewriteFailureCode(error));
+    }
+  }
+
+  private async apply(
     input: Parameters<
       ReviewV2ProviderPublicationClientPort["applyOperation"]
     >[0],
@@ -508,6 +530,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     body: unknown,
   ): Promise<unknown> {
     await this.input.assertCurrent();
+    this.writesStarted += 1;
     let response: Response;
     try {
       response = await (this.input.fetchImpl ?? fetch)(
@@ -556,6 +579,12 @@ function unknownEffect(code: string) {
     ReviewV2ScmMutationFailureOutcome.EffectMayExist,
     true,
   );
+}
+// Only snake_case codes are recorded; free-form messages may carry details.
+function prewriteFailureCode(error: unknown) {
+  return error instanceof Error && /^[a-z][a-z_]{1,100}$/u.test(error.message)
+    ? error.message
+    : "gitlab_publication_prewrite_failed";
 }
 function digest(value: string) {
   return createHash("sha256").update(value, "utf8").digest("hex");
