@@ -7,6 +7,7 @@ import { canonicalReviewPublicationJson } from "../../domain/canonical-review-pu
 import { extractUniqueReviewFindingFingerprint } from "../../domain/review-finding-marker";
 import {
   ReviewPublicationExternalEffectKind,
+  ReviewPublicationKind,
   ReviewPublicationReceiptStatus,
   type ReviewPublicationOperation,
   type ReviewPublicationPermitIdentity,
@@ -161,7 +162,12 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
         this.writesStarted !== writesBefore
       )
         throw error;
-      throw noEffect(prewriteFailureCode(error));
+      // Lifecycle changes are idempotent and were already retried, so keep it so.
+      throw noEffect(
+        prewriteFailureCode(error),
+        input.operation.publicationKind ===
+          ReviewPublicationKind.ThreadLifecycle,
+      );
     }
   }
 
@@ -566,11 +572,11 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
   }
 }
 
-function noEffect(code: string) {
+function noEffect(code: string, retryable = false) {
   return new ReviewV2ScmMutationError(
     code,
     ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
-    false,
+    retryable,
   );
 }
 function unknownEffect(code: string) {

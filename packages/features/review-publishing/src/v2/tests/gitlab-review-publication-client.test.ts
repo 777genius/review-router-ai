@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { GitLabReviewV2PublicationClient } from "../infrastructure/gitlab/gitlab-review-publication-client";
 import {
   canonicalReviewPublicationJson,
+  ReviewPublicationKind,
   ReviewV2PublicationPayloadKind,
   ReviewV2ScmMutationFailureOutcome,
   type ReviewPublicationOperation,
@@ -150,6 +151,15 @@ describe("GitLab V2 discussion publication", () => {
       outcome: ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
       retryable: false,
     });
+    await expect(
+      client.applyOperation({
+        operation: {
+          ...operation,
+          publicationKind: ReviewPublicationKind.ThreadLifecycle,
+        },
+        capability: {} as never,
+      }),
+    ).rejects.toMatchObject({ retryable: true });
     failRevision = false;
     await expect(apply()).rejects.toMatchObject({
       outcome: ReviewV2ScmMutationFailureOutcome.EffectMayExist,
