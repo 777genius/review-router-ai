@@ -68,6 +68,8 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
         ReviewV2ScmProvider.GitLab,
         input.permit,
       );
+      if (current.status === ReviewV2PublicationFreshnessReadStatus.Unavailable)
+        throw new Error("gitlab_publication_freshness_unavailable");
       if (
         current.status !== ReviewV2PublicationFreshnessReadStatus.Available ||
         current.snapshot.reviewedHeadSha !== input.permit.reviewedHeadSha ||

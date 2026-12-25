@@ -386,6 +386,75 @@ describe("protocol v2 publication executor", () => {
     },
   );
 
+  it.each([
+    ReviewPublicationKind.Summary,
+    ReviewPublicationKind.SubmittedReview,
+  ])(
+    "publishes a GitLab %s once after temporary failures before the write",
+    async (publicationKind) => {
+      const fixture = await createFixture({
+        operations: [
+          {
+            ...operationPlan(),
+            publicationKind,
+            effectStrategy:
+              publicationKind === ReviewPublicationKind.Summary
+                ? ReviewPublicationEffectStrategy.MutableSingleton
+                : ReviewPublicationEffectStrategy.AppendOnlyCanonicalReceipt,
+          },
+        ],
+      });
+      const command = {
+        ...executionCommand(),
+        provider: ReviewV2ScmProvider.GitLab,
+      };
+      // The live facts become unreadable after the operation attempt began.
+      const current = fixture.freshness.current;
+      const begin = vi.spyOn(fixture.application, "beginOperation");
+      fixture.freshness.onRead = () => {
+        fixture.freshness.current =
+          begin.mock.calls.length > 0
+            ? {
+                status: ReviewV2PublicationFreshnessReadStatus.Unavailable,
+                safeReason: "publication_live_tuple_unavailable",
+              }
+            : current;
+      };
+      await expect(fixture.executor.execute(command)).resolves.toEqual({
+        status: ReviewV2PublicationExecutionStatus.Retryable,
+        safeReason: "publication_live_tuple_unavailable",
+      });
+      expect(begin).toHaveBeenCalledOnce();
+      expect(fixture.gateway.applyCalls).toBe(0);
+
+      // The next run reaches GitLab, which throttles the write itself.
+      fixture.freshness.onRead = null;
+      fixture.freshness.current = current;
+      fixture.gateway.applyError = new ReviewV2ScmMutationError(
+        "gitlab_publication_write_throttled",
+        ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+        true,
+      );
+      await expect(fixture.executor.execute(command)).resolves.toEqual({
+        status: ReviewV2PublicationExecutionStatus.Retryable,
+        safeReason: "gitlab_publication_write_throttled",
+      });
+
+      fixture.gateway.applyError = null;
+      await expect(fixture.executor.execute(command)).resolves.toMatchObject({
+        status: ReviewV2PublicationExecutionStatus.Completed,
+      });
+      expect(fixture.gateway.applyCalls).toBe(2);
+      const view = await fixture.repository.findById("publication-1");
+      expect(view?.operationAttempts.map(({ state }) => state)).toEqual([
+        "no_effect_proven",
+        "no_effect_proven",
+        "completed",
+      ]);
+      expect(view?.receipts).toHaveLength(1);
+    },
+  );
+
   it("surfaces a PR body readback conflict for manual reconciliation", async () => {
     const fixture = await createFixture({
       operations: [

@@ -20,7 +20,10 @@ import {
 } from "../../domain/review-publication-attempt";
 import {
   ReviewV2PublicationEffectGateDecision,
+  ReviewV2PublicationExecutionStatus,
   ReviewV2ScmCredentialPurpose,
+  ReviewV2ScmMutationError,
+  ReviewV2ScmMutationFailureOutcome,
   ReviewV2ScmProvider,
   type ReviewV2PublicationExecutionCommand,
   type ReviewV2PublicationExecutionResult,
@@ -213,10 +216,9 @@ export class ExecuteReviewV2PublicationOperation {
       });
     }
 
-    const priorCapability = reconstructLatestOperationCapability(
-      view,
-      operation,
-    );
+    const priorCapability = mayHaveExternalEffect(view, operation)
+      ? reconstructLatestOperationCapability(view, operation)
+      : null;
     let resumedCapability: ReviewPublicationOperationCapabilityFacts | null =
       null;
     if (priorCapability) {
@@ -288,6 +290,7 @@ export class ExecuteReviewV2PublicationOperation {
     const signingKeyId =
       await this.dependencies.capabilityIdentity.activeSigningKeyId();
     assertIdentifier(signingKeyId, "publication_capability_key_invalid");
+    let begunHere = false;
     let begun: {
       readonly attempt: ReviewPublicationAttemptView["attempt"];
       readonly operation: ReviewPublicationOperation;
@@ -344,6 +347,8 @@ export class ExecuteReviewV2PublicationOperation {
       ) {
         return mapBeginFailure(beginResult.status);
       }
+      begunHere =
+        beginResult.status === BeginReviewPublicationOperationStatus.Begun;
       begun = {
         attempt: beginResult.attempt,
         operation: beginResult.operation,
@@ -352,11 +357,27 @@ export class ExecuteReviewV2PublicationOperation {
     }
 
     const capability = begun.capability;
+    // GitLab discussions cannot be replayed after an uncertain write. An attempt
+    // begun here that stops before its write must say so durably, or the next run
+    // would treat it as a possible write and never publish.
+    const stopBeforeWrite = async (
+      result: ReviewV2PublicationExecutionResult,
+    ): Promise<ReviewV2PublicationExecutionResult> =>
+      begunHere &&
+      !potentialEffect &&
+      result.status === ReviewV2PublicationExecutionStatus.Retryable &&
+      isUnreplayableGitLabWrite(command.provider, begun.operation)
+        ? this.settlement.releaseBeforeWrite({
+            capability,
+            safeReason: result.safeReason,
+          })
+        : result;
     const credentialLease = await this.authority.renewForMutation(
       command,
       claim,
     );
-    if ("result" in credentialLease) return credentialLease.result;
+    if ("result" in credentialLease)
+      return stopBeforeWrite(credentialLease.result);
     claim = credentialLease.claim;
     const credentialFreshness = await this.authority.readFreshness(
       command.provider,
@@ -373,7 +394,7 @@ export class ExecuteReviewV2PublicationOperation {
         });
       }
       return credentialFreshness.status === "unavailable"
-        ? retryable(credentialFreshness.safeReason)
+        ? stopBeforeWrite(retryable(credentialFreshness.safeReason))
         : this.settlement.terminalizeKnownOutcome({
             command,
             operation: begun.operation,
@@ -392,7 +413,9 @@ export class ExecuteReviewV2PublicationOperation {
         claim,
       });
     } catch {
-      return retryable("publication_operation_capability_unavailable");
+      return stopBeforeWrite(
+        retryable("publication_operation_capability_unavailable"),
+      );
     }
     let mutationSession: ReviewV2ScmGatewaySession;
     try {
@@ -406,7 +429,9 @@ export class ExecuteReviewV2PublicationOperation {
         signedCapability,
       });
     } catch {
-      return retryable("publication_mutation_credential_unavailable");
+      return stopBeforeWrite(
+        retryable("publication_mutation_credential_unavailable"),
+      );
     }
     try {
       if (mutationSession.purpose !== ReviewV2ScmCredentialPurpose.Mutate) {
@@ -419,7 +444,12 @@ export class ExecuteReviewV2PublicationOperation {
           begun.operation,
         );
       } catch {
-        return manual("publication_marker_inventory_invalid");
+        // GitLab inventory reads fail on throttling; that is not a conflict.
+        return isUnreplayableGitLabWrite(command.provider, begun.operation)
+          ? stopBeforeWrite(
+              retryable("publication_marker_inventory_unavailable"),
+            )
+          : manual("publication_marker_inventory_invalid");
       }
       if (hasCurrentOperationObject(inventory, begun.operation)) {
         return this.reconciliation.settleInventory({
@@ -439,11 +469,7 @@ export class ExecuteReviewV2PublicationOperation {
           ReviewPublicationKind.PrDescription ||
           begun.operation.publicationKind ===
             ReviewPublicationKind.ThreadReply ||
-          (command.provider === ReviewV2ScmProvider.GitLab &&
-            (begun.operation.publicationKind ===
-              ReviewPublicationKind.Summary ||
-              begun.operation.publicationKind ===
-                ReviewPublicationKind.SubmittedReview)))
+          isUnreplayableGitLabWrite(command.provider, begun.operation))
       ) {
         const gitlabUnknown =
           command.provider === ReviewV2ScmProvider.GitLab &&
@@ -508,7 +534,8 @@ export class ExecuteReviewV2PublicationOperation {
         command,
         claim,
       );
-      if ("result" in mutationLease) return mutationLease.result;
+      if ("result" in mutationLease)
+        return stopBeforeWrite(mutationLease.result);
       claim = mutationLease.claim;
       const immediatelyBeforeMutation = await this.authority.readFreshness(
         command.provider,
@@ -525,7 +552,7 @@ export class ExecuteReviewV2PublicationOperation {
           });
         }
         return immediatelyBeforeMutation.status === "unavailable"
-          ? retryable(immediatelyBeforeMutation.safeReason)
+          ? stopBeforeWrite(retryable(immediatelyBeforeMutation.safeReason))
           : this.settlement.terminalizeKnownOutcome({
               command,
               operation: begun.operation,
@@ -539,7 +566,8 @@ export class ExecuteReviewV2PublicationOperation {
         command,
         claim,
       );
-      if ("result" in finalMutationLease) return finalMutationLease.result;
+      if ("result" in finalMutationLease)
+        return stopBeforeWrite(finalMutationLease.result);
       claim = finalMutationLease.claim;
       const effectDecision = await this.authority.authorizeEffect(
         command.provider,
@@ -549,7 +577,9 @@ export class ExecuteReviewV2PublicationOperation {
       if (
         effectDecision === ReviewV2PublicationEffectGateDecision.Unavailable
       ) {
-        return retryable("publication_effect_gate_unavailable");
+        return stopBeforeWrite(
+          retryable("publication_effect_gate_unavailable"),
+        );
       }
       if (effectDecision === ReviewV2PublicationEffectGateDecision.Disabled) {
         if (priorEffectMayExist) {
@@ -577,6 +607,14 @@ export class ExecuteReviewV2PublicationOperation {
           capability,
         });
       } catch (error) {
+        if (
+          error instanceof ReviewV2ScmMutationError &&
+          error.outcome ===
+            ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect &&
+          error.retryable &&
+          !priorEffectMayExist
+        )
+          return stopBeforeWrite(retryable(error.safeCode));
         return this.reconciliation.reconcileAfterMutationFailure({
           command,
           operation: begun.operation,
@@ -724,4 +762,15 @@ export class ExecuteReviewV2PublicationOperation {
         return { result: manual("publication_claim_request_conflict") };
     }
   }
+}
+
+function isUnreplayableGitLabWrite(
+  provider: ReviewV2ScmProvider,
+  operation: ReviewPublicationOperation,
+): boolean {
+  return (
+    provider === ReviewV2ScmProvider.GitLab &&
+    (operation.publicationKind === ReviewPublicationKind.Summary ||
+      operation.publicationKind === ReviewPublicationKind.SubmittedReview)
+  );
 }

@@ -171,7 +171,7 @@ describe("GitLab publication credential provider", () => {
         } as never,
         capability,
       }),
-    ).rejects.toThrow("gitlab_publication_freshness_changed");
+    ).rejects.toThrow("gitlab_publication_freshness_unavailable");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

@@ -19,6 +19,7 @@ import {
   isAttemptLevelNoEffectOutcome,
   isExactPublicationSiblingTerminalizationPlan,
   operationCapabilityFacts,
+  isReleasedBeforeWrite,
   publicationOperationsWithExternalEffectRisk,
   publicationAttemptNaturalKey,
   reviewPublicationV2SchemaVersion,
@@ -519,6 +520,7 @@ export class InMemoryReviewPublicationRepository
       [...stored.operationAttempts.values()].some(
         (attempt) =>
           attempt.publicationOperationId === operation.publicationOperationId &&
+          !isReleasedBeforeWrite(attempt) &&
           (attempt.state ===
             ReviewPublicationOperationAttemptState.NoEffectProven ||
             (attempt.claimId === claim.claimId &&

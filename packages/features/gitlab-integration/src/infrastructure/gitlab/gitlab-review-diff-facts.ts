@@ -1,3 +1,5 @@
+import { fetchGitLabReadThroughThrottle } from "@reviewrouter/shared/scm";
+
 type GitLabRevision = {
   readonly projectId: string;
   readonly mergeRequestIid: string;
@@ -179,27 +181,27 @@ export class GitLabReviewDiffFacts {
   }
 
   private async request(path: string): Promise<Response> {
-    for (let attempt = 0; ; attempt += 1) {
-      let response: Response;
-      try {
-        response = await this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
-          method: "GET",
-          redirect: "error",
-          signal: AbortSignal.timeout(10_000),
-          headers: { Accept: "application/json", "PRIVATE-TOKEN": this.token },
-        });
-      } catch (error) {
-        throw transportFailure(error);
-      }
-      if (response.ok) return response;
-      // GitLab.com throttles a free-plan user in short bursts (429 with
-      // Retry-After); parallel lease checks hit it, so wait and retry briefly.
-      if (response.status !== 429 || attempt >= rateLimitRetries) {
-        await response.body?.cancel().catch(() => {});
-        throw new GitLabReviewDiffFactsTransportError("http", response.status);
-      }
-      await this.sleep(retryAfterMilliseconds(response));
+    let response: Response;
+    try {
+      response = await fetchGitLabReadThroughThrottle(
+        () =>
+          this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+            method: "GET",
+            redirect: "error",
+            signal: AbortSignal.timeout(10_000),
+            headers: {
+              Accept: "application/json",
+              "PRIVATE-TOKEN": this.token,
+            },
+          }),
+        this.sleep,
+      );
+    } catch (error) {
+      throw transportFailure(error);
     }
+    if (response.ok) return response;
+    await response.body?.cancel().catch(() => {});
+    throw new GitLabReviewDiffFactsTransportError("http", response.status);
   }
   private async json(path: string): Promise<unknown> {
     return boundedJson(await this.request(path));
@@ -333,14 +335,4 @@ function countDiffLines(diff: string): {
   if (oldRemaining !== 0 || newRemaining !== 0)
     throw new Error("gitlab_diff_facts_unavailable");
   return { additions, deletions };
-}
-
-const rateLimitRetries = 2;
-const maxRetryAfterMilliseconds = 8_000;
-
-function retryAfterMilliseconds(response: Response): number {
-  const seconds = Number(response.headers.get("retry-after"));
-  const requested =
-    Number.isFinite(seconds) && seconds > 0 ? seconds * 1_000 : 2_000;
-  return Math.min(requested, maxRetryAfterMilliseconds);
 }

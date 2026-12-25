@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import {
+  fetchGitLabReadThroughThrottle,
+  type GitLabThrottleSleep,
+} from "@reviewrouter/shared/scm";
+import {
   LiveReviewPublicationLifecycleStatus,
   type LiveReviewPublicationLifecycleDecision,
   type LiveReviewPublicationLifecyclePort,
@@ -52,6 +56,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
         scope: ReviewPublicationScope,
       ) => Promise<string | null>;
       readonly fetchImpl?: typeof fetch;
+      readonly sleep?: GitLabThrottleSleep;
     },
   ) {}
 
@@ -288,19 +293,20 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
     path: string,
   ): Promise<Response> {
     await target.assertCurrent?.();
-    const response = await (this.input.fetchImpl ?? fetch)(
-      `https://gitlab.com/api/v4${path}`,
-      {
-        method: "GET",
-        redirect: "error",
-        signal: AbortSignal.timeout(10_000),
-        headers: {
-          accept: "application/json",
-          ...(target.credentialMode === "bearer"
-            ? { authorization: `Bearer ${target.token}` }
-            : { "PRIVATE-TOKEN": target.token }),
-        },
-      },
+    const response = await fetchGitLabReadThroughThrottle(
+      () =>
+        (this.input.fetchImpl ?? fetch)(`https://gitlab.com/api/v4${path}`, {
+          method: "GET",
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+          headers: {
+            accept: "application/json",
+            ...(target.credentialMode === "bearer"
+              ? { authorization: `Bearer ${target.token}` }
+              : { "PRIVATE-TOKEN": target.token }),
+          },
+        }),
+      this.input.sleep,
     );
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});

@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import {
+  fetchGitLabReadThroughThrottle,
+  type GitLabThrottleSleep,
+} from "@reviewrouter/shared/scm";
+import {
   mapGitLabReviewCommentPosition,
   type GitLabDiff,
 } from "./gitlab-diff-position";
@@ -49,6 +53,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       readonly assertCurrent: () => Promise<void>;
       readonly assertRevision: () => Promise<void>;
       readonly fetchImpl?: typeof fetch;
+      readonly sleep?: GitLabThrottleSleep;
     },
   ) {
     if (
@@ -163,10 +168,12 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       )
         throw error;
       // Lifecycle changes are idempotent and were already retried, so keep it so.
+      const code = prewriteFailureCode(error);
       throw noEffect(
-        prewriteFailureCode(error),
+        code,
         input.operation.publicationKind ===
-          ReviewPublicationKind.ThreadLifecycle,
+          ReviewPublicationKind.ThreadLifecycle ||
+          transientPrewriteFailures.has(code),
       );
     }
   }
@@ -511,21 +518,31 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
   }
   private async read(path: string): Promise<Response> {
     await this.input.assertCurrent();
-    const response = await (this.input.fetchImpl ?? fetch)(
-      `https://gitlab.com/api/v4${path}`,
-      {
-        method: "GET",
-        redirect: "error",
-        signal: AbortSignal.timeout(10_000),
-        headers: {
-          accept: "application/json",
-          "PRIVATE-TOKEN": this.input.token,
-        },
-      },
-    );
+    let response: Response;
+    try {
+      response = await fetchGitLabReadThroughThrottle(
+        () =>
+          (this.input.fetchImpl ?? fetch)(`https://gitlab.com/api/v4${path}`, {
+            method: "GET",
+            redirect: "error",
+            signal: AbortSignal.timeout(10_000),
+            headers: {
+              accept: "application/json",
+              "PRIVATE-TOKEN": this.input.token,
+            },
+          }),
+        this.input.sleep,
+      );
+    } catch {
+      throw new Error("gitlab_publication_read_unavailable");
+    }
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
-      throw new Error("gitlab_publication_read_unavailable");
+      throw new Error(
+        response.status === 429 || response.status >= 500
+          ? "gitlab_publication_read_unavailable"
+          : "gitlab_publication_read_rejected",
+      );
     }
     await this.input.assertCurrent();
     return response;
@@ -558,6 +575,9 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
+      // A throttled request is refused before GitLab handles it.
+      if (response.status === 429)
+        throw noEffect("gitlab_publication_write_throttled", true);
       throw [400, 401, 403, 404, 422].includes(response.status)
         ? noEffect("gitlab_publication_write_rejected")
         : unknownEffect("gitlab_publication_write_unavailable");
@@ -586,6 +606,12 @@ function unknownEffect(code: string) {
     true,
   );
 }
+// GitLab gave no answer about the merge request, so the same write may be tried
+// again later. Every other pre-write failure is a definite refusal.
+const transientPrewriteFailures: ReadonlySet<string> = new Set([
+  "gitlab_publication_read_unavailable",
+  "gitlab_publication_freshness_unavailable",
+]);
 // Only snake_case codes are recorded; free-form messages may carry details.
 function prewriteFailureCode(error: unknown) {
   return error instanceof Error &&

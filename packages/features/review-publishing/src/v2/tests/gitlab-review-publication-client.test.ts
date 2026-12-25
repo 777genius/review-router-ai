@@ -489,6 +489,56 @@ describe("GitLab V2 discussion publication", () => {
     });
   });
 
+  it("waits out a throttled read and never repeats a throttled write itself", async () => {
+    const summary = {
+      kind: ReviewV2PublicationPayloadKind.Summary as const,
+      marker: "summary",
+      markerHash: sha("summary"),
+      bodyHash: sha("summary"),
+      bodyByteCount: 7,
+      body: "summary",
+    };
+    const throttled = () => new Response(null, { status: 429 });
+    let userReads = 0;
+    let writes = 0;
+    const sleep = vi.fn(async () => {});
+    const client = new GitLabReviewV2PublicationClient({
+      projectId: "1",
+      botUserId: "42",
+      token: "bot-token",
+      permit,
+      payloads: { resolve: async () => summary },
+      assertCurrent: async () => {},
+      assertRevision: async () => {},
+      sleep,
+      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          writes += 1;
+          return throttled();
+        }
+        if (!String(url).endsWith("/user")) return response([]);
+        userReads += 1;
+        return userReads === 1 ? throttled() : response({ id: 42 });
+      }) as typeof fetch,
+    });
+    await expect(
+      client.applyOperation({
+        operation: {
+          ...operation,
+          markerHash: summary.markerHash,
+          bodyHash: summary.bodyHash,
+        },
+        capability: {} as never,
+      }),
+    ).rejects.toMatchObject({
+      safeCode: "gitlab_publication_write_throttled",
+      outcome: ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+      retryable: true,
+    });
+    expect(sleep).toHaveBeenCalledOnce();
+    expect(writes).toBe(1);
+  });
+
   it("treats a changed write response as an uncertain effect", async () => {
     const summary = {
       kind: ReviewV2PublicationPayloadKind.Summary as const,
