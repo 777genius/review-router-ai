@@ -47,6 +47,7 @@ import {
 import {
   buildPendingOrganizationInstallRequest,
   selectDashboardWorkspace,
+  isGitLabOnlyWorkspace,
   dashboardWorkspaceUrlKey,
   type DashboardWorkspaceSummary,
 } from "../../features/source-connections/public";
@@ -284,6 +285,7 @@ export async function DashboardSectionContent({
     return (
       <ReviewHistorySection
         workspaceId={selectedWorkspace.workspace.id}
+        gitLabOnly={isGitLabOnlyWorkspace(selectedWorkspace.workspace)}
         params={params}
       />
     );

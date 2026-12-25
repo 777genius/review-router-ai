@@ -50,7 +50,7 @@ export const dashboardSectionMeta: Record<
     title: "Repositories",
     description:
       "Choose a provider and follow each repository's setup steps. Finish its connection and workflow setup here.",
-    navDescription: "Setup PRs and health",
+    navDescription: "Setup and health",
   },
   "context-tools": {
     eyebrow: "Review context",
@@ -96,8 +96,8 @@ export const dashboardSectionMeta: Record<
   reviews: {
     eyebrow: "Review activity",
     title: "Reviews",
-    description: "Review history for your workspace's pull requests.",
-    navDescription: "Pull requests and review history",
+    description: "Review history for your workspace.",
+    navDescription: "Review status and history",
   },
   statistics: {
     eyebrow: "Review activity",

@@ -2,6 +2,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, LinkButton } from "@reviewrouter/ui";
+import {
+  GitLabTargetNotes,
+  parseTarget,
+  type Target,
+} from "./gitlab-account-target";
 
 type Outcome =
   | { readonly mode: "skipped" }
@@ -33,31 +38,6 @@ const projectErrors: Record<ProjectError, string> = {
   unavailable:
     "Could not confirm this GitLab project. Check your connection and project permissions.",
 };
-
-type Target = Readonly<{
-  workspaceName: string;
-  workspaceSlug: string;
-  exists: boolean;
-  canConnect: boolean;
-  canManage: boolean;
-  connectedByOther: boolean;
-}>;
-
-function parseTarget(value: unknown): Target {
-  const target = value as Partial<Target> | null;
-  if (
-    !target ||
-    typeof target.workspaceName !== "string" ||
-    typeof target.workspaceSlug !== "string" ||
-    !/^gl-[1-9][0-9]*$/u.test(target.workspaceSlug) ||
-    typeof target.exists !== "boolean" ||
-    typeof target.canConnect !== "boolean" ||
-    typeof target.canManage !== "boolean" ||
-    typeof target.connectedByOther !== "boolean"
-  )
-    throw new Error("project_unavailable");
-  return target as Target;
-}
 
 function parseOutcome(payload: unknown, fullName: string): Outcome {
   if (
@@ -192,7 +172,11 @@ export function GitLabAccountSetup({
     project.kind === "ready" && project.projectId === projectId
       ? project.target
       : null;
-  const blocked = !target || !target.canConnect || target.connectedByOther;
+  const blocked =
+    !target ||
+    !target.canConnect ||
+    target.connectedByOther ||
+    target.connectedElsewhere !== null;
   const [pending, setPending] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [error, setError] = useState<{
@@ -434,35 +418,7 @@ export function GitLabAccountSetup({
           <strong className="text-cyan-50">{project.fullName}</strong>
         </p>
       ) : null}
-      {target ? (
-        <div className="space-y-1 text-sm text-slate-300 [overflow-wrap:anywhere]">
-          {!target.canConnect ? (
-            <p role="status" className="text-amber-100">
-              An Owner of the {target.workspaceName} group needs to connect
-              ReviewRouter first. After that you can connect this project
-              yourself.
-            </p>
-          ) : (
-            <p>
-              Will be added to{" "}
-              <strong className="text-cyan-50">{target.workspaceName}</strong>
-              {target.exists ? "" : " (new workspace)"}
-            </p>
-          )}
-          {target.canConnect && !target.canManage ? (
-            <p>
-              Reviews will use the AI provider of the {target.workspaceName}{" "}
-              workspace, managed by its admins.
-            </p>
-          ) : null}
-          {target.connectedByOther ? (
-            <p role="status" className="text-amber-100">
-              Another person connected this project. Only that person can
-              continue its setup.
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      {target ? <GitLabTargetNotes target={target} /> : null}
       {project.kind === "error" ? (
         <div className="space-y-2">
           <p role="alert" className="text-sm text-amber-100">
@@ -527,7 +483,7 @@ export function GitLabAccountSetup({
         </p>
       ) : null}
       {currentOutcome?.mode === "protected_setup_ready" ? (
-        <div>
+        <div className="flex flex-col items-start gap-3">
           {target?.canManage ? (
             <>
               <p>Reviews need an AI provider in this workspace.</p>
