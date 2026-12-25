@@ -513,13 +513,18 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
         range?.start && typeof range.start === "object"
           ? record(range.start)
           : null;
+      const line = position.new_line ?? null;
+      // GitLab adds a one-line range to single-line comments. The planned body
+      // has no start line there, so the range must not change the hash.
+      const startLine =
+        start?.new_line === line ? null : (start?.new_line ?? null);
       bodyHash = digest(
         canonicalReviewPublicationJson({
           body: note.body,
           commitId: position.head_sha ?? null,
-          line: position.new_line ?? null,
+          line,
           path: position.new_path ?? null,
-          startLine: start?.new_line ?? null,
+          startLine,
         }),
       );
     }
