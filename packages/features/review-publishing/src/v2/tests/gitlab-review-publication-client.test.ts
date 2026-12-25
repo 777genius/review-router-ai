@@ -9,6 +9,7 @@ import {
   type ReviewPublicationOperation,
   type ReviewPublicationPermitIdentity,
 } from "../index";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const sha = (x: string) => createHash("sha256").update(x).digest("hex");
 const head = "a".repeat(40),
@@ -102,7 +103,7 @@ describe("GitLab V2 discussion publication", () => {
         },
         assertCurrent: async () => {},
         assertRevision: async () => {},
-        fetchImpl: fetchImpl as typeof fetch,
+        instance: gitLabDotCom(fetchImpl as typeof fetch),
       });
       const object = await client.applyOperation({
         operation,
@@ -139,10 +140,13 @@ describe("GitLab V2 discussion publication", () => {
         if (failRevision)
           throw new Error("gitlab_publication_freshness_changed");
       },
-      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+      instance: gitLabDotCom((async (
+        url: string | URL | Request,
+        init?: RequestInit,
+      ) => {
         if (init?.method === "POST") throw new Error("socket closed");
         return response(String(url).endsWith("/user") ? { id: 42 } : []);
-      }) as typeof fetch,
+      }) as typeof fetch),
     });
     const apply = () =>
       client.applyOperation({ operation, capability: {} as never });
@@ -385,7 +389,7 @@ describe("GitLab V2 discussion publication", () => {
       },
       assertCurrent: async () => {},
       assertRevision: async () => {},
-      fetchImpl: fetchImpl as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
     });
     expect(
       (await client.findAllByMarker({ operation, cursor: null })).objects,
@@ -406,7 +410,7 @@ describe("GitLab V2 discussion publication", () => {
       },
       assertCurrent: async () => {},
       assertRevision: async () => {},
-      fetchImpl: fetchImpl as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
     });
     await expect(
       client.applyOperation({ operation, capability: {} as never }),
@@ -458,7 +462,7 @@ describe("GitLab V2 discussion publication", () => {
       },
       assertCurrent: async () => {},
       assertRevision: async () => {},
-      fetchImpl: fetchImpl as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
     });
     expect(
       (await client.findAllByMarker({ operation: op, cursor: null })).objects,
@@ -521,7 +525,7 @@ describe("GitLab V2 discussion publication", () => {
       },
       assertCurrent: async () => {},
       assertRevision: async () => {},
-      fetchImpl: fetchImpl as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
     });
     await expect(
       client.applyOperation({ operation: op, capability: {} as never }),
@@ -582,7 +586,7 @@ describe("GitLab V2 discussion publication", () => {
       },
       assertCurrent: async () => {},
       assertRevision: async () => {},
-      fetchImpl: fetchImpl as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
     });
     const written = await client.applyOperation({
       operation: op,
@@ -611,7 +615,7 @@ describe("GitLab V2 discussion publication", () => {
       },
       assertCurrent: async () => {},
       assertRevision: async () => {},
-      fetchImpl: fetchImpl as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
     });
     await expect(
       wrong.findAllByMarker({ operation: op, cursor: null }),
@@ -639,7 +643,7 @@ describe("GitLab V2 discussion publication", () => {
       assertRevision: async () => {
         throw new Error("gitlab_publication_freshness_changed");
       },
-      fetchImpl: fetchImpl as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
     });
     await expect(
       client.applyOperation({ operation, capability: {} as never }),
@@ -680,7 +684,7 @@ describe("GitLab V2 discussion publication", () => {
       },
       assertCurrent: async () => {},
       assertRevision: async () => {},
-      fetchImpl: fetchImpl as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
     });
     await expect(
       client.applyOperation({
@@ -714,7 +718,10 @@ describe("GitLab V2 discussion publication", () => {
       assertCurrent: async () => {},
       assertRevision: async () => {},
       sleep,
-      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+      instance: gitLabDotCom((async (
+        url: string | URL | Request,
+        init?: RequestInit,
+      ) => {
         if (init?.method === "POST") {
           writes += 1;
           return throttled();
@@ -722,7 +729,7 @@ describe("GitLab V2 discussion publication", () => {
         if (!String(url).endsWith("/user")) return response([]);
         userReads += 1;
         return userReads === 1 ? throttled() : response({ id: 42 });
-      }) as typeof fetch,
+      }) as typeof fetch),
     });
     await expect(
       client.applyOperation({
@@ -780,7 +787,7 @@ describe("GitLab V2 discussion publication", () => {
       },
       assertCurrent: async () => {},
       assertRevision: async () => {},
-      fetchImpl: fetchImpl as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
     });
     await expect(
       client.applyOperation({
@@ -793,11 +800,12 @@ describe("GitLab V2 discussion publication", () => {
   });
 });
 
-function summaryClient(
-  overrides: Partial<
-    ConstructorParameters<typeof GitLabReviewV2PublicationClient>[0]
-  >,
-) {
+function summaryClient({
+  fetchImpl,
+  ...overrides
+}: Partial<ConstructorParameters<typeof GitLabReviewV2PublicationClient>[0]> & {
+  readonly fetchImpl?: typeof fetch;
+}) {
   return new GitLabReviewV2PublicationClient({
     projectId: "1",
     botUserId: "42",
@@ -811,5 +819,6 @@ function summaryClient(
     assertCurrent: async () => {},
     assertRevision: async () => {},
     ...overrides,
+    instance: gitLabDotCom(fetchImpl),
   });
 }

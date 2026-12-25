@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabMergeRequestGateway } from "./gitlab-merge-request-gateway";
 import { JoseGitLabCiIdTokenVerifier } from "../oidc/jose-gitlab-ci-id-token-verifier";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 describe("GitLab CI job identity for MR access", () => {
   it.skipIf(process.env.RUN_GITLAB_PROTECTED_JOB_IDENTITY !== "1")(
@@ -19,7 +20,9 @@ describe("GitLab CI job identity for MR access", () => {
         token: env.REVIEWROUTER_TEST_ID_TOKEN,
         audience: "reviewrouter-fixture",
       });
-      const mr = await new GitLabMergeRequestGateway({}).getMergeRequest({
+      const mr = await new GitLabMergeRequestGateway({
+        instance: gitLabDotCom(),
+      }).getMergeRequest({
         projectId: env.CI_PROJECT_ID,
         mergeRequestIid: env.RR_TEST_MR_IID,
         jobToken: env.CI_JOB_TOKEN,
@@ -51,7 +54,7 @@ describe("GitLab CI job identity for MR access", () => {
         }),
       );
     const result = await new GitLabMergeRequestGateway({
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     }).getMergeRequest({
       projectId: "42",
       mergeRequestIid: "5",
@@ -85,7 +88,9 @@ describe("GitLab CI job identity for MR access", () => {
         }),
       );
       await expect(
-        new GitLabMergeRequestGateway({ fetchImpl }).getMergeRequest({
+        new GitLabMergeRequestGateway({
+          instance: gitLabDotCom(fetchImpl),
+        }).getMergeRequest({
           projectId: "42",
           mergeRequestIid: "5",
           jobId: "2002",
@@ -114,7 +119,9 @@ describe("GitLab CI job identity for MR access", () => {
         token: env.REVIEWROUTER_TEST_ID_TOKEN,
         audience: "reviewrouter-fixture",
       });
-      const mr = await new GitLabMergeRequestGateway({}).getMergeRequest({
+      const mr = await new GitLabMergeRequestGateway({
+        instance: gitLabDotCom(),
+      }).getMergeRequest({
         projectId: env.CI_PROJECT_ID,
         mergeRequestIid: env.CI_MERGE_REQUEST_IID,
         jobToken: env.CI_JOB_TOKEN,
@@ -141,7 +148,9 @@ describe("GitLab CI job identity for MR access", () => {
           state: "opened",
         }),
       );
-    const gateway = new GitLabMergeRequestGateway({ fetchImpl });
+    const gateway = new GitLabMergeRequestGateway({
+      instance: gitLabDotCom(fetchImpl),
+    });
     const result = await gateway.getMergeRequest({
       projectId: "42",
       mergeRequestIid: "5",
@@ -166,7 +175,9 @@ describe("GitLab CI job identity for MR access", () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValue(Response.json({ id: 2003 }));
-    const gateway = new GitLabMergeRequestGateway({ fetchImpl });
+    const gateway = new GitLabMergeRequestGateway({
+      instance: gitLabDotCom(fetchImpl),
+    });
     await expect(
       gateway.getMergeRequest({
         projectId: "42",
@@ -179,7 +190,9 @@ describe("GitLab CI job identity for MR access", () => {
   });
   it("refuses unverified tokens and redirects", async () => {
     const fetchImpl = vi.fn<typeof fetch>();
-    const gateway = new GitLabMergeRequestGateway({ fetchImpl });
+    const gateway = new GitLabMergeRequestGateway({
+      instance: gitLabDotCom(fetchImpl),
+    });
     await expect(
       gateway.getMergeRequest({
         projectId: "42",

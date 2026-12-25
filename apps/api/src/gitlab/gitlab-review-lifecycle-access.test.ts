@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createGitLabReviewLifecycleAccess } from "./gitlab-review-lifecycle-access";
 import { registerReviewRunCheckoutRoute } from "../review-run-gateway-checkout";
 import { GitLabReviewPublicationLifecycleAdapter } from "@reviewrouter/features-review-publishing/v2/composition";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const auth = {
   authorizationId: "run",
@@ -147,10 +148,11 @@ describe("GitLab protected review lifecycle access", () => {
         token: "bot-secret",
       }),
       resolveCurrentHead: async () => auth.headSha,
-      fetchImpl: async (url) =>
+      instance: gitLabDotCom(async (url) =>
         String(url).endsWith("/user")
           ? Response.json({ id: 57 })
           : Response.json([{ id: "b".repeat(40), notes: [note] }]),
+      ),
     });
     const service = createGitLabReviewLifecycleAccess({
       authorizations: {

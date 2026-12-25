@@ -1,6 +1,6 @@
 import { openSealedSecret } from "@reviewrouter/shared";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
-const api = "https://gitlab.com/api/v4";
 const idPattern = /^[1-9][0-9]{0,15}$/u;
 
 /** Read a single managed ciphertext with the job token; never return the key. */
@@ -9,7 +9,7 @@ export async function readEncryptedGitLabPublisherCredential(input: {
   readonly accountId: string;
   readonly jobToken: string;
   readonly key: string;
-  readonly fetchImpl: typeof fetch;
+  readonly instance: GitLabInstance;
   readonly now: Date;
 }): Promise<string> {
   if (
@@ -24,13 +24,13 @@ export async function readEncryptedGitLabPublisherCredential(input: {
     throw new Error("gitlab_encrypted_publisher_identity_invalid");
   const prefix = `reviewrouter-publisher-${input.projectId}-${input.accountId}-`;
   const lock = `reviewrouter-publisher-lock-${input.projectId}-${input.accountId}`;
-  const base = `${api}/projects/${input.projectId}/secure_files`;
+  const base = `${input.instance.apiUrl}/projects/${input.projectId}/secure_files`;
   const jobHeaders = {
     "JOB-TOKEN": input.jobToken,
     accept: "application/json",
   };
   const list = await request(
-    input.fetchImpl,
+    input.instance.fetch,
     `${base}?per_page=100&page=1`,
     jobHeaders,
   );
@@ -68,7 +68,7 @@ export async function readEncryptedGitLabPublisherCredential(input: {
     throw new Error("gitlab_encrypted_publisher_repair_required");
   const candidate = candidates[0]!;
   const response = await request(
-    input.fetchImpl,
+    input.instance.fetch,
     `${base}/${candidate.id}/download`,
     jobHeaders,
   );
@@ -108,8 +108,8 @@ export async function readEncryptedGitLabPublisherCredential(input: {
   if (!token || token !== token.trim() || token.length > 16_384)
     throw new Error("gitlab_encrypted_publisher_invalid");
   const selfResponse = await request(
-    input.fetchImpl,
-    `${api}/personal_access_tokens/self`,
+    input.instance.fetch,
+    `${input.instance.apiUrl}/personal_access_tokens/self`,
     {
       "PRIVATE-TOKEN": token,
       accept: "application/json",

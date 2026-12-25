@@ -10,6 +10,7 @@ import {
 } from "@reviewrouter/features-review-publishing/v2";
 import { GitLabReviewV2PublicationClient } from "@reviewrouter/features-review-publishing/v2/composition";
 import type { PrismaClient } from "@reviewrouter/platform-db";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 type CredentialRow = {
   readonly provisioningId: string;
@@ -109,7 +110,7 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
         ...(input.purpose === ReviewV2ScmCredentialPurpose.Mutate
           ? { prewriteBudgetMs: PREWRITE_BUDGET_MS }
           : {}),
-        fetchImpl: this.fetchImpl,
+        instance: gitLabDotCom(this.fetchImpl),
       }),
       close: async () => undefined,
     };

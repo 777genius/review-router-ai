@@ -6,6 +6,7 @@ import type {
   GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
 import type { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** Read GitLab lifecycle facts under the existing fenced server-side OAuth lease. */
 export class GitLabPublicationLifecycleAuthority {
@@ -91,7 +92,7 @@ export class GitLabPublicationLifecycleAuthority {
     await assertCurrent();
     const gateway = new GitLabProtectedReviewRevisionGateway(
       lease.accessToken,
-      this.fetchImpl,
+      gitLabDotCom(this.fetchImpl),
     );
     const request = {
       projectId,

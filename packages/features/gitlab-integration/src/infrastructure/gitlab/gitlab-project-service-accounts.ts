@@ -1,3 +1,4 @@
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 /**
  * Project-owned publication identities. The caller must persist its own
  * selected-project admission and a durable attempt before invoking mutations.
@@ -6,7 +7,7 @@
 export class GitLabProjectServiceAccounts {
   constructor(
     private readonly oauthToken: string,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly instance: GitLabInstance,
   ) {
     if (!oauthToken.trim() || oauthToken !== oauthToken.trim()) {
       throw new Error("gitlab_service_account_token_required");
@@ -110,8 +111,8 @@ export class GitLabProjectServiceAccounts {
     const token = numericId(input.tokenId);
     let response: Response;
     try {
-      response = await this.fetchImpl(
-        `https://gitlab.com/api/v4/projects/${project}/service_accounts/${account}/personal_access_tokens/${token}`,
+      response = await this.instance.fetch(
+        `${this.instance.apiUrl}/projects/${project}/service_accounts/${account}/personal_access_tokens/${token}`,
         {
           method: "DELETE",
           headers: {
@@ -134,7 +135,7 @@ export class GitLabProjectServiceAccounts {
   private async mutate(path: string, body: unknown): Promise<unknown> {
     let response: Response;
     try {
-      response = await this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+      response = await this.instance.fetch(`${this.instance.apiUrl}${path}`, {
         method: "POST",
         headers: {
           Accept: "application/json",

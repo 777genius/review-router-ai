@@ -15,6 +15,7 @@ import {
   readGitHubConnectionCallback,
   readGitHubConnectionMutation,
 } from "../server/github-connection-http";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const privateHeaders = {
   "Cache-Control": "no-store",
@@ -178,6 +179,7 @@ export async function handleGitLabAccountProjectsGet(
           accountProjects: new GitLabInstallationGateway({
             token: lease.accessToken,
             tokenAuthMode: "bearer",
+            instance: gitLabDotCom(),
           }),
         });
       },

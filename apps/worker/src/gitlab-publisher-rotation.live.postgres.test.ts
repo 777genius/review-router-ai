@@ -16,6 +16,7 @@ import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential
 import { GitLabPublisherRotationSweep } from "./gitlab-publisher-rotation";
 import { PrismaGitLabPublisherRotationStore } from "./gitlab-publisher-rotation-store";
 import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const bundleText = process.env.GITLAB_ROTATION_LIVE_OAUTH_BUNDLE;
 const workerUrl = process.env.GITLAB_ROTATION_TEST_WORKER_URL;
@@ -91,7 +92,10 @@ describe.skipIf(!bundleText)("real GitLab publisher rotation", () => {
       Accept: "application/json",
       "Content-Type": "application/json",
     };
-    const accounts = new GitLabProjectServiceAccounts(grant.accessToken);
+    const accounts = new GitLabProjectServiceAccounts(
+      grant.accessToken,
+      gitLabDotCom(),
+    );
     const names = ["REVIEWROUTER_API_URL", "REVIEWROUTER_ID_TOKEN_AUDIENCE"];
     const created: string[] = [];
     let accountId: string | undefined;

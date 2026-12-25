@@ -5,6 +5,7 @@ import type {
   GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
 import type { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** Bound to one project, its current identity epoch and its server-side grant. */
 export class GitLabReviewIngressAuthorityAdapter implements GitLabReviewIngressAuthority {
@@ -52,7 +53,7 @@ export class GitLabReviewIngressAuthorityAdapter implements GitLabReviewIngressA
     await assertCurrent();
     const revisions = new GitLabProtectedReviewRevisionGateway(
       lease.accessToken,
-      this.fetchImpl,
+      gitLabDotCom(this.fetchImpl),
     );
     return {
       projectId,

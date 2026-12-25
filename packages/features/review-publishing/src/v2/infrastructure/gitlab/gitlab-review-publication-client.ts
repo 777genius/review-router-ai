@@ -28,6 +28,7 @@ import {
   ReviewV2ScmMutationFailureOutcome,
 } from "../../application/ports/review-publication-execution-ports";
 import type { ReviewV2ProviderPublicationClientPort } from "../../application/ports/review-publication-provider-ports";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
 type DiscussionPayload = ReviewV2PublicationPayload & {
   readonly kind:
@@ -65,7 +66,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       readonly prewriteBudgetMs?: number;
       /** A reconciliation client reads GitLab and never sends a write. */
       readonly readOnly?: boolean;
-      readonly fetchImpl?: typeof fetch;
+      readonly instance: GitLabInstance;
       readonly sleep?: GitLabThrottleSleep;
     },
   ) {
@@ -582,7 +583,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     try {
       response = await fetchGitLabReadThroughThrottle(
         () =>
-          (this.input.fetchImpl ?? fetch)(`https://gitlab.com/api/v4${path}`, {
+          this.input.instance.fetch(`${this.input.instance.apiUrl}${path}`, {
             method: "GET",
             redirect: "error",
             signal: AbortSignal.any([AbortSignal.timeout(10_000), abandoned]),
@@ -622,8 +623,8 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     this.writesStarted += 1;
     let response: Response;
     try {
-      response = await (this.input.fetchImpl ?? fetch)(
-        `https://gitlab.com/api/v4${path}`,
+      response = await this.input.instance.fetch(
+        `${this.input.instance.apiUrl}${path}`,
         {
           method,
           redirect: "error",

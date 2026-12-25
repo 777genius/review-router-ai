@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabProjectReviewWebhook } from "./gitlab-project-review-webhook";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const url = "https://reviewrouter.example/webhooks/gitlab/42";
 const configured = {
@@ -28,7 +29,7 @@ describe("GitLab project review webhook", () => {
     await new GitLabProjectReviewWebhook(
       "synthetic-oauth",
       assertCurrent,
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     ).ensure(input);
     expect(fetchImpl.mock.calls.map(([path]) => path)).toEqual([
       "https://gitlab.com/api/v4/projects/42/hooks?per_page=100&page=1",
@@ -57,7 +58,7 @@ describe("GitLab project review webhook", () => {
     await new GitLabProjectReviewWebhook(
       "synthetic-oauth",
       async () => {},
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     ).ensure(input);
     expect(fetchImpl.mock.calls[1]![0]).toBe(
       "https://gitlab.com/api/v4/projects/42/hooks/5",
@@ -70,7 +71,7 @@ describe("GitLab project review webhook", () => {
       new GitLabProjectReviewWebhook(
         "synthetic-oauth",
         async () => {},
-        duplicate,
+        gitLabDotCom(duplicate),
       ).ensure(input),
     ).rejects.toThrow("gitlab_webhook_setup_repair_required");
     expect(duplicate).toHaveBeenCalledOnce();
@@ -85,7 +86,7 @@ describe("GitLab project review webhook", () => {
     const gateway = new GitLabProjectReviewWebhook(
       "synthetic-oauth",
       async () => {},
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     await expect(gateway.ensure(input)).rejects.toThrow(
       "gitlab_webhook_setup_unavailable",
@@ -111,7 +112,7 @@ describe("GitLab project review webhook", () => {
       new GitLabProjectReviewWebhook(
         "synthetic-oauth",
         async () => {},
-        fetchImpl,
+        gitLabDotCom(fetchImpl),
       ).ensure({ ...input, beforeCreate, afterEnsure }),
     ).rejects.toThrow("gitlab_webhook_setup_unavailable");
     expect(beforeCreate).toHaveBeenCalledOnce();
@@ -122,7 +123,7 @@ describe("GitLab project review webhook", () => {
     const gateway = new GitLabProjectReviewWebhook(
       "synthetic-oauth",
       async () => {},
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     await expect(
       gateway.ensure({ ...input, url: "https://attacker.example/other" }),

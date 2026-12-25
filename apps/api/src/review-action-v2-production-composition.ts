@@ -1093,6 +1093,7 @@ export function composeReviewActionV2ProductionRoutes(input: {
             ? result.revision.headSha
             : null;
         },
+        instance: gitLabDotCom(),
       })
     : undefined;
   const snapshotPublication = composeReviewActionV2SnapshotPublicationRoutes({
@@ -3522,3 +3523,4 @@ const productionTiming = Object.freeze({
 const zeroHash = "0".repeat(64);
 import { ProductionReviewSkillsSnapshot } from "./review-run-skills-snapshot";
 import { createReviewRunSkillsReader } from "./review-run-skills";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";

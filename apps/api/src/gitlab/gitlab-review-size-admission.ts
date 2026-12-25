@@ -19,6 +19,7 @@ import {
   sumChangedLines,
 } from "../hosted-review-prelease-gate";
 import { resolveGitLabReviewRunFacts } from "./gitlab-review-run-facts";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** Apply the existing review-size decision to a verified GitLab protected run. */
 export class GitLabReviewSizeAdmission {
@@ -100,7 +101,10 @@ export class GitLabReviewSizeAdmission {
       requestId: facts.requestId,
       accountId: facts.publisherAccountId,
     });
-    const diff = await new GitLabReviewDiffFacts(token, d.fetchImpl).resolve({
+    const diff = await new GitLabReviewDiffFacts(
+      token,
+      gitLabDotCom(d.fetchImpl),
+    ).resolve({
       projectId: facts.projectId,
       mergeRequestIid: String(facts.pullRequestNumber),
       headSha: facts.headSha,

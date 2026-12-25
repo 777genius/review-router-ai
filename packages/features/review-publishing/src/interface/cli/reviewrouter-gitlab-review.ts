@@ -30,6 +30,7 @@ import {
   fetchGitLabReviewRuntimeConfig,
 } from "./gitlab-review-run-authorization";
 import { runGitLabManagedReviewProcess } from "./gitlab-managed-review-process";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 type FetchLike = typeof fetch;
 
@@ -303,7 +304,7 @@ export async function runGitLabReviewCli(
           accountId: controlPlaneSession?.publisherAccountId ?? "",
           jobToken: readRequiredEnv(env, "CI_JOB_TOKEN"),
           key: encryptionKey,
-          fetchImpl: input.fetchImpl ?? fetch,
+          instance: gitLabDotCom(input.fetchImpl ?? fetch),
           now: input.now ?? new Date(),
         })
       : readRequiredEnv(env, "REVIEWROUTER_GITLAB_TOKEN");

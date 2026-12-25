@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabProtectedBranchPolicyGateway } from "./gitlab-protected-branch-policy-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const sha = "a".repeat(40);
 const project = {
@@ -40,7 +41,10 @@ function fixture(
     throw new Error("unexpected request");
   });
   return {
-    gateway: new GitLabProtectedBranchPolicyGateway("oauth-fixture", fetchImpl),
+    gateway: new GitLabProtectedBranchPolicyGateway(
+      "oauth-fixture",
+      gitLabDotCom(fetchImpl),
+    ),
     fetchImpl,
   };
 }
@@ -164,7 +168,7 @@ describe("GitLab protected branch policy", () => {
     await expect(
       new GitLabProtectedBranchPolicyGateway(
         "oauth-fixture",
-        fetchImpl,
+        gitLabDotCom(fetchImpl),
       ).inspect(input),
     ).rejects.toThrow(/^gitlab_protected_branch_unavailable$/);
     expect(String(fetchImpl.mock.calls[0]![0])).toMatch(

@@ -2,6 +2,7 @@ import type { PrismaClient } from "@reviewrouter/platform-db";
 import { GitLabInstallationGateway } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
 import type { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** Refresh an already selected project's metadata under its owner's OAuth lease. */
 export class GitLabRepositoryMetadataSynchronizer {
@@ -95,7 +96,7 @@ export class GitLabRepositoryMetadataSynchronizer {
           token: lease.accessToken,
           tokenAuthMode: "bearer",
           assertCurrent: lease.assertCurrent,
-          fetchImpl: this.fetchImpl,
+          instance: gitLabDotCom(this.fetchImpl),
         });
         let archived = false;
         let project:

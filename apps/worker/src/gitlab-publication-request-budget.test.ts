@@ -34,6 +34,7 @@ import { GitLabPublicationLifecycleAuthority } from "./gitlab-publication-lifecy
 import { GitLabPublicationLiveRevision } from "./gitlab-publication-live-revision";
 import { ReviewV2ContextReusePublicationStatus } from "./review-v2-context-reuse-publication-guard";
 import { ProductionReviewV2Freshness } from "./review-v2-production-runtime";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** GitLab.com free plan: burst_traffic_per_user_free_plan, per user and minute. */
 const FREE_PLAN_BURST_LIMIT = 100;
@@ -193,7 +194,7 @@ async function createFixture(inlineComments: number) {
     resolveTarget: (input) => authority.open(input),
     resolveCurrentHead: async (input) =>
       (await authority.open(input)).readCurrentHead(),
-    fetchImpl: gitlab.fetch,
+    instance: gitLabDotCom(gitlab.fetch),
   });
   const revision = new GitLabPublicationLiveRevision(authority);
   const live = await revision.readLiveRevision({

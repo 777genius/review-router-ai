@@ -20,6 +20,7 @@ import {
   type GitLabDiff,
   type GitLabDiffPosition,
 } from "../../v2/infrastructure/gitlab/gitlab-diff-position";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 export {
   mapGitLabReviewCommentPosition,
   type GitLabDiff,
@@ -87,7 +88,6 @@ type ExistingReviewNote = {
   readonly noteId: number;
 };
 
-const defaultGitLabApiBaseUrl = "https://gitlab.com/api/v4";
 const defaultMaxDiscussionPages = 10;
 const maxDiffPages = 100;
 
@@ -103,7 +103,7 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
       throw new Error("gitlab_review_publisher_token_required");
     }
     this.token = token;
-    this.apiBaseUrl = (options.apiBaseUrl ?? defaultGitLabApiBaseUrl).replace(
+    this.apiBaseUrl = (options.apiBaseUrl ?? gitLabDotCom().apiUrl).replace(
       /\/+$/,
       "",
     );

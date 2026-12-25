@@ -14,6 +14,7 @@ import { PrismaGitLabPublisherJournal } from "./gitlab-project-publisher-journal
 import { PrismaGitLabProtectedPublisherCredentialWriter } from "./gitlab-protected-publisher-credential";
 import { PrismaGitLabProjectWebhookProvisioner } from "./gitlab-project-webhook-provisioner";
 import { qualifyInstalledGitLabPublication } from "./gitlab-live-installed-publication.fixture";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** Exercise the actual protected installer on a newly created disposable project. */
 export async function qualifyLiveGitLabInstallation(input: {
@@ -94,7 +95,7 @@ export async function qualifyLiveGitLabInstallation(input: {
       token: lease.accessToken,
       tokenAuthMode: "bearer",
       assertCurrent: input.assertCurrent,
-      fetchImpl: async (url, init) => {
+      instance: gitLabDotCom(async (url, init) => {
         const response = await fetch(url, init);
         if (String(url).includes("/ci/lint") && response.ok) {
           const result = (await response.clone().json()) as {
@@ -107,15 +108,19 @@ export async function qualifyLiveGitLabInstallation(input: {
             );
         }
         return response;
-      },
+      }),
     });
     const apiBaseUrl = "https://reviewrouter-live-test.invalid";
     const dependencies = {
       gateway,
-      accounts: new GitLabProjectServiceAccounts(lease.accessToken),
+      accounts: new GitLabProjectServiceAccounts(
+        lease.accessToken,
+        gitLabDotCom(),
+      ),
       branch: new GitLabManagedReviewBranchGateway(
         lease.accessToken,
         input.assertCurrent,
+        gitLabDotCom(),
       ),
       journal: new PrismaGitLabPublisherJournal(prisma),
       credentials: new PrismaGitLabProtectedPublisherCredentialWriter(
@@ -125,7 +130,11 @@ export async function qualifyLiveGitLabInstallation(input: {
       inventory: new PrismaGitLabInstallationInventory(prisma),
       webhook: new PrismaGitLabProjectWebhookProvisioner(
         prisma,
-        new GitLabProjectReviewWebhook(lease.accessToken, input.assertCurrent),
+        new GitLabProjectReviewWebhook(
+          lease.accessToken,
+          input.assertCurrent,
+          gitLabDotCom(),
+        ),
         input.env,
       ),
       assertCurrent: input.assertCurrent,

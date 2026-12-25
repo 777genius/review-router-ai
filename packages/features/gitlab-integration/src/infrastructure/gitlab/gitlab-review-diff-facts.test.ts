@@ -3,6 +3,7 @@ import {
   GitLabReviewDiffFacts,
   GitLabReviewDiffFactsTransportError,
 } from "./gitlab-review-diff-facts";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const headSha = "a".repeat(40);
 const mergeBaseSha = "b".repeat(40);
@@ -75,7 +76,7 @@ function fixture(
   return {
     gateway: new GitLabReviewDiffFacts(
       "synthetic-bot-token",
-      fetchImpl as typeof fetch,
+      gitLabDotCom(fetchImpl as typeof fetch),
     ),
     fetchImpl,
   };
@@ -117,7 +118,7 @@ describe("GitLab review diff facts", () => {
     await expect(
       new GitLabReviewDiffFacts(
         "synthetic",
-        changed as typeof fetch,
+        gitLabDotCom(changed as typeof fetch),
       ).readReviewMetadata(input),
     ).rejects.toThrow("gitlab_diff_facts_changed");
     await expect(
@@ -189,9 +190,10 @@ describe("GitLab review diff facts", () => {
       return Response.json({ ...mr, changes_count: "100" });
     });
     await expect(
-      new GitLabReviewDiffFacts("synthetic", fetchImpl as typeof fetch).resolve(
-        input,
-      ),
+      new GitLabReviewDiffFacts(
+        "synthetic",
+        gitLabDotCom(fetchImpl as typeof fetch),
+      ).resolve(input),
     ).resolves.toEqual({ additions: 200, deletions: 100 });
     expect(fetchImpl).toHaveBeenCalledTimes(8);
   });
@@ -206,7 +208,7 @@ describe("GitLab review diff facts", () => {
     const fetchImpl = vi.fn(async () => responses.shift() as Response);
     const facts = new GitLabReviewDiffFacts(
       "token",
-      fetchImpl as unknown as typeof fetch,
+      gitLabDotCom(fetchImpl as unknown as typeof fetch),
       sleep,
     );
     const response = await (
@@ -219,7 +221,11 @@ describe("GitLab review diff facts", () => {
     ) as unknown as typeof fetch;
     await expect(
       (
-        new GitLabReviewDiffFacts("token", exhausted, sleep) as unknown as {
+        new GitLabReviewDiffFacts(
+          "token",
+          gitLabDotCom(exhausted),
+          sleep,
+        ) as unknown as {
           request(path: string): Promise<Response>;
         }
       ).request("/projects/123"),
@@ -229,7 +235,7 @@ describe("GitLab review diff facts", () => {
     const rejection = (answer: () => Response | Promise<Response>) =>
       new GitLabReviewDiffFacts(
         "synthetic-bot-token",
-        vi.fn(async () => answer()) as unknown as typeof fetch,
+        gitLabDotCom(vi.fn(async () => answer()) as unknown as typeof fetch),
         async () => {},
       )
         .verifyRevision(input)
@@ -243,7 +249,7 @@ describe("GitLab review diff facts", () => {
       const fetchImpl = vi.fn(async () => new Response("", { status: 429 }));
       const error = await new GitLabReviewDiffFacts(
         "synthetic-bot-token",
-        fetchImpl as unknown as typeof fetch,
+        gitLabDotCom(fetchImpl as unknown as typeof fetch),
         sleep,
       )
         .verifyRevision(input)

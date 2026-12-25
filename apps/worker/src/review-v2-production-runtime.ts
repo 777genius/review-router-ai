@@ -214,6 +214,7 @@ import {
   type ContextReuseProducerReleaseQueryPort,
   type ReviewV2ContextReusePublicationGuardPort,
 } from "./review-v2-context-reuse-publication-guard";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 export {
   progressOutcome,
@@ -337,6 +338,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
           (
             await gitlabComponents.publicationLifecycle.open(scope)
           ).readCurrentHead(),
+        instance: gitLabDotCom(),
       })
     : undefined;
   const decisions = createProductionPublicationDecisions({

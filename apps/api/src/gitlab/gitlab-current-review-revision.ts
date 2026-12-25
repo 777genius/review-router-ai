@@ -11,6 +11,7 @@ import { canonicalJson } from "@reviewrouter/features-review-run-control";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import { PrismaGitLabProtectedReviewDispatch } from "./prisma-gitlab-protected-review-dispatch";
 import { PrismaGitLabProtectedPublisherCredentialReader } from "./prisma-gitlab-protected-publisher-credential";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 type Candidate = Readonly<{
   requestId: string;
@@ -77,7 +78,7 @@ export class GitLabCurrentReviewRevision {
       const token = await this.credentials.read(before.candidate);
       const metadata = await new GitLabReviewDiffFacts(
         token,
-        this.fetchImpl,
+        gitLabDotCom(this.fetchImpl),
       ).readReviewMetadata({
         projectId: before.dispatch.projectId,
         mergeRequestIid: before.dispatch.mergeRequestIid,
@@ -175,7 +176,10 @@ export class GitLabCurrentReviewRevision {
     const pending = this.inFlight.get(key);
     if (pending) return pending;
     const check = (async () => {
-      await new GitLabReviewDiffFacts(token, this.fetchImpl).verifyRevision({
+      await new GitLabReviewDiffFacts(
+        token,
+        gitLabDotCom(this.fetchImpl),
+      ).verifyRevision({
         projectId: bound.dispatch.projectId,
         mergeRequestIid: bound.dispatch.mergeRequestIid,
         headSha: bound.dispatch.headSha,

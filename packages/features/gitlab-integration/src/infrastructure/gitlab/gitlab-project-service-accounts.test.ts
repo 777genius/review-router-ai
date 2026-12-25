@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabProjectServiceAccounts } from "./gitlab-project-service-accounts";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const now = new Date("2026-12-13T12:00:00Z");
 const name = "ReviewRouter test_attempt_123";
@@ -32,7 +33,10 @@ describe("GitLab project service accounts", () => {
           { status: 201 },
         ),
       );
-    const gateway = new GitLabProjectServiceAccounts("test_oauth", fetchImpl);
+    const gateway = new GitLabProjectServiceAccounts(
+      "test_oauth",
+      gitLabDotCom(fetchImpl),
+    );
     const account = await gateway.createAccount({ projectId: "42", username });
     await gateway.addDeveloper({
       projectId: "42",
@@ -68,7 +72,10 @@ describe("GitLab project service accounts", () => {
     const fetchImpl = vi
       .fn()
       .mockRejectedValue(new Error("private provider detail"));
-    const gateway = new GitLabProjectServiceAccounts("test_oauth", fetchImpl);
+    const gateway = new GitLabProjectServiceAccounts(
+      "test_oauth",
+      gitLabDotCom(fetchImpl),
+    );
     await expect(
       gateway.createAccount({ projectId: "42", username }),
     ).rejects.toThrow("gitlab_service_account_repair_required");
@@ -79,7 +86,10 @@ describe("GitLab project service accounts", () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValue(new Response(null, { status: 204 }));
-    const gateway = new GitLabProjectServiceAccounts("test_oauth", fetchImpl);
+    const gateway = new GitLabProjectServiceAccounts(
+      "test_oauth",
+      gitLabDotCom(fetchImpl),
+    );
     await gateway.revokeToken({
       projectId: "42",
       accountId: "57",
@@ -103,7 +113,10 @@ describe("GitLab project service accounts", () => {
         failure === "lost"
           ? vi.fn().mockRejectedValue(new Error("provider secret"))
           : vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
-      const gateway = new GitLabProjectServiceAccounts("test_oauth", fetchImpl);
+      const gateway = new GitLabProjectServiceAccounts(
+        "test_oauth",
+        gitLabDotCom(fetchImpl),
+      );
       await expect(
         gateway.revokeToken({
           projectId: "42",
@@ -125,7 +138,10 @@ describe("GitLab project service accounts", () => {
         expires_at: "2026-12-14",
       }),
     );
-    const gateway = new GitLabProjectServiceAccounts("test_oauth", fetchImpl);
+    const gateway = new GitLabProjectServiceAccounts(
+      "test_oauth",
+      gitLabDotCom(fetchImpl),
+    );
     await expect(
       gateway.createToken({
         projectId: "42",
@@ -140,7 +156,10 @@ describe("GitLab project service accounts", () => {
 
   it("refuses invalid identity or unlimited token lifetime before provider I/O", async () => {
     const fetchImpl = vi.fn();
-    const gateway = new GitLabProjectServiceAccounts("test_oauth", fetchImpl);
+    const gateway = new GitLabProjectServiceAccounts(
+      "test_oauth",
+      gitLabDotCom(fetchImpl),
+    );
     await expect(
       gateway.createAccount({ projectId: "../42", username }),
     ).rejects.toThrow("gitlab_service_account_id_invalid");

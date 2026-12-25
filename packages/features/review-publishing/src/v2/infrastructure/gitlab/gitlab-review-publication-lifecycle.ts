@@ -14,6 +14,7 @@ import { extractUniqueReviewFindingFingerprint } from "../../domain/review-findi
 import { verifiedFixThreadReply } from "../../domain/canonical-review-publication-renderer";
 import { gitLabVerifiedFixThreadReply } from "../../domain/gitlab-review-publication-renderer";
 import { reviewLifecycleThreadStateHash } from "../review-lifecycle-thread-state-witness";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
 type GitLabLifecycleTarget = Readonly<{
   projectId: string;
@@ -58,7 +59,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
       readonly resolveCurrentHead: (
         scope: ReviewPublicationScope,
       ) => Promise<string | null>;
-      readonly fetchImpl?: typeof fetch;
+      readonly instance: GitLabInstance;
       readonly sleep?: GitLabThrottleSleep;
     },
   ) {}
@@ -310,7 +311,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
     await target.assertCurrent?.();
     const response = await fetchGitLabReadThroughThrottle(
       () =>
-        (this.input.fetchImpl ?? fetch)(`https://gitlab.com/api/v4${path}`, {
+        this.input.instance.fetch(`${this.input.instance.apiUrl}${path}`, {
           method: "GET",
           redirect: "error",
           signal: AbortSignal.timeout(10_000),

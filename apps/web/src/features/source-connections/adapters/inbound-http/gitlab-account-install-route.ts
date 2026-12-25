@@ -31,6 +31,7 @@ import { PrismaGitLabInstallationInventory } from "../server/gitlab-installation
 import { PrismaGitLabPublisherJournal } from "../server/gitlab-project-publisher-journal";
 import { PrismaGitLabProjectWebhookProvisioner } from "../server/gitlab-project-webhook-provisioner";
 import { readGitLabReviewSetupStatus } from "../server/gitlab-review-setup-status";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const bodySchema = z
   .object({
@@ -74,6 +75,7 @@ export async function handleGitLabAccountSelectedProjectGet(
           token: lease.accessToken,
           tokenAuthMode: "bearer",
           assertCurrent,
+          instance: gitLabDotCom(),
         });
         const selected = await gateway.resolveSelectedAccountProject({
           projectId,
@@ -205,6 +207,7 @@ export async function handleGitLabAccountInstallPost(
           token: lease.accessToken,
           tokenAuthMode: "bearer",
           assertCurrent,
+          instance: gitLabDotCom(),
         });
         const journal = new PrismaGitLabPublisherJournal(prisma);
         // Maintainer access on the live project comes before any lookup of the
@@ -249,17 +252,25 @@ export async function handleGitLabAccountInstallPost(
           },
           {
             gateway,
-            accounts: new GitLabProjectServiceAccounts(lease.accessToken),
+            accounts: new GitLabProjectServiceAccounts(
+              lease.accessToken,
+              gitLabDotCom(),
+            ),
             branch: new GitLabManagedReviewBranchGateway(
               lease.accessToken,
               assertCurrent,
+              gitLabDotCom(),
             ),
             journal,
             credentials,
             inventory: new PrismaGitLabInstallationInventory(prisma),
             webhook: new PrismaGitLabProjectWebhookProvisioner(
               prisma,
-              new GitLabProjectReviewWebhook(lease.accessToken, assertCurrent),
+              new GitLabProjectReviewWebhook(
+                lease.accessToken,
+                assertCurrent,
+                gitLabDotCom(),
+              ),
             ),
             assertCurrent,
             now: () => new Date(),

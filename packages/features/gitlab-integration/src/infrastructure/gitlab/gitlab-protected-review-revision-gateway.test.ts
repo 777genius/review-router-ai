@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabProtectedReviewRevisionGateway } from "./gitlab-protected-review-revision-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const head = "a".repeat(40);
 const target = "b".repeat(40);
@@ -35,7 +36,7 @@ function fixture(
     fetchImpl,
     gateway: new GitLabProtectedReviewRevisionGateway(
       "synthetic-oauth",
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     ),
   };
 }
@@ -134,7 +135,10 @@ describe("protected GitLab review revision", () => {
       )
         throw new Error("gitlab_review_revision_fixture_missing");
       await expect(
-        new GitLabProtectedReviewRevisionGateway(RR_REVISION_TEST_TOKEN).read({
+        new GitLabProtectedReviewRevisionGateway(
+          RR_REVISION_TEST_TOKEN,
+          gitLabDotCom(),
+        ).read({
           projectId: CI_PROJECT_ID,
           mergeRequestIid: RR_TEST_MR_IID,
         }),
@@ -236,7 +240,7 @@ describe("protected GitLab review revision", () => {
     await expect(
       new GitLabProtectedReviewRevisionGateway(
         "synthetic-oauth",
-        fetchImpl,
+        gitLabDotCom(fetchImpl),
       ).read(input),
     ).rejects.toThrow(/^gitlab_review_revision_unavailable$/u);
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const projectId = "42";
 const accountId = "57";
@@ -113,7 +114,7 @@ describe("encrypted GitLab project publisher", () => {
       const gateway = new GitLabInstallationGateway({
         token: "human-oauth-secret",
         tokenAuthMode: "bearer",
-        fetchImpl,
+        instance: gitLabDotCom(fetchImpl),
       });
       const key = await gateway.createEncryptedProjectPublisher({
         projectId,
@@ -164,7 +165,7 @@ describe("encrypted GitLab project publisher", () => {
     const gateway = new GitLabInstallationGateway({
       token: "human-oauth-secret",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await expect(
       gateway.createEncryptedProjectPublisher({
@@ -218,7 +219,7 @@ describe("encrypted GitLab project publisher", () => {
       const gateway = new GitLabInstallationGateway({
         token: "human-oauth-secret",
         tokenAuthMode: "bearer",
-        fetchImpl: fetchImpl as unknown as typeof fetch,
+        instance: gitLabDotCom(fetchImpl as unknown as typeof fetch),
       });
       await expect(
         gateway.createEncryptedProjectPublisher({

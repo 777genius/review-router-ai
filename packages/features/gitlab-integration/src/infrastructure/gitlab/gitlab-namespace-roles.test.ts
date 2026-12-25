@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { listGitLabProjectPermissions } from "./gitlab-account-project-roles";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const api = "https://gitlab.com/api/v4";
 
@@ -14,7 +15,7 @@ function gatewayFor(responses: Readonly<Record<string, unknown>>) {
   return new GitLabInstallationGateway({
     token: "test",
     tokenAuthMode: "bearer",
-    fetchImpl,
+    instance: gitLabDotCom(fetchImpl),
   });
 }
 
@@ -101,7 +102,7 @@ describe("GitLab project roles", () => {
     const permissions = await listGitLabProjectPermissions({
       accessToken: "synthetic",
       assertCurrent: async () => {},
-      fetchImpl: async (url) => {
+      instance: gitLabDotCom(async (url) => {
         const query = new URL(String(url)).searchParams;
         return Response.json(
           [...roles]
@@ -112,7 +113,7 @@ describe("GitLab project roles", () => {
             )
             .map(([id]) => ({ id })),
         );
-      },
+      }),
     });
     expect([...permissions]).toEqual([
       ["2", "write"],

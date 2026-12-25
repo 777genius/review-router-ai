@@ -1,4 +1,5 @@
 import { fetchGitLabReadThroughThrottle } from "@reviewrouter/shared/scm";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
 type GitLabRevision = {
   readonly projectId: string;
@@ -34,7 +35,7 @@ export class GitLabReviewDiffFactsTransportError extends Error {
 export class GitLabReviewDiffFacts {
   constructor(
     private readonly token: string,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly instance: GitLabInstance,
     private readonly sleep: (milliseconds: number) => Promise<void> = (
       milliseconds,
     ) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
@@ -185,7 +186,7 @@ export class GitLabReviewDiffFacts {
     try {
       response = await fetchGitLabReadThroughThrottle(
         () =>
-          this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+          this.instance.fetch(`${this.instance.apiUrl}${path}`, {
             method: "GET",
             redirect: "error",
             signal: AbortSignal.timeout(10_000),

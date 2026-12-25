@@ -1,0 +1,38 @@
+/**
+ * One GitLab installation. Its normalized base URL is the instance key; no
+ * other module builds a GitLab URL on its own.
+ */
+export type GitLabInstance = {
+  readonly baseUrl: string;
+  readonly apiUrl: string;
+  /** Host part of the `ci_config_ref_uri` claim and policy reference. */
+  readonly ciHost: string;
+  /** Guarded for instances chosen by users. */
+  readonly fetch: typeof fetch;
+};
+
+export const gitLabDotComBaseUrl = "https://gitlab.com";
+
+export function gitLabInstance(
+  baseUrl: string,
+  fetchImpl: typeof fetch = fetch,
+): GitLabInstance {
+  const url = new URL(baseUrl);
+  if (
+    (url.protocol !== "https:" && url.hostname !== "localhost") ||
+    url.username !== "" ||
+    url.password !== ""
+  )
+    throw new Error("gitlab_base_url_invalid");
+  return {
+    baseUrl: url.origin,
+    apiUrl: `${url.origin}/api/v4`,
+    ciHost: url.host,
+    fetch: fetchImpl,
+  };
+}
+
+/** The built-in instance. */
+export function gitLabDotCom(fetchImpl: typeof fetch = fetch): GitLabInstance {
+  return gitLabInstance(gitLabDotComBaseUrl, fetchImpl);
+}

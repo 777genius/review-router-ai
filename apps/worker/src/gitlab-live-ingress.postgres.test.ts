@@ -33,6 +33,7 @@ import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-conf
 import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import { GitLabReviewDispatchAuthorityAdapter } from "./gitlab-review-dispatch-authority";
 import { GitLabReviewRequestedDispatchGateway } from "./gitlab-review-requested-dispatch-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const enabled = process.env.GITLAB_INGRESS_LIVE === "1";
 if (
@@ -148,6 +149,7 @@ describe.skipIf(!enabled)("real GitLab ingress through durable worker", () => {
       const setup = await new GitLabInstallationGateway({
         token: credential.token,
         tokenAuthMode: "bearer",
+        instance: gitLabDotCom(),
       }).prepareProtectedReviewSetup({
         projectId,
         fullName: project.path_with_namespace!,

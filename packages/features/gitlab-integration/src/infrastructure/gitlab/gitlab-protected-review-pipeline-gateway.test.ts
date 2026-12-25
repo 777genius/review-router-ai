@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabProtectedReviewPipelineGateway } from "./gitlab-protected-review-pipeline-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const input = {
   projectId: "42",
@@ -32,6 +33,7 @@ describe("protected GitLab review pipeline dispatch", () => {
       await expect(
         new GitLabProtectedReviewPipelineGateway(
           RR_REVISION_TEST_TOKEN,
+          gitLabDotCom(),
         ).findReviewJob({
           projectId: CI_PROJECT_ID,
           pipelineId: CI_PIPELINE_ID,
@@ -52,7 +54,7 @@ describe("protected GitLab review pipeline dispatch", () => {
     );
     const gateway = new GitLabProtectedReviewPipelineGateway(
       "oauth-secret",
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     await expect(
       gateway.findReviewJob({ projectId: "42", pipelineId: "100" }),
@@ -92,7 +94,7 @@ describe("protected GitLab review pipeline dispatch", () => {
       );
     const gateway = new GitLabProtectedReviewPipelineGateway(
       "oauth-secret",
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     const identity = { projectId: "42", pipelineId: "100" };
     await expect(gateway.findReviewJob(identity)).resolves.toBeNull();
@@ -122,7 +124,7 @@ describe("protected GitLab review pipeline dispatch", () => {
       await expect(
         new GitLabProtectedReviewPipelineGateway(
           "oauth-secret",
-          fetchImpl,
+          gitLabDotCom(fetchImpl),
         ).start({ ...input, requestId }),
       ).resolves.toMatchObject({ pipelineId: "100" });
       expect(
@@ -140,6 +142,7 @@ describe("protected GitLab review pipeline dispatch", () => {
         throw new Error("gitlab_protected_pipeline_fixture_missing");
       const gateway = new GitLabProtectedReviewPipelineGateway(
         RR_PIPELINE_TEST_TOKEN,
+        gitLabDotCom(),
       );
       const result = await gateway.start({
         ...input,
@@ -162,7 +165,7 @@ describe("protected GitLab review pipeline dispatch", () => {
     );
     const gateway = new GitLabProtectedReviewPipelineGateway(
       "oauth-secret",
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     await expect(gateway.start(input)).resolves.toEqual({
       pipelineId: "100",
@@ -206,7 +209,7 @@ describe("protected GitLab review pipeline dispatch", () => {
     const fetchImpl = vi.fn<typeof fetch>();
     const gateway = new GitLabProtectedReviewPipelineGateway(
       "oauth-secret",
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     await expect(gateway.start({ ...input, ...bad })).rejects.toThrow(
       "gitlab_review_pipeline_input_invalid",
@@ -234,7 +237,7 @@ describe("protected GitLab review pipeline dispatch", () => {
       const fetchImpl = vi.fn<typeof fetch>().mockImplementation(reply);
       const gateway = new GitLabProtectedReviewPipelineGateway(
         "oauth-secret",
-        fetchImpl,
+        gitLabDotCom(fetchImpl),
       );
       await expect(gateway.start(input)).rejects.toThrow(
         /^gitlab_review_pipeline_outcome_unknown$/,

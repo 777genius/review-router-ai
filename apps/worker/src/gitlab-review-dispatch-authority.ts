@@ -11,6 +11,7 @@ import {
 import type { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import type { GitLabReviewDispatchAuthority } from "./gitlab-review-requested-dispatch-gateway";
 import { resolveGitLabManagedBranch } from "./gitlab-managed-branch-scope";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 type Scope = Awaited<ReturnType<GitLabReviewDispatchScope["read"]>>;
 
@@ -88,20 +89,20 @@ export class GitLabReviewDispatchAuthorityAdapter implements GitLabReviewDispatc
       installation: new GitLabInstallationGateway({
         token: lease.accessToken,
         tokenAuthMode: "bearer",
-        fetchImpl: this.fetchImpl,
+        instance: gitLabDotCom(this.fetchImpl),
         assertCurrent,
       }),
       revisions: new GitLabProtectedReviewRevisionGateway(
         lease.accessToken,
-        this.fetchImpl,
+        gitLabDotCom(this.fetchImpl),
       ),
       pipelines: new GitLabProtectedReviewPipelineGateway(
         lease.accessToken,
-        this.fetchImpl,
+        gitLabDotCom(this.fetchImpl),
       ),
       jobs: new GitLabProtectedReviewJobGateway(
         lease.accessToken,
-        this.fetchImpl,
+        gitLabDotCom(this.fetchImpl),
       ),
       assertCurrent,
     };

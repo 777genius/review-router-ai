@@ -12,6 +12,7 @@ import {
   createGitLabAccountConnectionDependencies,
   isGitLabAccountConnectionConfigured,
 } from "./gitlab-account-connection";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const gitLabSource = "https://gitlab.com";
 // A check that matched no connected project has no rows to cache. The browser
@@ -142,6 +143,7 @@ export async function refreshGitLabRepositoryAccess(input: {
       const permissions = await listGitLabProjectPermissions({
         accessToken: lease.accessToken,
         assertCurrent,
+        instance: gitLabDotCom(),
       });
       const now = new Date();
       return prisma.$transaction(async (tx) => {

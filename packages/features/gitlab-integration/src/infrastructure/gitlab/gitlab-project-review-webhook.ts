@@ -1,9 +1,10 @@
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 /** Configure the project's ReviewRouter MR webhook using the existing OAuth grant. */
 export class GitLabProjectReviewWebhook {
   constructor(
     private readonly oauthToken: string,
     private readonly assertCurrent: () => Promise<void>,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly instance: GitLabInstance,
   ) {
     if (!oauthToken || oauthToken !== oauthToken.trim())
       throw new Error("gitlab_webhook_credential_invalid");
@@ -111,7 +112,7 @@ export class GitLabProjectReviewWebhook {
     signal.throwIfAborted();
     let response: Response;
     try {
-      response = await this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+      response = await this.instance.fetch(`${this.instance.apiUrl}${path}`, {
         method,
         redirect: "error",
         signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),

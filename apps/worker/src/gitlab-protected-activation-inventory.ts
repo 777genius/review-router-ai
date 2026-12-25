@@ -14,6 +14,7 @@ import {
   resolveGitLabManagedBranch,
   resolveGitLabManagedRuntimeImage,
 } from "./gitlab-managed-branch-scope";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** Evidence for direct V2 initialization, captured from the protected project. */
 export class GitLabProtectedActivationInventory {
@@ -84,7 +85,7 @@ export class GitLabProtectedActivationInventory {
       token: lease.accessToken,
       tokenAuthMode: "bearer",
       assertCurrent,
-      fetchImpl: this.fetchImpl,
+      instance: gitLabDotCom(this.fetchImpl),
     });
     const managedBranch = resolveGitLabManagedBranch(current);
     const runtimeImage = resolveGitLabManagedRuntimeImage(

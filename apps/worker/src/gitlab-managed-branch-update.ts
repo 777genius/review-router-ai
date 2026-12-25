@@ -11,6 +11,7 @@ import {
   type GitLabReviewIngressScope,
   type GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** Longer than a GitLab request can run, so a refused retry also settles any
  * earlier attempt with an unknown outcome. */
@@ -160,7 +161,7 @@ export class GitLabManagedBranchUpdateSweep {
       await lease.assertCurrent();
       await new GitLabProtectedBranchPolicyGateway(
         lease.accessToken,
-        fetchImpl,
+        gitLabDotCom(fetchImpl),
       ).inspect({
         projectId,
         fullName,
@@ -173,7 +174,7 @@ export class GitLabManagedBranchUpdateSweep {
     const updated = await new GitLabManagedReviewBranchGateway(
       lease.accessToken,
       lease.assertCurrent,
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     )
       .updateRuntimeImage({
         projectId,
@@ -194,7 +195,7 @@ export class GitLabManagedBranchUpdateSweep {
       token: lease.accessToken,
       tokenAuthMode: "bearer",
       assertCurrent: lease.assertCurrent,
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     }).prepareProtectedReviewSetup({
       projectId,
       fullName,

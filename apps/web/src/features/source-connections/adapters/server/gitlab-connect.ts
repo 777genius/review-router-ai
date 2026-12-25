@@ -7,6 +7,7 @@ import {
 import { getPrisma } from "../../../../platform/database/prisma";
 import { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/server";
+import { gitLabDotCom, gitLabInstance } from "@reviewrouter/shared/scm";
 
 export type GitLabConnectDiscovery = Awaited<
   ReturnType<typeof discoverGitLabConnectProjects>
@@ -135,11 +136,10 @@ export async function installGitLabConnectProjects(input: {
 }
 
 function gitLabInstallationGateway(token: string): GitLabInstallationGateway {
+  const apiBaseUrl = process.env.REVIEW_ROUTER_GITLAB_API_BASE_URL;
   return new GitLabInstallationGateway({
     token: assertToken(token),
-    ...(process.env.REVIEW_ROUTER_GITLAB_API_BASE_URL
-      ? { apiBaseUrl: process.env.REVIEW_ROUTER_GITLAB_API_BASE_URL }
-      : {}),
+    instance: apiBaseUrl ? gitLabInstance(apiBaseUrl) : gitLabDotCom(),
   });
 }
 

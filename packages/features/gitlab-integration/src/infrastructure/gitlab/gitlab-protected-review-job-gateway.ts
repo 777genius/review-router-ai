@@ -1,4 +1,5 @@
 import { gitLabProtectedReviewJobName } from "../../domain/gitlab-protected-review-config";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
 const knownStatuses = new Set([
   "created",
@@ -26,7 +27,7 @@ const terminalStatuses = new Set([
 export class GitLabProtectedReviewJobGateway {
   constructor(
     private readonly oauthToken: string,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly instance: GitLabInstance,
   ) {
     if (!oauthToken || oauthToken !== oauthToken.trim())
       throw new Error("gitlab_review_job_credential_invalid");
@@ -95,8 +96,8 @@ export class GitLabProtectedReviewJobGateway {
     input.signal?.throwIfAborted();
     let response: Response;
     try {
-      response = await this.fetchImpl(
-        `https://gitlab.com/api/v4/projects/${input.projectId}/jobs/${input.jobId}${method === "POST" ? "/cancel" : ""}`,
+      response = await this.instance.fetch(
+        `${this.instance.apiUrl}/projects/${input.projectId}/jobs/${input.jobId}${method === "POST" ? "/cancel" : ""}`,
         {
           method,
           redirect: "error",

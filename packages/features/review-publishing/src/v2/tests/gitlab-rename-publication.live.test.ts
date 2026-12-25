@@ -14,6 +14,7 @@ import {
   type ReviewPublicationOperation,
   type ReviewPublicationPermitIdentity,
 } from "../index";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const enabled = process.env.RR_GITLAB_RENAME_LIVE === "1";
 if (
@@ -138,6 +139,7 @@ describe.skipIf(!enabled)("live GitLab renamed-file review", () => {
       payloads: { resolve: async () => payload },
       assertCurrent: async () => {},
       assertRevision: async () => {},
+      instance: gitLabDotCom(),
     });
     const result = await client.applyOperation({
       operation,

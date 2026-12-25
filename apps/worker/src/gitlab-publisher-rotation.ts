@@ -10,6 +10,7 @@ import type {
   GitLabReviewIngressScope,
   GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 type RotationReceipt = ProtectedGitLabPublisherRotation & {
   readonly rotationAttemptId: string;
@@ -191,7 +192,7 @@ export class GitLabPublisherRotationSweep {
       token: lease.accessToken,
       tokenAuthMode: "bearer",
       assertCurrent,
-      fetchImpl: d.fetchImpl,
+      instance: gitLabDotCom(d.fetchImpl),
     });
     await gateway.assertProtectedProjectPublisher({
       projectId: input.projectId,
@@ -221,7 +222,7 @@ export class GitLabPublisherRotationSweep {
       credentials: store,
       accounts: new GitLabProjectServiceAccounts(
         lease.accessToken,
-        d.fetchImpl,
+        gitLabDotCom(d.fetchImpl),
       ),
       gateway,
       assertCurrent,
