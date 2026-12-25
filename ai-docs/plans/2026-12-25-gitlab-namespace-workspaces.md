@@ -6,52 +6,59 @@ Replaces the "choose an existing workspace" rule in [GitLab MVP completion](2026
 
 ## 1. Owner decisions
 
-1. One workspace per top-level GitLab namespace: a personal account or a root group. Subgroups belong to their root group.
-2. It is created automatically, for new connections only. Connected projects stay in their current workspace.
+1. One workspace per top-level GitLab namespace: a personal account or a root group. Subgroups belong to their root group. It is created automatically.
+2. Only the new way. No support for projects connected before, and the manual token setup is removed. Only the owner's own GitLab account has connections in production; they are moved by hand, or deleted and connected again.
 3. GitHub and GitLab share the logic for "ensure source workspace" and "grant owner".
 4. Rights work as on GitHub. A Maintainer of one project never becomes owner or admin of the group workspace, but can connect that project once the workspace exists.
-5. The workspace switcher limit goes from 10 to 40.
+5. Everyone with a role in a connected GitLab project gets the same access as with the matching GitHub repository permission.
+6. The workspace switcher limit goes from 10 to 40.
+7. Unit tests only for the biggest risks.
 
 ## 2. What the code does today
 
-| Topic                   | Fact                                                                                                                                                           | Source                                                            |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| GitHub workspace        | Upsert by slug `gh-<type>-<login>`. A known installation keeps its workspace; its name is refreshed.                                                           | `prisma-github-installation-repository.ts`                        |
-| GitHub first owner      | Only the `installation` event with `created`, `unsuspend` or `new_permissions_accepted` makes its sender an owner. `installation_repositories` grants nothing. | `handle-github-installation-webhook.ts`, `github-installation.ts` |
-| GitHub existing member  | An existing membership is never widened. An ambiguous legacy login row is an error.                                                                            | `prisma-installation-workspace-owner-grant.ts`                    |
-| GitHub non-members      | No membership row. They see only their repositories ("Repo access"), checked live on GitHub.                                                                   | `dashboard-mutations.ts`, `dashboard-workspace-summaries.ts`      |
-| GitLab workspace        | The user picks one they administer; the client sends `workspaceId`.                                                                                            | `gitlab-account-setup.tsx`, `gitlab-account-install-route.ts`     |
-| GitLab installation     | One `GitLabInstallation` row per project; `namespacePath` is the full project path. `namespaceId` exists but nothing writes it.                                | `gitlab-installation-inventory.ts`                                |
-| GitLab project identity | Unique in `RepositoryConnection` (provider, external id, source URL) and in `GitLabProjectProvisioning.projectId`.                                             | `schema.prisma`                                                   |
-| GitLab reviews          | Seven application queries and five SQL functions require the installing user to be owner or admin of the workspace (section 4.4).                              | section 4.4                                                       |
-| GitLab project settings | The dashboard has no per-repository settings or pause for GitLab projects, only "Recheck GitLab setup".                                                        | `gitlab-repository-details.tsx`, `review-pause-actions.ts`        |
-| Workspace limit         | `maxWorkspacesPerUser: 3` is parsed and shown on the fair-use page. No code enforces it.                                                                       | `entitlement.ts`, `fair-use-page.tsx`                             |
+| Topic                   | Fact                                                                                                                                                                           | Source                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| GitHub workspace        | Upsert by slug `gh-<type>-<login>`. A known installation keeps its workspace; its name is refreshed.                                                                           | `prisma-github-installation-repository.ts`                        |
+| GitHub first owner      | Only the `installation` event with `created`, `unsuspend` or `new_permissions_accepted` makes its sender an owner. `installation_repositories` grants nothing.                 | `handle-github-installation-webhook.ts`, `github-installation.ts` |
+| GitHub existing member  | An existing membership is never widened. An ambiguous legacy login row is an error.                                                                                            | `prisma-installation-workspace-owner-grant.ts`                    |
+| GitHub non-members      | No membership row. They see only repositories where GitHub gives them write, maintain or admin ("Repo access"). Checked with their own GitHub token and cached for 15 minutes. | `github-user-repository-access.ts`, `dashboard-access-policy.ts`  |
+| GitHub reviews          | Do not depend on the workspace role of the person who installed the App.                                                                                                       | -                                                                 |
+| GitLab workspace        | The user picks one they administer; the client sends `workspaceId`.                                                                                                            | `gitlab-account-setup.tsx`, `gitlab-account-install-route.ts`     |
+| GitLab project identity | Unique in `RepositoryConnection` (provider, external id, source URL) and in `GitLabProjectProvisioning.projectId`.                                                             | `schema.prisma`                                                   |
+| GitLab reviews          | Seven application queries and five SQL functions require the person who connected the project to be owner or admin of the workspace.                                           | section 4.4                                                       |
+| GitLab dashboard access | Workspace members only. Nobody else sees a GitLab project.                                                                                                                     | `dashboard-repository-access.ts`                                  |
+| Workspace limit         | `maxWorkspacesPerUser: 3` is parsed and shown on the fair-use page. No code enforces it.                                                                                       | `entitlement.ts`, `fair-use-page.tsx`                             |
 
 GitHub itself limits who can do the first install. Our standard App profile requests organization permissions (secrets and plan, read), and [GitHub lets repository admins install only apps that request none](https://docs.github.com/en/apps/using-github-apps/installing-a-github-app-from-a-third-party). So the first install on an organization needs an organization owner. Repository admins can add their repositories to an existing installation, and get no workspace role for it.
 
 ## 3. Rights
 
-"Workspace" means the namespace workspace. Maintainer access to the selected project, checked live on GitLab, is required in every row.
+### Connecting a project
 
-| Who connects a new project                                             | GitHub equivalent                                               | Result                                                                    |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Root group Owner, no workspace yet                                     | Organization owner installs the App                             | Workspace created, user becomes `owner`                                   |
-| Owner of their own personal namespace, no workspace yet                | User installs on their own account                              | Workspace created, user becomes `owner`                                   |
-| Anyone else, no workspace yet                                          | App is not installed                                            | Refused: `gitlab_namespace_owner_required`. Nothing is created            |
-| Workspace `owner` or `admin`                                           | Workspace admin                                                 | Connected, role unchanged                                                 |
-| Project Maintainer or Owner without a workspace role, workspace exists | Repository admin adds a repository to the existing installation | Connected with **project access**: no membership row                      |
-| Workspace `member`, or another root group Owner, workspace exists      | Same                                                            | Connected with project access. Role unchanged, never refused for the role |
+Maintainer or Owner access to the selected project, checked live on GitLab, is always required.
 
-Connecting a project grants `owner` only in the transaction that creates the workspace. On GitHub, adding a repository to an existing installation also grants nothing.
+| Who connects                                                 | GitHub equivalent                             | Result                                                         |
+| ------------------------------------------------------------ | --------------------------------------------- | -------------------------------------------------------------- |
+| Root group Owner, no workspace yet                           | Organization owner installs the App           | Workspace created, user becomes `owner`                        |
+| Owner of their own personal namespace, no workspace yet      | User installs on their own account            | Workspace created, user becomes `owner`                        |
+| Anyone else, no workspace yet                                | App is not installed                          | Refused: `gitlab_namespace_owner_required`. Nothing is created |
+| Any Maintainer or Owner of the project, the workspace exists | Repository admin adds a repository to the App | Connected. No role is given or changed                         |
 
-**Project access** means that the connector can see this one project in the dashboard ("Repo access"), recheck its setup, and have its reviews run. They cannot see other projects, providers, keys, members or workspace settings.
+### Seeing a project in the dashboard
 
-GitLab access is still rechecked by the worker. If the connector loses Maintainer access, the existing suspension stops reviews for that project.
+Workspace members see all projects, as today. Everyone else gets "Repo access" by their GitLab role, including roles inherited from groups and from groups invited to the project:
 
-Two limits compared to GitHub, both accepted for a small first version:
+| GitLab role                                            | GitHub permission | Dashboard                                                            |
+| ------------------------------------------------------ | ----------------- | -------------------------------------------------------------------- |
+| Owner (50), Maintainer (40)                            | `maintain`        | Sees the project. Same rights as GitHub `maintain` and `admin` today |
+| Developer (30)                                         | `write`           | Sees the project. Same rights as GitHub `write`                      |
+| Security Manager, Reporter, Planner, Guest and Minimal | `read`            | Nothing, as for GitHub `read` and `triage`                           |
 
-- Only the person who connected the project gets project access. Other Maintainers of it do not see it.
-- Losing the root group Owner role on GitLab does not remove the ReviewRouter role. This is the same on GitHub today.
+Owner and Maintainer share one value because `dashboard-access-policy.ts` treats `admin` and `maintain` the same.
+
+GitLab projects have no per-repository settings in the dashboard yet, so today Developers and Maintainers both get a read-only view. When settings are added, they use the existing `repo_manager` and `direct_config` checks.
+
+A role in a GitLab group never gives a role in the workspace. Losing the root group Owner role does not remove the ReviewRouter role either. Both match GitHub.
 
 ## 4. Design
 
@@ -90,34 +97,33 @@ Workspace slug: `gl-<numeric root namespace id>`. Name: the root namespace name.
 
 ### 4.3 Connection flow
 
-The server chooses the workspace. `workspaceId` leaves the install request and the setup URL.
+The server chooses the workspace. `workspaceId` leaves the install request and the setup URL, and the workspace admin check leaves the route.
 
 1. Require a signed-in user with dashboard changes enabled (`assertDashboardSignedInMutationActor`), then take the GitLab lease and check it belongs to the same user.
 2. Check Maintainer access to the project on GitLab. Do this before any lookup by project id.
-3. Look up the project in `RepositoryConnection` and `GitLabProjectProvisioning`.
-   - Found: keep that workspace. Allow its owner or admin, or the user who already has project access to this project. In a namespace workspace, a connector who lost their role can continue with project access.
-   - Found, but the user has no such right: return `gitlab_project_already_connected`, without the workspace name or id.
-   - The two records disagree: return `gitlab_project_setup_repair_required`.
-4. Not found: resolve the root namespace and look up the workspace by slug.
-   - It exists: use it, with the workspace role or project access from section 3.
+3. Resolve the root namespace and look up the workspace by slug.
    - It does not exist: require proof. In one transaction run `lockCurrentAuthorization`, `ensureSourceWorkspace` and, if created, `ensureWorkspaceOwner`. If another request created it first, continue as "it exists".
-5. Run the current install code. `assertCurrent` checks the lease, the session, and either the admin role or project access.
+   - It exists: use it. It must have `deletionState = active`, checked again under a row lock in the transaction that records the project.
+4. Run the current install code. `assertCurrent` checks the lease and the session.
 
-The workspace must have `deletionState = active`. Check it in step 3 or 4, and again under a row lock in the transaction that records the project. Workspace deletion works by removing members and deselecting projects, so without this check a project-access reconnect could select a project in a deleted workspace again.
+If the project already has a record:
+
+- In this workspace, made by the same user: continue or recheck the setup, as today.
+- In this workspace, made by someone else: `gitlab_project_already_connected`.
+- In another workspace: `gitlab_project_setup_repair_required`, without naming that workspace. This happens after a project moves to another root group, and is fixed by hand.
 
 Other operations:
 
 - `GET` returns the target for display and writes nothing.
-- `check_status` and `check_access` find the workspace only through the caller's own provisioning record. This works after GitLab access is lost and reveals nothing about others.
-- `check_access` without a record just returns the GitLab answer. There is nothing to suspend.
+- `check_status` and `check_access` find the workspace through the caller's own provisioning record. This works after GitLab access is lost and reveals nothing about others.
 
-### 4.4 Project access in the review pipeline
+### 4.4 Reviews no longer depend on the connector's workspace role
 
-**A schema change is needed:** one column, `GitLabInstallation.installerProjectAccess BOOLEAN NOT NULL DEFAULT false`. Without it the pipeline cannot tell a project Maintainer from a removed workspace admin, whose reviews must still stop.
+Today reviews stop unless the person who connected the project is owner or admin of the workspace. That blocks a Maintainer without a workspace role, and GitHub has no such rule.
 
-It belongs on `GitLabInstallation` because every check below already joins that row, the web role already writes it, and no column grants change. It is written together with `installedByUserId` when the project is recorded.
+Remove the condition instead of adding an exception flag. It protects little once any project Maintainer may connect a project. These checks stay: the project is selected and not archived, the installation is active, setup is complete, and the connector's GitLab authorization is valid. The worker still rechecks the connector's Maintainer access on GitLab and suspends the project when it is lost. Deleting a workspace deselects its projects, so their reviews stop too.
 
-The condition "installer is owner or admin" becomes "installer is owner or admin, **or** the installation has project access" in:
+Places to change:
 
 | Where         | Checks                                                                                                                                                                                                                                                     |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -126,122 +132,136 @@ The condition "installer is owner or admin" becomes "installer is owner or admin
 | Web           | `gitlab-protected-publisher-credential.ts` (`replace`)                                                                                                                                                                                                     |
 | SQL functions | `rr_gitlab_webhook_scope` (000184, two places), `rr_gitlab_automation_lock` (000185, two places), `rr_gitlab_rotation_candidates` and `rr_gitlab_rotation_change` (000191), `rr_gitlab_publication_credential` (000194, which replaced the 000189 version) |
 
-Rename, suspend, activation and rotation-read functions go through `rr_gitlab_automation_lock` and need no edit.
+One new migration recreates the five functions without the `WorkspaceMember` join. Signatures and owners stay the same, and no column is added. Update the pinned function hashes: four in `worker-gitlab-automation-custody.sql`, one in `api-gitlab-webhook-scope.sql`. The grant test `web-gitlab-inventory.test.sh` expects a demoted member to stop reviews and must change.
 
-Rules for the SQL:
+### 4.5 Dashboard access by GitLab role
 
-- One new migration with `CREATE OR REPLACE`, following 000194. Signatures and owners stay the same.
-- Do not switch to `LEFT JOIN "WorkspaceMember"`. Three of the functions lock that row, and PostgreSQL rejects it: `FOR SHARE cannot be applied to the nullable side of an outer join`. Use `EXISTS (SELECT 1 ... FOR SHARE)`. Both were checked on PostgreSQL 17, and the `EXISTS` form does lock the member row.
-- Update the pinned function hashes: four in `worker-gitlab-automation-custody.sql`, one in `api-gitlab-webhook-scope.sql`.
+**Who the user is.** The signed-in user's own GitLab connection (`GitLabUserAuthorization`), whose GitLab user id was confirmed by GitLab during consent. Never an email or login match. The `read_api` consent is enough. A teammate who has not connected GitLab sees no projects and gets a "Connect GitLab" link, even if they signed in with GitLab, because sign-in gives no access to projects.
 
-### 4.5 Dashboard
+**How the role is checked.** With the user's own token:
 
-`listDashboardRepositoryAccess` returns only GitHub repositories today, and nothing for a user without a GitHub identity. Add GitLab projects where the user is the installer, project access is set, the installation and workspace are active, and provisioning is not suspended. The existing "Repo access" filtering then applies.
+- `GET /projects?min_access_level=40&simple=true&archived=false`: these are `maintain`.
+- The same with `min_access_level=30`: the remaining ones are `write`.
 
-No change is needed in the `dashboard-mutations.ts` fallback: GitLab projects have no per-repository settings there. "Recheck GitLab setup" uses the flow in 4.3.
+[`min_access_level`](https://docs.gitlab.com/api/projects/) filters by the current user's access. In GitLab's source it uses the computed project authorizations, which include inherited and invited-group access. The `permissions` object in the same response is not used, because it covers only direct and parent group membership. Pages are read by id (`id_after`).
 
-### 4.6 Edge cases
+**What is reused.** The permission strings go through `repositoryPermissionAllowsRepoManagement` and `repositoryPermissionAllowsDirectConfig`, and the rows go into the existing `RepositoryPermissionCache` with its 15-minute lifetime. `listDashboardRepositoryAccess` merges the GitLab rows with the GitHub ones, also for a user without a GitHub identity. The existing "Repo access" filtering then applies.
 
-| Case                                                  | Behavior                                                           |
-| ----------------------------------------------------- | ------------------------------------------------------------------ |
-| Reconnect or unfinished setup from before the release | Same workspace, even if it is not the namespace workspace          |
-| Project moved to another GitLab group                 | Stays where it is                                                  |
-| Group renamed                                         | Same id and workspace. The name updates on the next connection     |
-| Old path reused by another group                      | Different id, so a different workspace                             |
-| Two people connect at once                            | One workspace, one owner. The second continues with project access |
-| Setup fails after the workspace is created            | The workspace and its owner stay, and a retry reuses them          |
-| Workspace was deleted                                 | Clear error. It is not revived; GitHub has the same limit today    |
+**Schema change.** `RepositoryPermissionCache.githubInstallationId` becomes nullable. A GitLab row has no installation id or App slug, and stores the GitLab authorization revision. A row counts only while the user's authorization is active and has that revision, so disconnecting or switching the GitLab account ends access at once.
 
-### 4.7 Manual token setup
+**When it is checked.** Pages only read the cache. If there are no fresh rows and the user has a GitLab connection, the page calls one new `POST` route once, which checks GitLab, saves the rows and refreshes the view. The manual "refresh access" button uses the same code and the same rate limit. A failed check saves nothing, so access ends when the old rows expire.
 
-On GitLab.com the manual setup accepts only projects already connected in the chosen workspace. New projects are refused before any change on GitLab, with a link to the account flow. Otherwise it would bypass the namespace rule.
+The check must not run while rendering a page. Taking the token may refresh it, and a refresh that fails or is cut off clears the GitLab connection and suspends every project that user connected (`failRefresh`). The route also takes a `NextRequest`, which the existing token code needs.
 
-- Self-managed GitLab stays unchanged.
-- Apply the restriction only when the GitLab account connection is configured. A self-hosted ReviewRouter without it would otherwise have no way to add GitLab.com projects.
+**Other readers.** `usageRepositoryVisibility` in `personal-account-read-services.ts` reads the same cache but accepts only GitHub installations. Extend its filter.
+
+### 4.6 Remove the manual token setup
+
+Delete the wizard, its `discover`, `install` and `codex-command` routes, `gitlab-connect.ts`, `installGitLabAccountProject` with the old publisher rotation, the `/install/codex-gitlab` script, the operator routes under `/api/gitlab/install/v1`, and the package use cases that only they use.
+
+Keep:
+
+- `checkGitLabAccountProjectAccess`, which the current setup uses: move it out of `gitlab-account-install.ts`.
+- `prepare-gitlab-project-publisher.ts`, which the current setup calls through `prepare-protected-gitlab-publisher.ts`.
+- The database coverage of `PrismaGitLabInstallationInventory` that `gitlab-connect.postgres.test.ts` provides in CI.
+
+Consequence: self-managed GitLab can no longer be connected, and neither can GitLab.com from a self-hosted ReviewRouter without its own GitLab OAuth app. Both can come back later through the account flow.
+
+### 4.7 Edge cases
+
+| Case                                       | Behavior                                                         |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| Group renamed                              | Same id and workspace. The name updates on the next connection   |
+| Old path reused by another group           | Different id, so a different workspace                           |
+| Two people connect at once                 | One workspace, one owner. The second one just connects a project |
+| Setup fails after the workspace is created | The workspace and its owner stay, and a retry reuses them        |
+| Workspace was deleted                      | Clear error. It is not revived; GitHub has the same limit today  |
 
 ### 4.8 Limits and names
 
 - **Switcher:** replace `take: 10` in `dashboard-workspace-summaries.ts` with a named constant of 40. Keep the selected tab in view, because the tab row scrolls with a hidden scrollbar.
-- **`maxWorkspacesPerUser`:** nothing enforces it, and automatic workspaces would break a limit of 3. Remove the unused field and its fair-use row. Old stored JSON keeps working because the parser reads known keys only.
+- **`maxWorkspacesPerUser`:** nothing enforces it, and automatic workspaces would break a limit of 3. Remove the field and its fair-use row.
 - **Same name on GitHub and GitLab:** GitHub links use `?workspace=acme`, which matches a login **or** a name. A GitLab group `acme` would make it match twice, and `selectDashboardWorkspace` would return nothing. Match id, then slug, then GitHub login, then name, in both the query filters and `selectDashboardWorkspace`. GitLab links use the slug.
 
 ### 4.9 UI
 
 - Setup page: replace the workspace select with one line, such as "Will be added to **acme** (new workspace)".
 - No workspace yet: "An Owner of the acme group needs to connect ReviewRouter first. After that you can connect this project yourself."
-- Project access: say that reviews will use the AI provider of the acme workspace, managed by its admins.
+- Connecting without a workspace role: say that reviews will use the AI provider of the acme workspace, managed by its admins.
+- "Recheck GitLab setup" is shown only to the person who connected the project. Others see a note that only that person can continue the setup (see risk 3).
 - Switcher: show the GitLab mark on workspaces that have only GitLab sources.
 
 ### 4.10 AI provider in a new workspace
 
 A new workspace starts without its own provider setup, like a new GitHub workspace. Never copy providers, keys or account shares from another workspace: that would silently change who pays and who has access.
 
-After setup, an owner or admin gets a link to the Providers section, where they add a provider or share a personal account with the existing screens. The page must say that reviews need a provider, not only that GitLab is connected. A user with project access is told to ask a workspace admin.
+After setup, an owner or admin gets a link to the Providers section, where they add a provider or share a personal account with the existing screens. The page must say that reviews need a provider, not only that GitLab is connected. Others are told to ask a workspace admin.
 
 ### 4.11 Out of scope
 
-Moving existing projects, merging workspaces, invitations, per-repository settings for GitLab, project access for every Maintainer of a project.
+Merging workspaces, invitations, per-repository settings for GitLab, handing a project setup to another Maintainer, self-managed GitLab.
 
-## 5. Release and rollback
+## 5. Release
 
-No backfill: existing rows get `false` and behave as today. `Workspace.slug` is already unique.
-
-Order: migration and grant files, then API and worker, then web. Web goes last because only it sets project access. Old API and worker versions work with the new functions.
-
-Rollback: web first. If the API or worker also go back, projects with project access stop being reviewed until the new version returns; nothing is lost. Do not run the old release's grant files against the new functions, because their pinned hashes will not match. A setup tab opened before the release needs a reload.
+1. Before the release, move the owner's connections by hand, or delete them and connect again after it. Deleting only in our database is not enough. On GitLab, also remove the project service account, CI variables, webhook and managed branch, because setup refuses leftovers. Phase 0 writes the exact steps, tries them on a copy, and lists which review history would be lost.
+2. Deploy the migration and grant files, then API and worker, then web. Old API and worker versions work with the new functions, because they still check the role themselves.
+3. Rollback: web first. If API and worker also go back, projects connected by people without a workspace role stop being reviewed until the new version returns. Do not run the old release's grant files against the new functions, because their pinned hashes will not match.
 
 ## 6. Phases
 
-| Phase | Content                                                                          | Lines    |
-| ----- | -------------------------------------------------------------------------------- | -------- |
-| 0     | Check the GitLab responses in section 7 with real accounts                       | 0        |
-| 1     | Two shared functions, used by GitHub and personal workspaces, no behavior change | ~100-160 |
-| 2     | Name matching fix, switcher 40, remove the unused limit                          | ~100-160 |
-| 3     | Project access column, five SQL functions, seven queries, hashes, tests          | ~600-800 |
-| 4     | Root namespace, proof, connection flow, manual setup rule, setup UI              | ~550-750 |
-| 5     | Dashboard access to a single GitLab project                                      | ~100-180 |
-| 6     | Live check and docs                                                              | ~40-80   |
+| Phase | Content                                                                    | Added or changed lines |
+| ----- | -------------------------------------------------------------------------- | ---------------------- |
+| 0     | GitLab checks from section 7, steps for the owner's current connections    | 0                      |
+| 1     | Two shared functions, used by GitHub and personal workspaces               | ~100-160               |
+| 2     | Name matching fix, switcher 40, remove the unused limit                    | ~100-160               |
+| 3     | Remove the connector role check: five SQL functions, seven queries, hashes | ~480-560               |
+| 4     | Root namespace, proof, connection flow, setup UI                           | ~400-560               |
+| 5     | Dashboard access by GitLab role (decision 5)                               | ~420-560               |
+| 6     | Remove the manual setup                                                    | ~50-100                |
+| 7     | Live check and docs                                                        | ~40-80                 |
 
-Total: ~1490-2130 changed lines. About 400 of them are existing SQL function bodies repeated in the migration. Phases 1 to 3 change nothing for users except the switcher and can merge separately. Phases 4 and 5 ship together, after 2 and 3, in one rollout.
+Total: ~1590-2180 added or changed lines, tests included. About 400 of them are existing SQL function bodies repeated in the migration. Phase 6 also deletes roughly 5000-6000 lines, half of them tests.
+
+Without phase 5 the total is ~1170-1620, but then a Maintainer without a workspace role cannot see the project they connected.
+
+Phases 1 to 3 can merge separately. Phases 4 to 6 ship together in one rollout.
 
 ## 7. Phase 0 checks
 
-Confirmed in GitLab's current source, but not yet with our OAuth app. Test with a root Owner, a Maintainer of one nested private project, and a personal project:
+Confirmed in GitLab's current source, but not yet with our OAuth app. Test with a root Owner, a Maintainer of one nested private project, a Developer, a member of an invited group, and a personal project:
 
 1. `owner.id` is returned for personal projects and is absent for group projects.
 2. The nested Maintainer can read `GET /groups/<root>`. If not, for a project one level down use `namespace.parent_id`, and refuse deeper projects with a clear message.
-3. The `api` scope is enough for all calls.
+3. The `api` scope is enough for connecting, and `read_api` for the role check.
+4. `min_access_level` with `id_after` returns inherited and invited-group projects.
 
 ## 8. Tests
 
-Only the risky parts:
+Only these, because a mistake here gives someone access or breaks reviews for everyone:
 
-1. Rights table from section 3: no membership for project access, no role change for `member`, nothing created on refusal.
+1. Connecting: only a root Owner or personal owner creates a workspace and becomes `owner`. A Maintainer gets no role, and a refusal creates nothing.
 2. PostgreSQL: two parallel first connections give one workspace and one owner.
-3. PostgreSQL, for each of the five functions and seven queries: project access passes; a removed or demoted admin without it is still refused. Include one webhook-to-publication run with project access.
-4. An existing project and an unfinished setup keep their workspace.
-5. A deleted workspace cannot be reached through project access.
-6. Another workspace's name and id never appear in a response.
-7. Dashboard: project access shows one project and no others.
-8. GitHub and GitLab workspaces with the same name both open from their links.
-9. Existing GitHub PostgreSQL tests pass unchanged after phase 1.
+3. PostgreSQL: a project connected by someone without a workspace role passes all five SQL functions, from webhook to publication. A suspended project or an inactive authorization is still refused.
+4. Dashboard: a Developer sees only their projects, a Reporter sees none, and rows from an old or disconnected GitLab account do not count.
 
-Update the existing 11-workspace test to 41, and run the dashboard read-scaling test with 40 workspaces.
+Existing GitHub PostgreSQL tests must pass unchanged after phase 1. Update the existing 11-workspace test to 41.
 
 ## 9. Risks
 
 1. **Shared AI budget.** Once the workspace exists, any project Maintainer in the group can connect a project, and its reviews use the workspace provider without admin approval. This matches GitHub. An admin cannot pause a single GitLab project today; they can pause the whole workspace or change access on GitLab.
-2. **First connection needs a group Owner.** Until then, Maintainers who can connect projects to their own workspace today will be refused.
-3. **No fallback on GitLab.com.** With the manual setup closed for new projects, a project that the account flow cannot set up cannot be connected at all.
-4. **Security-sensitive SQL.** Phase 3 changes who may use stored GitLab credentials. It needs an independent security review.
-5. **Groups can be split.** Old projects stay in one workspace and new ones go to another, with separate providers. The setup page must show the target before the user confirms.
-6. **Workspace without an owner.** If the only owner leaves, connecting a project does not make anyone else an owner. Support has to fix it by hand.
-7. **GitHub slugs use the login, not a numeric id.** If a login is reused by another account, that account can reach the old workspace. This exists today and deserves its own fix.
+2. **Removing a member does not stop their projects.** Today it does. After phase 3 reviews continue while that person is still a Maintainer on GitLab, as on GitHub.
+3. **A project depends on one person.** Reviews use the GitLab authorization of whoever connected it. If they leave or disconnect GitLab, the project is suspended and another Maintainer cannot take over. This exists today, but matters more once teams use it.
+4. **First connection needs a group Owner.** Until then, Maintainers of that group are refused.
+5. **No fallback.** Without the manual setup, a project that the account flow cannot set up cannot be connected at all.
+6. **Security-sensitive changes.** Phases 3 and 5 change who may trigger the use of stored GitLab credentials and who sees projects. Both need an independent security review.
+7. **Access changes take up to 15 minutes** to reach the dashboard, as on GitHub.
+8. **Workspace without an owner.** If the only owner leaves, connecting a project does not make anyone else an owner. Support has to fix it by hand.
+9. **GitHub slugs use the login, not a numeric id.** If a login is reused by another account, that account can reach the old workspace. This exists today and deserves its own fix.
 
 ## 10. Done when
 
-- New GitLab projects land in their root namespace workspace, with rights as in section 3.
-- Existing projects did not move.
+- Every GitLab project is in its root namespace workspace, with rights as in section 3.
+- The manual setup is gone, and the owner's projects are connected the new way.
 - GitHub installs behave as before and share the workspace and owner functions.
 - A user with 40 workspaces sees all of them.
-- Live check on GitLab.com passes for a root group, a nested project connected by its Maintainer up to a published review, a personal project, and a Maintainer refused before the first connection.
+- Live check on GitLab.com passes for: a root group; a nested project connected by its Maintainer up to a published review; a Developer who sees that project and a Reporter who does not; a personal project; and a Maintainer refused before the first connection.
