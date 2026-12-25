@@ -9,9 +9,11 @@ import {
   ReviewPublicationEffectStrategy,
   ReviewPublicationKind,
   ReviewPublicationOperationRole,
+  ReviewPublicationRunControlStatus,
   ReviewV2PublicationCompensationDecision,
   ReviewV2PublicationEffectGateDecision,
   ReviewV2PublicationPayloadKind,
+  ReviewV2ScmCredentialPurpose,
   ReviewV2ScmProvider,
   type ReviewPublicationOperationPlan,
   type ReviewPublicationPermitIdentity,
@@ -96,7 +98,61 @@ describe("GitLab publication request budget", () => {
   );
 });
 
+describe("GitLab publication after the review run was revoked", () => {
+  /** GitLab stored both comments, but the worker never saw the answers. */
+  async function withUnconfirmedComments() {
+    const f = await createFixture(2);
+    const [summary, ...comments] = f.operations;
+    f.gitlab.loseWriteResponses = true;
+    f.gitlab.hideDiscussions = true;
+    for (const operation of comments)
+      await expect(f.execute(operation)).resolves.toMatchObject({
+        status: "retryable",
+      });
+    f.gitlab.loseWriteResponses = false;
+    f.gitlab.hideDiscussions = false;
+    f.run.revoked = true;
+    expect(f.gitlab.writes).toHaveLength(2);
+    return { f, summary: summary!, comments };
+  }
+
+  it("confirms the comments already in GitLab and writes nothing more", async () => {
+    const { f, summary, comments } = await withUnconfirmedComments();
+    for (const operation of comments)
+      await expect(f.execute(operation)).resolves.toMatchObject({
+        status: "completed",
+        receiptStatus: "succeeded",
+      });
+    // The summary was never sent and stays unsent.
+    await expect(f.execute(summary)).resolves.not.toMatchObject({
+      status: "completed",
+    });
+    expect(f.gitlab.writes).toHaveLength(2);
+  });
+
+  it("keeps a comment unconfirmed while GitLab does not show it", async () => {
+    const { f, comments } = await withUnconfirmedComments();
+    f.gitlab.hideDiscussions = true;
+    await expect(f.execute(comments[0]!)).resolves.toMatchObject({
+      status: "retryable",
+      safeReason: "gitlab_discussion_write_outcome_unknown",
+    });
+    expect(f.gitlab.writes).toHaveLength(2);
+  });
+
+  it("does not report success when the merge request also moved on", async () => {
+    const { f, comments } = await withUnconfirmedComments();
+    f.gitlab.targetSha = "d".repeat(40);
+    await expect(f.execute(comments[0]!)).resolves.toMatchObject({
+      status: "retryable",
+      safeReason: "publication_live_facts_changed",
+    });
+    expect(f.gitlab.writes).toHaveLength(2);
+  });
+});
+
 async function createFixture(inlineComments: number) {
+  const run = { revoked: false };
   const gitlab = createGitLab();
   const authority = new GitLabPublicationLifecycleAuthority(
     {
@@ -159,6 +215,16 @@ async function createFixture(inlineComments: number) {
     publicationNotAfter: new Date("2030-01-01T00:30:00.000Z"),
   };
   const decisions = allowingReviewPublicationDecisionPorts(permit, {
+    runControl: {
+      async resolve(identity) {
+        return {
+          status: run.revoked
+            ? ReviewPublicationRunControlStatus.AuthorizationRevoked
+            : ReviewPublicationRunControlStatus.Allowed,
+          ...identity,
+        };
+      },
+    },
     lifecycle: {
       async resolve() {
         const current = await lifecycle.resolve(scope);
@@ -293,7 +359,14 @@ async function createFixture(inlineComments: number) {
     ciphertext: encryptGitLabPublisherCredential(credential, "bot-token", env),
   };
   const provider = new GitLabPublicationCredentialProvider(
-    { $queryRaw: async () => [row] } as never,
+    {
+      // Same rule as the database routine: a revoked run is read-only.
+      $queryRaw: async (_sql: unknown, ...values: unknown[]) =>
+        run.revoked &&
+        values.at(-1) !== ReviewV2ScmCredentialPurpose.ReconcileOnly
+          ? []
+          : [row],
+    } as never,
     {
       resolve: async ({ operation }) =>
         payloads.get(operation.publicationOperationId) ?? null,
@@ -304,6 +377,7 @@ async function createFixture(inlineComments: number) {
   );
   const fixture = {
     gitlab,
+    run,
     operations,
     onBegun: () => {},
     execute: (operation: ReviewPublicationOperationPlan) =>
@@ -366,6 +440,8 @@ function createGitLab() {
   const state = {
     targetSha,
     writes,
+    loseWriteResponses: false,
+    hideDiscussions: false,
     count: (user: "owner" | "bot") =>
       requests.filter((entry) => entry.user === user).length,
     reset: () => {
@@ -409,6 +485,7 @@ function createGitLab() {
           ],
         };
         discussions.push(created);
+        if (state.loseWriteResponses) throw new Error("connection_lost");
         return Response.json(created);
       }
       requests.push({ user: owner ? "owner" : "bot", name });
@@ -430,7 +507,7 @@ function createGitLab() {
             commit: { id: state.targetSha },
           });
         case "discussions":
-          return Response.json(discussions);
+          return Response.json(state.hideDiscussions ? [] : discussions);
         case "diffs":
           return Response.json([
             {

@@ -395,14 +395,19 @@ const runtimeAuthorityCheckoutExtension = Object.freeze([
   }),
 ]);
 
-// GitLab application-only migrations 000179-000196 follow the same exact-byte
+// Application-only migrations 000179-000198 follow the same exact-byte
 // admission as 000175-000178: only the newest row may be peeled, and only when
 // the catalog length and checksum match, then the predecessor is revalidated.
 const gitLabApplicationExtensions = Object.freeze([
   Object.freeze({
-    migrationName: "000196_gitlab_managed_branch_update",
+    migrationName: "000198_gitlab_revoked_publication_reconcile",
     checksum:
-      "52d501db066edaced9a63b5486dc8e43ee7917afefd419d99108031b705aac7b",
+      "8c6486d09c3782d7df910649b68119e9f5e478834571738aa07ec46ca78fc629",
+  }),
+  Object.freeze({
+    migrationName: "000197_gitlab_managed_branch_update",
+    checksum:
+      "0d4e5742d9b46d3d0cc8c6f503cbbabbb459137408ea67cffd75d4d8936987d7",
   }),
   Object.freeze({
     migrationName: "000195_gitlab_namespace_workspaces",
@@ -504,17 +509,17 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
   )
     fail("checkout_catalog");
   const gitLabApplicationTail = catalog.at(-1);
-  const gitLabApplicationIndex = gitLabApplicationExtensions.findIndex(
+  const gitLabApplicationExtension = gitLabApplicationExtensions.find(
     (extension) =>
       extension.migrationName === gitLabApplicationTail?.migrationName,
   );
-  if (gitLabApplicationIndex >= 0) {
-    const gitLabApplicationExtension =
-      gitLabApplicationExtensions[gitLabApplicationIndex];
-    // 188 rows end at 000178; each reviewed GitLab migration adds one row.
-    // Numbers may skip a value that another open change has reserved.
+  if (gitLabApplicationExtension) {
+    // 188 rows end at 000178; each later listed migration adds exactly one row.
+    // Count listed rows, not numbers: a number may be reserved by an open PR.
     const expectedLength =
-      188 + gitLabApplicationExtensions.length - gitLabApplicationIndex;
+      188 +
+      gitLabApplicationExtensions.length -
+      gitLabApplicationExtensions.indexOf(gitLabApplicationExtension);
     if (
       catalog.length !== expectedLength ||
       gitLabApplicationTail.checksum !== gitLabApplicationExtension.checksum

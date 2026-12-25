@@ -1010,24 +1010,19 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
     }
   }
   if (!response.ok) {
-    if (requestId && response.status === 422) {
-      const body: unknown = await response
-        .clone()
-        .json()
-        .catch(() => null);
-      if (
-        body &&
-        typeof body === "object" &&
-        "error" in body &&
-        body.error &&
-        typeof body.error === "object" &&
-        "code" in body.error &&
-        body.error.code === "gitlab_review_size_exceeded"
-      )
-        return { skipped: true, reason: "max_changed_lines_exceeded" };
-    }
+    const code = (await readControlPlaneError(response))?.code;
+    if (
+      requestId &&
+      response.status === 422 &&
+      code === "gitlab_review_size_exceeded"
+    )
+      return { skipped: true, reason: "max_changed_lines_exceeded" };
+    const safeCode =
+      typeof code === "string" && /^[a-z0-9_]{1,96}$/u.test(code)
+        ? `:${code}`
+        : "";
     throw new Error(
-      `gitlab_control_plane_session_exchange_failed:${response.status}`,
+      `gitlab_control_plane_session_exchange_failed:${response.status}${safeCode}`,
     );
   }
   const body = (await response.json()) as unknown;
@@ -1051,26 +1046,26 @@ async function isProtectedAdmissionPending(
   response: Response,
 ): Promise<boolean> {
   if (response.status !== 403 && response.status !== 503) return false;
-  try {
-    const value: unknown = await response.clone().json();
-    return (
-      !!value &&
-      typeof value === "object" &&
-      "error" in value &&
-      !!value.error &&
-      typeof value.error === "object" &&
-      "code" in value.error &&
-      ((response.status === 403 &&
-        value.error.code === "gitlab_protected_review_not_authorized") ||
-        (response.status === 503 &&
-          [
-            "gitlab_diff_facts_unavailable",
-            "gitlab_review_admission_unavailable",
-          ].includes(String(value.error.code))))
-    );
-  } catch {
-    return false;
-  }
+  const error = await readControlPlaneError(response);
+  return response.status === 403
+    ? error?.code === "gitlab_protected_review_not_authorized"
+    : error?.retryable === true;
+}
+
+async function readControlPlaneError(
+  response: Response,
+): Promise<{ readonly code?: unknown; readonly retryable?: unknown } | null> {
+  const body: unknown = await response
+    .clone()
+    .json()
+    .catch(() => null);
+  return body &&
+    typeof body === "object" &&
+    "error" in body &&
+    body.error &&
+    typeof body.error === "object"
+    ? body.error
+    : null;
 }
 
 function readProtectedTarget(

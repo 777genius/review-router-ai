@@ -74,6 +74,8 @@ BEGIN
   -- It cannot submit and is retried, so it must not hold back the update that
   -- may be needed to let it pass. A dispatched request stays in that state for
   -- good, so its authorization and publication decide whether it still runs.
+  -- A revoked run may still confirm writes GitLab already accepted until their
+  -- effect-report window ends, and that needs the current branch commit.
   IF EXISTS (
     SELECT 1 FROM public."ReviewRequestedIntent" i
     WHERE i."repositoryConnectionId" = p ->> 'repositoryConnectionId' AND i."workspaceId" = p ->> 'workspaceId'
@@ -86,7 +88,14 @@ BEGIN
             AND auth."state"::text = 'active' AND auth."expiresAt" > utc_now)
           AND (NOT EXISTS (SELECT 1 FROM public."ReviewPublicationAttemptV2" done WHERE done."authorizationId" = i."authorizationId")
             OR EXISTS (SELECT 1 FROM public."ReviewPublicationAttemptV2" open WHERE open."authorizationId" = i."authorizationId"
-              AND open."state"::text <> 'terminal'))))
+              AND open."state"::text <> 'terminal')))
+        OR (i."state"::text = 'dispatched'
+          AND EXISTS (SELECT 1 FROM public."ReviewRunAuthorization" auth WHERE auth."authorizationId" = i."authorizationId"
+            AND auth."state"::text = 'revoked')
+          AND EXISTS (SELECT 1 FROM public."ReviewPublicationAttemptV2" open
+            JOIN public."ReviewPublicationOperationAttemptV2" oa ON oa."publicationAttemptId" = open."publicationAttemptId"
+            WHERE open."authorizationId" = i."authorizationId" AND open."state"::text <> 'terminal'
+              AND oa."effectReportUntil" > utc_now)))
   ) THEN RETURN false; END IF;
   UPDATE public."GitLabProjectProvisioning" SET "managedBranchState" = 'update_pending',
     "managedBranchTargetImage" = d ->> 'targetImage', "updatedAt" = pg_catalog.clock_timestamp() WHERE "id" = provision."id";

@@ -562,6 +562,21 @@ export class ReconcileReviewPublicationOperation {
       input.command.provider,
       view.attempt.permit,
     );
+    if (
+      input.command.provider === ReviewV2ScmProvider.GitLab &&
+      freshness.status === "changed" &&
+      freshness.onlyAuthorizationRevoked === true &&
+      duplicates.length === 0
+    ) {
+      // The write was issued before the run was revoked and GitLab shows exactly
+      // that object. Recording the outcome needs no further GitLab request.
+      return this.settlement.completeCanonicalOperation({
+        command: input.command,
+        operation: input.operation,
+        claim: input.claim,
+        effect,
+      });
+    }
     if (freshness.status !== "current") {
       if (reconciliationRiskOperations(view, input.operation).length > 1) {
         return this.settlement.terminalizeKnownAmbiguity({

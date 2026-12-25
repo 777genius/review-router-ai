@@ -63,6 +63,8 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
        * must still hold its claim when it records that nothing was written.
        */
       readonly prewriteBudgetMs?: number;
+      /** A reconciliation client reads GitLab and never sends a write. */
+      readonly readOnly?: boolean;
       readonly fetchImpl?: typeof fetch;
       readonly sleep?: GitLabThrottleSleep;
     },
@@ -611,6 +613,8 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     path: string,
     body: unknown,
   ): Promise<unknown> {
+    if (this.input.readOnly)
+      throw noEffect("gitlab_publication_client_read_only");
     await this.input.assertCurrent();
     // The caller was already told that nothing was written.
     if (this.abandonedBeforeWrite.signal.aborted)

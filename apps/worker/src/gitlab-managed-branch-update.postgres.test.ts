@@ -39,7 +39,7 @@ const newSha = "c".repeat(40);
 
 /** A GitLab project whose first commit response is lost after it lands. */
 function provider(fullName: string) {
-  const state = { head: oldSha, posts: 0, loseResponse: true };
+  const state = { head: oldSha, posts: 0, loseResponse: true, offline: false };
   const contentAt = (ref: string) =>
     renderGitLabProtectedReviewCiConfig({
       runtimeImage: ref === oldSha ? oldImage : newImage,
@@ -74,6 +74,7 @@ function provider(fullName: string) {
         },
       ]);
     if (path === "/repository/commits" && init?.method === "POST") {
+      if (state.offline) throw new Error("connection refused");
       state.posts++;
       const body = JSON.parse(String(init.body));
       expect(body.actions[0]).toMatchObject({
@@ -149,6 +150,9 @@ describe.skipIf(!workerUrl || !adminUrl)(
     afterAll(async () => {
       await admin.query(
         `DELETE FROM "GitLabProtectedReviewConfig" WHERE "requestId"='update-request'`,
+      );
+      await asReplica(
+        `DELETE FROM "ReviewPublicationOperationAttemptV2" WHERE "publicationAttemptId"='update-publication'`,
       );
       for (const table of [
         "ReviewPublicationAttemptV2",
@@ -293,6 +297,37 @@ describe.skipIf(!workerUrl || !adminUrl)(
       await expect(run()).resolves.toEqual(busy);
       await expect(receipt()).resolves.toEqual(ready);
       expect(state.posts).toBe(0);
+
+      // A revoked run still settles issued writes until their window ends.
+      const setAuthorization = (value: "active" | "revoked") =>
+        asReplica(
+          `UPDATE "ReviewRunAuthorization" SET state='${value}' WHERE "authorizationId"='update-authorization'`,
+        );
+      await setAuthorization("revoked");
+      await seed("ReviewPublicationOperationAttemptV2", {
+        publicationAttemptId: "update-publication",
+        startedAt: "2020-01-01",
+        effectReportUntil: "2099-01-01",
+      });
+      await expect(run()).resolves.toEqual(busy);
+      await expect(receipt()).resolves.toEqual(ready);
+      await asReplica(
+        `UPDATE "ReviewPublicationOperationAttemptV2" SET "effectReportUntil"='2021-01-01' WHERE "publicationAttemptId"='update-publication'`,
+      );
+      state.offline = true;
+      await expect(run()).resolves.toEqual({
+        scanned: 1,
+        updated: 0,
+        failed: 1,
+      });
+      await expect(receipt()).resolves.toMatchObject({
+        state: "update_pending",
+      });
+      state.offline = false;
+      await admin.query(
+        `UPDATE "GitLabProjectProvisioning" SET "managedBranchState"='ready', "managedBranchTargetImage"=NULL WHERE "projectId"='7654321'`,
+      );
+      await setAuthorization("active");
 
       // The commit lands but its response is lost: keep the claim, not a guess.
       await asReplica(

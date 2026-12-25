@@ -576,10 +576,10 @@ describe("reviewrouter-gitlab-review CLI", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(46);
     expect(retryDelay).toHaveBeenCalledTimes(45);
   });
-  it("waits for GitLab to collect diff facts before giving up", async () => {
+  it("retries an admission the server marks as retryable", async () => {
     const pending = () =>
       Response.json(
-        { error: { code: "gitlab_diff_facts_unavailable" } },
+        { error: { code: "gitlab_review_admission_changed", retryable: true } },
         { status: 503 },
       );
     const fetchImpl = vi

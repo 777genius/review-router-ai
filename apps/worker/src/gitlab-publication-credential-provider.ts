@@ -105,6 +105,7 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
         payloads: this.payloads,
         assertCurrent,
         assertRevision,
+        readOnly: input.purpose !== ReviewV2ScmCredentialPurpose.Mutate,
         ...(input.purpose === ReviewV2ScmCredentialPurpose.Mutate
           ? { prewriteBudgetMs: PREWRITE_BUDGET_MS }
           : {}),
