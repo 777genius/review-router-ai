@@ -3,9 +3,9 @@
 - Task ID: `2026-12-25-persistent-sign-in`.
 - Goal: people stay signed in across days, closed browsers and Web restarts, without periodic redirects through sign-in.
 - Affected services/targets: Identity application, one Keycloak client, database (migration `000196_auth_session_renewal`), Web. API and worker only take the ordinary matching image.
-- Implementation PR/issue: Draft PR on branch `fix/persistent-sign-in`; Identity Draft PR `feat/client-authentication-age` in `agent-teams-ai/identity`.
+- Implementation PR/issue: [#1153](https://github.com/777genius/review-router-ai/pull/1153); Identity [#38](https://github.com/agent-teams-ai/identity/pull/38).
 - Implementation reference: the PR head commit; not proof of merge or release.
-- Dependencies: the Identity PR released first. Migration `000195` ([GitLab namespace workspaces](2026-12-25-gitlab-namespace-workspaces.md)) is on main before this one and brings its own rollout steps.
+- Dependencies: the Identity PR released first. Migration `000195` ([GitLab namespace workspaces](../plans/2026-12-25-gitlab-namespace-workspaces.md)) is on main before this one and brings its own rollout steps.
 - Last updated: `2026-12-25`.
 
 ## Environment status
@@ -23,7 +23,7 @@ One Identity proof still lasts at most five minutes. With `IDENTITY_PERSISTENT_S
 
 - Keycloak ends the whole sign-in when a rotated token is presented twice, so an exchange needs a 30 second claim on the row; the rotated token is saved before the next step.
 - Only `invalid_grant` from Keycloak or an Identity lifecycle event ends the session. A refusal by Identity signs the browser out for that request; an outage is an error page, never a sign-out.
-- The database erases the token on every revocation. Sign-out also ends that one sign-in in Keycloak; other browsers keep theirs.
+- The database erases the token on every revocation. Sign-out also ends that one sign-in in Keycloak; other browsers keep theirs. A completed sign-in does the same to the session of the cookie it overwrites.
 
 ## Ordered rollout
 

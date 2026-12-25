@@ -160,13 +160,14 @@ describe.skipIf(!adminUrl)("central session renewal on PostgreSQL", () => {
     const { admission, session } = await signedIn("TEST_refresh_1");
     const claim = await database.store.claimRenewal(session.tokenDigest);
     if (claim === null || claim === "busy") throw new Error("claim_required");
-    const tokens: (string | null)[] = [];
+    const tokens: (string | undefined)[] = [];
     for (let attempt = 0; attempt < 2; attempt += 1)
       await database.store.withSession(async (transaction) => {
-        tokens.push(await transaction.revokeSession(session.tokenDigest));
+        const ended = await transaction.revokeSession(session.tokenDigest);
+        tokens.push(ended?.refreshToken);
         return true;
       });
-    expect(tokens).toEqual(["TEST_refresh_1", null]);
+    expect(tokens).toEqual(["TEST_refresh_1", undefined]);
     expect((await stored(session)).refreshTokenCiphertext).toBeNull();
     // A renewal already in flight cannot bring the session back.
     expect(

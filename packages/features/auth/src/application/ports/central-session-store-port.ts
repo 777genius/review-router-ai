@@ -12,6 +12,12 @@ export interface CentralSessionRead {
   readonly user: CentralUserFacts;
 }
 
+/** Identity's side of a revoked session, handed over once. */
+export interface CentralEndedSignIn {
+  readonly authoritySessionId: string;
+  readonly refreshToken: string;
+}
+
 export interface CentralSessionTransactionPort {
   /** Returns locally unrevoked, unexpired facts, never an authenticated principal. */
   findSession(tokenDigest: string): Promise<CentralSessionRead | null>;
@@ -19,7 +25,7 @@ export interface CentralSessionTransactionPort {
    * Idempotent local revocation; absence is not a central logout receipt.
    * Returns the erased Identity refresh token so the caller can end it there.
    */
-  revokeSession(tokenDigest: string): Promise<string | null>;
+  revokeSession(tokenDigest: string): Promise<CentralEndedSignIn | null>;
 }
 
 export interface CentralLoginTransactionPort extends CentralSessionTransactionPort {

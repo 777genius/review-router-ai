@@ -121,6 +121,64 @@ describe("central session request read freshness", () => {
     });
   });
 
+  it.each([
+    ["another sign-in", "previous-sign-in", true, ["TEST_previous_token"]],
+    ["the same sign-in", "current-sign-in", true, []],
+    ["a failed callback", "previous-sign-in", false, []],
+  ])(
+    "revokes the overwritten cookie's session with the new sign-in: %s",
+    async (_case, authoritySessionId, commit, endedAtIdentity) => {
+      const replaced = "c".repeat(64);
+      const committed: boolean[] = [];
+      const revokeSession = vi.fn(async () => ({
+        authoritySessionId,
+        refreshToken: "TEST_previous_token",
+      }));
+      const findSession = vi.fn();
+      const transaction = { revokeSession, findSession };
+      const store = {
+        withLogin: async (
+          _facts: unknown,
+          _choice: unknown,
+          work: (value: unknown) => Promise<boolean>,
+        ) => {
+          const result = await work(transaction);
+          committed.push(result);
+          return result;
+        },
+      } as unknown as CentralSessionStorePort;
+      const endSignIn = vi.fn(async () => {
+        expect(committed).toEqual([true]);
+      });
+      const forget = vi.fn();
+      const owner = new CentralSessionRequest(
+        store,
+        { endSignIn, forget } as unknown as CentralSessionAuthorityPort,
+        "automatic",
+        "https://reviewrouter.example/dashboard",
+        "rr-session",
+        async () => undefined,
+        undefined,
+        replaced,
+      );
+      await owner.admit({
+        facts: {
+          authoritySessionId: "current-sign-in",
+        } as CentralAdmissionFacts,
+        valid: () => true,
+        reserve: vi.fn(),
+      });
+      // NextAuth must issue a new session instead of keeping the old one.
+      await expect(owner.readSession(replaced)).resolves.toBeNull();
+      expect(findSession).not.toHaveBeenCalled();
+      expect(forget).not.toHaveBeenCalled();
+      await expect(owner.finish(commit)).resolves.toBe(commit);
+      expect(revokeSession).toHaveBeenCalledExactlyOnceWith(replaced);
+      expect(endSignIn.mock.calls.flat()).toEqual(endedAtIdentity);
+      expect(forget).toHaveBeenCalledTimes(commit ? 1 : 0);
+    },
+  );
+
   it("does not open SQL when remote status preflight fails", async () => {
     const withSession = vi.fn();
     const authority: CentralSessionAuthorityPort = {

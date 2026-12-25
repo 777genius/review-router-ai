@@ -1,4 +1,5 @@
 import type {
+  CentralEndedSignIn,
   CentralLoginTransactionPort,
   CentralSessionRead,
   CentralSessionTransactionPort,
@@ -102,16 +103,17 @@ export class PrismaLocalSessionTransaction implements CentralSessionTransactionP
     return { session: sessionFacts(row), user: userFacts(row.binding.user) };
   }
 
-  async revokeSession(tokenDigest: string): Promise<string | null> {
+  async revokeSession(tokenDigest: string): Promise<CentralEndedSignIn | null> {
     return this.operation(async () => {
       assertSessionDigest(tokenDigest);
       const rows = await this.transaction.$queryRaw<
         {
           id: string;
           revokedAt: Date | null;
+          authoritySessionId: string;
           refreshTokenCiphertext: string | null;
         }[]
-      >`SELECT "id", "revokedAt", "refreshTokenCiphertext" FROM "AuthSession"
+      >`SELECT "id", "revokedAt", "authoritySessionId", "refreshTokenCiphertext" FROM "AuthSession"
           WHERE "tokenDigest" = ${tokenDigest} FOR UPDATE`;
       const row = rows[0];
       if (row === undefined || row.revokedAt !== null) return null;
@@ -120,7 +122,10 @@ export class PrismaLocalSessionTransaction implements CentralSessionTransactionP
         where: { id: row.id },
         data: { revokedAt: now },
       });
-      return openRefreshToken(row.refreshTokenCiphertext);
+      const refreshToken = openRefreshToken(row.refreshTokenCiphertext);
+      return refreshToken === null
+        ? null
+        : { authoritySessionId: row.authoritySessionId, refreshToken };
     });
   }
 }

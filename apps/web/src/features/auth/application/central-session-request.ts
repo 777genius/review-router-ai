@@ -56,6 +56,8 @@ export class CentralSessionRequest {
     private readonly sessionCookie: string,
     private readonly cancelConsent: (sessionId: string) => Promise<void>,
     private readonly adoption?: CentralSessionAdoption,
+    /** The session of the cookie that a completed sign-in overwrites. */
+    private readonly replacedDigest?: string,
   ) {}
 
   private require(condition: unknown): asserts condition {
@@ -139,7 +141,11 @@ export class CentralSessionRequest {
               () => this.authorityLive(),
             );
       });
-      await this.connection;
+      const transaction = await this.connection;
+      // No browser can sign out of an overwritten cookie's session. It ends
+      // with this sign-in's commit, and stays if the sign-in fails.
+      if (this.replacedDigest !== undefined)
+        await this.revoke(transaction, this.replacedDigest);
       this.require(this.authorityLive());
     } catch (error) {
       this.record(error);
@@ -208,6 +214,7 @@ export class CentralSessionRequest {
     // otherwise its session callback could reuse stale authenticated facts.
     this.lastRead = null;
     this.uses.clear();
+    if (this.revocations.has(tokenDigest)) return null;
     // Repeated library reads already own this request's transaction.
     // Only the initial preflight may perform remote status IO.
     if (this.connection === undefined)
@@ -227,10 +234,21 @@ export class CentralSessionRequest {
   async revokeSession(tokenDigest: string): Promise<void> {
     const facts = await (await this.session()).findSession(tokenDigest);
     if (facts !== null) await this.cancelConsent(facts.session.sessionId);
-    const refreshToken = await (
-      await this.session()
-    ).revokeSession(tokenDigest);
-    if (refreshToken !== null) this.endedSignIns.push(refreshToken);
+    await this.revoke(await this.session(), tokenDigest);
+  }
+
+  private async revoke(
+    transaction: CentralSessionTransactionPort,
+    tokenDigest: string,
+  ): Promise<void> {
+    const ended = await transaction.revokeSession(tokenDigest);
+    // Signing in again through a live Identity session continues that sign-in:
+    // ending it there would end the new session as well.
+    if (
+      ended !== null &&
+      ended.authoritySessionId !== this.proof?.facts.authoritySessionId
+    )
+      this.endedSignIns.push(ended.refreshToken);
     this.revocations.add(tokenDigest);
   }
 
