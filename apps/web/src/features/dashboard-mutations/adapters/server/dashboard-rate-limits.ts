@@ -43,6 +43,11 @@ const dashboardMutationLimits = {
     limit: 10,
     windowMs: 15 * minute,
   },
+  // Each attempt makes the server call a host the user typed.
+  gitlabInstanceCheck: {
+    limit: 10,
+    windowMs: 15 * minute,
+  },
 } as const;
 
 export class DashboardRateLimitPolicy {
@@ -135,6 +140,17 @@ export class DashboardRateLimitPolicy {
     });
   }
 
+  async assertGitLabInstanceCheckAllowed(input: {
+    readonly userId: string;
+  }): Promise<void> {
+    await this.assertOperationAllowed({
+      operation: "gitlab_instance_check",
+      workspaceId: `user:${input.userId}`,
+      resourceId: "register",
+      ...dashboardMutationLimits.gitlabInstanceCheck,
+    });
+  }
+
   private async assertOperationAllowed(input: {
     readonly operation:
       | "installation_sync"
@@ -143,7 +159,8 @@ export class DashboardRateLimitPolicy {
       | "review_config_save"
       | "outbox_retry"
       | "org_ruleset_provisioning"
-      | "repository_access_refresh";
+      | "repository_access_refresh"
+      | "gitlab_instance_check";
     readonly workspaceId: string;
     readonly resourceId: string;
     readonly limit: number;

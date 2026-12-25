@@ -123,6 +123,8 @@ model User {
   ownedProviderAccountConnections ProviderAccountConnection[] @relation("UserProviderAccountOwner")
   personalAccountOperations       PersonalAccountOperation[]
   createdProviderProfiles         WorkspaceProviderProfile[]
+  gitlabInstances GitLabInstance[]
+  gitlabInstanceApps GitLabInstanceApp[]
 
   @@index([githubLogin])
 }
@@ -415,6 +417,35 @@ model UserExternalIdentity {
 
 // A logout generation cannot create new SCM consent after pending work is cancelled.
 // Retain this denial independently from identity sessions and established grants.
+// A user's self-managed GitLab. The id is derived from baseUrl.
+model GitLabInstance {
+  id              String              @id
+  baseUrl         String              @unique @db.VarChar(2048)
+  createdByUserId String
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+  disabledAt      DateTime?           @db.Timestamptz(3)
+  createdBy       User                @relation(fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  apps            GitLabInstanceApp[]
+}
+
+// An OAuth application on that instance. The secret is write-only in the UI.
+// A partial unique index allows one default app per instance.
+model GitLabInstanceApp {
+  id                    String         @id @default(cuid())
+  instanceId            String
+  ownerUserId           String
+  clientId              String         @db.VarChar(256)
+  encryptedClientSecret String
+  isInstanceDefault     Boolean        @default(false)
+  createdAt             DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime       @updatedAt @db.Timestamptz(3)
+  instance              GitLabInstance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner                 User           @relation(fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([instanceId, ownerUserId])
+  @@index([ownerUserId])
+}
+
 model GitLabUserAuthorization {
   id                    String    @id @default(cuid())
   userId                String

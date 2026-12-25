@@ -843,6 +843,9 @@ importers:
 
   packages/features/gitlab-integration:
     dependencies:
+      '@reviewrouter/platform-safe-outbound':
+        specifier: workspace:*
+        version: link:../../platform/safe-outbound
       '@reviewrouter/shared':
         specifier: workspace:*
         version: link:../../shared

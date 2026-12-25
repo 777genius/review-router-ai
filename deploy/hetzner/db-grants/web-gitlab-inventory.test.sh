@@ -766,4 +766,22 @@ database -c "DELETE FROM public.\"UserExternalIdentity\" WHERE id='identity-1'" 
   [ "$(phases)" = "$other=suspended,$a_url=completed" ] ||
   fail "suspending one instance's project touched the other: $(phases)"
 echo "ok - equal ids on two GitLab instances stay separate"
+# OAuth client secrets of user instances: web only, even when an older release
+# left broad or column grants behind.
+database -c 'GRANT SELECT ON public."GitLabInstanceApp" TO reviewrouter_api; GRANT SELECT ("encryptedClientSecret") ON public."GitLabInstanceApp" TO reviewrouter_worker' > /dev/null
+canonical_acl
+web -c "INSERT INTO public.\"GitLabInstance\" (id, \"baseUrl\", \"createdByUserId\") VALUES ('instance-1', '$other', 'scope-user'); INSERT INTO public.\"GitLabInstanceApp\" (id, \"instanceId\", \"ownerUserId\", \"clientId\", \"encryptedClientSecret\", \"updatedAt\") VALUES ('app-1', 'instance-1', 'scope-user', 'client', 'synthetic-ciphertext', now()); UPDATE public.\"GitLabInstanceApp\" SET \"encryptedClientSecret\"='synthetic-replaced' WHERE id='app-1'" > /dev/null ||
+  fail "web could not register a GitLab instance app"
+for role in api worker comment_token_custody codex_effect_authority; do
+  for statement in 'SELECT "encryptedClientSecret" FROM public."GitLabInstanceApp"' 'SELECT count(*) FROM public."GitLabInstanceApp"'; do
+    if database -U "reviewrouter_$role" -c "$statement" > "$WORK/instance-app-$role.log" 2>&1; then
+      fail "$role read GitLab instance apps"
+    fi
+    grep -q 'permission denied' "$WORK/instance-app-$role.log" || fail "$role failed for another reason"
+  done
+done
+if web -c "INSERT INTO public.\"GitLabInstance\" (id, \"baseUrl\", \"createdByUserId\") VALUES ('instance-2', 'https://alt.gitlab.com', 'scope-user')" > /dev/null 2>&1; then
+  fail "GitLab.com was registered as a user instance"
+fi
+echo "ok - only web reads GitLab instance app secrets"
 echo "PASS - web GitLab inventory routine contract ($WORK)"

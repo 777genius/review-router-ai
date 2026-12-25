@@ -7,6 +7,7 @@ import { isGitHubAuthConfigured } from "../../../auth/public";
 import { describeSourceFacts } from "../../../source-connections/public";
 import {
   getGitHubAppInstallUrl,
+  gitLabInstancesConfiguration,
   isManualGitLabSetupAvailable,
 } from "../../../source-connections/server";
 import { describeAccountSourceStatus } from "../../application/account-source-status";
@@ -186,6 +187,15 @@ export async function AccountRepositoriesPage({
                       : connected
                         ? "Add GitLab group"
                         : "Connect GitLab"}
+                  </LinkButton>
+                ) : null}
+                {gitLabInstancesConfiguration() ? (
+                  <LinkButton
+                    href="/setup/gitlab/instance"
+                    variant="outline"
+                    size="sm"
+                  >
+                    Connect your own GitLab
                   </LinkButton>
                 ) : null}
               </div>

@@ -1,0 +1,17 @@
+import type { Metadata } from "next";
+import type { ComponentProps } from "react";
+import { createNoIndexPageMetadata } from "../../../../src/features/site-identity/public";
+import { GitLabInstanceAppPage } from "../../../../src/features/source-connections/server";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = createNoIndexPageMetadata({
+  title: "Your GitLab",
+  description: "Register an OAuth application of your self-managed GitLab.",
+});
+
+export default function Page(
+  props: ComponentProps<typeof GitLabInstanceAppPage>,
+): Promise<React.ReactElement> {
+  return GitLabInstanceAppPage(props);
+}

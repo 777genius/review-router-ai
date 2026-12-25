@@ -7,6 +7,9 @@ export {
   handleGitLabAccountInstallPost,
   handleGitLabAccountSelectedProjectGet,
 } from "./adapters/inbound-http/gitlab-account-install-route";
+export { handleGitLabInstanceAppPost } from "./adapters/inbound-http/gitlab-instance-app-route";
+export { gitLabInstancesConfiguration } from "./adapters/server/gitlab-instance-registry";
+export { GitLabInstanceAppPage } from "./interface/components/setup/gitlab/gitlab-instance-app-page";
 export { loadAccountSourceFacts } from "./adapters/server/account-source-facts";
 export { countConnectedGitHubInstallations } from "./adapters/server/connected-installations";
 export { loadOrganizationSecretPolicy } from "./adapters/server/dashboard-organization-secret-policy-github";
