@@ -1,8 +1,14 @@
+import {
+  fetchGitLabReadThroughThrottle,
+  type GitLabThrottleSleep,
+} from "@reviewrouter/shared/scm";
+
 /** Resolve the provider facts needed to bind a protected review dispatch. */
 export class GitLabProtectedReviewRevisionGateway {
   constructor(
     private readonly oauthToken: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly sleep?: GitLabThrottleSleep,
   ) {
     if (!oauthToken || oauthToken !== oauthToken.trim())
       throw new Error("gitlab_review_revision_credential_invalid");
@@ -51,6 +57,17 @@ export class GitLabProtectedReviewRevisionGateway {
       targetSha: commit.id,
       mergeBaseSha: version.base_commit_sha,
     };
+  }
+
+  /** Head of the open merge request, in one request. */
+  async readHead(input: {
+    readonly projectId: string;
+    readonly mergeRequestIid: string;
+  }): Promise<string> {
+    if (!positiveId(input.projectId) || !positiveId(input.mergeRequestIid))
+      throw new Error("gitlab_review_revision_input_invalid");
+    const path = `/projects/${input.projectId}/merge_requests/${input.mergeRequestIid}`;
+    return mergeRequest(await this.json(path), input).headSha;
   }
 
   /** Check draft state against the same project and head used by the intent. */
@@ -114,14 +131,18 @@ export class GitLabProtectedReviewRevisionGateway {
   private async json(path: string): Promise<unknown> {
     let response: Response;
     try {
-      response = await this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
-        redirect: "error",
-        signal: AbortSignal.timeout(10_000),
-        headers: {
-          Authorization: `Bearer ${this.oauthToken}`,
-          Accept: "application/json",
-        },
-      });
+      response = await fetchGitLabReadThroughThrottle(
+        () =>
+          this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+            redirect: "error",
+            signal: AbortSignal.timeout(10_000),
+            headers: {
+              Authorization: `Bearer ${this.oauthToken}`,
+              Accept: "application/json",
+            },
+          }),
+        this.sleep,
+      );
     } catch {
       throw new Error("gitlab_review_revision_unavailable");
     }

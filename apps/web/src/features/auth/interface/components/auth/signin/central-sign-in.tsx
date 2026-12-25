@@ -38,7 +38,7 @@ export function CentralSignIn({
     ...(brokerHints.github === undefined ? [] : ["GitHub"]),
     ...(brokerHints.gitlab === undefined ? [] : ["GitLab"]),
   ].join(" or ");
-  return (
+  const page = (
     <main
       aria-labelledby="central-signin-title"
       className="mx-auto flex min-h-[min(40rem,calc(100svh-5rem))] w-full max-w-[27rem] flex-col items-center justify-center px-4 py-14 text-center sm:px-5"
@@ -66,9 +66,6 @@ export function CentralSignIn({
           {notices[error]}
         </p>
       )}
-      {available && silent ? (
-        <CentralSilentSignIn callbackUrl={callbackUrl} />
-      ) : null}
       {available ? (
         <div className="mt-8 grid w-full gap-3">
           {brokerHints.github === undefined ? null : (
@@ -95,5 +92,10 @@ export function CentralSignIn({
         </Link>
       </p>
     </main>
+  );
+  return available && silent ? (
+    <CentralSilentSignIn callbackUrl={callbackUrl}>{page}</CentralSilentSignIn>
+  ) : (
+    page
   );
 }

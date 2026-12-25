@@ -4,3 +4,4 @@ export {
   GitLabSignInButton,
   GitHubSignOutButton,
 } from "./interface/components/github-sign-in-button";
+export { returnThroughSignIn } from "./interface/return-through-sign-in";

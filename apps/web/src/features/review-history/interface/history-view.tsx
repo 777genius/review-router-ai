@@ -299,7 +299,11 @@ function HistoryInstance({
           Clear filters
         </Button>
       ) : null}
-      {scope.denied ? (
+      {scope.returning ? (
+        <p role="status" className={styles.status}>
+          Signing you back in...
+        </p>
+      ) : scope.denied ? (
         <p role="alert" className={styles.status}>
           Review history access is no longer available. Use Refresh to open an
           authorized workspace again.

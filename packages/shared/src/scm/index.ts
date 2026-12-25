@@ -84,6 +84,10 @@ export function ciProviderToScmProvider(provider: CiProvider): ScmProvider {
 }
 
 export {
+  fetchGitLabReadThroughThrottle,
+  type GitLabThrottleSleep,
+} from "./gitlab-throttle-retry";
+export {
   reviewRouterWorkflowPath,
   managedCodexWorkflowPath,
 } from "./review-workflow";

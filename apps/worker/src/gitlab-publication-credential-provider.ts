@@ -1,5 +1,7 @@
 import { decryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 import {
+  GITLAB_PUBLICATION_FRESHNESS_CHANGED,
+  ReviewV2ScmCredentialPurpose,
   ReviewV2ScmProvider,
   ReviewV2PublicationFreshnessReadStatus,
   type ReviewV2ProviderCredentialPort,
@@ -17,6 +19,10 @@ type CredentialRow = {
   readonly ciphertext: string;
   readonly expiresAt: Date;
 };
+
+/** Below the 30 second minimum mutation lease (claims last 60 seconds), so a
+ * stopped write is still recorded under a live claim. */
+const PREWRITE_BUDGET_MS = 25_000;
 
 /** A fenced server worker opens the existing encrypted project-bot credential. */
 export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCredentialPort {
@@ -68,6 +74,8 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
         ReviewV2ScmProvider.GitLab,
         input.permit,
       );
+      if (current.status === ReviewV2PublicationFreshnessReadStatus.Unavailable)
+        throw new Error("gitlab_publication_freshness_unavailable");
       if (
         current.status !== ReviewV2PublicationFreshnessReadStatus.Available ||
         current.snapshot.reviewedHeadSha !== input.permit.reviewedHeadSha ||
@@ -85,7 +93,7 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
         current.snapshot.publicationNotAfter.getTime() !==
           input.permit.publicationNotAfter.getTime()
       )
-        throw new Error("gitlab_publication_freshness_changed");
+        throw new Error(GITLAB_PUBLICATION_FRESHNESS_CHANGED);
     };
     await assertCurrent();
     return {
@@ -97,6 +105,9 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
         payloads: this.payloads,
         assertCurrent,
         assertRevision,
+        ...(input.purpose === ReviewV2ScmCredentialPurpose.Mutate
+          ? { prewriteBudgetMs: PREWRITE_BUDGET_MS }
+          : {}),
         fetchImpl: this.fetchImpl,
       }),
       close: async () => undefined,

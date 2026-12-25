@@ -11,6 +11,7 @@ import {
   ReviewPublicationExternalEffectKind,
   ReviewPublicationTerminalOutcome,
   mayCloseAmbiguousOptionalDescription,
+  unwrittenAttemptReason,
   type ReviewPublicationClaimTerm,
   type ReviewPublicationExternalEffect,
   type ReviewPublicationOperation,
@@ -189,6 +190,30 @@ export class PublicationOperationSettlement {
       case TerminalizeUnknownReviewPublicationStatus.TooEarly:
         return manual(`publication_terminal_outcome_${terminalized.status}`);
     }
+  }
+
+  /** Close an attempt that sent no write, so the operation can start a new one.
+   * If the proof is not stored, the attempt keeps its conservative meaning. */
+  async releaseBeforeWrite(input: {
+    readonly capability: ReviewPublicationOperationCapabilityFacts;
+    readonly safeReason: string;
+  }): Promise<ReviewV2PublicationExecutionResult> {
+    try {
+      await this.dependencies.application.proveNoEffect({
+        capability: input.capability,
+        noEffectProofId: deterministicId(
+          this.dependencies.digestUtf8,
+          "no-effect-proof",
+          input.capability.operationAttemptId,
+        ),
+        noEffectReason: unwrittenAttemptReason(
+          safeIdentifier(input.safeReason, "unknown_error"),
+        ),
+      });
+    } catch {
+      // The next run reconciles the still active attempt.
+    }
+    return retryable(input.safeReason);
   }
 
   async terminalizeUnclaimedNoEffect(input: {

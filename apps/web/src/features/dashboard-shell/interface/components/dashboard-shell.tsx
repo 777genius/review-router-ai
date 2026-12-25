@@ -10,6 +10,7 @@ import {
 import { usePathname, useSearchParams } from "next/navigation";
 import { useNavigationFeedback } from "../../../site-chrome/ui";
 import { DashboardCollapsibleShell } from "./dashboard-collapsible-shell";
+import { ConnectedSources } from "./connected-sources";
 import { DashboardSectionLoading } from "./dashboard-section-loading";
 import { resolveDashboardSection } from "../../../dashboard-navigation/public";
 import {
@@ -44,11 +45,15 @@ export function DashboardShell({
   children,
   workspaces: initialWorkspaces,
   appInstallUrl,
+  actorId = null,
+  mutationsEnabled = false,
   fallbackUser,
 }: {
   readonly children: ReactNode;
   readonly workspaces: readonly DashboardWorkspaceSummary[];
   readonly appInstallUrl: string | null;
+  readonly actorId?: string | null;
+  readonly mutationsEnabled?: boolean;
   readonly fallbackUser: {
     readonly githubLogin: string | null;
     readonly githubAvatarUrl: string | null;
@@ -98,6 +103,13 @@ export function DashboardShell({
   const selectedWorkspace = isDashboardContentPending
     ? pendingWorkspace
     : currentWorkspace;
+  const connectedSources = selectedWorkspace ? (
+    <ConnectedSources
+      summary={selectedWorkspace}
+      actorId={actorId}
+      mutationsEnabled={mutationsEnabled}
+    />
+  ) : null;
 
   return (
     <DashboardShellContext.Provider value={setWorkspaces}>
@@ -113,6 +125,7 @@ export function DashboardShell({
             pendingOrganizationInstallRequest={buildPendingOrganizationInstallRequest(
               displayedParams,
             )}
+            connectedSources={connectedSources}
             fallbackUser={fallbackUser}
           />
           <section id="dashboard-workspace" className="min-w-0">
@@ -125,6 +138,7 @@ export function DashboardShell({
               pendingOrganizationInstallRequest={buildPendingOrganizationInstallRequest(
                 displayedParams,
               )}
+              connectedSources={connectedSources}
               fallbackUser={fallbackUser}
             />
             <DashboardCollapsibleShell

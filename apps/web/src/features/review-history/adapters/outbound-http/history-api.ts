@@ -69,6 +69,8 @@ export class HistoryRequestError extends Error {
 }
 export const isHistoryAccessFailure = (error: unknown): boolean =>
   error instanceof HistoryRequestError && [401, 403].includes(error.status);
+export const isHistorySignedOut = (error: unknown): boolean =>
+  error instanceof HistoryRequestError && error.status === 401;
 async function read<T>(
   path: string,
   params: URLSearchParams,

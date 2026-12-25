@@ -244,8 +244,9 @@ completed SUCCESS on 2026-12-07 at 17:48:25 UTC on the same source:
 Quality Gates jobs in attempt 2. The original failed attempt remains evidence;
 the retry does not qualify either later helper correction.
 
-[Paired Action 249](2026-12-25-paired-action-249.md) tracks producer registration,
-the Action refs and the `workflow-v1` promotion; staging and production are `pending`.
+[Paired Action 250](2026-12-25-paired-action-250.md) tracks producer registration,
+the Action refs, the GitLab runtime image and the `workflow-v1` promotion; staging
+and production are `pending`.
 
 [Paired Action 247 rollout](2026-12-07-paired-action-247.md) records the merged
 CI pairing and published public Action. Production was deployed on 2026-12-10
@@ -605,6 +606,8 @@ sign-in); erasure does not exist and was not exercised.
 [Unconfirmed sign-in never blocks the connect form](2026-12-20-unconfirmed-signin-never-blocks-connect.md) - an unconfirmed or declined request stays a status line above the form, rechecks itself and hides after 10 minutes; Add provider stays unlocked. Web-only ordinary rollout; staging and production `pending`.
 
 [Repository and connection experience](2026-12-21-repository-and-connection-experience.md) - repository controls, pause autosave and reconnect/recovery presentation; Web rollout `pending`. The principal conflict and Identity redirect remain separate.
+
+[Session return and Repositories page](2026-12-25-session-return-and-repositories-ui.md) - an open page returns by itself after the short session ends, and Repositories sources move into the Add workspace dialog. Web-only ordinary rollout; staging and production `pending`.
 
 [Signed-out return to sign-in](2026-12-20-signed-out-return.md) - an ended Identity session returns through sign-in instead of the home page or a false "access changed". Web-only ordinary rollout; staging and production `pending`.
 
