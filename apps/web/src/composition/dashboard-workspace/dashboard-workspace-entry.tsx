@@ -176,12 +176,7 @@ export async function DashboardWorkspacePage({
   return (
     <>
       <DashboardShellSnapshot workspaces={workspaces} />
-      <div className="mb-4 flex justify-end empty:hidden">
-        <GitLabAccessCheck
-          state={repositoryAccess.gitLab}
-          quiet={selectedSection !== "repositories"}
-        />
-      </div>
+      <GitLabAccessCheck state={repositoryAccess.gitLab} mode="auto" />
       <Suspense key={sectionBoundaryKey} fallback={<DashboardSectionLoading />}>
         <DashboardSectionContent
           context={context}

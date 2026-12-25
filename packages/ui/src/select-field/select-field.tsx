@@ -3,6 +3,10 @@
 import { useId, type ReactNode } from "react";
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { cn } from "../utils/cn";
+import {
+  SelectChevron,
+  selectPopupMotionClassName,
+} from "../utils/select-motion";
 
 export type SelectFieldOption = {
   readonly value: string;
@@ -81,7 +85,7 @@ export function SelectField({
         <BaseSelect.Trigger
           {...(hint ? { "aria-describedby": hintId } : {})}
           className={cn(
-            "flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-cyan-200/15 bg-slate-950/80 px-3 py-2 text-left text-cyan-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition hover:border-cyan-200/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:cursor-not-allowed disabled:opacity-50",
+            "group flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-cyan-200/15 bg-slate-950/80 px-3 py-2 text-left text-cyan-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition hover:border-cyan-200/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:cursor-not-allowed disabled:opacity-50",
           )}
         >
           <span className="flex min-w-0 items-center gap-2">
@@ -94,8 +98,8 @@ export function SelectField({
               placeholder={placeholder}
             />
           </span>
-          <BaseSelect.Icon className="shrink-0 text-cyan-100">
-            ⌄
+          <BaseSelect.Icon className="flex shrink-0">
+            <SelectChevron />
           </BaseSelect.Icon>
         </BaseSelect.Trigger>
         <BaseSelect.Portal>
@@ -105,7 +109,10 @@ export function SelectField({
             className="z-[70]"
           >
             <BaseSelect.Popup
-              className="max-h-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-1.5 text-cyan-50 shadow-[var(--rr-shadow-elevated),0_0_60px_-32px_rgba(0,240,255,0.9)] outline-none"
+              className={cn(
+                "max-h-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-1.5 text-cyan-50 shadow-[var(--rr-shadow-elevated),0_0_60px_-32px_rgba(0,240,255,0.9)] outline-none",
+                selectPopupMotionClassName,
+              )}
               style={{
                 minWidth:
                   "min(max(var(--anchor-width), 18rem), calc(100vw - 2rem))",

@@ -479,6 +479,11 @@ export function WorkspaceCard({
                 readParam(params.notice) === "app_installed"
               }
               activeInstallations={activeInstallations}
+              gitLabAccess={
+                workspace.gitLabInstallations.length > 0
+                  ? repositoryAccess.gitLab
+                  : undefined
+              }
             />
             {hasWorkspaceWideAccess ? (
               <OrgRulesetAdvancedCard

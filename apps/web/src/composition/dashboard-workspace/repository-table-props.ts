@@ -10,6 +10,7 @@ import type {
   RepositorySetupFilter,
 } from "../../features/repository/public";
 import type { DashboardWorkspace } from "../../features/source-connections/public";
+import type { DashboardRepositoryAccessScope } from "../../features/repository/server";
 import type { DashboardWorkspaceData } from "./dashboard-workspace-data";
 import type { ProviderDialogProps } from "./repository-setup-progress";
 
@@ -45,4 +46,6 @@ export type RepositoryTableProps = {
   /** Opened right after a GitHub App install or access change. */
   readonly expectRepositoryScan: boolean;
   readonly activeInstallations: DashboardWorkspace["installations"];
+  /** Set only for a workspace with GitLab sources. */
+  readonly gitLabAccess?: DashboardRepositoryAccessScope["gitLab"];
 };

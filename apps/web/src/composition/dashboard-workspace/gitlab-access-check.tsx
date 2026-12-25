@@ -6,16 +6,17 @@ import { Button, LinkButton } from "@reviewrouter/ui";
 import type { DashboardRepositoryAccessScope } from "../../features/repository/server";
 
 /**
- * GitLab roles are checked from the browser, never while a page renders. Runs
- * once each time nothing fresh is cached; the button repeats it on demand.
- * `quiet` keeps the automatic check but shows only a failure.
+ * GitLab roles are checked from the browser, never while a page renders.
+ * `full` runs the check once each time nothing fresh is cached and offers the
+ * button; `auto` runs the same check and shows only a failure; `action` is the
+ * on-demand toolbar control of a GitLab workspace and never checks by itself.
  */
 export function GitLabAccessCheck({
   state,
-  quiet = false,
+  mode = "full",
 }: {
   readonly state: DashboardRepositoryAccessScope["gitLab"];
-  readonly quiet?: boolean;
+  readonly mode?: "full" | "auto" | "action";
 }): React.ReactElement | null {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -40,7 +41,7 @@ export function GitLabAccessCheck({
   }
 
   useEffect(() => {
-    if (state !== "check_needed") {
+    if (state !== "check_needed" || mode === "action") {
       started.current = false;
       return;
     }
@@ -49,10 +50,21 @@ export function GitLabAccessCheck({
     void check();
   });
 
-  if (!state || (quiet && !failed)) return null;
+  if (!state) return null;
+  if (mode === "auto")
+    return failed ? (
+      <p role="alert" className="mb-4 text-right text-sm text-amber-100">
+        Could not check GitLab access. Reload to try again or{" "}
+        <a href="/account/repositories" className="underline">
+          reconnect GitLab
+        </a>
+        .
+      </p>
+    ) : null;
+  const variant = mode === "action" ? "ghost" : "outline";
   if (state === "not_connected")
     return (
-      <LinkButton href="/account/repositories" variant="outline" size="sm">
+      <LinkButton href="/account/repositories" variant={variant} size="sm">
         Connect GitLab
       </LinkButton>
     );
@@ -60,7 +72,7 @@ export function GitLabAccessCheck({
     <div className="flex flex-wrap items-center gap-2">
       <Button
         type="button"
-        variant="outline"
+        variant={variant}
         size="sm"
         disabled={pending}
         onClick={() => void check()}
