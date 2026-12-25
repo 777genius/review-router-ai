@@ -29,6 +29,7 @@ import {
 } from "../../features/lifecycle/ui";
 import type { useAccountLifecycleActivities } from "../hooks/use-account-lifecycle-activities";
 import { AccountIdentity } from "./account-identity";
+import { AccountConnectionWarning } from "./account-connection-warning";
 import { accountsGridColumns } from "../../application/accounts-grid";
 import {
   accountsCopy,
@@ -86,6 +87,7 @@ export function PersonalAccountAccessView({
   workspaceList,
   managementRows,
   managementActions,
+  managementStatus,
   lifecycleActivities,
   selected,
   setSelected,
@@ -115,6 +117,7 @@ export function PersonalAccountAccessView({
   readonly workspaceList: PersonalWorkspaceList | undefined;
   readonly managementRows: readonly AccountView[];
   readonly managementActions: ((account: AccountView) => ReactNode) | undefined;
+  readonly managementStatus: ((account: AccountView) => ReactNode) | undefined;
   readonly lifecycleActivities: ReturnType<
     typeof useAccountLifecycleActivities
   >;
@@ -397,6 +400,7 @@ export function PersonalAccountAccessView({
                       account?.state === "tombstoned"
                     }
                   />
+                  <AccountConnectionWarning account={account} />
                   {source?.state === "disabled" ||
                   account?.state === "tombstoned" ? (
                     <p className="mt-2 text-xs text-slate-400">
@@ -483,6 +487,7 @@ export function PersonalAccountAccessView({
                     </AccountActionsMenu>
                   ) : null}
                 </div>
+                {account ? managementStatus?.(account) : null}
               </article>
             );
           })}

@@ -117,6 +117,36 @@ test("is inert without an explicit authorized API", () => {
   expect(f.api.list).not.toHaveBeenCalled();
   expect(f.detach).not.toHaveBeenCalled();
 });
+test("explains an unconfirmed organization OAuth connection beside its status", async () => {
+  const f = fixture();
+  const uncertain: AccountView = {
+    ...account("codex", "organization"),
+    label: "Workspace Codex",
+    profileId: "openai-codex-oauth-responses-v1",
+    profileLabel: "Codex",
+    authKind: "oauth",
+    state: "quarantined",
+    readiness: "unavailable",
+    binding: null,
+  };
+  f.api.list.mockResolvedValue(page([uncertain]));
+  render(
+    <WorkspacePersonalAccounts
+      scope="org-x"
+      workspaceId="org-x"
+      api={f.api}
+      canDetach
+      detach={f.detach}
+    />,
+  );
+  const row = await screen.findByRole("article", { name: "Workspace Codex" });
+  expect(within(row).getByText(/Sign-in could not be confirmed/)).toBeTruthy();
+  expect(
+    within(row).getByText(/If this login is already connected/),
+  ).toBeTruthy();
+  expect(within(row).getByText(/use that connection for reviews/)).toBeTruthy();
+  expect(within(row).getByText("Needs attention")).toBeTruthy();
+});
 test.each([false, true])(
   "shows only the authorized personal ownership fact without granting management (%s)",
   async (isOwnedByViewer) => {

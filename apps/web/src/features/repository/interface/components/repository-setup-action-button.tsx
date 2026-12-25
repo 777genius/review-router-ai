@@ -130,7 +130,7 @@ export function RepositorySetupActionButton({
         type="submit"
         variant={variant}
         size="sm"
-        className="min-h-11 w-full min-w-0 rounded-lg px-3 sm:w-auto sm:min-w-[9.5rem] sm:px-5"
+        className="min-h-11 w-full min-w-0 whitespace-nowrap rounded-lg px-3 sm:w-auto sm:min-w-[9.5rem] sm:px-5"
         disabled={disabled}
         {...(disabled && disabledReason ? { title: disabledReason } : {})}
         aria-busy={isPending}

@@ -3368,6 +3368,12 @@
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-connect-dialog.tsx"
     },
+    "src/features/account-gateway/interface/components/account-connection-warning.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-connection-warning.tsx"
+    },
     "src/features/account-gateway/interface/components/account-gateway-connection-context.ts": {
       "feature": "account-gateway",
       "sub": null,

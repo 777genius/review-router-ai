@@ -1788,7 +1788,7 @@ test("OAuth rows hide API-key reconnect and become selectable only after an acti
 test("OAuth reconnect reuses the ordinary handoff and original account revisions", async () => {
   page.accounts = [row("active")];
   page.profiles.find((p) => p.id === oauthProfileId)!.canReconnect = true;
-  await mount();
+  const view = await mount();
   fireEvent.click(
     screen.getByRole("button", { name: "Refresh Codex sign-in" }),
   );
@@ -1817,8 +1817,47 @@ test("OAuth reconnect reuses the ordinary handoff and original account revisions
   await screen.findByRole("dialog", {
     name: "Complete authorization",
   });
+  const rowElement = screen
+    .getByText("Workspace Codex")
+    .closest(".py-4") as HTMLElement;
+  expect(within(rowElement).getByText("Waiting for completion")).toBeTruthy();
   expect(submitGatewayApiKey).not.toHaveBeenCalled();
   assertNoCapability();
+  view.unmount();
+  await mount();
+  const restoredRow = screen
+    .getByText("Workspace Codex")
+    .closest(".py-4") as HTMLElement;
+  expect(
+    await within(restoredRow).findByText("Waiting for completion"),
+  ).toBeTruthy();
+  expect(beginGatewayOAuth).toHaveBeenCalledTimes(1);
+  assertNoCapability();
+});
+
+test("unreadable placement metadata does not prevent a reconnect", async () => {
+  page.accounts = [row("active")];
+  page.profiles.find((p) => p.id === oauthProfileId)!.canReconnect = true;
+  sessionStorage.setItem(`${storageKey}:reconnect-targets`, "invalid json");
+  await mount();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh Codex sign-in" }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Refresh Codex sign-in · Workspace Codex",
+  });
+  await chooseBrowser(dialog);
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Sign in to Codex" }),
+  );
+  await waitFor(() => expect(beginGatewayOAuth).toHaveBeenCalledTimes(1));
+  const nonce = vi.mocked(beginGatewayOAuth).mock.calls[0]![1].nonce;
+  expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toContain(nonce);
+  expect(
+    JSON.parse(sessionStorage.getItem(`${storageKey}:reconnect-targets`)!),
+  ).toEqual({
+    [nonce]: "codex-connection",
+  });
 });
 
 vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({

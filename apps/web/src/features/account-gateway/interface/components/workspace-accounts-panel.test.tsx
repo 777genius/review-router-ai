@@ -9,7 +9,10 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { listGatewayAccounts } from "../../adapters/actions/account-gateway-account-actions";
+import {
+  listGatewayAccounts,
+  readGatewayOperation,
+} from "../../adapters/actions/account-gateway-account-actions";
 import {
   GatewayModelAccountsProvider,
   type GatewayModelAccountsApi,
@@ -45,7 +48,77 @@ vi.mock("../../adapters/actions/account-lifecycle-actions", () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  sessionStorage.clear();
 });
+
+test.each([
+  [true, true],
+  [false, true],
+  [true, false],
+])(
+  "shows reconnect status once (overview row: %s, own row: %s)",
+  async (overviewIncludesAccount, ownIncludesAccount) => {
+    const nonce = "9874b2bc-e987-4456-9212-7f94f58932da";
+    const key = "rr-c3-account-operations:workspace-user";
+    sessionStorage.setItem(key, JSON.stringify([nonce]));
+    sessionStorage.setItem(
+      `${key}:reconnect-targets`,
+      JSON.stringify({ [nonce]: "connection-org" }),
+    );
+    const loaded = page(orgRow(bound));
+    if (loaded.status !== "ok") throw new Error("fixture");
+    const empty: AccountsResult<AccountsPage> = {
+      status: "ok",
+      value: { ...loaded.value, accounts: [] },
+    };
+    const ownPage = ownIncludesAccount ? loaded : empty;
+    vi.mocked(listGatewayAccounts).mockResolvedValue(ownPage);
+    vi.mocked(readGatewayOperation).mockResolvedValue({
+      status: "ok",
+      value: {
+        nonce,
+        state: "pending",
+        cleanup: "unresolved",
+        oauthMethod: "browser",
+      },
+    });
+    const overviewPage = overviewIncludesAccount ? loaded : empty;
+    const overview: GatewayModelAccountsApi = {
+      list: vi.fn().mockResolvedValue(overviewPage),
+      get: vi.fn(),
+    };
+    render(
+      <GatewayModelAccountsProvider
+        scope="viewer:workspace:workspace-x"
+        api={overview}
+      >
+        <WorkspaceAccountsPanel
+          bootstrap={{
+            context: "workspace-user.signature",
+            page: ownPage,
+          }}
+          scope="viewer:workspace:workspace-x"
+          workspaceId="workspace-x"
+          canDetach
+          api={overview}
+          initialPage={overviewPage}
+          detach={vi.fn()}
+        />
+      </GatewayModelAccountsProvider>,
+    );
+    const status = await screen.findByText("Waiting for completion");
+    expect(readGatewayOperation).toHaveBeenCalledWith(
+      "workspace-user.signature",
+      nonce,
+    );
+    if (overviewIncludesAccount && ownIncludesAccount)
+      expect(
+        within(screen.getByRole("article", { name: "Org MiMo" })).getByText(
+          "Waiting for completion",
+        ),
+      ).toBe(status);
+  },
+);
 
 const bound = {
   id: "binding-org",
