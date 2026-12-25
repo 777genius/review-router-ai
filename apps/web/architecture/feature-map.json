@@ -3139,6 +3139,12 @@
       "kind": "composition",
       "target": "src/composition/dashboard-workspace/provider-usage-section.tsx"
     },
+    "src/composition/dashboard-workspace/refresh-repositories.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/refresh-repositories.tsx"
+    },
     "src/composition/dashboard-workspace/repository-access-refresh.tsx": {
       "feature": null,
       "sub": null,
@@ -5598,6 +5604,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-setup.tsx"
+    },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-target.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-target.tsx"
     },
     "src/features/source-connections/interface/components/setup/gitlab/gitlab-install-outcomes.tsx": {
       "feature": "source-connections",

@@ -4,6 +4,10 @@ import { useId, type ReactNode } from "react";
 import { Combobox } from "@base-ui/react/combobox";
 import { Button } from "../button/button";
 import { cn } from "../utils/cn";
+import {
+  SelectChevron,
+  selectPopupMotionClassName,
+} from "../utils/select-motion";
 
 export type SearchSelectOption = {
   readonly value: string;
@@ -79,16 +83,23 @@ export function SearchSelectField({
       >
         <Combobox.Trigger
           aria-labelledby={`${id}-label ${id}-value`}
-          className="flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-cyan-200/15 bg-slate-950/80 px-3 py-2 text-left text-cyan-50 hover:border-cyan-200/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:opacity-50"
+          className="group flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-cyan-200/15 bg-slate-950/80 px-3 py-2 text-left text-cyan-50 hover:border-cyan-200/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:opacity-50"
         >
           <span id={`${id}-value`} className="min-w-0 truncate">
             {value.label}
           </span>
-          <Combobox.Icon aria-hidden="true">⌄</Combobox.Icon>
+          <Combobox.Icon aria-hidden="true" className="flex shrink-0">
+            <SelectChevron />
+          </Combobox.Icon>
         </Combobox.Trigger>
         <Combobox.Portal>
           <Combobox.Positioner sideOffset={8} align="start" className="z-[70]">
-            <Combobox.Popup className="w-[max(var(--anchor-width),18rem)] max-w-[calc(100vw-2rem)] rounded-xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-2 text-cyan-50 shadow-[var(--rr-shadow-elevated)]">
+            <Combobox.Popup
+              className={cn(
+                "w-[max(var(--anchor-width),18rem)] max-w-[calc(100vw-2rem)] rounded-xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-2 text-cyan-50 shadow-[var(--rr-shadow-elevated)]",
+                selectPopupMotionClassName,
+              )}
+            >
               <Combobox.Input
                 aria-label={`Search ${label.toLowerCase()}`}
                 placeholder={`Search ${label.toLowerCase()}…`}

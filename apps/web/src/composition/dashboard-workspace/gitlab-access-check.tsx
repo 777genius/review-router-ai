@@ -5,17 +5,26 @@ import { useRouter } from "next/navigation";
 import { Button, LinkButton } from "@reviewrouter/ui";
 import type { DashboardRepositoryAccessScope } from "../../features/repository/server";
 
+/** Rechecks the signed-in user's GitLab project roles; rejects on failure. */
+export async function requestGitLabAccessCheck(): Promise<void> {
+  const response = await fetch("/api/connections/gitlab/access", {
+    method: "POST",
+    credentials: "same-origin",
+  });
+  if (!response.ok) throw new Error("gitlab_access_check_failed");
+}
+
 /**
- * GitLab roles are checked from the browser, never while a page renders. Runs
- * once each time nothing fresh is cached; the button repeats it on demand.
- * `quiet` keeps the automatic check but shows only a failure.
+ * GitLab roles are checked from the browser, never while a page renders.
+ * `full` runs the check once each time nothing fresh is cached and offers the
+ * button; `auto` runs the same check and shows only a failure.
  */
 export function GitLabAccessCheck({
   state,
-  quiet = false,
+  mode = "full",
 }: {
   readonly state: DashboardRepositoryAccessScope["gitLab"];
-  readonly quiet?: boolean;
+  readonly mode?: "full" | "auto";
 }): React.ReactElement | null {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -26,11 +35,7 @@ export function GitLabAccessCheck({
     setPending(true);
     setFailed(false);
     try {
-      const response = await fetch("/api/connections/gitlab/access", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      if (!response.ok) throw new Error("gitlab_access_check_failed");
+      await requestGitLabAccessCheck();
       router.refresh();
     } catch {
       setFailed(true);
@@ -49,7 +54,17 @@ export function GitLabAccessCheck({
     void check();
   });
 
-  if (!state || (quiet && !failed)) return null;
+  if (!state) return null;
+  if (mode === "auto")
+    return failed ? (
+      <p role="alert" className="mb-4 text-right text-sm text-amber-100">
+        Could not check GitLab access. Reload to try again or{" "}
+        <a href="/account/repositories" className="underline">
+          reconnect GitLab
+        </a>
+        .
+      </p>
+    ) : null;
   if (state === "not_connected")
     return (
       <LinkButton href="/account/repositories" variant="outline" size="sm">

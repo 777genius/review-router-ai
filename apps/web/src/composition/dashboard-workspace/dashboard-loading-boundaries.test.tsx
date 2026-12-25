@@ -625,14 +625,50 @@ describe("dashboard server loading boundaries", () => {
         searchParams: Promise.resolve({ workspace, section: "repositories" }),
       }).then(renderToStaticMarkup);
     };
-    await expect(open("not_connected")).resolves.toContain("Connect GitLab");
-    await expect(open("check_needed")).resolves.toContain(
-      "Refresh GitLab access",
-    );
+    // A GitHub workspace gets no GitLab control; the check itself is headless.
+    for (const state of ["not_connected", "check_needed"] as const)
+      await expect(open(state)).resolves.not.toMatch(
+        /Connect GitLab|Refresh GitLab access/,
+      );
     // A workspace hidden by an expired check is checked again, not a 404.
     await expect(open("check_needed", "gl-9")).resolves.toContain(
       "Refresh GitLab access",
     );
+  });
+
+  it("offers one repository refresh in the toolbar when there is a source to check", async () => {
+    spies.repositories.mockResolvedValueOnce([]);
+    const data = await loadDashboardSectionData(
+      workspace,
+      "repositories",
+      access,
+    );
+    const render = (gitLabInstallations: unknown[]) =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <WorkspaceCard
+            data={{
+              ...data,
+              workspace: {
+                ...data.workspace,
+                gitLabInstallations: gitLabInstallations as never,
+              },
+            }}
+            mutationsEnabled
+            selectedSection="repositories"
+            params={{}}
+            workspaceKey="acme"
+            appInstallUrl={null}
+            modelOptions={[]}
+            repositoryAccess={{ ...access, gitLab: "check_needed" }}
+          />
+        </QueryClientProvider>,
+      );
+    // No sources of either kind here: nothing to refresh.
+    expect(render([])).not.toContain("Refresh repositories");
+    expect(
+      render([{ id: "gl_1", namespacePath: "acme", status: "active" }]),
+    ).toContain("Refresh repositories");
   });
 
   it("hydrates the complete saved workspace and repository reviewer roster once after loading account metadata", async () => {
