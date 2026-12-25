@@ -107,18 +107,27 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
     path: string,
     headers: Record<string, string>,
   ): Promise<T> {
-    const response = await this.fetchImpl(`${this.apiBaseUrl}${path}`, {
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-      headers: {
-        Accept: "application/json",
-        ...headers,
-      },
-    });
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.apiBaseUrl}${path}`, {
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          Accept: "application/json",
+          ...headers,
+        },
+      });
+    } catch (error) {
+      throw new Error("gitlab_api_unavailable", { cause: error });
+    }
     if (!response.ok) {
       throw new Error(`gitlab_api_error_${response.status}`);
     }
-    return (await response.json()) as T;
+    try {
+      return (await response.json()) as T;
+    } catch (error) {
+      throw new Error("gitlab_api_unavailable", { cause: error });
+    }
   }
 
   private authHeaders(): Record<string, string> {

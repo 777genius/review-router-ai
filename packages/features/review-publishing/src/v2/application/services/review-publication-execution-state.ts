@@ -41,6 +41,8 @@ export type FreshnessAssessment =
       readonly status: "changed";
       readonly snapshot: ReviewV2PublicationFreshnessSnapshot | null;
       readonly safeReason: string;
+      /** The permit still matches; only its run authorization was revoked. */
+      readonly onlyAuthorizationRevoked?: true;
     }
   | {
       readonly status: "unavailable";
@@ -233,12 +235,17 @@ export function assessFreshness(
       safeReason: read.safeReason,
     };
   }
-  if (read.status !== ReviewV2PublicationFreshnessReadStatus.Available) {
+  if (
+    read.status !== ReviewV2PublicationFreshnessReadStatus.Available &&
+    read.status !== ReviewV2PublicationFreshnessReadStatus.AuthorizationRevoked
+  ) {
     return {
       status: "unavailable",
       safeReason: "publication_freshness_unavailable",
     };
   }
+  const revoked =
+    read.status === ReviewV2PublicationFreshnessReadStatus.AuthorizationRevoked;
   const snapshot = read.snapshot;
   if (
     snapshot.reviewedHeadSha !== permit.reviewedHeadSha ||
@@ -255,8 +262,17 @@ export function assessFreshness(
   ) {
     return {
       status: "changed",
-      snapshot,
+      // A revoked run never hands out facts that could permit a cleanup write.
+      snapshot: revoked ? null : snapshot,
       safeReason: "publication_live_facts_changed",
+    };
+  }
+  if (revoked) {
+    return {
+      status: "changed",
+      snapshot: null,
+      safeReason: "publication_run_authorization_revoked",
+      onlyAuthorizationRevoked: true,
     };
   }
   return { status: "current", snapshot };

@@ -66,6 +66,17 @@ export type RegisterGitLabIntegrationRoutesDependencies = {
   readonly defaultRuntimeImage?: string | undefined;
   readonly installerAdminToken?: string | undefined;
   readonly controlPlaneEnabled?: boolean | undefined;
+  readonly onSessionExchangeRejected?:
+    | ((diagnostic: GitLabSessionExchangeRejection) => void)
+    | undefined;
+};
+
+/** Contains codes only: never a token, a payload or a raw error message. */
+export type GitLabSessionExchangeRejection = {
+  readonly code: string;
+  readonly statusCode: number;
+  readonly errorName: string;
+  readonly errorCode?: string | undefined;
 };
 
 const exchangeBodySchema = z
@@ -353,7 +364,11 @@ export async function registerGitLabIntegrationRoutes(
         );
         return reply.send(result);
       } catch (error) {
-        return sendGitLabError(reply, error);
+        return sendGitLabSessionExchangeError(
+          reply,
+          error,
+          dependencies.onSessionExchangeRejected,
+        );
       }
     },
   );
@@ -584,16 +599,48 @@ function sendGitLabError(reply: FastifyReply, error: unknown): unknown {
   );
 }
 
+/** A concurrent write moved the state between two reads of one admission, or
+ * GitLab did not answer. No session is issued; a retry repeats every check. */
+const transientSessionExchangeErrorPattern =
+  /^(?:gitlab_(?:review_admission|protected_review|review_run_binding|diff_facts)_changed|gitlab_api_error_(?:408|429|5[0-9]{2}))$/u;
+
+function sendGitLabSessionExchangeError(
+  reply: FastifyReply,
+  error: unknown,
+  onRejected: RegisterGitLabIntegrationRoutesDependencies["onSessionExchangeRejected"],
+): unknown {
+  const message = error instanceof Error ? error.message : "unknown_error";
+  const code = safeGitLabErrorCode(message);
+  const transient = transientSessionExchangeErrorPattern.test(code);
+  const statusCode = transient ? 503 : statusCodeForGitLabError(message);
+  const errorCode = (error as { readonly code?: unknown } | null)?.code;
+  onRejected?.({
+    code,
+    statusCode,
+    errorName: error instanceof Error ? error.name : "unknown",
+    ...(typeof errorCode === "string" && /^[A-Z0-9_]{1,64}$/u.test(errorCode)
+      ? { errorCode }
+      : {}),
+  });
+  return sendGitLabErrorCode(
+    reply,
+    code,
+    statusCode,
+    transient || isRetryableGitLabError(code),
+  );
+}
+
 function sendGitLabErrorCode(
   reply: FastifyReply,
   code: string,
   statusCode: number,
+  retryable = isRetryableGitLabError(code),
 ): unknown {
   return reply.code(statusCode).send({
     error: {
       code,
       message: safeGitLabErrorMessage(code),
-      retryable: isRetryableGitLabError(code),
+      retryable,
     },
   });
 }
