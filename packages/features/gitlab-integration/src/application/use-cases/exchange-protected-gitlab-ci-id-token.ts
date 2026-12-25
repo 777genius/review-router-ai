@@ -2,6 +2,7 @@ import type { Clock } from "@reviewrouter/shared";
 import {
   buildGitLabActionSessionClaims,
   gitLabActionSessionTtlSeconds,
+  isAllowedGitLabRunner,
   validateGitLabMergeRequestCurrent,
   type GitLabCiIdTokenClaims,
   type GitLabRepositoryContext,
@@ -204,7 +205,9 @@ export async function exchangeProtectedGitLabCiIdToken(
     expiresAt: session.expiresAt.toISOString(),
     repository: current.fullName,
     publisherAccountId: current.publisherAccountId!,
-    runnerEnvironment: "gitlab-hosted" as const,
+    // The job sends its tokens only to this instance.
+    sourceBaseUrl: normalizeGitLabSourceBaseUrl(claims.iss),
+    runnerEnvironment: claims.runner_environment!,
   };
 }
 
@@ -231,7 +234,10 @@ function assertAdmission(input: {
     repository.selected !== true ||
     repository.installationStatus !== "active" ||
     claims.pipeline_source !== "api" ||
-    claims.runner_environment !== "gitlab-hosted" ||
+    !isAllowedGitLabRunner(
+      normalizeGitLabSourceBaseUrl(claims.iss),
+      claims.runner_environment,
+    ) ||
     claims.ref_type !== "branch" ||
     (claims.ref_protected !== true && claims.ref_protected !== "true") ||
     (claims.job_project_id ?? claims.project_id) !==

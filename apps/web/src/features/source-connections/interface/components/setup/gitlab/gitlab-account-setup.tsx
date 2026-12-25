@@ -514,7 +514,11 @@ export function GitLabAccountSetup({
               admin to add one.
             </p>
           )}
-          <p>Automatic reviews currently require a GitLab-hosted runner.</p>
+          <p>
+            {instance
+              ? "Reviews run on your runners. Their administrators can access the review credentials."
+              : "Automatic reviews currently require a GitLab-hosted runner."}
+          </p>
           <p role="status">
             {currentReviewStatus === "active"
               ? "GitLab review setup is active."

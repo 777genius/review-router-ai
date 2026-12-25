@@ -26,6 +26,7 @@ RUN ./node_modules/.bin/esbuild packages/features/review-publishing/src/interfac
     --platform=node \
     --format=esm \
     --target=node26 \
+    --alias:@reviewrouter/shared/scm=/build/packages/shared/src/scm/index.ts \
     --alias:@reviewrouter/shared=/build/packages/shared/src/index.ts \
     --alias:@reviewrouter/protocol-review-action-v2=/build/packages/protocol-review-action-v2/src/index.ts \
     --outfile=/build/reviewrouter-gitlab-review.mjs

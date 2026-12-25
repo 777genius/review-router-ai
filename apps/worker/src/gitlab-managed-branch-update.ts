@@ -59,6 +59,8 @@ export class GitLabManagedBranchUpdateSweep {
       readonly release: Pick<GitLabActivationRelease, "inspect">;
       readonly instances: Pick<GitLabWorkerInstances, "baseUrls">;
       readonly currentImage: string;
+      /** Images whose job supports a self-managed instance. */
+      readonly selfManagedImages: ReadonlySet<string>;
       readonly projects: GitLabBranchUpdateProjects;
       readonly now: () => Date;
     },
@@ -170,6 +172,12 @@ export class GitLabManagedBranchUpdateSweep {
     const targetImage = scope.managedBranchTargetImage ?? d.currentImage;
     if (!branch || !commitSha)
       throw new Error("gitlab_managed_branch_scope_changed");
+    // An image without self-managed support must not reach such a branch.
+    if (
+      candidate.sourceBaseUrl !== gitLabDotComBaseUrl &&
+      !d.selfManagedImages.has(targetImage)
+    )
+      return false;
     const { projectId, fullName } = scope;
     const receipt = { branch, commitSha, targetImage };
     if (scope.managedBranchState === "ready") {

@@ -36,8 +36,44 @@ export interface GitLabWorkerInstances {
   }): Promise<GitLabWorkerConnection>;
 }
 
+const unreachableAfterFailures = 3;
+const unreachableBackoffMs = 120_000;
+
+/** After 3 network errors in a row an instance is skipped for a while, so one
+ * dead server cannot fill every batch with timeouts. */
+export class GitLabInstanceCircuit {
+  private readonly states = new Map<
+    string,
+    { failures: number; openUntil: number }
+  >();
+  constructor(private readonly now: () => number = Date.now) {}
+
+  wrap(baseUrl: string, fetchImpl: typeof fetch): typeof fetch {
+    return async (input, init) => {
+      if ((this.states.get(baseUrl)?.openUntil ?? 0) > this.now())
+        throw new Error("gitlab_instance_unreachable");
+      try {
+        const response = await fetchImpl(input, init);
+        this.states.delete(baseUrl);
+        return response;
+      } catch (error) {
+        const failures = (this.states.get(baseUrl)?.failures ?? 0) + 1;
+        this.states.set(baseUrl, {
+          failures,
+          openUntil:
+            failures >= unreachableAfterFailures
+              ? this.now() + unreachableBackoffMs
+              : 0,
+        });
+        throw error;
+      }
+    };
+  }
+}
+
 export class PrismaGitLabWorkerInstances implements GitLabWorkerInstances {
   private readonly deniedCidrs: readonly string[] | null;
+  private readonly circuit = new GitLabInstanceCircuit();
 
   constructor(
     private readonly prisma: Pick<PrismaClient, "$queryRaw">,
@@ -63,7 +99,10 @@ export class PrismaGitLabWorkerInstances implements GitLabWorkerInstances {
     if (!this.deniedCidrs) throw new Error("gitlab_instances_disabled");
     return gitLabInstance(
       baseUrl,
-      createUserGitLabFetch({ deniedCidrs: this.deniedCidrs }),
+      this.circuit.wrap(
+        baseUrl,
+        createUserGitLabFetch({ deniedCidrs: this.deniedCidrs }),
+      ),
     );
   }
 

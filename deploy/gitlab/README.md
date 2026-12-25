@@ -39,6 +39,12 @@ After pushing, the workflow logs out from GHCR and pulls the stable tag without
 credentials. If this anonymous pull check fails, make the GHCR package public in
 GitHub Packages settings before using the generated GitLab CI config.
 
+A self-managed instance is only installed or updated with an image whose
+binding row also has `"supportsSelfManaged": true`. Add it only for images built
+from a commit whose job uses the server-verified instance; never edit older
+rows. Set it on all three processes, after all of them run code that accepts the
+field. Without it, self-managed setup reports the runtime as unavailable.
+
 For managed image upgrades, provide the existing operator-verified
 `REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON` to the web process as well
 as the API and worker. A connected project keeps the image its managed branch

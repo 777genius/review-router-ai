@@ -139,6 +139,7 @@ export function createGitLabReviewComponents(input: {
         release,
         instances,
         currentImage: runtimeImages.current,
+        selfManagedImages: runtimeImages.selfManaged,
         projects: branchUpdateProjects,
         now: () => new Date(),
       }),

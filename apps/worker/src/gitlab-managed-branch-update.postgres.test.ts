@@ -260,6 +260,7 @@ describe.skipIf(!workerUrl || !adminUrl)(
         release: release as never,
         instances: dotComInstances(),
         currentImage: newImage,
+        selfManagedImages: new Set<string>(),
         now: () => new Date(clock),
       };
       const off = new GitLabManagedBranchUpdateSweep({

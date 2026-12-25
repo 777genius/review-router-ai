@@ -48,7 +48,11 @@ function fixture() {
     { $queryRaw: queryRaw },
     { read },
     { acquireProject },
-    { current: image, supported: new Set([image, previousImage]) },
+    {
+      current: image,
+      supported: new Set([image, previousImage]),
+      selfManaged: new Set<string>(),
+    },
     () => "a".repeat(64),
   );
   return { inventory, read, acquireProject, assertCurrent, queryRaw };

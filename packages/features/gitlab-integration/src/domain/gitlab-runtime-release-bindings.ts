@@ -5,6 +5,8 @@ export type GitLabRuntimeReleaseBinding = Readonly<{
   producerActionCommitSha: string;
   producerRuntimeCommitSha: string;
   producerReleaseId: string;
+  /** The image's job works against a self-managed instance. */
+  supportsSelfManaged?: true;
 }>;
 
 export function parseGitLabRuntimeReleaseBindings(
@@ -25,7 +27,11 @@ export function parseGitLabRuntimeReleaseBindings(
       !value ||
       typeof value !== "object" ||
       Array.isArray(value) ||
-      Object.keys(value).sort().join(",") !==
+      ("supportsSelfManaged" in value && value.supportsSelfManaged !== true) ||
+      Object.keys(value)
+        .filter((key) => key !== "supportsSelfManaged")
+        .sort()
+        .join(",") !==
         "image,imageSourceCommitSha,producerActionCommitSha,producerReleaseId,producerRuntimeCommitSha" ||
       typeof value.image !== "string" ||
       !/^ghcr\.io\/777genius\/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$/u.test(
@@ -50,6 +56,9 @@ export function parseGitLabRuntimeReleaseBindings(
         producerActionCommitSha: value.producerActionCommitSha,
         producerRuntimeCommitSha: value.producerRuntimeCommitSha,
         producerReleaseId: value.producerReleaseId,
+        ...("supportsSelfManaged" in value
+          ? { supportsSelfManaged: true as const }
+          : {}),
       }),
     );
   }
@@ -61,19 +70,24 @@ export function parseGitLabRuntimeReleaseBindings(
 export type GitLabRuntimeImages = Readonly<{
   current: string;
   supported: ReadonlySet<string>;
+  /** The subset that may run on a self-managed instance. */
+  selfManaged: ReadonlySet<string>;
 }>;
 
 export function resolveGitLabRuntimeImages(input: {
   readonly current: string;
   readonly rawBindings?: string | undefined;
 }): GitLabRuntimeImages {
+  const bindings = input.rawBindings
+    ? [...parseGitLabRuntimeReleaseBindings(input.rawBindings).values()]
+    : [];
   return Object.freeze({
     current: input.current,
-    supported: new Set([
-      input.current,
-      ...(input.rawBindings
-        ? parseGitLabRuntimeReleaseBindings(input.rawBindings).keys()
-        : []),
-    ]),
+    supported: new Set([input.current, ...bindings.map(({ image }) => image)]),
+    selfManaged: new Set(
+      bindings
+        .filter(({ supportsSelfManaged }) => supportsSelfManaged)
+        .map(({ image }) => image),
+    ),
   });
 }

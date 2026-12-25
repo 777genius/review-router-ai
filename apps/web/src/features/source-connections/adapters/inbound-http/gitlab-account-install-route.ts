@@ -10,9 +10,10 @@ import {
   GitLabProjectServiceAccounts,
   GitLabProjectReviewWebhook,
   gitLabWebhookInstanceId,
-  parseGitLabRuntimeReleaseBindings,
   resolveGitLabRuntimeImages,
+  type GitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import { assertDashboardSignedInMutationActor } from "../../../workspace-access/server";
 import {
   resolveReviewRouterPublicWebUrl,
@@ -37,6 +38,18 @@ import { PrismaGitLabInstallationInventory } from "../server/gitlab-installation
 import { PrismaGitLabPublisherJournal } from "../server/gitlab-project-publisher-journal";
 import { PrismaGitLabProjectWebhookProvisioner } from "../server/gitlab-project-webhook-provisioner";
 import { readGitLabReviewSetupStatus } from "../server/gitlab-review-setup-status";
+
+/** A self-managed project is installed or rechecked only with images whose job
+ * supports it. */
+export function trustedGitLabRuntimeImages(
+  images: GitLabRuntimeImages,
+  sourceBaseUrl: string,
+): readonly string[] {
+  if (sourceBaseUrl === gitLabDotComBaseUrl) return [...images.supported];
+  if (!images.selfManaged.has(images.current))
+    throw new Error("gitlab_protected_runtime_unavailable");
+  return [...images.selfManaged];
+}
 
 const bodySchema = z
   .object({
@@ -223,6 +236,14 @@ async function installPost(
             };
           const currentImage =
             process.env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE?.trim();
+          const images = currentImage
+            ? resolveGitLabRuntimeImages({
+                current: currentImage,
+                rawBindings:
+                  process.env
+                    .REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
+              })
+            : null;
           const status = await readGitLabReviewSetupStatus(prisma, {
             projectId: body.projectId,
             sourceBaseUrl,
@@ -237,13 +258,10 @@ async function installPost(
               userId: lease.userId,
               authorizationId: lease.authorizationId,
             }),
-            supportedRuntimeImages: currentImage
-              ? resolveGitLabRuntimeImages({
-                  current: currentImage,
-                  rawBindings:
-                    process.env
-                      .REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
-                }).supported
+            supportedRuntimeImages: images
+              ? sourceBaseUrl === gitLabDotComBaseUrl
+                ? images.supported
+                : images.selfManaged
               : null,
           });
           await assertCurrent();
@@ -270,11 +288,15 @@ async function installPost(
           throw new Error("gitlab_protected_runtime_unavailable");
         // These operator-owned receipts are the same trusted release bindings
         // used by the API and worker. Project YAML is never an authority.
-        const bindings =
-          process.env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON;
-        const trustedRuntimeImages = bindings
-          ? [...parseGitLabRuntimeReleaseBindings(bindings).keys()]
-          : undefined;
+        const images = resolveGitLabRuntimeImages({
+          current: runtimeImage,
+          rawBindings:
+            process.env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
+        });
+        const trustedRuntimeImages = trustedGitLabRuntimeImages(
+          images,
+          sourceBaseUrl,
+        );
         const credentials = new PrismaGitLabProtectedPublisherCredentialWriter(
           prisma,
           sourceBaseUrl,
@@ -293,7 +315,7 @@ async function installPost(
             workspaceId,
             lease,
             runtimeImage,
-            ...(trustedRuntimeImages ? { trustedRuntimeImages } : {}),
+            trustedRuntimeImages,
             apiBaseUrl: resolveWorkflowPublicApiUrl(),
             audience:
               process.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter",
