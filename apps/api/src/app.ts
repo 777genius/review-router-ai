@@ -1560,7 +1560,9 @@ function createDefaultGitLabIntegrationDependencies(input: {
           repositories: repositoryRegistry,
           mergeRequests: new GitLabMergeRequestGateway({
             ...(apiToken ? { token: apiToken } : {}),
-            instance: apiBaseUrl ? gitLabInstance(apiBaseUrl) : gitLabDotCom(),
+            instance: apiBaseUrl
+              ? gitLabInstanceFromOperatorApiUrl(apiBaseUrl)
+              : gitLabDotCom(),
           }),
           sessions: new JoseGitLabActionSessionTokenService(
             input.actionSessionSecret,
@@ -1571,7 +1573,9 @@ function createDefaultGitLabIntegrationDependencies(input: {
     installerToken && installerAdminToken
       ? new GitLabInstallationGateway({
           token: installerToken,
-          instance: apiBaseUrl ? gitLabInstance(apiBaseUrl) : gitLabDotCom(),
+          instance: apiBaseUrl
+            ? gitLabInstanceFromOperatorApiUrl(apiBaseUrl)
+            : gitLabDotCom(),
         })
       : undefined;
   const protectedStores = createGitLabProtectedReviewStores({
@@ -1688,4 +1692,7 @@ function resolveActionOwnerRepo(actionRef: string | undefined): string {
   return ownerRepo;
 }
 import { registerReviewRunSkillsRoute } from "./review-run-skills";
-import { gitLabDotCom, gitLabInstance } from "@reviewrouter/shared/scm";
+import {
+  gitLabDotCom,
+  gitLabInstanceFromOperatorApiUrl,
+} from "@reviewrouter/shared/scm";

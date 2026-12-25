@@ -310,3 +310,10 @@ Scores are confidence / reliability out of 10.
    - A (Recommended): not supported. 9 / 9.
    - B: per-instance egress through a relay the customer runs. 4 / 6, a separate project.
    - C: static egress IPs documented for customer firewalls; still needs a public DNS name. 6 / 8, ops only, can be added to A.
+
+## 13. Progress
+
+- Step 0 (spike on a real CE/EE instance): **not run**. It needs a public host and stays the gate for step 4.
+- Step 1: done, `packages/platform/safe-outbound`. Not wired to any caller yet.
+- Step 2: done for gateways, publication clients, API, worker and web: they take a `GitLabInstance`, and a lint rule forbids literal API URLs. Still GitLab.com-only and moving with later steps: SQL filters and stored URL comparisons (step 3), OAuth, OIDC and the server-wide env vars (steps 4 and 6), the review job's `CI_API_V4_URL` (step 5).
+- Steps 3-7: not started.

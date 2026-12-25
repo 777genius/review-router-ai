@@ -36,3 +36,20 @@ export function gitLabInstance(
 export function gitLabDotCom(fetchImpl: typeof fetch = fetch): GitLabInstance {
   return gitLabInstance(gitLabDotComBaseUrl, fetchImpl);
 }
+
+/**
+ * The operator's `REVIEW_ROUTER_GITLAB_API_BASE_URL`, taken as configured
+ * (path prefix and scheme included). Never use it for a user's input.
+ */
+export function gitLabInstanceFromOperatorApiUrl(
+  apiUrl: string,
+  fetchImpl: typeof fetch = fetch,
+): GitLabInstance {
+  const trimmed = apiUrl.replace(/\/+$/u, "");
+  return {
+    baseUrl: trimmed.replace(/\/api\/v4$/u, ""),
+    apiUrl: trimmed,
+    ciHost: new URL(trimmed).host,
+    fetch: fetchImpl,
+  };
+}
