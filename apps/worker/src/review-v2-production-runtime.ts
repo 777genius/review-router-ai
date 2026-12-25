@@ -1605,8 +1605,6 @@ export class ProductionReviewV2Freshness implements ReviewV2PublicationFreshness
       currentPermit.status === CurrentPublicationPermitStatus.Missing ||
       currentPermit.status === CurrentPublicationPermitStatus.Stale ||
       runControl.status ===
-        ReviewPublicationRunControlStatus.AuthorizationRevoked ||
-      runControl.status ===
         ReviewPublicationRunControlStatus.ProducerReleaseRevoked ||
       runControl.status === ReviewPublicationRunControlStatus.Missing ||
       authority.status === CurrentMutationAuthorityStatus.Inactive ||
@@ -1622,9 +1620,13 @@ export class ProductionReviewV2Freshness implements ReviewV2PublicationFreshness
         safeReason: "publication_live_tuple_not_current",
       } as const;
     }
+    const authorizationRevoked =
+      runControl.status ===
+      ReviewPublicationRunControlStatus.AuthorizationRevoked;
     if (
       currentPermit.status !== CurrentPublicationPermitStatus.Current ||
-      runControl.status !== ReviewPublicationRunControlStatus.Allowed ||
+      (runControl.status !== ReviewPublicationRunControlStatus.Allowed &&
+        !authorizationRevoked) ||
       authority.status !== CurrentMutationAuthorityStatus.Active ||
       lifecycle.status !== CurrentPublicationLifecycleStatus.Current ||
       safety.status !== CurrentReviewSafetyDecisionStatus.Allowed ||
@@ -1647,7 +1649,9 @@ export class ProductionReviewV2Freshness implements ReviewV2PublicationFreshness
       } as const;
     }
     return {
-      status: ReviewV2PublicationFreshnessReadStatus.Available,
+      status: authorizationRevoked
+        ? ReviewV2PublicationFreshnessReadStatus.AuthorizationRevoked
+        : ReviewV2PublicationFreshnessReadStatus.Available,
       snapshot: {
         baseSha: liveRevision.baseSha,
         mergeBaseSha: liveRevision.mergeBaseSha,

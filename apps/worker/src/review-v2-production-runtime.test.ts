@@ -332,6 +332,26 @@ describe("review v2 production worker composition", () => {
     });
   });
 
+  it("reports a revoked run separately only while every other fact is current", async () => {
+    await expect(
+      productionFreshness("run-revoked").read(
+        ReviewV2ScmProvider.GitHub,
+        publicationPermit(),
+      ),
+    ).resolves.toMatchObject({
+      status: ReviewV2PublicationFreshnessReadStatus.AuthorizationRevoked,
+    });
+    await expect(
+      productionFreshness("run-revoked-permit-stale").read(
+        ReviewV2ScmProvider.GitHub,
+        publicationPermit(),
+      ),
+    ).resolves.toEqual({
+      status: ReviewV2PublicationFreshnessReadStatus.Missing,
+      safeReason: "publication_live_tuple_not_current",
+    });
+  });
+
   it("returns the complete freshness snapshot when every fact is current", async () => {
     const permit = publicationPermit();
 
@@ -368,7 +388,9 @@ type FreshnessFact =
   | "safety"
   | "context-reuse"
   | "dependency-throw"
-  | "permit-stale";
+  | "permit-stale"
+  | "run-revoked"
+  | "run-revoked-permit-stale";
 
 function productionFreshness(fact: FreshnessFact): ProductionReviewV2Freshness {
   const permit = publicationPermit();
@@ -383,7 +405,7 @@ function productionFreshness(fact: FreshnessFact): ProductionReviewV2Freshness {
             reason: "permit_unavailable",
           };
         }
-        if (fact === "permit-stale") {
+        if (fact === "permit-stale" || fact === "run-revoked-permit-stale") {
           return {
             status: CurrentPublicationPermitStatus.Stale,
             reason: "permit_stale",
@@ -398,7 +420,9 @@ function productionFreshness(fact: FreshnessFact): ProductionReviewV2Freshness {
           status:
             fact === "run-control"
               ? ReviewPublicationRunControlStatus.Unavailable
-              : ReviewPublicationRunControlStatus.Allowed,
+              : fact.startsWith("run-revoked")
+                ? ReviewPublicationRunControlStatus.AuthorizationRevoked
+                : ReviewPublicationRunControlStatus.Allowed,
           authorizationId: permit.authorizationId,
           producerReleaseId: permit.producerReleaseId,
         };

@@ -33,6 +33,8 @@ export enum ReviewV2ScmProvider {
 
 export enum ReviewV2PublicationFreshnessReadStatus {
   Available = "available",
+  /** Every live fact is still available; only the run authorization is revoked. */
+  AuthorizationRevoked = "authorization_revoked",
   Missing = "missing",
   Unavailable = "unavailable",
 }
@@ -67,7 +69,9 @@ export type ReviewV2PublicationFreshnessSnapshot = {
 
 export type ReviewV2PublicationFreshnessRead =
   | {
-      readonly status: ReviewV2PublicationFreshnessReadStatus.Available;
+      readonly status:
+        | ReviewV2PublicationFreshnessReadStatus.Available
+        | ReviewV2PublicationFreshnessReadStatus.AuthorizationRevoked;
       readonly snapshot: ReviewV2PublicationFreshnessSnapshot;
     }
   | {
