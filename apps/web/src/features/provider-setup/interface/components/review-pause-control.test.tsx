@@ -155,20 +155,24 @@ it("refreshes the destination after a pending change is saved on unmount", async
   expect(mocks.refresh).toHaveBeenCalledTimes(1);
 });
 
-it("shows a server value that arrived during a debounce without a change", async () => {
+it("saves the last choice against a server value that arrived during its debounce", async () => {
   const view = render(
     <ReviewPauseControl workspaceId="w" paused={false} canEdit />,
   );
   const checkbox = screen.getByRole("checkbox", {
     name: /Pause reviews/,
   }) as HTMLInputElement;
+  mocks.save.mockResolvedValueOnce({ params: {} });
   fireEvent.click(checkbox);
   view.rerender(<ReviewPauseControl workspaceId="w" paused canEdit />);
   fireEvent.click(checkbox);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(400);
   });
-  expect(mocks.save).not.toHaveBeenCalled();
-  expect(checkbox.checked).toBe(true);
+  expect(mocks.save).toHaveBeenCalledTimes(1);
+  expect(
+    (mocks.save.mock.calls[0]![0] as FormData).get("reviewsPaused"),
+  ).toBeNull();
+  expect(checkbox.checked).toBe(false);
   expect(screen.queryByRole("status")).toBeNull();
 });
