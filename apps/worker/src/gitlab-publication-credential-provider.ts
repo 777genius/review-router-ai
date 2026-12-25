@@ -1,5 +1,6 @@
 import { decryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 import {
+  GITLAB_PUBLICATION_FRESHNESS_CHANGED,
   ReviewV2ScmProvider,
   ReviewV2PublicationFreshnessReadStatus,
   type ReviewV2ProviderCredentialPort,
@@ -87,7 +88,7 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
         current.snapshot.publicationNotAfter.getTime() !==
           input.permit.publicationNotAfter.getTime()
       )
-        throw new Error("gitlab_publication_freshness_changed");
+        throw new Error(GITLAB_PUBLICATION_FRESHNESS_CHANGED);
     };
     await assertCurrent();
     return {

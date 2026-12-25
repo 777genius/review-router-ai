@@ -51,7 +51,10 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
       readonly resolveTarget: (
         scope: ReviewPublicationScope,
       ) => Promise<GitLabLifecycleTarget | null>;
-      /** Must verify live MR, target branch and merge-base under the same scope. */
+      /**
+       * Live head of the open MR under the same scope. Callers compare it with
+       * the reviewed head, and check target and merge base with the revision.
+       */
       readonly resolveCurrentHead: (
         scope: ReviewPublicationScope,
       ) => Promise<string | null>;
@@ -95,12 +98,19 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
         scope.pullRequestNumber < 1
       )
         throw new Error();
-      const head = await this.input.resolveCurrentHead(scope);
-      if (!head || !/^[a-f0-9]{40}$/u.test(head)) throw new Error();
-      await this.assertBot(target);
-      const before = await this.readThreads(target, scope.pullRequestNumber);
-      const after = await this.readThreads(target, scope.pullRequestNumber);
-      if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error();
+      // Threads are trusted by the note author, not by the reader. The fenced
+      // owner lease already fixes who reads; a raw token still has to be proven.
+      if (target.credentialMode !== "bearer") await this.assertBot(target);
+      const inventory = await this.readThreads(target, scope.pullRequestNumber);
+      // One page is a single snapshot. Several pages can shift between requests.
+      if (
+        inventory.pages > 1 &&
+        JSON.stringify(inventory.threads) !==
+          JSON.stringify(
+            (await this.readThreads(target, scope.pullRequestNumber)).threads,
+          )
+      )
+        throw new Error();
       const current = await this.input.resolveTarget(scope);
       if (
         !current ||
@@ -108,11 +118,13 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
         current.botUserId !== target.botUserId ||
         current.credentialMode !== target.credentialMode ||
         current.credentialUserId !== target.credentialUserId ||
-        current.token !== target.token ||
-        (await this.input.resolveCurrentHead(scope)) !== head
+        current.token !== target.token
       )
         throw new Error();
-      await this.assertBot(target);
+      // Read after the threads: a head that moved meanwhile no longer matches
+      // the reviewed one.
+      const head = await this.input.resolveCurrentHead(scope);
+      if (!head || !/^[a-f0-9]{40}$/u.test(head)) throw new Error();
       const targets: LiveReviewPublicationLifecycleTargetIdentity[] = [];
       const observations: Array<{
         targetId: string;
@@ -123,7 +135,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
         resolvable: boolean;
         position: GitLabNote["position"];
       }> = [];
-      for (const thread of after) {
+      for (const thread of inventory.threads) {
         for (const note of thread.notes) {
           // GitLab command-ledger support is not qualified yet. A trusted marker
           // must not be silently interpreted as an empty ledger.
@@ -248,7 +260,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
   private async readThreads(
     target: GitLabLifecycleTarget,
     iid: number,
-  ): Promise<readonly GitLabThread[]> {
+  ): Promise<{ threads: readonly GitLabThread[]; pages: number }> {
     const threads: GitLabThread[] = [];
     const ids = new Set<string>();
     let noteCount = 0;
@@ -283,7 +295,10 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
       const next = response.headers.get("x-next-page")?.trim() ?? "";
       if (next && next !== String(page + 1)) throw new Error();
       if (!next && values.length < 100)
-        return threads.sort((a, b) => a.id.localeCompare(b.id));
+        return {
+          threads: threads.sort((a, b) => a.id.localeCompare(b.id)),
+          pages: page,
+        };
     }
     throw new Error();
   }

@@ -22,6 +22,7 @@ import {
   type ReviewV2PublicationPayloadPort,
 } from "../../application/ports/review-publication-payload-port";
 import {
+  GITLAB_DIFF_VERSION_CHANGED,
   ReviewV2ScmMutationError,
   ReviewV2ScmMutationFailureOutcome,
 } from "../../application/ports/review-publication-execution-ports";
@@ -51,6 +52,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       readonly permit: ReviewPublicationPermitIdentity;
       readonly payloads: ReviewV2PublicationPayloadPort;
       readonly assertCurrent: () => Promise<void>;
+      /** Full live check. Runs once, directly before each write. */
       readonly assertRevision: () => Promise<void>;
       readonly fetchImpl?: typeof fetch;
       readonly sleep?: GitLabThrottleSleep;
@@ -185,7 +187,6 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
   ) {
     const payload = await this.payload(input.operation);
     await this.assertBot();
-    await this.input.assertRevision();
     if (payload.kind === ReviewV2PublicationPayloadKind.ThreadLifecycle) {
       const thread = await this.provenThread(payload);
       if (thread.parent.resolved === payload.resolve)
@@ -268,7 +269,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       !commit(version.base_commit_sha) ||
       !commit(version.start_commit_sha)
     )
-      throw noEffect("gitlab_diff_version_changed");
+      throw noEffect(GITLAB_DIFF_VERSION_CHANGED);
     const diffs: GitLabDiff[] = [];
     for (let page = 1; page <= 100; page++) {
       const response = await this.read(

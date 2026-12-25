@@ -408,28 +408,18 @@ describe("protocol v2 publication executor", () => {
         ...executionCommand(),
         provider: ReviewV2ScmProvider.GitLab,
       };
-      // The live facts become unreadable after the operation attempt began.
-      const current = fixture.freshness.current;
-      const begin = vi.spyOn(fixture.application, "beginOperation");
-      fixture.freshness.onRead = () => {
-        fixture.freshness.current =
-          begin.mock.calls.length > 0
-            ? {
-                status: ReviewV2PublicationFreshnessReadStatus.Unavailable,
-                safeReason: "publication_live_tuple_unavailable",
-              }
-            : current;
-      };
+      // The client cannot read the live facts right before its write.
+      fixture.gateway.applyError = new ReviewV2ScmMutationError(
+        "gitlab_publication_freshness_unavailable",
+        ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+        true,
+      );
       await expect(fixture.executor.execute(command)).resolves.toEqual({
         status: ReviewV2PublicationExecutionStatus.Retryable,
-        safeReason: "publication_live_tuple_unavailable",
+        safeReason: "gitlab_publication_freshness_unavailable",
       });
-      expect(begin).toHaveBeenCalledOnce();
-      expect(fixture.gateway.applyCalls).toBe(0);
 
       // The next run reaches GitLab, which throttles the write itself.
-      fixture.freshness.onRead = null;
-      fixture.freshness.current = current;
       fixture.gateway.applyError = new ReviewV2ScmMutationError(
         "gitlab_publication_write_throttled",
         ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
@@ -444,7 +434,7 @@ describe("protocol v2 publication executor", () => {
       await expect(fixture.executor.execute(command)).resolves.toMatchObject({
         status: ReviewV2PublicationExecutionStatus.Completed,
       });
-      expect(fixture.gateway.applyCalls).toBe(2);
+      expect(fixture.gateway.applyCalls).toBe(3);
       const view = await fixture.repository.findById("publication-1");
       expect(view?.operationAttempts.map(({ state }) => state)).toEqual([
         "no_effect_proven",

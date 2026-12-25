@@ -59,6 +59,17 @@ export class GitLabProtectedReviewRevisionGateway {
     };
   }
 
+  /** Head of the open merge request, in one request. */
+  async readHead(input: {
+    readonly projectId: string;
+    readonly mergeRequestIid: string;
+  }): Promise<string> {
+    if (!positiveId(input.projectId) || !positiveId(input.mergeRequestIid))
+      throw new Error("gitlab_review_revision_input_invalid");
+    const path = `/projects/${input.projectId}/merge_requests/${input.mergeRequestIid}`;
+    return mergeRequest(await this.json(path), input).headSha;
+  }
+
   /** Check draft state against the same project and head used by the intent. */
   async readDraft(input: {
     readonly projectId: string;

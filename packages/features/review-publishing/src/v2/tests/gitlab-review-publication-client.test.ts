@@ -420,7 +420,12 @@ describe("GitLab V2 discussion publication", () => {
   });
 
   it("refuses to publish after the scoped revision changes", async () => {
-    const fetchImpl = vi.fn(async () => response({ id: 42 }));
+    const fetchImpl = vi.fn(
+      async (url: string | URL | Request, init?: RequestInit) => {
+        expect(init?.method).toBe("GET");
+        return response(String(url).endsWith("/user") ? { id: 42 } : []);
+      },
+    );
     const client = new GitLabReviewV2PublicationClient({
       projectId: "1",
       botUserId: "42",
@@ -428,7 +433,7 @@ describe("GitLab V2 discussion publication", () => {
       permit,
       payloads: {
         async resolve() {
-          return payload;
+          return { ...payload, kind: ReviewV2PublicationPayloadKind.Summary };
         },
       },
       assertCurrent: async () => {},
@@ -440,7 +445,6 @@ describe("GitLab V2 discussion publication", () => {
     await expect(
       client.applyOperation({ operation, capability: {} as never }),
     ).rejects.toThrow("revision_changed");
-    expect(fetchImpl.mock.calls).toHaveLength(1);
   });
 
   it("reports a lost write response as ambiguous", async () => {

@@ -80,7 +80,7 @@ describe("GitLab publication lifecycle authority", () => {
       "gitlab_publication_scope_unavailable",
     );
   });
-  it("rejects a target branch that changes between revision reads", async () => {
+  it("reports the target that is live at the time of each revision read", async () => {
     const head = "a".repeat(40),
       base = "b".repeat(40);
     let branchReads = 0;
@@ -113,8 +113,10 @@ describe("GitLab publication lifecycle authority", () => {
     const target = await fixture(fetchImpl as typeof fetch).authority.open(
       scope,
     );
-    await expect(target.readCurrentRevision()).rejects.toThrow(
-      "gitlab_publication_revision_changed",
-    );
+    expect((await target.readCurrentRevision()).targetSha).toBe("c".repeat(40));
+    expect((await target.readCurrentRevision()).targetSha).toBe("d".repeat(40));
+    fetchImpl.mockClear();
+    await expect(target.readCurrentHead()).resolves.toBe(head);
+    expect(fetchImpl).toHaveBeenCalledOnce();
   });
 });

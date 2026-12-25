@@ -134,7 +134,12 @@ describe("GitLab publication credential provider", () => {
       ),
     };
     const query = vi.fn().mockResolvedValue([row]);
-    const fetchImpl = vi.fn().mockResolvedValue(Response.json({ id: 57 }));
+    const fetchImpl = vi.fn(
+      async (url: string | URL | Request, init?: RequestInit) => {
+        expect(init?.method).toBe("GET");
+        return Response.json(String(url).endsWith("/user") ? { id: 57 } : []);
+      },
+    );
     const payload = {
       kind: ReviewV2PublicationPayloadKind.Summary as const,
       marker: "marker",
@@ -172,6 +177,6 @@ describe("GitLab publication credential provider", () => {
         capability,
       }),
     ).rejects.toThrow("gitlab_publication_freshness_unavailable");
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalled();
   });
 });

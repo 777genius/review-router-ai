@@ -143,6 +143,12 @@ export enum ReviewV2ScmMutationFailureOutcome {
   EffectMayExist = "effect_may_exist",
 }
 
+/** The live check right before a GitLab write no longer matches the permit. */
+export const GITLAB_PUBLICATION_FRESHNESS_CHANGED =
+  "gitlab_publication_freshness_changed";
+/** The merge request got a new diff version before the inline comment write. */
+export const GITLAB_DIFF_VERSION_CHANGED = "gitlab_diff_version_changed";
+
 export class ReviewV2ScmMutationError extends Error {
   constructor(
     readonly safeCode: string,

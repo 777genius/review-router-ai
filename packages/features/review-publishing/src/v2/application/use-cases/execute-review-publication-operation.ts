@@ -19,6 +19,8 @@ import {
   type ReviewPublicationOperationCapabilityFacts,
 } from "../../domain/review-publication-attempt";
 import {
+  GITLAB_DIFF_VERSION_CHANGED,
+  GITLAB_PUBLICATION_FRESHNESS_CHANGED,
   ReviewV2PublicationEffectGateDecision,
   ReviewV2PublicationExecutionStatus,
   ReviewV2ScmCredentialPurpose,
@@ -70,6 +72,11 @@ export class ExecuteReviewV2PublicationOperation {
   private readonly settlement: PublicationOperationSettlement;
   private readonly authority: PublicationExecutionAuthority;
   private readonly reconciliation: ReconcileReviewPublicationOperation;
+  /** Last publication whose live facts were current when an operation settled. */
+  private lastSettled: {
+    readonly publicationAttemptId: string;
+    readonly checkedAt: number;
+  } | null = null;
 
   constructor(
     private readonly dependencies: ReviewV2PublicationExecutorDependencies,
@@ -155,7 +162,11 @@ export class ExecuteReviewV2PublicationOperation {
     );
     let operationSelectedForReconciliation: ReviewPublicationOperation | null =
       requestedOperationHasRisk ? requestedOperation : null;
-    if (!requestedOperationHasRisk && riskOperations.length > 0) {
+    if (
+      !requestedOperationHasRisk &&
+      riskOperations.length > 0 &&
+      !this.settledJustNow(requestedCommand)
+    ) {
       const routingFreshness = await this.authority.readFreshness(
         requestedCommand.provider,
         view.attempt.permit,
@@ -241,11 +252,19 @@ export class ExecuteReviewV2PublicationOperation {
       operation = requireOperation(view, command.publicationOperationId);
     }
 
-    const beforeBegin = await this.authority.readFreshness(
-      command.provider,
-      view.attempt.permit,
-    );
-    if (beforeBegin.status !== "current") {
+    // One live GitLab check costs several requests from a small per-minute
+    // allowance. The GitLab client repeats the full check right before every
+    // write, and the begin gate still runs, so the reads in between add nothing.
+    // A possible earlier write keeps every check.
+    const clientChecksBeforeWrite =
+      command.provider === ReviewV2ScmProvider.GitLab && !potentialEffect;
+    const beforeBegin = clientChecksBeforeWrite
+      ? null
+      : await this.authority.readFreshness(
+          command.provider,
+          view.attempt.permit,
+        );
+    if (beforeBegin && beforeBegin.status !== "current") {
       if (potentialEffect) {
         return this.settlement.terminalizeOrRetry({
           command,
@@ -379,11 +398,13 @@ export class ExecuteReviewV2PublicationOperation {
     if ("result" in credentialLease)
       return stopBeforeWrite(credentialLease.result);
     claim = credentialLease.claim;
-    const credentialFreshness = await this.authority.readFreshness(
-      command.provider,
-      begun.attempt.permit,
-    );
-    if (credentialFreshness.status !== "current") {
+    const credentialFreshness = clientChecksBeforeWrite
+      ? null
+      : await this.authority.readFreshness(
+          command.provider,
+          begun.attempt.permit,
+        );
+    if (credentialFreshness && credentialFreshness.status !== "current") {
       if (potentialEffect) {
         return this.settlement.terminalizeKnownAmbiguity({
           command,
@@ -537,11 +558,16 @@ export class ExecuteReviewV2PublicationOperation {
       if ("result" in mutationLease)
         return stopBeforeWrite(mutationLease.result);
       claim = mutationLease.claim;
-      const immediatelyBeforeMutation = await this.authority.readFreshness(
-        command.provider,
-        begun.attempt.permit,
-      );
-      if (immediatelyBeforeMutation.status !== "current") {
+      const immediatelyBeforeMutation = clientChecksBeforeWrite
+        ? null
+        : await this.authority.readFreshness(
+            command.provider,
+            begun.attempt.permit,
+          );
+      if (
+        immediatelyBeforeMutation &&
+        immediatelyBeforeMutation.status !== "current"
+      ) {
         if (priorEffectMayExist) {
           return this.settlement.terminalizeKnownAmbiguity({
             command,
@@ -611,10 +637,21 @@ export class ExecuteReviewV2PublicationOperation {
           error instanceof ReviewV2ScmMutationError &&
           error.outcome ===
             ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect &&
-          error.retryable &&
           !priorEffectMayExist
-        )
-          return stopBeforeWrite(retryable(error.safeCode));
+        ) {
+          if (supersededBeforeWrite.has(error.safeCode))
+            return this.settlement.terminalizeKnownOutcome({
+              command,
+              operation: begun.operation,
+              claim,
+              finalOutcome: ReviewPublicationTerminalOutcome.SupersededNoEffect,
+              finalReason: "publication_live_facts_superseded",
+              lastErrorCode: error.safeCode,
+              noEffectCapability: capability,
+            });
+          if (error.retryable)
+            return stopBeforeWrite(retryable(error.safeCode));
+        }
         return this.reconciliation.reconcileAfterMutationFailure({
           command,
           operation: begun.operation,
@@ -643,10 +680,14 @@ export class ExecuteReviewV2PublicationOperation {
         });
       }
 
-      const afterMutation = await this.authority.readFreshness(
-        command.provider,
-        begun.attempt.permit,
-      );
+      // For GitLab the settlement below makes this check once, after the readback.
+      const afterMutation =
+        command.provider === ReviewV2ScmProvider.GitLab
+          ? null
+          : await this.authority.readFreshness(
+              command.provider,
+              begun.attempt.permit,
+            );
       let observed: readonly ReviewPublicationGatewayObject[];
       try {
         observed = await this.reconciliation.loadInventory(
@@ -663,7 +704,7 @@ export class ExecuteReviewV2PublicationOperation {
         });
       }
       const inventoryAfterMutation = mergeGatewayObjects(observed, [applied]);
-      if (afterMutation.status !== "current") {
+      if (afterMutation && afterMutation.status !== "current") {
         return this.reconciliation.handleStaleKnownEffect({
           command,
           operation: begun.operation,
@@ -675,7 +716,8 @@ export class ExecuteReviewV2PublicationOperation {
           lastErrorCode: "post_mutation_freshness_changed",
         });
       }
-      return this.reconciliation.settleInventory({
+      const checkedAt = this.dependencies.clock.now().getTime();
+      const settled = await this.reconciliation.settleInventory({
         command,
         operation: begun.operation,
         claim,
@@ -684,9 +726,29 @@ export class ExecuteReviewV2PublicationOperation {
         inventory: inventoryAfterMutation,
         effectKind: ReviewPublicationExternalEffectKind.MutationAcknowledged,
       });
+      if (settled.status === ReviewV2PublicationExecutionStatus.Completed)
+        this.lastSettled = {
+          publicationAttemptId: command.publicationAttemptId,
+          checkedAt,
+        };
+      return settled;
     } finally {
       await closePublicationGatewaySession(mutationSession);
     }
+  }
+
+  /**
+   * The previous operation of this GitLab publication ended with the same live
+   * check. It only picks which operation goes first; the begin gate and the
+   * check before the write still run.
+   */
+  private settledJustNow(command: ReviewV2PublicationExecutionCommand) {
+    return (
+      command.provider === ReviewV2ScmProvider.GitLab &&
+      this.lastSettled?.publicationAttemptId === command.publicationAttemptId &&
+      this.dependencies.clock.now().getTime() - this.lastSettled.checkedAt <=
+        SETTLED_CHECK_REUSE_MS
+    );
   }
 
   private async acquireClaim(input: {
@@ -763,6 +825,14 @@ export class ExecuteReviewV2PublicationOperation {
     }
   }
 }
+
+const SETTLED_CHECK_REUSE_MS = 10_000;
+
+/** The merge request moved on, so this review is outdated rather than failed. */
+const supersededBeforeWrite: ReadonlySet<string> = new Set([
+  GITLAB_PUBLICATION_FRESHNESS_CHANGED,
+  GITLAB_DIFF_VERSION_CHANGED,
+]);
 
 function isUnreplayableGitLabWrite(
   provider: ReviewV2ScmProvider,
