@@ -4,6 +4,9 @@ import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protect
  * before creation and each returned receipt before starting the next effect.
  * An uncertain outcome must be reconciled, never replayed blindly. */
 export class GitLabManagedReviewBranchGateway {
+  /** The provider refused the commit and the branch is still unchanged. */
+  static readonly rejected = "gitlab_managed_branch_rejected";
+
   constructor(
     private readonly oauthToken: string,
     private readonly assertCurrent: () => Promise<void>,
@@ -45,15 +48,79 @@ export class GitLabManagedReviewBranchGateway {
         ],
       },
     );
-    if (
-      typeof value.id !== "string" ||
-      !/^[a-f0-9]{40}$/u.test(value.id) ||
-      !Array.isArray(value.parent_ids) ||
-      value.parent_ids.length !== 1 ||
-      value.parent_ids[0] !== input.baseSha
-    )
+    return { commitSha: createdCommit(value, input.baseSha) };
+  }
+
+  /** Move an existing managed branch to another image. The branch head decides
+   * whether an earlier attempt landed. Every attempt names the last commit of
+   * the file, so GitLab rejects a late or repeated one after the first lands. */
+  async updateRuntimeImage(input: {
+    readonly projectId: string;
+    readonly branch: string;
+    readonly commitSha: string;
+    readonly runtimeImage: string;
+  }): Promise<{ readonly commitSha: string }> {
+    const { projectId, branch, commitSha, runtimeImage } = input;
+    validate({ projectId, branch, baseSha: commitSha });
+    const content = renderGitLabProtectedReviewCiConfig({ runtimeImage });
+    const root = `/projects/${projectId}/repository`;
+    const readHead = async () => {
+      const current = await this.readJson(
+        `${root}/branches/${encodeURIComponent(branch)}`,
+      );
+      return isRecord(current) && isRecord(current.commit)
+        ? current.commit.id
+        : null;
+    };
+    let lastCommitId: unknown;
+    try {
+      if ((await readHead()) === commitSha) {
+        const file = await this.readJson(
+          `${root}/files/${encodeURIComponent(".gitlab-ci.yml")}?ref=${commitSha}`,
+        );
+        lastCommitId = isRecord(file) ? file.last_commit_id : null;
+        if (
+          typeof lastCommitId !== "string" ||
+          !/^[a-f0-9]{40}$/u.test(lastCommitId)
+        )
+          throw new Error();
+      }
+    } catch {
       throw new Error("gitlab_managed_branch_outcome_unknown");
-    return { commitSha: value.id };
+    }
+    if (lastCommitId === undefined)
+      return this.reconcileCreate({
+        projectId,
+        branch,
+        baseSha: commitSha,
+        baseHasRootCi: true,
+        runtimeImage,
+      });
+    let refused = false;
+    const value = await this.mutate(
+      `${root}/commits`,
+      {
+        branch,
+        commit_message: "Update ReviewRouter managed review runtime",
+        actions: [
+          {
+            action: "update",
+            file_path: ".gitlab-ci.yml",
+            content,
+            last_commit_id: lastCommitId,
+          },
+        ],
+      },
+      () => {
+        refused = true;
+      },
+    ).catch(async (error: unknown) => {
+      // A refusal may also mean that an earlier attempt already landed.
+      if (refused && (await readHead().catch(() => null)) === commitSha)
+        throw new Error(GitLabManagedReviewBranchGateway.rejected);
+      throw error;
+    });
+    return { commitSha: createdCommit(value, commitSha) };
   }
 
   async protect(input: {
@@ -220,6 +287,7 @@ export class GitLabManagedReviewBranchGateway {
   private async mutate(
     path: string,
     body: unknown,
+    onRefused?: () => void,
   ): Promise<Record<string, unknown>> {
     await this.assertCurrent();
     try {
@@ -237,6 +305,13 @@ export class GitLabManagedReviewBranchGateway {
           body: JSON.stringify(body),
         },
       );
+      // A timeout status does not prove that the request had no effect.
+      if (
+        response.status >= 400 &&
+        response.status < 500 &&
+        response.status !== 408
+      )
+        onRefused?.();
       if (!response.ok) throw new Error();
       const text = await response.text();
       if (!text || Buffer.byteLength(text, "utf8") > 65_536) throw new Error();
@@ -249,6 +324,21 @@ export class GitLabManagedReviewBranchGateway {
       throw new Error("gitlab_managed_branch_outcome_unknown");
     }
   }
+}
+
+function createdCommit(
+  value: Record<string, unknown>,
+  parentSha: string,
+): string {
+  if (
+    typeof value.id !== "string" ||
+    !/^[a-f0-9]{40}$/u.test(value.id) ||
+    !Array.isArray(value.parent_ids) ||
+    value.parent_ids.length !== 1 ||
+    value.parent_ids[0] !== parentSha
+  )
+    throw new Error("gitlab_managed_branch_outcome_unknown");
+  return value.id;
 }
 
 type TreeEntry = Readonly<{ id: string; type: string; mode: string }>;

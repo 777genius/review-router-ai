@@ -3865,7 +3865,7 @@ describe("complete filesystem checkout inventory", () => {
   it("reads the exact current186 SQL checkout with its canonical inventory", async () => {
     const fixture = await checkout(undefined, true);
     const inventory = readdirSync(fixture.migrations).sort();
-    expect(inventory).toHaveLength(207);
+    expect(inventory).toHaveLength(208);
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
     expect(fixture.read()).toEqual(catalog);
     expect(

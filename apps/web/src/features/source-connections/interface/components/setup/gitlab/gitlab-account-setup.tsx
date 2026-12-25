@@ -380,7 +380,7 @@ export function GitLabAccountSetup({
           gitlab_managed_branch_repair_required:
             "The ReviewRouter review branch needs repair before setup can continue.",
           gitlab_managed_branch_update_required:
-            "The ReviewRouter review branch needs a runtime update before setup can continue.",
+            "ReviewRouter is updating this project's review branch to the current runtime. Try again in a few minutes.",
           gitlab_connection_reconnect_required:
             "Reconnect GitLab and try again.",
           gitlab_connection_requires_sign_in: "Sign in again and retry.",

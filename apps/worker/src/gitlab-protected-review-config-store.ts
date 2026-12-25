@@ -89,6 +89,9 @@ export class GitLabProtectedReviewConfigStore {
       throw new Error("gitlab_protected_config_invalid");
 
     await this.prisma.$transaction(async (tx) => {
+      // Serializes with rr_gitlab_managed_branch_update. A separate statement
+      // so the checks below see a branch claim that committed first.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended('gitlab-managed-branch-v1:' || ${input.projectId}::text, 0))`;
       const rows = await tx.$queryRaw<Array<{ fullName: string }>>`
         SELECT r."fullName"
         FROM "ReviewRequestedIntent" i

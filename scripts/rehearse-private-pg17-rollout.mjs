@@ -409,6 +409,7 @@ const preReleaseMigrationBoundary = Object.freeze({
     "000194_gitlab_publication_managed_branch",
     "000195_gitlab_namespace_workspaces",
     "000196_auth_session_renewal",
+    "000197_gitlab_managed_branch_update",
     "000198_gitlab_revoked_publication_reconcile",
     "000150_skills_catalog_security",
     "000151_review_history",

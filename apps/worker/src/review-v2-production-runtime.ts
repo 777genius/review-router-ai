@@ -677,7 +677,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
             policyCommands: safetyControls,
             emergencyCommands: safetyControls,
           });
-          return new GitLabDirectActivationSweep(
+          const sweep = new GitLabDirectActivationSweep(
             input.prisma,
             new GitLabDirectActivation({
               inventory: gitlabComponents.activationInventory,
@@ -692,8 +692,13 @@ export function createProductionReviewV2WorkerRuntime(input: {
             }),
             () => input.clock.now(),
           );
+          return {
+            sweep,
+            branchUpdate: gitlabComponents.managedBranchUpdate(release),
+          };
         })()
       : undefined;
+  let gitlabBranchUpdate: Promise<void> | undefined;
   const terminalRunRecovery = new ReviewV2TerminalRunRecovery(
     executions,
     requestedIntents,
@@ -1022,7 +1027,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
         }
         if (gitlabActivation) {
           try {
-            const activation = await gitlabActivation.run(1);
+            const activation = await gitlabActivation.sweep.run(1);
             if (activation.failed)
               input.logger?.warn("GitLab review activation failed", {
                 count: activation.failed,
@@ -1030,6 +1035,22 @@ export function createProductionReviewV2WorkerRuntime(input: {
           } catch {
             input.logger?.warn("GitLab review activation unavailable");
           }
+          // Runs beside maintenance, one at a time, so that slow GitLab calls
+          // never hold back dispatch. A stopped update resumes from its receipt.
+          gitlabBranchUpdate ??= gitlabActivation.branchUpdate
+            .run(1)
+            .then((update) => {
+              if (update.failed)
+                input.logger?.warn("GitLab managed branch update failed", {
+                  count: update.failed,
+                });
+            })
+            .catch(() => {
+              input.logger?.warn("GitLab managed branch update unavailable");
+            })
+            .finally(() => {
+              gitlabBranchUpdate = undefined;
+            });
         }
         if (gitlabComponents) {
           try {

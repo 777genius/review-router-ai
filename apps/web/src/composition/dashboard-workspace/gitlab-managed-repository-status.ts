@@ -46,6 +46,7 @@ export async function projectGitLabManagedRepositoryStatus(
     select: {
       projectId: true,
       phase: true,
+      managedBranchState: true,
       managedBranchRuntimeImage: true,
       userId: true,
     },
@@ -55,6 +56,8 @@ export async function projectGitLabManagedRepositoryStatus(
       .filter(
         (receipt) =>
           receipt.phase !== "completed" ||
+          (receipt.managedBranchState !== null &&
+            receipt.managedBranchState !== "ready") ||
           (supportedRuntimeImages !== null &&
             receipt.managedBranchRuntimeImage !== null &&
             !supportedRuntimeImages.has(receipt.managedBranchRuntimeImage)),
