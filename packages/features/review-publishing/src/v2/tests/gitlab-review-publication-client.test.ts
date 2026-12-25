@@ -281,6 +281,90 @@ describe("GitLab V2 discussion publication", () => {
     }
   });
 
+  it("confirms a single-line comment that GitLab returns with a one-line range", async () => {
+    const single = {
+      ...payload,
+      bodyHash: sha(
+        canonicalReviewPublicationJson({
+          body: text,
+          commitId: head,
+          line: 2,
+          path: "rr-diff-test.txt",
+          startLine: null,
+        }),
+      ),
+      comments: [
+        { path: "rr-diff-test.txt", line: 2, startLine: null, body: text },
+      ],
+    };
+    const singleOperation = { ...operation, bodyHash: single.bodyHash };
+    const discussions: unknown[] = [];
+    const client = summaryClient({
+      payloads: {
+        async resolve() {
+          return single as never;
+        },
+      },
+      fetchImpl: async (url, init) => {
+        const path = String(url);
+        if (init?.method === "POST") {
+          const { body, position } = JSON.parse(String(init.body));
+          expect(position.line_range).toBeUndefined();
+          const endpoint = {
+            line_code: "code_0_2",
+            type: "new",
+            old_line: null,
+            new_line: position.new_line,
+          };
+          const created = {
+            id: thread,
+            notes: [
+              {
+                id: 11,
+                author: { id: 42 },
+                body,
+                position: {
+                  ...position,
+                  line_range: { start: endpoint, end: endpoint },
+                },
+              },
+            ],
+          };
+          discussions.push(created);
+          return response(created);
+        }
+        if (path.endsWith("/user")) return response({ id: 42 });
+        if (path.includes("/versions?"))
+          return response([
+            {
+              head_commit_sha: head,
+              base_commit_sha: base,
+              start_commit_sha: base,
+            },
+          ]);
+        if (path.includes("/diffs?"))
+          return response([
+            {
+              old_path: "rr-diff-test.txt",
+              new_path: "rr-diff-test.txt",
+              diff: "@@ -0,0 +1,2 @@\n+one\n+two\n",
+            },
+          ]);
+        return response(discussions);
+      },
+    });
+    await expect(
+      client.applyOperation({
+        operation: singleOperation,
+        capability: {} as never,
+      }),
+    ).resolves.toMatchObject({ bodyHash: single.bodyHash });
+    // A retry after a lost answer has to recognise the same comment.
+    await expect(
+      client.findAllByMarker({ operation: singleOperation, cursor: null }),
+    ).resolves.toMatchObject({ objects: [{ bodyHash: single.bodyHash }] });
+  });
+
   it("does not treat a copied marker from a human as the bot's note", async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>
       String(url).endsWith("/user")
