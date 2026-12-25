@@ -31,11 +31,16 @@ describe("GitLabConnectWizard", () => {
       },
     });
 
-    const wizard = <GitLabConnectWizard workspaceId="workspace_1" />;
+    const wizard = (
+      <GitLabConnectWizard
+        instanceUrl="https://gitlab.example.com"
+        workspaceId="workspace_1"
+      />
+    );
     const container = document.createElement("div");
     container.innerHTML = renderToString(wizard);
     const sourceInput = within(container).getByLabelText<HTMLInputElement>(
-      "Paste your GitLab group or project URL",
+      "Group or project URL or path",
     );
     const tokenInput = within(container).getByLabelText<HTMLInputElement>(
       "GitLab access token",
@@ -48,12 +53,9 @@ describe("GitLabConnectWizard", () => {
     expect(sourceInput.disabled).toBe(false);
     expect(tokenInput.disabled).toBe(false);
 
-    fireEvent.change(
-      screen.getByLabelText("Paste your GitLab group or project URL"),
-      {
-        target: { value: "https://gitlab.com/acme/platform" },
-      },
-    );
+    fireEvent.change(screen.getByLabelText("Group or project URL or path"), {
+      target: { value: "https://gitlab.com/acme/platform" },
+    });
     fireEvent.change(screen.getByLabelText("GitLab access token"), {
       target: { value: "glpat-test-secret" },
     });
@@ -79,7 +81,7 @@ describe("GitLabConnectWizard", () => {
       screen
         .getByRole("link", { name: "Connect another GitLab source" })
         .getAttribute("href"),
-    ).toBe("/setup/gitlab?workspaceId=workspace_1");
+    ).toBe("/setup/gitlab/instance?workspaceId=workspace_1");
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
@@ -136,12 +138,16 @@ describe("GitLabConnectWizard", () => {
       },
     });
 
-    render(<GitLabConnectWizard workspaceId="workspace_1" />);
-
-    fireEvent.change(
-      screen.getByLabelText("Paste your GitLab group or project URL"),
-      { target: { value: "https://gitlab.com/acme/platform" } },
+    render(
+      <GitLabConnectWizard
+        instanceUrl="https://gitlab.example.com"
+        workspaceId="workspace_1"
+      />,
     );
+
+    fireEvent.change(screen.getByLabelText("Group or project URL or path"), {
+      target: { value: "https://gitlab.com/acme/platform" },
+    });
     fireEvent.change(screen.getByLabelText("GitLab access token"), {
       target: { value: "glpat-test-secret" },
     });
@@ -170,12 +176,16 @@ describe("GitLabConnectWizard", () => {
       installError: { code: "gitlab_api_error_403", status: 403 },
     });
 
-    render(<GitLabConnectWizard workspaceId="workspace_1" />);
-
-    fireEvent.change(
-      screen.getByLabelText("Paste your GitLab group or project URL"),
-      { target: { value: "https://gitlab.com/acme/platform" } },
+    render(
+      <GitLabConnectWizard
+        instanceUrl="https://gitlab.example.com"
+        workspaceId="workspace_1"
+      />,
     );
+
+    fireEvent.change(screen.getByLabelText("Group or project URL or path"), {
+      target: { value: "https://gitlab.com/acme/platform" },
+    });
     fireEvent.change(screen.getByLabelText("GitLab access token"), {
       target: { value: "glpat-old-secret" },
     });
@@ -200,27 +210,33 @@ describe("GitLabConnectWizard", () => {
     expect(
       (
         screen.getByLabelText(
-          "Paste your GitLab group or project URL",
+          "Group or project URL or path",
         ) as HTMLInputElement
       ).value,
     ).toBe("https://gitlab.com/acme/platform");
   });
 
-  it("prefills the source URL for an existing GitLab installation", () => {
+  it("reads a bare path as a project of the entered instance", async () => {
+    const fetchMock = mockGitLabWizardFetch({});
     render(
       <GitLabConnectWizard
+        instanceUrl="https://gitlab.example.com"
         workspaceId="workspace_1"
-        initialSourceUrl="https://gitlab.example.com/acme/platform"
       />,
     );
-
+    fireEvent.change(screen.getByLabelText("Group or project URL or path"), {
+      target: { value: "acme/platform" },
+    });
+    fireEvent.change(screen.getByLabelText("GitLab access token"), {
+      target: { value: "glpat-test-secret" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Discover repositories" }),
+    );
+    await screen.findByText("Select repositories");
     expect(
-      (
-        screen.getByLabelText(
-          "Paste your GitLab group or project URL",
-        ) as HTMLInputElement
-      ).value,
-    ).toBe("https://gitlab.example.com/acme/platform");
+      JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)),
+    ).toMatchObject({ sourceUrl: "https://gitlab.example.com/acme/platform" });
   });
 });
 

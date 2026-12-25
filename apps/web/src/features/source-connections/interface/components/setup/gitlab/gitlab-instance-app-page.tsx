@@ -3,7 +3,8 @@ import {
   GitLabInstanceError,
   parseUserGitLabBaseUrl,
 } from "@reviewrouter/features-gitlab-integration";
-import { Button, CodeBlock, TextField } from "@reviewrouter/ui";
+import { Button, CodeBlock, LinkButton, TextField } from "@reviewrouter/ui";
+import { GitLabBasicSetup, gitLabRunnerWarning } from "./gitlab-basic-setup";
 import { FormSubmitButton } from "../../../../../dashboard-mutations/ui";
 import {
   gitLabInstanceCallbackUrl,
@@ -26,7 +27,7 @@ const notices: Readonly<Record<string, string>> = {
   "reconnect-required": "Authorize again to renew access.",
   busy: "GitLab access is being renewed. Try again.",
   gitlab_instance_version_unsupported:
-    "This GitLab is older than 19.0, so it cannot be connected.",
+    "This GitLab is older than 19.0, so OAuth cannot be used. Use Basic setup.",
   gitlab_instance_url_invalid:
     "Enter the https address of your GitLab, without a path or port, for example https://gitlab.example.com.",
   gitlab_instance_is_gitlab_com:
@@ -70,6 +71,10 @@ export async function GitLabInstanceAppPage({
     redirect("/auth/signin?callbackUrl=%2Fsetup%2Fgitlab%2Finstance");
   if (gitLabInstancesConfiguration(actor.userId) === null) notFound();
   const params = (await searchParams) ?? {};
+  const method =
+    params.method === "oauth" || params.method === "token" ? params.method : "";
+  const workspaceId =
+    typeof params.workspaceId === "string" ? params.workspaceId : "";
   const url = typeof params.url === "string" ? params.url : "";
   let result = typeof params.result === "string" ? params.result : "";
   let baseUrl: string | null = null;
@@ -91,8 +96,8 @@ export async function GitLabInstanceAppPage({
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold text-cyan-50">Your GitLab</h1>
         <p className="text-sm leading-6 text-slate-300">
-          Register an OAuth application of your self-managed GitLab (19.0 or
-          newer, public https address).
+          Connect a self-managed GitLab that has a public https address. Enter
+          the address, then choose how to connect.
         </p>
       </header>
       {Object.hasOwn(notices, result) ? (
@@ -110,11 +115,33 @@ export async function GitLabInstanceAppPage({
           defaultValue={baseUrl ?? url}
           placeholder="https://gitlab.example.com"
         />
+        {workspaceId ? (
+          <input type="hidden" name="workspaceId" value={workspaceId} />
+        ) : null}
         <Button type="submit" variant="outline">
-          Show application settings
+          Continue
         </Button>
       </form>
       {baseUrl ? (
+        <nav aria-label="Connection method" className="flex flex-wrap gap-2">
+          <LinkButton
+            href={methodHref(baseUrl, "oauth", workspaceId)}
+            variant={method === "oauth" ? "solid" : "outline"}
+          >
+            OAuth app (recommended, GitLab 19.0+)
+          </LinkButton>
+          <LinkButton
+            href={methodHref(baseUrl, "token", workspaceId)}
+            variant={method === "token" ? "solid" : "outline"}
+          >
+            Basic setup (token)
+          </LinkButton>
+        </nav>
+      ) : null}
+      {baseUrl && method === "token" ? (
+        <GitLabBasicSetup baseUrl={baseUrl} workspaceId={workspaceId} />
+      ) : null}
+      {baseUrl && method === "oauth" ? (
         <section className="space-y-4 border-t border-cyan-200/10 pt-6">
           <p className="text-sm leading-6 text-slate-300 [overflow-wrap:anywhere]">
             On {baseUrl}, create an application (user, group or instance-wide).
@@ -122,6 +149,13 @@ export async function GitLabInstanceAppPage({
             use this redirect URI:
           </p>
           <CodeBlock code={gitLabInstanceCallbackUrl(baseUrl)} />
+          <p className="text-sm leading-6 text-slate-300">
+            ReviewRouter creates one service account per project; GitLab Free
+            allows 100 on the whole instance.
+          </p>
+          <p className="text-sm leading-6 text-amber-100">
+            {gitLabRunnerWarning}
+          </p>
           <form
             method="post"
             action="/api/connections/gitlab/instances"
@@ -153,8 +187,7 @@ export async function GitLabInstanceAppPage({
         <section className="space-y-4 border-t border-cyan-200/10 pt-6">
           <h2 className="text-lg font-semibold text-cyan-50">Authorization</h2>
           <p className="text-sm leading-6 text-slate-300">
-            Reviews run on your runners. Their administrators can access the
-            review credentials.
+            {gitLabRunnerWarning}
           </p>
           {connections.map((connection) => (
             <div key={connection.instanceId} className="space-y-3">
@@ -186,6 +219,16 @@ export async function GitLabInstanceAppPage({
       ) : null}
     </main>
   );
+}
+
+function methodHref(
+  url: string,
+  method: "oauth" | "token",
+  workspaceId: string,
+): string {
+  const query = new URLSearchParams({ url, method });
+  if (workspaceId) query.set("workspaceId", workspaceId);
+  return `/setup/gitlab/instance?${query.toString()}`;
 }
 
 function InstanceConnection({

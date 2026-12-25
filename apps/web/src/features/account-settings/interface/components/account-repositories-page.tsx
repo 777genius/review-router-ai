@@ -8,7 +8,6 @@ import { describeSourceFacts } from "../../../source-connections/public";
 import {
   getGitHubAppInstallUrl,
   gitLabInstancesConfiguration,
-  isManualGitLabSetupAvailable,
 } from "../../../source-connections/server";
 import { describeAccountSourceStatus } from "../../application/account-source-status";
 import { loadAccountSources } from "../../server";
@@ -179,15 +178,6 @@ export async function AccountRepositoriesPage({
                     connection={gitlabConnection}
                     enabled={mutations.enabled}
                   />
-                ) : null}
-                {isManualGitLabSetupAvailable() ? (
-                  <LinkButton href="/setup/gitlab" variant="outline" size="sm">
-                    {gitlabConnection
-                      ? "Advanced manual GitLab setup"
-                      : connected
-                        ? "Add GitLab group"
-                        : "Connect GitLab"}
-                  </LinkButton>
                 ) : null}
                 {gitLabInstancesConfiguration(actor.userId) ? (
                   <LinkButton

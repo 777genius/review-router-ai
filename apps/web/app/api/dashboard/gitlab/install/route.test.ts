@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  resolveManualGitLabInstance: vi.fn(),
   assertDashboardWorkspaceAdminMutationAllowed: vi.fn(),
   installGitLabConnectProjects: vi.fn(),
 }));
@@ -20,15 +21,19 @@ vi.mock(
   }),
 );
 
+vi.mock(
+  "../../../../../src/features/source-connections/adapters/server/gitlab-manual-instance",
+  () => ({ resolveManualGitLabInstance: mocks.resolveManualGitLabInstance }),
+);
+
 import { POST } from "./route";
+
+const instance = { baseUrl: "https://gitlab.example.com" };
 
 describe("GitLab install route", () => {
   beforeEach(() => {
-    vi.stubEnv(
-      "REVIEW_ROUTER_GITLAB_API_BASE_URL",
-      "https://gitlab.example.com/api/v4",
-    );
     vi.clearAllMocks();
+    mocks.resolveManualGitLabInstance.mockResolvedValue(instance);
     mocks.assertDashboardWorkspaceAdminMutationAllowed.mockResolvedValue({
       userId: "user_1",
     });
@@ -93,6 +98,7 @@ describe("GitLab install route", () => {
       reviewToken: "project-review-token",
       selectedProjectIds: ["101"],
       installedByUserId: "user_1",
+      instance,
     });
     expect(JSON.stringify(body)).not.toContain("glpat-secret-token");
     expect(JSON.stringify(body)).not.toContain("project-review-token");

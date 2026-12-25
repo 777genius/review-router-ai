@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  resolveManualGitLabInstance: vi.fn(),
   assertDashboardWorkspaceAdminAllowed: vi.fn(),
   discoverGitLabConnectProjects: vi.fn(),
 }));
@@ -20,15 +21,19 @@ vi.mock(
   }),
 );
 
+vi.mock(
+  "../../../../../src/features/source-connections/adapters/server/gitlab-manual-instance",
+  () => ({ resolveManualGitLabInstance: mocks.resolveManualGitLabInstance }),
+);
+
 import { POST } from "./route";
+
+const instance = { baseUrl: "https://gitlab.example.com" };
 
 describe("GitLab discover route", () => {
   beforeEach(() => {
-    vi.stubEnv(
-      "REVIEW_ROUTER_GITLAB_API_BASE_URL",
-      "https://gitlab.example.com/api/v4",
-    );
     vi.clearAllMocks();
+    mocks.resolveManualGitLabInstance.mockResolvedValue(instance);
     mocks.assertDashboardWorkspaceAdminAllowed.mockResolvedValue({
       userId: "user_1",
     });
@@ -90,19 +95,35 @@ describe("GitLab discover route", () => {
     });
     expect(JSON.stringify(body)).not.toContain("glpat-secret-token");
   });
-  it("refuses manual token setup for gitlab.com", async () => {
-    for (const [apiBaseUrl, sourceUrl] of [
-      ["", "https://gitlab.example.com/acme"],
-      ["https://gitlab.com/api/v4", "acme"],
-      ["https://gitlab.example.com/api/v4", "https://gitlab.com/acme"],
-    ]) {
-      vi.stubEnv("REVIEW_ROUTER_GITLAB_API_BASE_URL", apiBaseUrl!);
+  it("refuses token setup while off and for gitlab.com", async () => {
+    const actual = await vi.importActual<
+      typeof import("../../../../../src/features/source-connections/adapters/server/gitlab-manual-instance")
+    >(
+      "../../../../../src/features/source-connections/adapters/server/gitlab-manual-instance",
+    );
+    mocks.resolveManualGitLabInstance.mockImplementation(
+      actual.resolveManualGitLabInstance,
+    );
+    const refused = async (sourceUrl: string) => {
       const response = await POST(
         jsonRequest({ workspaceId: "w", sourceUrl, token: "synthetic" }),
       );
       expect(response.status).toBe(400);
-    }
+      return ((await response.json()) as { error: { code: string } }).error
+        .code;
+    };
+    expect(await refused("https://gitlab.example.com/acme")).toBe(
+      "gitlab_manual_setup_unavailable",
+    );
+    vi.stubEnv("REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED", "1");
+    vi.stubEnv("REVIEW_ROUTER_GITLAB_INSTANCES_ALLOWED_USERS", "all");
+    vi.stubEnv("REVIEW_ROUTER_GITLAB_INSTANCES_DENIED_CIDRS", "192.0.2.1/32");
+    vi.stubEnv("REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY", "k".repeat(32));
+    expect(await refused("https://gitlab.com/acme")).toBe(
+      "gitlab_instance_is_gitlab_com",
+    );
     expect(mocks.discoverGitLabConnectProjects).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 });
 

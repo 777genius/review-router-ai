@@ -103,7 +103,6 @@ function parseOutcome(
 
 export function GitLabAccountSetup({
   projectId,
-  manualSetupAvailable,
   instance,
 }: {
   readonly projectId: string;
@@ -111,7 +110,6 @@ export function GitLabAccountSetup({
   readonly instance?:
     | { readonly id: string; readonly baseUrl: string }
     | undefined;
-  readonly manualSetupAvailable: boolean;
 }): React.ReactElement {
   const installUrl = instance
     ? `/api/connections/gitlab/instances/${instance.id}/install`
@@ -551,11 +549,6 @@ export function GitLabAccountSetup({
             Open setup merge request
           </LinkButton>
         </>
-      ) : null}
-      {manualSetupAvailable ? (
-        <LinkButton href="/setup/gitlab" variant="outline">
-          Use advanced manual setup
-        </LinkButton>
       ) : null}
     </section>
   );

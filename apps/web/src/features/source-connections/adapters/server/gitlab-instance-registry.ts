@@ -8,10 +8,12 @@ import {
   GitLabInstanceError,
   gitLabInstanceAppSecretBinding,
   gitLabInstanceCallbackPath,
+  gitLabInstanceId,
   selectGitLabInstanceApp,
   type GitLabInstanceAppRegistration,
   type GitLabInstanceRegistryPort,
 } from "@reviewrouter/features-gitlab-integration";
+import type { Prisma } from "@prisma/client";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import { resolveReviewRouterPublicWebUrl } from "../../../workflow-provisioning/server";
 
@@ -60,6 +62,19 @@ export function gitLabInstanceCallbackUrl(baseUrl: string): string {
 export class PrismaGitLabInstanceRegistry implements GitLabInstanceRegistryPort {
   constructor(private readonly prisma: PrismaClient) {}
 
+  /** The instance of a token setup: no app, only the trusted issuer. */
+  async saveInstance(input: {
+    readonly baseUrl: string;
+    readonly userId: string;
+  }): Promise<void> {
+    await this.prisma.$transaction((tx) =>
+      claimInstance(tx, {
+        ...input,
+        instanceId: gitLabInstanceId(input.baseUrl),
+      }),
+    );
+  }
+
   async saveApp(input: GitLabInstanceAppRegistration): Promise<void> {
     const { instanceId, baseUrl, ownerUserId, clientId } = input;
     const encryptedClientSecret = encryptServerToken(
@@ -68,23 +83,7 @@ export class PrismaGitLabInstanceRegistry implements GitLabInstanceRegistryPort 
       gitLabInstanceAppSecretBinding(input),
     );
     await this.prisma.$transaction(async (tx) => {
-      // Serializes one user's registrations, so the limit cannot be raced.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`reviewrouter:gitlab:instance-app:v1:${ownerUserId}`}, 0))`;
-      const others = await tx.gitLabInstanceApp.count({
-        where: { ownerUserId, instanceId: { not: instanceId } },
-      });
-      if (others >= maxInstancesPerUser)
-        throw new GitLabInstanceError("gitlab_instance_limit");
-      await tx.gitLabInstance.createMany({
-        data: [{ id: instanceId, baseUrl, createdByUserId: ownerUserId }],
-        skipDuplicates: true,
-      });
-      const instance = await tx.gitLabInstance.findUniqueOrThrow({
-        where: { id: instanceId },
-        select: { disabledAt: true },
-      });
-      if (instance.disabledAt !== null)
-        throw new GitLabInstanceError("gitlab_instance_disabled");
+      await claimInstance(tx, { instanceId, baseUrl, userId: ownerUserId });
       // A new application id has not been consented by an administrator yet.
       await tx.gitLabInstanceApp.updateMany({
         where: { instanceId, ownerUserId, clientId: { not: clientId } },
@@ -97,6 +96,41 @@ export class PrismaGitLabInstanceRegistry implements GitLabInstanceRegistryPort 
       });
     });
   }
+}
+
+/** Creates the registry row, within the per-user limit and unless disabled. */
+async function claimInstance(
+  tx: Prisma.TransactionClient,
+  input: {
+    readonly instanceId: string;
+    readonly baseUrl: string;
+    readonly userId: string;
+  },
+): Promise<void> {
+  const { instanceId, baseUrl, userId } = input;
+  // Serializes one user's registrations, so the limit cannot be raced.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`reviewrouter:gitlab:instance-app:v1:${userId}`}, 0))`;
+  const others = await tx.gitLabInstance.count({
+    where: {
+      id: { not: instanceId },
+      OR: [
+        { createdByUserId: userId },
+        { apps: { some: { ownerUserId: userId } } },
+      ],
+    },
+  });
+  if (others >= maxInstancesPerUser)
+    throw new GitLabInstanceError("gitlab_instance_limit");
+  await tx.gitLabInstance.createMany({
+    data: [{ id: instanceId, baseUrl, createdByUserId: userId }],
+    skipDuplicates: true,
+  });
+  const instance = await tx.gitLabInstance.findUniqueOrThrow({
+    where: { id: instanceId },
+    select: { disabledAt: true },
+  });
+  if (instance.disabledAt !== null)
+    throw new GitLabInstanceError("gitlab_instance_disabled");
 }
 
 /** The owner's registrations. The secret is never selected. */

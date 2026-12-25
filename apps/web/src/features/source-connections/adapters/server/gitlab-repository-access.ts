@@ -1,20 +1,25 @@
+import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { withGitLabConnection } from "@reviewrouter/features-auth/gitlab-connection";
-import { listGitLabProjectPermissions } from "@reviewrouter/features-gitlab-integration";
+import {
+  gitLabInstanceId,
+  listGitLabProjectPermissions,
+} from "@reviewrouter/features-gitlab-integration";
 import {
   repositoryPermissionAllowsDirectConfig,
   repositoryPermissionAllowsRepoManagement,
 } from "../../../auth/server";
 import { repositoryAccessCacheTtlMs } from "../../../workspace-access/server";
+import { isGitLabAccountConnectionConfigured } from "./gitlab-account-connection";
+import { gitLabInstancesConfiguration } from "./gitlab-instance-registry";
 import {
-  createGitLabAccountConnectionDependencies,
-  isGitLabAccountConnectionConfigured,
-} from "./gitlab-account-connection";
-import { gitLabDotCom, gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
+  createGitLabInstanceProjectContext,
+  dotComProjectContext,
+} from "./gitlab-project-context";
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
-const gitLabSource = gitLabDotComBaseUrl;
 // A check that matched no connected project has no rows to cache. The browser
 // keeps this note instead: it only stops repeated automatic checks and grants
 // nothing, so it needs no signature.
@@ -32,29 +37,46 @@ export type GitLabRepositoryAccess = {
   readonly checkedAt: Date | null;
 };
 
+/** The user's grants: GitLab.com and, while enabled for them, own instances. */
+async function readGitLabSources(prisma: PrismaClient, userId: string) {
+  const rows = await prisma.gitLabUserAuthorization.findMany({
+    where: { userId },
+    select: { sourceBaseUrl: true, revision: true, status: true },
+    orderBy: { sourceBaseUrl: "asc" },
+  });
+  const instances = gitLabInstancesConfiguration(userId) !== null;
+  return rows.filter(
+    (row) => instances || row.sourceBaseUrl === gitLabDotComBaseUrl,
+  );
+}
+
 /**
  * Cached GitLab rows that still count: the user's authorization must be live
  * and unchanged, so disconnecting or switching accounts ends access at once.
+ * Revisions repeat across instances, so each is bound to its own URL.
  */
 export async function freshGitLabPermissionWhere(
   prisma: PrismaClient,
   userId: string,
   now: Date,
 ): Promise<Prisma.RepositoryPermissionCacheWhereInput | null> {
-  const authorization = await prisma.gitLabUserAuthorization.findUnique({
-    where: { userId_sourceBaseUrl: { userId, sourceBaseUrl: gitLabSource } },
-    select: { revision: true, status: true },
-  });
-  if (
-    !authorization ||
-    !["active", "refreshing"].includes(authorization.status)
-  )
-    return null;
+  const live = (await readGitLabSources(prisma, userId)).filter((row) =>
+    ["active", "refreshing"].includes(row.status),
+  );
+  if (live.length === 0) return null;
+  // `AND` so that a caller's own `repository` filter cannot replace these.
   return {
     userId,
     githubInstallationId: null,
-    authorizationRevision: authorization.revision,
     expiresAt: { gt: now },
+    AND: [
+      {
+        OR: live.map((row) => ({
+          authorizationRevision: row.revision,
+          repository: { sourceBaseUrl: row.sourceBaseUrl },
+        })),
+      },
+    ],
   };
 }
 
@@ -71,7 +93,11 @@ export async function readGitLabRepositoryAccess(input: {
     directConfigRepositoryIds: new Set<string>(),
     checkedAt: null,
   };
-  if (!isGitLabAccountConnectionConfigured()) return { ...empty, state: null };
+  if (
+    !isGitLabAccountConnectionConfigured() &&
+    gitLabInstancesConfiguration(input.userId) === null
+  )
+    return { ...empty, state: null };
   const now = input.now ?? new Date();
   const where = await freshGitLabPermissionWhere(
     input.prisma,
@@ -126,24 +152,68 @@ export async function readGitLabRepositoryAccess(input: {
 }
 
 /**
- * Ask GitLab with the user's own token and publish the result. Never call this
- * while rendering: a failed token refresh clears the GitLab connection.
+ * Ask each GitLab with the user's own token and publish the result. Never call
+ * this while rendering: a failed token refresh clears that GitLab connection.
+ * One unreachable instance keeps its cache until expiry and affects no other.
  */
 export async function refreshGitLabRepositoryAccess(input: {
   readonly prisma: PrismaClient;
   readonly request: NextRequest;
   readonly userId: string;
 }): Promise<void> {
+  const sources = await readGitLabSources(input.prisma, input.userId);
+  if (sources.length === 0) throw new Error("gitlab_connection_unavailable");
+  const results = await Promise.allSettled(
+    sources.map((source) => refreshSourceAccess(input, source.sourceBaseUrl)),
+  );
+  const matched = results.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : [],
+  );
+  if (matched.length === 0) throw (results[0] as PromiseRejectedResult).reason;
+  const where = await freshGitLabPermissionWhere(
+    input.prisma,
+    input.userId,
+    new Date(),
+  );
+  const jar = await cookies();
+  if (where && matched.every((count) => count === 0))
+    jar.set(emptyCheckCookie, emptyCheckValue(input.userId, where), {
+      httpOnly: true,
+      maxAge: repositoryAccessCacheTtlMs / 1000,
+      path: "/",
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+  else jar.delete(emptyCheckCookie);
+}
+
+/** Replaces the cache of one GitLab; returns how many projects matched. */
+async function refreshSourceAccess(
+  input: {
+    readonly prisma: PrismaClient;
+    readonly request: NextRequest;
+    readonly userId: string;
+  },
+  sourceBaseUrl: string,
+): Promise<number> {
   const { prisma, userId } = input;
-  const emptyCheck = await withGitLabConnection(
-    createGitLabAccountConnectionDependencies(input.request),
+  const context =
+    sourceBaseUrl === gitLabDotComBaseUrl
+      ? await dotComProjectContext(input.request)
+      : await createGitLabInstanceProjectContext(input.request, {
+          params: Promise.resolve({
+            instanceId: gitLabInstanceId(sourceBaseUrl),
+          }),
+        });
+  return withGitLabConnection(
+    context.connection,
     async (lease, assertCurrent) => {
       if (lease.userId !== userId)
         throw new Error("gitlab_connection_requires_sign_in");
       const permissions = await listGitLabProjectPermissions({
         accessToken: lease.accessToken,
         assertCurrent,
-        instance: gitLabDotCom(),
+        instance: context.instance,
       });
       const now = new Date();
       return prisma.$transaction(async (tx) => {
@@ -157,7 +227,7 @@ export async function refreshGitLabRepositoryAccess(input: {
         const repositories = await tx.repositoryConnection.findMany({
           where: {
             provider: "gitlab",
-            sourceBaseUrl: gitLabSource,
+            sourceBaseUrl,
             externalRepositoryId: { in: [...permissions.keys()] },
             selected: true,
             archived: false,
@@ -169,7 +239,7 @@ export async function refreshGitLabRepositoryAccess(input: {
           where: {
             userId,
             githubInstallationId: null,
-            repository: { sourceBaseUrl: gitLabSource },
+            repository: { sourceBaseUrl },
           },
         });
         await tx.repositoryPermissionCache.createMany({
@@ -190,30 +260,17 @@ export async function refreshGitLabRepositoryAccess(input: {
             };
           }),
         });
-        return repositories.length === 0
-          ? emptyCheckValue(userId, { authorizationRevision: lease.revision })
-          : null;
+        return repositories.length;
       });
     },
   );
-  const jar = await cookies();
-  if (emptyCheck)
-    jar.set(emptyCheckCookie, emptyCheck, {
-      httpOnly: true,
-      maxAge: repositoryAccessCacheTtlMs / 1000,
-      path: "/",
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-    });
-  else jar.delete(emptyCheckCookie);
 }
 
+/** Changes whenever any of the user's live grants does. */
 function emptyCheckValue(
   userId: string,
-  where: Pick<
-    Prisma.RepositoryPermissionCacheWhereInput,
-    "authorizationRevision"
-  >,
+  where: Prisma.RepositoryPermissionCacheWhereInput,
 ): string {
-  return `${userId}.${String(where.authorizationRevision)}`;
+  const grants = createHash("sha256").update(JSON.stringify(where.AND));
+  return `${userId}.${grants.digest("hex").slice(0, 16)}`;
 }

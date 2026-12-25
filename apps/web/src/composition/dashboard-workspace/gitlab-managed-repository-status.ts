@@ -1,5 +1,8 @@
 import type { PrismaClient } from "@reviewrouter/platform-db";
-import { resolveGitLabRuntimeImages } from "@reviewrouter/features-gitlab-integration";
+import {
+  gitLabInstanceId,
+  resolveGitLabRuntimeImages,
+} from "@reviewrouter/features-gitlab-integration";
 import type { PrismaRepositoryConnectionRepository } from "@reviewrouter/features-repositories";
 import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
@@ -32,23 +35,28 @@ export async function projectGitLabManagedRepositoryStatus(
   supportedRuntimeImages: ReadonlySet<string> | null,
   viewerUserId: string | null = null,
 ): Promise<
-  readonly (Repository & { readonly gitLabConnectedByViewer?: boolean })[]
+  readonly (Repository & {
+    readonly gitLabConnectedByViewer?: boolean;
+    readonly gitLabInstanceId?: string;
+  })[]
 > {
-  const projectIds = repositories
-    .filter(
-      (repository) =>
-        repository.provider === "gitlab" &&
-        repository.sourceBaseUrl === gitLabDotComBaseUrl,
-    )
-    .map((repository) => repository.externalRepositoryId);
-  if (projectIds.length === 0) return repositories;
+  const gitLab = repositories.filter(
+    (repository) => repository.provider === "gitlab",
+  );
+  if (gitLab.length === 0) return repositories;
+  // Project ids repeat across instances.
+  const key = (sourceBaseUrl: string, projectId: string) =>
+    `${sourceBaseUrl}\n${projectId}`;
   const receipts = await prisma.gitLabProjectProvisioning.findMany({
     where: {
       workspaceId,
-      sourceBaseUrl: gitLabDotComBaseUrl,
-      projectId: { in: projectIds },
+      sourceBaseUrl: {
+        in: [...new Set(gitLab.map((item) => item.sourceBaseUrl))],
+      },
+      projectId: { in: gitLab.map((item) => item.externalRepositoryId) },
     },
     select: {
+      sourceBaseUrl: true,
       projectId: true,
       phase: true,
       managedBranchState: true,
@@ -56,38 +64,36 @@ export async function projectGitLabManagedRepositoryStatus(
       userId: true,
     },
   });
-  const blocked = new Set(
-    receipts
-      .filter(
-        (receipt) =>
-          receipt.phase !== "completed" ||
-          (receipt.managedBranchState !== null &&
-            receipt.managedBranchState !== "ready") ||
-          (supportedRuntimeImages !== null &&
-            receipt.managedBranchRuntimeImage !== null &&
-            !supportedRuntimeImages.has(receipt.managedBranchRuntimeImage)),
-      )
-      .map((receipt) => receipt.projectId),
-  );
-  const connectedByViewer = new Set(
-    receipts
-      .filter((receipt) => receipt.userId === viewerUserId)
-      .map((receipt) => receipt.projectId),
+  const byProject = new Map(
+    receipts.map((receipt) => [
+      key(receipt.sourceBaseUrl, receipt.projectId),
+      receipt,
+    ]),
   );
   return repositories.map((repository) => {
-    if (
-      repository.provider !== "gitlab" ||
-      repository.sourceBaseUrl !== gitLabDotComBaseUrl
-    )
-      return repository;
+    if (repository.provider !== "gitlab") return repository;
+    const receipt = byProject.get(
+      key(repository.sourceBaseUrl, repository.externalRepositoryId),
+    );
+    const userInstance = repository.sourceBaseUrl !== gitLabDotComBaseUrl;
+    // Basic setup on a user instance has no receipt: nothing to continue.
+    if (userInstance && !receipt) return repository;
+    const blocked =
+      receipt !== undefined &&
+      (receipt.phase !== "completed" ||
+        (receipt.managedBranchState !== null &&
+          receipt.managedBranchState !== "ready") ||
+        (supportedRuntimeImages !== null &&
+          receipt.managedBranchRuntimeImage !== null &&
+          !supportedRuntimeImages.has(receipt.managedBranchRuntimeImage)));
     return {
       ...repository,
-      ...(blocked.has(repository.externalRepositoryId)
-        ? { setupStatus: "needs_attention" as const }
+      ...(blocked ? { setupStatus: "needs_attention" as const } : {}),
+      gitLabConnectedByViewer:
+        receipt !== undefined && receipt.userId === viewerUserId,
+      ...(userInstance
+        ? { gitLabInstanceId: gitLabInstanceId(repository.sourceBaseUrl) }
         : {}),
-      gitLabConnectedByViewer: connectedByViewer.has(
-        repository.externalRepositoryId,
-      ),
     };
   });
 }

@@ -5562,11 +5562,17 @@
       "kind": "module",
       "target": "src/features/source-connections/application/account-source-summary.ts"
     },
-    "src/features/source-connections/application/manual-gitlab-setup.ts": {
+    "src/features/source-connections/adapters/server/gitlab-manual-instance.ts": {
       "feature": "source-connections",
       "sub": null,
       "kind": "module",
-      "target": "src/features/source-connections/application/manual-gitlab-setup.ts"
+      "target": "src/features/source-connections/adapters/server/gitlab-manual-instance.ts"
+    },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-basic-setup.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-basic-setup.tsx"
     },
     "src/features/source-connections/application/source-installation-copy.ts": {
       "feature": "source-connections",

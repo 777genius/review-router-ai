@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertDashboardWorkspaceAdminAllowed } from "../../../workspace-access/server";
 import { discoverGitLabConnectProjects } from "../server/gitlab-connect";
-import { assertManualGitLabSetupAvailable } from "../../application/manual-gitlab-setup";
+import { resolveManualGitLabInstance } from "../server/gitlab-manual-instance";
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 
 const bodySchema = z
@@ -20,9 +20,12 @@ export async function handleGitLabDiscoverPost(
     const body = bodySchema.parse(
       await readBoundedRequestJson(request, 65_536),
     );
-    assertManualGitLabSetupAvailable(body.sourceUrl);
-    await assertDashboardWorkspaceAdminAllowed(body.workspaceId);
-    const result = await discoverGitLabConnectProjects(body);
+    const actor = await assertDashboardWorkspaceAdminAllowed(body.workspaceId);
+    const instance = await resolveManualGitLabInstance({
+      sourceUrl: body.sourceUrl,
+      userId: actor.userId,
+    });
+    const result = await discoverGitLabConnectProjects({ ...body, instance });
     return NextResponse.json(result);
   } catch (error) {
     return gitLabConnectErrorResponse(error);

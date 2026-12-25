@@ -44,7 +44,6 @@ export {
   isGitLabAccountConnectionConfigured,
   readGitLabAccountConnection,
 } from "./adapters/server/gitlab-account-connection";
-export { isManualGitLabSetupAvailable } from "./application/manual-gitlab-setup";
 export {
   freshGitLabPermissionWhere,
   readGitLabRepositoryAccess,

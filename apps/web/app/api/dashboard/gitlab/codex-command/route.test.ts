@@ -24,10 +24,6 @@ import { POST } from "./route";
 
 describe("GitLab Codex command route", () => {
   beforeEach(() => {
-    vi.stubEnv(
-      "REVIEW_ROUTER_GITLAB_API_BASE_URL",
-      "https://gitlab.example.com/api/v4",
-    );
     vi.clearAllMocks();
     mocks.assertDashboardWorkspaceAdminAllowed.mockResolvedValue({
       userId: "user_1",

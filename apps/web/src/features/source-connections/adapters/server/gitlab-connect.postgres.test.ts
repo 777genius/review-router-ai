@@ -5,6 +5,7 @@ import {
   type PrismaClient,
 } from "@reviewrouter/platform-db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { gitLabInstanceFromOperatorApiUrl } from "@reviewrouter/shared/scm";
 import { installGitLabConnectProjects } from "./gitlab-connect";
 
 let prisma: PrismaClient;
@@ -24,6 +25,8 @@ describe.skipIf(!databaseUrl)(
       Number.parseInt(randomUUID().replaceAll("-", "").slice(0, 12), 16),
     );
     const fullName = `${prefix}/project`;
+    // A user's instance; its API is served by the loopback fixture.
+    const sourceBaseUrl = `https://${prefix}.example.test`;
     const installationToken = "glpat-disposable-installation-credential";
     const reviewToken = "glpat-disposable-project-review-credential";
     const backendToken = "glpat-disposable-shared-backend-credential";
@@ -33,6 +36,7 @@ describe.skipIf(!databaseUrl)(
       headers: IncomingHttpHeaders;
       body: string;
     }[] = [];
+    let instance: ReturnType<typeof gitLabInstanceFromOperatorApiUrl>;
     const variables = new Map<string, unknown>();
     let ciConfigPath: string | null = null;
     const project = () => ({
@@ -123,11 +127,12 @@ describe.skipIf(!databaseUrl)(
       const address = server.address();
       if (!address || typeof address === "string")
         throw new Error("gitlab_connect_fixture_address_missing");
-      vi.stubEnv(
-        "REVIEW_ROUTER_GITLAB_API_BASE_URL",
-        `http://127.0.0.1:${address.port}/api/v4`,
-      );
-      vi.stubEnv("GITLAB_OAUTH_BASE_URL", "https://gitlab.com");
+      instance = {
+        ...gitLabInstanceFromOperatorApiUrl(
+          `http://127.0.0.1:${address.port}/api/v4`,
+        ),
+        baseUrl: sourceBaseUrl,
+      };
       vi.stubEnv("REVIEW_ROUTER_GITLAB_API_TOKEN", backendToken);
       vi.stubEnv("REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE", "reviewrouter-test");
       vi.stubEnv(
@@ -142,6 +147,9 @@ describe.skipIf(!databaseUrl)(
       vi.unstubAllEnvs();
       if (prisma) {
         await prisma.workspace.deleteMany({ where: { id: workspaceId } });
+        await prisma.gitLabInstance.deleteMany({
+          where: { baseUrl: sourceBaseUrl },
+        });
         await prisma.user.deleteMany({ where: { id: userId } });
         await prisma.$disconnect();
       }
@@ -149,7 +157,8 @@ describe.skipIf(!databaseUrl)(
 
     it("persists a working installation while writing only the separate project credential to CI", async () => {
       const input = {
-        sourceUrl: `https://gitlab.com/${fullName}`,
+        instance,
+        sourceUrl: `${sourceBaseUrl}/${fullName}`,
         token: installationToken,
         reviewToken,
         workspaceId,
@@ -201,7 +210,7 @@ describe.skipIf(!databaseUrl)(
           provider_externalRepositoryId_sourceBaseUrl: {
             provider: "gitlab",
             externalRepositoryId: projectId,
-            sourceBaseUrl: "https://gitlab.com",
+            sourceBaseUrl,
           },
         },
       });

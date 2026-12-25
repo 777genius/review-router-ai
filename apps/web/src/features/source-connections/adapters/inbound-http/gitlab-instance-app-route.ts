@@ -22,6 +22,7 @@ function redirect(params: Record<string, string>): Response {
     "/setup/gitlab/instance",
     resolveReviewRouterPublicWebUrl(),
   );
+  location.searchParams.set("method", "oauth");
   for (const [key, value] of Object.entries(params))
     location.searchParams.set(key, value);
   return new Response(null, {

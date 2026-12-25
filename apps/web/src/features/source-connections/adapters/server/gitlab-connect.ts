@@ -1,4 +1,5 @@
 import {
+  defaultReviewRouterRemoteCiConfig,
   discoverGitLabSourceProjects,
   GitLabInstallationGateway,
   provisionGitLabReviewRouterProjects,
@@ -7,16 +8,15 @@ import {
 import { getPrisma } from "../../../../platform/database/prisma";
 import { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/server";
-import {
-  gitLabDotCom,
-  gitLabInstanceFromOperatorApiUrl,
-} from "@reviewrouter/shared/scm";
+import type { GitLabInstance } from "@reviewrouter/shared/scm";
+import { PrismaGitLabInstanceRegistry } from "./gitlab-instance-registry";
 
 export type GitLabConnectDiscovery = Awaited<
   ReturnType<typeof discoverGitLabConnectProjects>
 >;
 
 export async function discoverGitLabConnectProjects(input: {
+  readonly instance: GitLabInstance;
   readonly sourceUrl: string;
   readonly token: string;
   readonly workspaceId: string;
@@ -33,10 +33,10 @@ export async function discoverGitLabConnectProjects(input: {
     {
       sourceUrl: input.sourceUrl,
       workspaceId: input.workspaceId,
-      defaultBaseUrl: process.env.GITLAB_OAUTH_BASE_URL,
+      defaultBaseUrl: input.instance.baseUrl,
     },
     {
-      installation: gitLabInstallationGateway(input.token),
+      installation: gitLabInstallationGateway(input.instance, input.token),
     },
   );
 
@@ -50,6 +50,7 @@ export async function discoverGitLabConnectProjects(input: {
 }
 
 export async function installGitLabConnectProjects(input: {
+  readonly instance: GitLabInstance;
   readonly sourceUrl: string;
   readonly token: string;
   readonly reviewToken: string;
@@ -90,7 +91,12 @@ export async function installGitLabConnectProjects(input: {
       fullName,
     })),
   });
-  const gateway = gitLabInstallationGateway(input.token);
+  // Before the first write: the API trusts ID tokens of registered URLs only.
+  await new PrismaGitLabInstanceRegistry(getPrisma()).saveInstance({
+    baseUrl: input.instance.baseUrl,
+    userId: input.installedByUserId,
+  });
+  const gateway = gitLabInstallationGateway(input.instance, input.token);
   const apiBaseUrl = resolveWorkflowPublicApiUrl();
   const audience =
     process.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter";
@@ -138,13 +144,13 @@ export async function installGitLabConnectProjects(input: {
   };
 }
 
-function gitLabInstallationGateway(token: string): GitLabInstallationGateway {
-  const apiBaseUrl = process.env.REVIEW_ROUTER_GITLAB_API_BASE_URL;
+function gitLabInstallationGateway(
+  instance: GitLabInstance,
+  token: string,
+): GitLabInstallationGateway {
   return new GitLabInstallationGateway({
     token: assertToken(token),
-    instance: apiBaseUrl
-      ? gitLabInstanceFromOperatorApiUrl(apiBaseUrl)
-      : gitLabDotCom(),
+    instance,
   });
 }
 
@@ -163,21 +169,9 @@ async function provisionWithGroupFallback(input: {
 > {
   const common = {
     projectIds: input.projectIds,
-    controlProjectPath:
-      process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_PATH ??
-      "777genius/review-router",
-    ...(process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_CONFIG_PATH
-      ? {
-          controlProjectConfigPath:
-            process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_CONFIG_PATH,
-        }
-      : {}),
-    ...(process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_REF
-      ? {
-          controlProjectRef:
-            process.env.REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_REF,
-        }
-      : {}),
+    // Always `include: remote`. A project path does not exist on a user's
+    // instance, and whoever could create it there would control the job.
+    controlProjectPath: defaultReviewRouterRemoteCiConfig,
     reviewRouterApiBaseUrl: input.apiBaseUrl,
     idTokenAudience: input.audience,
     reviewToken: input.reviewToken,

@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import { resolveGitLabCodexSeedScriptUrl } from "../../../workflow-provisioning/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 
@@ -21,6 +22,7 @@ export async function buildGitLabCodexSeedCommand(input: {
     orderBy: { updatedAt: "desc" },
     select: {
       id: true,
+      sourceBaseUrl: true,
       repositories: {
         where: { provider: "gitlab", selected: true },
         orderBy: { fullName: "asc" },
@@ -31,12 +33,15 @@ export async function buildGitLabCodexSeedCommand(input: {
   if (!installation) {
     throw new Error("gitlab_installation_not_found");
   }
+  // GitLab.com projects get model access through the account gateway.
+  if (installation.sourceBaseUrl === gitLabDotComBaseUrl) {
+    throw new Error("gitlab_manual_setup_unavailable");
+  }
   if (installation.repositories.length === 0) {
     throw new Error("gitlab_installation_projects_missing");
   }
 
   const scriptUrl = resolveGitLabCodexSeedScriptUrl();
-  const gitLabUrl = process.env.GITLAB_OAUTH_BASE_URL ?? "https://gitlab.com";
   const projectIds = installation.repositories.map(
     (repository) => repository.externalRepositoryId,
   );
@@ -52,7 +57,7 @@ export async function buildGitLabCodexSeedCommand(input: {
     command: [
       'export GITLAB_TOKEN="paste_token_here"',
       `curl -fsSL ${shellQuote(scriptUrl)} | bash -s -- --confirm-write --gitlab-url ${shellQuote(
-        gitLabUrl,
+        installation.sourceBaseUrl,
       )} ${targetArgs}`,
     ].join("\n"),
     secretName: "CODEX_AUTH_JSON",
