@@ -914,7 +914,7 @@ describe.skipIf(!databaseUrl)(
         `GRANT SELECT ON "RepositoryConnection", "GitLabInstallation", "WorkspaceMember", "ScmRepositoryIdentity" TO gitlab_scope_worker`,
       );
       await prisma.$executeRawUnsafe(
-        `GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId") ON "GitLabProjectProvisioning" TO gitlab_scope_worker`,
+        `GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId", "managedBranchName", "managedBranchCommitSha", "managedBranchState", "managedBranchRuntimeImage") ON "GitLabProjectProvisioning" TO gitlab_scope_worker`,
       );
       await prisma.$executeRawUnsafe(
         `GRANT SELECT ("id", "userId", "status", "scope", "sourceBaseUrl", "accessTokenExpiresAt", "clientId", "externalUserId", "revision") ON "GitLabUserAuthorization" TO gitlab_scope_worker`,
