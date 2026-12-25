@@ -2,16 +2,16 @@
 
 - Task ID: `2026-12-21-repository-and-connection-experience`.
 - Goal: simplify repository controls and pause saving, locate reconnect status with its account, and let an owner check a sign-in after closing its tab.
-- Affected target: Web. Implementation: [#1140](https://github.com/777genius/review-router-ai/pull/1140) and its stacked follow-up [#1141](https://github.com/777genius/review-router-ai/pull/1141). Both require their normal exact-head checks and merge; PRs are not deployment evidence.
-- Related Action messages: [#420](https://github.com/777genius/review-router/pull/420) is merged; [#421](https://github.com/777genius/review-router/pull/421) is under review. Publishing and activating an Action producer follows the separate release and registry gates; this Web rollout does not activate it.
-- Last updated: `2026-12-21`.
+- Affected target: Web. Implementation: [#1140](https://github.com/777genius/review-router-ai/pull/1140) and its stacked follow-up [#1141](https://github.com/777genius/review-router-ai/pull/1141). They are merged as `f69462ce` and `b7091765`.
+- Related Action messages: [#420](https://github.com/777genius/review-router/pull/420) is merged; [#421](https://github.com/777genius/review-router/pull/421) shipped in Action 250. Publishing and activating an Action producer follows the separate release and registry gates; this Web rollout does not activate it.
+- Last updated: `2026-12-25`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                  |
-| -------------------- | --------- | ------------------------------- | ------------------- | --------------------------------------------------------------------- |
-| Staging / Web        | `pending` | Not verified                    | Not verified        | Merge the reviewed batch, then deploy and verify.                     |
-| Production / Web     | `pending` | Not verified                    | Not verified        | Verify the exact release and applicable prerequisites before rollout. |
+| Environment / target | Status      | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                 |
+| -------------------- | ----------- | ------------------------------- | ------------------- | ------------------------------------------------------------------------------------ |
+| Staging / Web        | `pending`   | Not verified                    | Not verified        | Merge the reviewed batch, then deploy and verify.                                    |
+| Production / Web     | `installed` | RR `f8b25265`                   | 2026-12-25          | First installed with `9dd056a1` the same day. The checks below are not recorded yet. |
 
 ## Applicability and prerequisites
 
@@ -38,6 +38,6 @@ Release the prior Web image to roll back. The older app ignores recovery locator
 
 ## Execution log
 
-| Time (UTC)   | Environment          | Actual version / image | Step and observed result | Next action                                 |
-| ------------ | -------------------- | ---------------------- | ------------------------ | ------------------------------------------- |
-| Not executed | Staging / production | Not verified           | No rollout recorded.     | Complete PR gates and release verification. |
+| Time (UTC) | Environment | Actual version / image      | Step and observed result | Next action           |
+| ---------- | ----------- | --------------------------- | ------------------------ | --------------------- |
+| 2026-12-25 | production  | `9dd056a1`, then `f8b25265` | Installed, `ready=200`.  | Run the verification. |

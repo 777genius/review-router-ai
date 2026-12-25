@@ -9,10 +9,10 @@
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker        |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------- |
-| staging              | `pending` | Not verified                    | Not verified        | Ship with the next API release batch. |
-| production           | `pending` | Not verified                    | Not verified        | Ship with the next API release batch. |
+| Environment / target | Status      | Actual deployed version / image             | Last verified (UTC) | Evidence / next step / blocker                                                                                                                                                                  |
+| -------------------- | ----------- | ------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending`   | Not verified                                | Not verified        | Ship with the next API release batch.                                                                                                                                                           |
+| production           | `installed` | RR `2372422a` (image `sha256:8eaf609a61d6`) | 2026-12-20 08:42    | API/worker/web/scan on revision 2372422a, no restarts, ready=200, runtime ACL pass. No migration. Later releases up to `f8b25265` (2026-12-25) contain it. Feature acceptance not yet verified. |
 
 `pending` means no verified completion is recorded. Use the [status contract](README.md#status-contract).
 

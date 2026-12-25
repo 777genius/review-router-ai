@@ -10,10 +10,10 @@
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                              |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------------- |
-| staging              | `pending` | Not verified                    | Not verified        | Reconcile actual state before rollout.            |
-| production           | `pending` | Not verified                    | Not verified        | Run the ordered rollout below in one fleet batch. |
+| Environment / target | Status        | Actual deployed version / image  | Last verified (UTC) | Evidence / next step                                                                                                                                     |
+| -------------------- | ------------- | -------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending`     | Not verified                     | Not verified        | Reconcile actual state before rollout.                                                                                                                   |
+| production           | `in_progress` | RR `f8b25265`, Action `v1.0.250` | 2026-12-25          | Steps 2 and 4 are done; step 3 is done except the GitLab runtime image. Left: publish and select that image, promote `workflow-v1`, run both E2E checks. |
 
 ## Applicability and prerequisites
 
@@ -83,6 +83,8 @@ follow the [rollback procedure](../operations/07-environments-and-release-manage
 
 ## Execution log
 
-| Time (UTC)   | Environment          | Actual version / image | Step and observed result | Next action              |
-| ------------ | -------------------- | ---------------------- | ------------------------ | ------------------------ |
-| Not executed | staging / production | Not verified           | No rollout recorded.     | Run the ordered rollout. |
+| Time (UTC)       | Environment | Actual version / image    | Step and observed result                                                                                                         | Next action               |
+| ---------------- | ----------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 2026-12-25 12:16 | production  | RR `f8b25265`, Action 250 | The 250 row is in the registry file of API, worker and Web, the Action refs and the installer select 250, and 247 stays allowed. | Register the producer.    |
+| 2026-12-25 12:16 | production  | RR `f8b25265`, Action 250 | The materializer returned `registered_and_read_back` for `0fd13aee` with 77 configured rows; the old producer is unchanged.      | Publish the GitLab image. |
+| 2026-12-25 12:27 | production  | RR `f8b25265`, Action 250 | Read-back: the GitLab runtime image is still `sha256:a8a717eb` (Action 248 engine), and `workflow-v1` is still `18486cd6` (247). | Finish steps 1, 3 and 5.  |

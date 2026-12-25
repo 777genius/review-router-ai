@@ -10,10 +10,10 @@
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker        |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------- |
-| staging              | `pending` | Not verified                    | Not verified        | Ship with the next Web release batch. |
-| production           | `pending` | Not verified                    | Not verified        | Ship with the next Web release batch. |
+| Environment / target | Status      | Actual deployed version / image            | Last verified (UTC) | Evidence / next step / blocker                                                                                                                                                                                                                                                                                                   |
+| -------------------- | ----------- | ------------------------------------------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending`   | Not verified                               | Not verified        | Ship with the next Web release batch.                                                                                                                                                                                                                                                                                            |
+| production           | `installed` | RR `6f2a83a9` (image `sha256:b71db67f...`) | 2026-12-20          | Release 2026-12-20 after 18:03 UTC via `deploy/hetzner/release.sh all`; api/worker/web/scan on this revision, no restarts, ready=200; pgBackRest 20261220-180324F, no new migrations (ledger 207), runtime ACL pass. Later releases up to `f8b25265` (2026-12-25) contain it. Feature acceptance (see Verification) not yet run. |
 
 `pending` means no verified completion is recorded, not that deployment was
 observed to be absent. Use the [status contract](README.md#status-contract).
@@ -49,6 +49,6 @@ Web-only; roll back by redeploying the previous Web image. No data is written by
 
 ## Execution log
 
-| Time (UTC)   | Environment          | Operator   | Actual version / image | Step and observed result | Evidence | Next action               |
-| ------------ | -------------------- | ---------- | ---------------------- | ------------------------ | -------- | ------------------------- |
-| Not executed | staging / production | Unassigned | Not verified           | Not deployed.            | None     | Ship with next Web batch. |
+| Time (UTC) | Environment | Operator | Actual version / image | Step and observed result           | Evidence                                   | Next action            |
+| ---------- | ----------- | -------- | ---------------------- | ---------------------------------- | ------------------------------------------ | ---------------------- |
+| 2026-12-20 | production  | Operator | RR `6f2a83a9`          | `release.sh all --apply` completed | revision on api/worker/web/scan, ready=200 | Run Verification steps |

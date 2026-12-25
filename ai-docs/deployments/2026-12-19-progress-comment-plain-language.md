@@ -10,10 +10,10 @@
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step / blocker                   |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------------ |
-| staging              | `pending` | Not verified                    | Not verified        | Ship with the next worker release batch.         |
-| production           | `pending` | Not verified                    | Not verified        | Ship with the next worker release batch, verify. |
+| Environment / target | Status      | Actual deployed version / image             | Last verified (UTC) | Evidence / next step / blocker                                                                                      |
+| -------------------- | ----------- | ------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| staging              | `pending`   | Not verified                                | Not verified        | Ship with the next worker release batch.                                                                            |
+| production           | `installed` | RR `a4b71f34` (image `sha256:edf8a91b8967`) | 2026-12-20          | The worker is installed. See the [batch record](2026-12-20-batch-a4b71f34.md). Feature acceptance not yet verified. |
 
 `pending` means no verified completion is recorded, not that deployment was
 observed to be absent. Use the [status contract](README.md#status-contract).
