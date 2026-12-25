@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { gitLabDotCom, gitLabInstance } from "@reviewrouter/shared/scm";
 
 const project = {
   id: 42,
@@ -37,6 +37,36 @@ describe("selected GitLab project admission", () => {
       "https://gitlab.com/api/v4/projects/42",
       "https://gitlab.com/api/v4/projects/42/members/all/7",
     ]);
+  });
+  it("accepts a project of the user's own instance and no other origin", async () => {
+    const baseUrl = "https://gitlab.example.test";
+    const resolve = (webUrl: string) =>
+      new GitLabInstallationGateway({
+        token: "test",
+        tokenAuthMode: "bearer",
+        instance: gitLabInstance(
+          baseUrl,
+          vi
+            .fn()
+            .mockResolvedValueOnce(
+              Response.json({ ...project, web_url: webUrl }),
+            )
+            .mockResolvedValueOnce(Response.json({ id: 7, access_level: 40 })),
+        ),
+      }).resolveSelectedAccountProject({
+        projectId: "42",
+        externalUserId: "7",
+      });
+    await expect(resolve(`${baseUrl}/group/project`)).resolves.toMatchObject({
+      webUrl: `${baseUrl}/group/project`,
+    });
+    for (const foreign of [
+      project.web_url,
+      `${baseUrl}.attacker.invalid/group/project`,
+    ])
+      await expect(resolve(foreign)).rejects.toThrow(
+        "gitlab_project_selection_unavailable",
+      );
   });
   it.each([
     { projectId: "42", project: { ...project, default_branch: null } },
