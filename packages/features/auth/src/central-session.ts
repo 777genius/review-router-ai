@@ -25,6 +25,8 @@ export type {
 export type {
   CentralLoginTransactionPort,
   CentralSessionRead,
+  CentralSessionRenewalClaim,
+  CentralSessionRenewalStorePort,
   CentralSessionStorePort,
   CentralSessionTransactionPort,
 } from "./application/ports/central-session-store-port";

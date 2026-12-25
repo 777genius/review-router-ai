@@ -23,9 +23,12 @@ const configuration: CentralWebAuthConfiguration = {
   accountCreation: "closed",
 };
 
-function authorizationParams(brokerHint?: string): Record<string, unknown> {
+function authorizationParams(
+  brokerHint?: string,
+  selected = configuration,
+): Record<string, unknown> {
   const options = createCentralAuthOptions(
-    configuration,
+    selected,
     {} as CentralSessionAuthorityPort,
     {} as CentralSessionRequest,
     { value: configuration.origin },
@@ -53,6 +56,17 @@ describe("central Identity broker selection", () => {
         brokerHints: {},
       }).brokerHints,
     ).toEqual({});
+  });
+
+  it("asks for offline access only when persistent sign-in is enabled", () => {
+    // Identity refuses the whole sign-in when the client may not request it.
+    expect(authorizationParams().scope).not.toContain("offline_access");
+    expect(
+      authorizationParams(undefined, {
+        ...configuration,
+        persistentSignIn: true,
+      }).scope,
+    ).toBe("openid profile identity.resolve:self offline_access");
   });
 
   it("preserves deployment-owned aliases in immutable configuration", () => {

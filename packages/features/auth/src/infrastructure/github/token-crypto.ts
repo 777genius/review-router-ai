@@ -44,9 +44,14 @@ export function getTokenEncryptionStatus(
   return { configured: true };
 }
 
+/**
+ * `boundTo` names the record that owns the token. It is authenticated, not
+ * stored: the ciphertext opens only with the same value.
+ */
 export function encryptServerToken(
   plaintext: string,
   env: TokenCryptoEnvironment = process.env,
+  boundTo?: string,
 ): string {
   if (!plaintext) {
     throw new Error("token_crypto_empty_plaintext");
@@ -55,6 +60,7 @@ export function encryptServerToken(
   const key = deriveTokenEncryptionKey(env);
   const iv = randomBytes(12);
   const cipher = createCipheriv(tokenCipherAlgorithm, key, iv);
+  if (boundTo !== undefined) cipher.setAAD(Buffer.from(boundTo, "utf8"));
   const ciphertext = Buffer.concat([
     cipher.update(plaintext, "utf8"),
     cipher.final(),
@@ -72,6 +78,7 @@ export function encryptServerToken(
 export function decryptServerToken(
   payload: string,
   env: TokenCryptoEnvironment = process.env,
+  boundTo?: string,
 ): string {
   const [version, ivEncoded, tagEncoded, ciphertextEncoded, extra] =
     payload.split(":");
@@ -91,6 +98,7 @@ export function decryptServerToken(
     key,
     base64UrlDecode(ivEncoded),
   );
+  if (boundTo !== undefined) decipher.setAAD(Buffer.from(boundTo, "utf8"));
   decipher.setAuthTag(base64UrlDecode(tagEncoded));
 
   return Buffer.concat([

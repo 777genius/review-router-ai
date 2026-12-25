@@ -22,9 +22,13 @@ export type PrismaCentralSessionTransaction = Parameters<
   Parameters<PrismaCentralSessionQueryClient["$transaction"]>[0]
 >[0];
 
-export type SessionRecord = Prisma.AuthSessionGetPayload<{
-  include: { binding: { include: { user: true } } };
-}>;
+/** Ordinary session reads never load the encrypted refresh token. */
+export const sessionRecord = {
+  include: { binding: { include: { user: true } } },
+  omit: { refreshTokenCiphertext: true },
+} satisfies Prisma.AuthSessionDefaultArgs;
+
+export type SessionRecord = Prisma.AuthSessionGetPayload<typeof sessionRecord>;
 
 export function userFacts(
   user: Pick<User, "id" | "primaryEmail" | "avatarUrl">,

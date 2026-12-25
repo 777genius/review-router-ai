@@ -410,6 +410,11 @@ const gitLabApplicationExtensions = Object.freeze([
       "0d4e5742d9b46d3d0cc8c6f503cbbabbb459137408ea67cffd75d4d8936987d7",
   }),
   Object.freeze({
+    migrationName: "000196_auth_session_renewal",
+    checksum:
+      "341091be62e1b6f5a1b6bd8f66df50ec81af5191643f3ced1940c1dbdb5c50ed",
+  }),
+  Object.freeze({
     migrationName: "000195_gitlab_namespace_workspaces",
     checksum:
       "66f291bf1566798c48fc58e8ab88272d4fda6d3b4c931da1fedd4aec1096cf7c",

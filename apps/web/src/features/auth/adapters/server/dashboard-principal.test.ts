@@ -31,7 +31,9 @@ vi.mock("../../../dashboard-mutations/server", () => ({
   DashboardMutationRefusedError: class extends Error {},
 }));
 
-function identitySession(): WebAuthSession {
+function identitySession(
+  expiresAt = new Date("2030-01-01T00:00:00Z"),
+): WebAuthSession {
   return {
     session: { user: { name: "Your account" }, expires: "" },
     sessionId: "session-1",
@@ -50,7 +52,7 @@ function identitySession(): WebAuthSession {
         accountRevision: 1n,
         securityEpoch: 1n,
         attachmentGeneration: 1n,
-        expiresAt: new Date("2030-01-01T00:00:00Z"),
+        expiresAt,
       },
     } as never,
     authority: { valid: () => true },
@@ -90,6 +92,30 @@ describe("dashboard display identity of an Identity session", () => {
       sourceLogin: "Your account",
       githubLogin: null,
     });
+  });
+
+  it("accepts a session renewed between its two reads, never a shortened one", async () => {
+    const [earlier, later] = [
+      new Date("2030-01-01T00:00:00Z"),
+      new Date("2030-01-01T00:05:00Z"),
+    ];
+    mocks.readDashboardUserByLocalId.mockResolvedValue({
+      id: "local-user",
+      githubUserId: null,
+      githubLogin: null,
+    });
+    mocks.readSession
+      .mockResolvedValueOnce(identitySession(earlier))
+      .mockResolvedValueOnce(identitySession(later));
+    await expect(getDashboardMutationStatus()).resolves.toMatchObject({
+      signedIn: true,
+    });
+    mocks.readSession
+      .mockResolvedValueOnce(identitySession(later))
+      .mockResolvedValueOnce(identitySession(earlier));
+    await expect(getDashboardMutationStatus()).rejects.toThrow(
+      "dashboard_session_changed",
+    );
   });
 });
 
