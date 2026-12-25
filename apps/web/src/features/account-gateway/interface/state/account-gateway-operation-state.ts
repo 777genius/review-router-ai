@@ -81,3 +81,14 @@ export function savedReconnectTargets(
     }),
   );
 }
+
+export function savedStartTimesFor(
+  times: Record<string, number>,
+  nonces: readonly string[],
+): Record<string, number> {
+  return Object.fromEntries(
+    nonces.flatMap((nonce) =>
+      times[nonce] === undefined ? [] : [[nonce, times[nonce]] as const],
+    ),
+  );
+}

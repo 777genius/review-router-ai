@@ -28,6 +28,7 @@ export function useOperationLifetime({
   expiresAt,
   onState,
   dismiss,
+  retainUnknown = false,
 }: {
   nonce: string;
   data: AccountsResult<AccountOperationView> | undefined;
@@ -41,6 +42,7 @@ export function useOperationLifetime({
     | ((nonce: string, state: AccountOperationView["state"]) => void)
     | undefined;
   dismiss(): void;
+  retainUnknown?: boolean | undefined;
 }): { expired: boolean } {
   const state = data?.status === "ok" ? data.value.state : undefined;
   // A failed or refused read counts as unconfirmed: it never holds the form.
@@ -56,6 +58,7 @@ export function useOperationLifetime({
     return () => clearInterval(timer);
   }, [watching]);
   const stale =
+    !retainUnknown &&
     state === "unknown" &&
     (startedAt === undefined || now - startedAt >= staleUnconfirmedMs);
   const settledRead = isFetched && !isFetching;

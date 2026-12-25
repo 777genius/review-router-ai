@@ -35,6 +35,7 @@ import {
   mutateGatewayAccount,
 } from "../../adapters/actions/account-gateway-account-actions";
 import { AccountsAddDialog } from "./accounts-add-dialog";
+import { saveSignInRecovery } from "../state/account-signin-recovery";
 import {
   accountsCopy,
   removeFromWorkspaceCopy,
@@ -316,6 +317,7 @@ async function startEnrollment() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubGlobal("localStorage", browserLocalStorage);
   sessionStorage.clear();
   browserLocalStorage.clear();
   clients.clear();
@@ -1835,6 +1837,105 @@ test("OAuth reconnect reuses the ordinary handoff and original account revisions
   assertNoCapability();
 });
 
+test("a closed tab can explicitly recover the original reconnect without a new sign-in", async () => {
+  page.accounts = [row("active")];
+  page.profiles.find((p) => p.id === oauthProfileId)!.canReconnect = true;
+  const view = await mount();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh Codex sign-in" }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Refresh Codex sign-in · Workspace Codex",
+  });
+  await chooseBrowser(dialog);
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Sign in to Codex" }),
+  );
+  await waitFor(() => expect(beginGatewayOAuth).toHaveBeenCalledTimes(1));
+  const nonce = vi.mocked(beginGatewayOAuth).mock.calls[0]![1].nonce;
+  assertNoCapability();
+  view.unmount();
+  sessionStorage.clear(); // A fresh tab has no per-tab state.
+  vi.mocked(readGatewayOperation).mockClear();
+  await mount();
+  expect(readGatewayOperation).not.toHaveBeenCalled();
+  const recoveredAccount = screen
+    .getByText("Workspace Codex")
+    .closest(".py-4") as HTMLElement;
+  fireEvent.click(
+    await within(recoveredAccount).findByRole("button", {
+      name: "Check sign-in status",
+    }),
+  );
+  await waitFor(() =>
+    expect(readGatewayOperation).toHaveBeenCalledWith(context, nonce),
+  );
+  const rowElement = screen
+    .getByText("Workspace Codex")
+    .closest(".py-4") as HTMLElement;
+  expect(
+    await within(rowElement).findByText("Waiting for completion"),
+  ).toBeTruthy();
+  expect(beginGatewayOAuth).toHaveBeenCalledTimes(1);
+  assertNoCapability();
+});
+
+test("a completed device sign-in is checked against its original reconnect after closing the tab", async () => {
+  page.accounts = [row("active")];
+  page.profiles.find((p) => p.id === oauthProfileId)!.canReconnect = true;
+  vi.mocked(beginGatewayOAuth).mockImplementation(async (_context, intent) => ({
+    status: "ok",
+    value: {
+      operation: {
+        nonce: intent.nonce,
+        state: "pending",
+        oauthMethod: "device_code",
+        cleanup: "unresolved",
+      },
+      deviceAuthorization: {
+        userCode: "WXYZ-1234",
+        verificationURL: "https://auth.openai.com/codex/device",
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+        intervalSeconds: 3,
+      },
+    },
+  }));
+  const view = await mount();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Refresh Codex sign-in" }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Refresh Codex sign-in · Workspace Codex",
+  });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Sign in to Codex" }),
+  );
+  expect(await screen.findByText("WXYZ-1234")).toBeTruthy();
+  const nonce = vi.mocked(beginGatewayOAuth).mock.calls[0]![1].nonce;
+  expect(
+    JSON.stringify({ ...sessionStorage, ...browserLocalStorage }),
+  ).not.toContain("WXYZ-1234");
+  view.unmount();
+  sessionStorage.clear();
+  vi.mocked(readGatewayOperation).mockResolvedValue(
+    safeOperation(nonce, "applied"),
+  );
+  await mount();
+  const account = screen
+    .getByText("Workspace Codex")
+    .closest(".py-4") as HTMLElement;
+  fireEvent.click(
+    await within(account).findByRole("button", {
+      name: "Check sign-in status",
+    }),
+  );
+  await waitFor(() =>
+    expect(readGatewayOperation).toHaveBeenCalledWith(context, nonce),
+  );
+  expect(beginGatewayOAuth).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("WXYZ-1234")).toBeNull();
+});
+
 test("unreadable placement metadata does not prevent a reconnect", async () => {
   page.accounts = [row("active")];
   page.profiles.find((p) => p.id === oauthProfileId)!.canReconnect = true;
@@ -2893,6 +2994,124 @@ test("a fresh personal connect records the workspace it was started in", async (
     JSON.parse(sessionStorage.getItem(`${key}:connect-workspaces`) ?? "{}"),
   ).toEqual({ [nonce!]: "workspace-current" });
   expect(addToWorkspace).toHaveBeenCalledExactlyOnceWith(nonce);
+});
+
+test("a closed-tab connect resumes its original workspace attachment only after the user checks it", async () => {
+  const api = personalApi();
+  api.readGatewayOperation.mockImplementation(async (_context, nonce) =>
+    safeOperation(nonce),
+  );
+  const addToWorkspace = vi.fn(async () => ({
+    status: "ok" as const,
+    value: { status: "attached" as const, bindingId: "org-binding" },
+  }));
+  const props = {
+    managementScope: "personal" as const,
+    api,
+    workspaceId: "workspace-current",
+    addToWorkspace,
+    bootstrap: { context, page: { status: "ok" as const, value: page } },
+  };
+  const view = render(<AccountGatewayControls {...props} />);
+  await startEnrollment();
+  await waitFor(() => expect(api.beginGatewayOAuth).toHaveBeenCalledTimes(1));
+  const nonce = api.beginGatewayOAuth.mock.calls[0]![1].nonce;
+  view.unmount();
+  sessionStorage.clear();
+  api.readGatewayOperation.mockClear();
+  api.readGatewayOperation.mockResolvedValue({
+    status: "ok",
+    value: { nonce, state: "applied", cleanup: "unresolved" },
+  });
+  render(<AccountGatewayControls {...props} />);
+  expect(api.readGatewayOperation).not.toHaveBeenCalled();
+  expect(addToWorkspace).not.toHaveBeenCalled();
+  expect(
+    await screen.findByText(/If confirmed, it can be added to this workspace/),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Check sign-in status" }));
+  await waitFor(() =>
+    expect(addToWorkspace).toHaveBeenCalledExactlyOnceWith(nonce),
+  );
+  expect(api.beginGatewayOAuth).toHaveBeenCalledTimes(1);
+  assertNoCapability();
+});
+
+test("recovering a connect from a different workspace never attaches it here", async () => {
+  saveSignInRecovery("personal:workspace-user", {
+    nonce: savedNonce,
+    startedAt: Date.now(),
+    workspaceId: "workspace-original",
+  });
+  const api = personalApi();
+  api.readGatewayOperation.mockResolvedValue({
+    status: "ok",
+    value: { nonce: savedNonce, state: "applied", cleanup: "unresolved" },
+  });
+  const addToWorkspace = vi.fn();
+  render(
+    <AccountGatewayControls
+      managementScope="personal"
+      api={api}
+      workspaceId="workspace-other"
+      addToWorkspace={addToWorkspace}
+      bootstrap={{ context, page: { status: "ok", value: page } }}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Check sign-in status" }),
+  );
+  await waitFor(() =>
+    expect(api.readGatewayOperation).toHaveBeenCalledWith(context, savedNonce),
+  );
+  expect(addToWorkspace).not.toHaveBeenCalled();
+});
+
+test("an explicitly recovered old unknown status survives a reload", async () => {
+  saveSignInRecovery("workspace-user", {
+    nonce: savedNonce,
+    startedAt: Date.now() - 11 * 60_000,
+    connectionId: "codex-connection",
+  });
+  vi.mocked(readGatewayOperation).mockResolvedValue({
+    status: "ok",
+    value: { nonce: savedNonce, state: "unknown", cleanup: "unresolved" },
+  });
+  const view = await mount();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Check sign-in status" }),
+  );
+  expect(await screen.findByText("Not confirmed yet")).toBeTruthy();
+  view.unmount();
+  await mount();
+  expect(await screen.findByText("Not confirmed yet")).toBeTruthy();
+  expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toContain(savedNonce);
+  expect(beginGatewayOAuth).not.toHaveBeenCalled();
+});
+
+test("an old recovered unknown status is retained in another view of the same tab", async () => {
+  saveSignInRecovery("workspace-user", {
+    nonce: savedNonce,
+    startedAt: Date.now() - 11 * 60_000,
+    connectionId: "codex-connection",
+  });
+  vi.mocked(readGatewayOperation).mockResolvedValue({
+    status: "ok",
+    value: { nonce: savedNonce, state: "unknown", cleanup: "unresolved" },
+  });
+  const bootstrap = { context, page: { status: "ok" as const, value: page } };
+  const first = render(<AccountGatewayControls bootstrap={bootstrap} />);
+  const second = render(<AccountGatewayControls bootstrap={bootstrap} />);
+  fireEvent.click(
+    await within(first.container).findByRole("button", {
+      name: "Check sign-in status",
+    }),
+  );
+  expect(
+    await within(second.container).findByText("Not confirmed yet"),
+  ).toBeTruthy();
+  expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toContain(savedNonce);
+  expect(beginGatewayOAuth).not.toHaveBeenCalled();
 });
 
 test("remount reauthorizes cached inventory before enabling pagination or exposing old limits", async () => {

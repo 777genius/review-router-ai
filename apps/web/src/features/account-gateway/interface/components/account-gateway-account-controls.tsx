@@ -46,6 +46,11 @@ import { OperationReadback } from "./account-gateway-operation-readback";
 import { AccountGatewayRowActions } from "./account-gateway-row-actions";
 import { AccountGatewayOwnInventory } from "./account-gateway-own-inventory";
 import {
+  AccountOperationStatuses,
+  AccountRowOperations,
+  AccountSignInRecovery,
+} from "./account-signin-recovery";
+import {
   defaultManagementApi,
   type AccountGatewayManagementApi,
 } from "../state/account-gateway-management-api";
@@ -277,6 +282,9 @@ function Controls({
   } = inventory;
   const {
     nonces,
+    recoveries,
+    recoveredNonces,
+    recoverSignIn,
     message,
     startTimes,
     startedHere,
@@ -373,6 +381,7 @@ function Controls({
       scope={scope}
       nonce={nonce}
       startedAt={startTimes[nonce]}
+      retainUnknown={recoveredNonces.includes(nonce)}
       onState={reportState}
       dismiss={() => {
         dismiss(nonce);
@@ -434,43 +443,22 @@ function Controls({
       }
     />
   );
-  const renderAccountStatus = (account: AccountView) => {
-    if (!shownInRow(account.connectionId)) return null;
-    const matching = shownNonces.filter(
-      (nonce) => reconnectTargets[nonce] === account.connectionId,
-    );
-    return matching.length ? (
-      <div
-        className="col-span-full space-y-2 border-t border-cyan-200/10 pt-3"
-        aria-label={`Connection status for ${account.label}`}
-      >
-        {matching.map(renderOperation)}
-      </div>
+  const renderAccountStatus = (account: AccountView) =>
+    shownInRow(account.connectionId) ? (
+      <AccountRowOperations
+        label={account.label}
+        connectionId={account.connectionId}
+        nonces={shownNonces}
+        targets={reconnectTargets}
+        recoveries={recoveries}
+        renderOperation={renderOperation}
+        recover={recoverSignIn}
+      />
     ) : null;
-  };
   const statusSection = generalNonces.length ? (
-    <div
-      className={
-        connectOnly
-          ? formHeld
-            ? "space-y-2"
-            : "space-y-2 border-b border-cyan-200/10 pb-4"
-          : "space-y-2 border-t border-cyan-200/10 pt-4"
-      }
-    >
-      {!connectOnly ? (
-        <h4 className="text-sm font-semibold text-cyan-50">
-          Connection status
-        </h4>
-      ) : null}
-      {!connectOnly ? (
-        <p className="text-xs text-slate-400">
-          Recent requests update automatically. You can close this view and
-          return to the same request.
-        </p>
-      ) : null}
+    <AccountOperationStatuses inline={connectOnly} held={formHeld}>
       {generalNonces.map(renderOperation)}
-    </div>
+    </AccountOperationStatuses>
   ) : null;
   const fullToolbar = !connectOnly && !hideToolbar;
   // Refresh stays available whenever the list could not load.
@@ -542,6 +530,16 @@ function Controls({
         <p role="status" className="text-sm text-slate-300">
           {message}
         </p>
+      ) : null}
+      {!connectOnly ? (
+        <AccountSignInRecovery
+          records={recoveries.filter(
+            (record) => !shownInRow(record.connectionId),
+          )}
+          visibleNonces={nonces}
+          recover={recoverSignIn}
+          workspaceId={attachWorkspaceId}
+        />
       ) : null}
       {page.isError || failure ? (
         <p role="status">
