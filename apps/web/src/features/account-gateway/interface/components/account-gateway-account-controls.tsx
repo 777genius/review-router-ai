@@ -46,6 +46,11 @@ import { OperationReadback } from "./account-gateway-operation-readback";
 import { AccountGatewayRowActions } from "./account-gateway-row-actions";
 import { AccountGatewayOwnInventory } from "./account-gateway-own-inventory";
 import {
+  AccountOperationStatuses,
+  AccountRowOperations,
+  AccountSignInRecovery,
+} from "./account-signin-recovery";
+import {
   defaultManagementApi,
   type AccountGatewayManagementApi,
 } from "../state/account-gateway-management-api";
@@ -57,6 +62,7 @@ export type { AccountGatewayManagementApi } from "../state/account-gateway-manag
 export type AccountRowsRenderer = (
   accounts: readonly AccountView[],
   actions: (account: AccountView) => ReactNode,
+  operationStatus: (account: AccountView) => ReactNode,
 ) => ReactNode;
 
 /** Server action bound to the current workspace; adds a just-connected
@@ -276,12 +282,20 @@ function Controls({
   } = inventory;
   const {
     nonces,
+    recoveries,
+    recoveredNonces,
+    recoverSignIn,
     message,
+    startTimes,
+    startedHere,
+    operationStates,
+    reportState,
     activeNonce,
     setActiveNonce,
     embedded,
     followedNonce,
     connectWorkspaces,
+    reconnectTargets,
     deviceHandoffs,
     completionProviders,
     lifecycleActivities,
@@ -333,12 +347,126 @@ function Controls({
         )
       : [];
   const enrollmentAccounts = data?.status === "ok" ? data.value.accounts : [];
+  // Only a request still in progress holds the form: one waiting for the
+  // provider, one just completed (it offers its own next step), or one this
+  // view has just sent. An unconfirmed or declined request stays a status
+  // line above the form, so a new connection can always be started.
+  const activeState = activeNonce ? operationStates[activeNonce] : undefined;
+  const formHeld =
+    activeNonce !== null &&
+    (activeState === "pending" ||
+      activeState === "applied" ||
+      (activeState === undefined && startedHere.includes(activeNonce)));
+  const reportHeld = target?.setHeld;
+  useEffect(() => {
+    reportHeld?.(formHeld);
+  }, [reportHeld, formHeld]);
+  const shownNonces = nonces.filter(
+    (nonce) => !connectOnly || nonce === activeNonce,
+  );
+  const availableAccountIds = new Set(
+    data?.status === "ok"
+      ? data.value.accounts.map((account) => account.connectionId)
+      : [],
+  );
+  const shownInRow = (connectionId = "") =>
+    !connectOnly && availableAccountIds.has(connectionId);
+  const generalNonces = shownNonces.filter(
+    (nonce) => !shownInRow(reconnectTargets[nonce]),
+  );
+  const renderOperation = (nonce: string) => (
+    <OperationReadback
+      key={nonce}
+      context={context}
+      scope={scope}
+      nonce={nonce}
+      startedAt={startTimes[nonce]}
+      retainUnknown={recoveredNonces.includes(nonce)}
+      onState={reportState}
+      dismiss={() => {
+        dismiss(nonce);
+        if (activeNonce === nonce) setActiveNonce(null);
+      }}
+      refresh={refresh}
+      listFailed={page.isError || Boolean(failure)}
+      deviceAuthorization={deviceHandoffs[nonce]}
+      completionProvider={completionProviders[nonce]}
+      beginContinuation={(intent) => beginOAuth(intent, nonce)}
+      nativeContinuation={(submission) => beginNative(submission, nonce)}
+      profiles={data?.status === "ok" ? data.value.profiles : []}
+      accounts={data?.status === "ok" ? data.value.accounts : []}
+      refreshExisting={disabled ? undefined : beginOAuth}
+      submitExisting={disabled ? undefined : submit}
+      inline={connectOnly}
+      cancel={
+        // Leaves a waiting sign-in as a receipt in Connections.
+        embedded ? () => setActiveNonce(null) : undefined
+      }
+      startAnother={() => {
+        // Embedded: a declined request leaves nothing to keep. Any
+        // other result stays a receipt in Connections, with its retry.
+        const result = client.getQueryData<
+          AccountsResult<AccountOperationView>
+        >(operationKey(scope, nonce));
+        if (
+          embedded &&
+          result?.status === "ok" &&
+          result.value.state === "rejected"
+        )
+          dismiss(nonce);
+        else setActiveNonce(null);
+      }}
+      autoOpenCompletion={completionHandoff === nonce}
+      consumeCompletionHandoff={() => consumeCompletionHandoff(nonce)}
+      oauthEnabled={
+        data?.status === "ok" &&
+        data.value.profiles.some(
+          (p) => p.connection?.nativeMethods || p.authKind === "oauth",
+        )
+      }
+      api={api}
+      managementScope={managementScope}
+      addToWorkspace={
+        attachWorkspaceId && connectWorkspaces[nonce] === attachWorkspaceId
+          ? addToWorkspace
+          : undefined
+      }
+      onConnected={
+        target
+          ? (bindingId) => {
+              // An older request stays a receipt in Connections.
+              if (followedNonce.current !== nonce) return;
+              dismiss(nonce);
+              target.onConnected(bindingId);
+            }
+          : undefined
+      }
+    />
+  );
+  const renderAccountStatus = (account: AccountView) =>
+    shownInRow(account.connectionId) ? (
+      <AccountRowOperations
+        label={account.label}
+        connectionId={account.connectionId}
+        nonces={shownNonces}
+        targets={reconnectTargets}
+        recoveries={recoveries}
+        renderOperation={renderOperation}
+        recover={recoverSignIn}
+      />
+    ) : null;
+  const statusSection = generalNonces.length ? (
+    <AccountOperationStatuses inline={connectOnly} held={formHeld}>
+      {generalNonces.map(renderOperation)}
+    </AccountOperationStatuses>
+  ) : null;
   const fullToolbar = !connectOnly && !hideToolbar;
   // Refresh stays available whenever the list could not load.
   const showToolbar = fullToolbar || page.isError || Boolean(failure);
   return (
     <div className="space-y-4">
-      {connectOnly && !activeNonce && enrollmentProfiles.length > 0 ? (
+      {connectOnly ? statusSection : null}
+      {connectOnly && !formHeld && enrollmentProfiles.length > 0 ? (
         <ConnectionForm
           key={target?.provider}
           profiles={enrollmentProfiles}
@@ -349,7 +477,7 @@ function Controls({
           beginNative={beginNative}
           submit={submit}
         />
-      ) : embedded && !activeNonce && data?.status === "ok" ? (
+      ) : embedded && !formHeld && data?.status === "ok" ? (
         <p role="status" className="text-sm text-slate-400">
           This provider cannot be connected here yet.
         </p>
@@ -403,6 +531,16 @@ function Controls({
           {message}
         </p>
       ) : null}
+      {!connectOnly ? (
+        <AccountSignInRecovery
+          records={recoveries.filter(
+            (record) => !shownInRow(record.connectionId),
+          )}
+          visibleNonces={nonces}
+          recover={recoverSignIn}
+          workspaceId={attachWorkspaceId}
+        />
+      ) : null}
       {page.isError || failure ? (
         <p role="status">
           Connection details could not be refreshed. Workspace access remains
@@ -414,94 +552,12 @@ function Controls({
           {statusText(data?.status ?? "unavailable", managementScope)}
         </p>
       ) : null}
-      {nonces.length ? (
-        <div className="space-y-2 border-t border-cyan-200/10 pt-4">
-          {!connectOnly ? (
-            <h4 className="text-sm font-semibold text-cyan-50">
-              Connection status
-            </h4>
-          ) : null}
-          {!connectOnly ? (
-            <p className="text-xs text-slate-400">
-              Recent requests update automatically. You can close this view and
-              return to the same request.
-            </p>
-          ) : null}
-          {nonces
-            .filter((nonce) => !connectOnly || nonce === activeNonce)
-            .map((nonce) => (
-              <OperationReadback
-                key={nonce}
-                context={context}
-                scope={scope}
-                nonce={nonce}
-                dismiss={() => {
-                  dismiss(nonce);
-                  if (activeNonce === nonce) setActiveNonce(null);
-                }}
-                refresh={refresh}
-                listFailed={page.isError || Boolean(failure)}
-                deviceAuthorization={deviceHandoffs[nonce]}
-                completionProvider={completionProviders[nonce]}
-                beginContinuation={(intent) => beginOAuth(intent, nonce)}
-                nativeContinuation={(submission) =>
-                  beginNative(submission, nonce)
-                }
-                profiles={data?.status === "ok" ? data.value.profiles : []}
-                inline={connectOnly}
-                cancel={
-                  // Leaves a waiting sign-in as a receipt in Connections.
-                  embedded ? () => setActiveNonce(null) : undefined
-                }
-                startAnother={() => {
-                  // Embedded: a declined request leaves nothing to keep. Any
-                  // other result stays a receipt in Connections, with its retry.
-                  const result = client.getQueryData<
-                    AccountsResult<AccountOperationView>
-                  >(operationKey(scope, nonce));
-                  if (
-                    embedded &&
-                    result?.status === "ok" &&
-                    result.value.state === "rejected"
-                  )
-                    dismiss(nonce);
-                  else setActiveNonce(null);
-                }}
-                autoOpenCompletion={completionHandoff === nonce}
-                consumeCompletionHandoff={() => consumeCompletionHandoff(nonce)}
-                oauthEnabled={
-                  data?.status === "ok" &&
-                  data.value.profiles.some(
-                    (p) =>
-                      p.connection?.nativeMethods || p.authKind === "oauth",
-                  )
-                }
-                api={api}
-                managementScope={managementScope}
-                addToWorkspace={
-                  attachWorkspaceId &&
-                  connectWorkspaces[nonce] === attachWorkspaceId
-                    ? addToWorkspace
-                    : undefined
-                }
-                onConnected={
-                  target
-                    ? (bindingId) => {
-                        // An older request stays a receipt in Connections.
-                        if (followedNonce.current !== nonce) return;
-                        dismiss(nonce);
-                        target.onConnected(bindingId);
-                      }
-                    : undefined
-                }
-              />
-            ))}
-        </div>
-      ) : null}
+      {connectOnly ? null : statusSection}
       {connectOnly ? null : renderAccounts ? (
         renderAccounts(
           data?.status === "ok" ? data.value.accounts : [],
           renderActions,
+          renderAccountStatus,
         )
       ) : data?.status !== "ok" ? (
         <p role="status" className="text-sm text-slate-400">
@@ -521,6 +577,7 @@ function Controls({
           pageFailed={page.isError}
           disabled={disabled}
           renderActions={renderActions}
+          renderStatus={renderAccountStatus}
           detach={(row) => detachMutation.mutate(row)}
         />
       )}

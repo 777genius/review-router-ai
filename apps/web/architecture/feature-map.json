@@ -706,6 +706,12 @@
       "kind": "module",
       "target": "src/features/auth/interface/components/auth-sign-in-context.tsx"
     },
+    "src/features/auth/interface/return-through-sign-in.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/interface/return-through-sign-in.ts"
+    },
     "app/auth/signin/central-sign-in-button.tsx": {
       "feature": "auth",
       "sub": null,
@@ -1240,6 +1246,19 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/dashboard-mutations/application/dashboard-repository-access-copy.ts"
+    },
+    "src/features/dashboard-shell/interface/components/connected-sources.test.tsx": {
+      "feature": "dashboard-shell",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/dashboard-shell/interface/components/connected-sources.test.tsx",
+      "testHow": "stem"
+    },
+    "src/features/dashboard-shell/interface/components/connected-sources.tsx": {
+      "feature": "dashboard-shell",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-shell/interface/components/connected-sources.tsx"
     },
     "app/dashboard/dashboard-section-loading.tsx": {
       "feature": "dashboard-shell",
@@ -2195,19 +2214,6 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/workspace-personal-accounts.tsx"
-    },
-    "app/dashboard/workspace-source-connection.test.tsx": {
-      "feature": "dashboard-workspace",
-      "sub": null,
-      "kind": "test",
-      "target": "src/features/dashboard-workspace/interface/components/workspace-source-connection.test.tsx",
-      "testHow": "stem"
-    },
-    "app/dashboard/workspace-source-connection.tsx": {
-      "feature": "dashboard-workspace",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/dashboard-workspace/interface/components/workspace-source-connection.tsx"
     },
     "app/disconnect/page.tsx": {
       "feature": "source-connections",
@@ -3368,6 +3374,12 @@
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-connect-dialog.tsx"
     },
+    "src/features/account-gateway/interface/components/account-connection-warning.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-connection-warning.tsx"
+    },
     "src/features/account-gateway/interface/components/account-gateway-connection-context.ts": {
       "feature": "account-gateway",
       "sub": null,
@@ -3386,6 +3398,12 @@
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-operation-continuations.tsx"
     },
+    "src/features/account-gateway/interface/components/account-gateway-operation-outcome.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-gateway-operation-outcome.tsx"
+    },
     "src/features/account-gateway/interface/components/account-gateway-operation-readback.tsx": {
       "feature": "account-gateway",
       "sub": null,
@@ -3397,6 +3415,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-own-inventory.tsx"
+    },
+    "src/features/account-gateway/interface/components/account-signin-recovery.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-signin-recovery.tsx"
     },
     "src/features/account-gateway/interface/components/account-gateway-row-actions.tsx": {
       "feature": "account-gateway",
@@ -3458,6 +3482,24 @@
       "kind": "module",
       "target": "src/features/account-gateway/interface/hooks/use-account-lifecycle-activities.ts"
     },
+    "src/features/account-gateway/interface/hooks/use-operation-states.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/hooks/use-operation-states.ts"
+    },
+    "src/features/account-gateway/interface/hooks/use-operation-lifetime.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/hooks/use-operation-lifetime.ts"
+    },
+    "src/features/account-gateway/interface/hooks/use-signin-recovery.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/hooks/use-signin-recovery.ts"
+    },
     "src/features/account-gateway/interface/state/account-gateway-management-api.ts": {
       "feature": "account-gateway",
       "sub": null,
@@ -3469,6 +3511,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/state/account-gateway-operation-state.ts"
+    },
+    "src/features/account-gateway/interface/state/account-signin-recovery.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/state/account-signin-recovery.ts"
     },
     "src/features/account-gateway/interface/state/personal-account-state.ts": {
       "feature": "account-gateway",
@@ -3615,6 +3663,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-settings/interface/components/account-shell.tsx"
+    },
+    "src/features/account-settings/interface/components/account-sign-in-link.tsx": {
+      "feature": "account-settings",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-settings/interface/components/account-sign-in-link.tsx"
     },
     "src/features/account-settings/interface/components/github-consent-controls.tsx": {
       "feature": "account-settings",

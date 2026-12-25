@@ -81,7 +81,9 @@ test("an NVIDIA account's model list updates itself when it lapses, with Try aga
   const dialog = await openNewProvider(page, workspace);
   await choose(page, "Provider", nvidia.label);
   const form = dialog.getByRole("region", { name: `Connect ${nvidia.label}` });
-  const newConnection = dialog.getByRole("button", { name: "New connection" });
+  const newConnection = dialog.getByRole("button", {
+    name: /^Connect another .+ account$/,
+  });
   await expect(form.or(newConnection)).toBeVisible();
   if (await newConnection.isVisible()) await newConnection.click();
   const name = `NVIDIA list ${Date.now()}`;

@@ -34,27 +34,33 @@ function fixture(
     first?: unknown[];
     second?: unknown[];
     userId?: number;
-    headAfter?: string;
+    head?: string;
+    paged?: boolean;
   } = {},
 ) {
-  let reads = 0,
-    revisions = 0;
+  let reads = 0;
   const fetchImpl = vi.fn(
     async (url: string | URL | Request, init?: RequestInit) => {
       expect(init?.headers).toMatchObject({ "PRIVATE-TOKEN": target.token });
       if (String(url).endsWith("/user"))
         return Response.json({ id: options.userId ?? 57 });
+      const secondPage = String(url).endsWith("&page=2");
+      if (secondPage) return Response.json([]);
       return Response.json(
         ++reads === 1
           ? (options.first ?? [discussion])
           : (options.second ?? options.first ?? [discussion]),
+        options.paged ? { headers: { "x-next-page": "2" } } : {},
       );
     },
   );
   const adapter = new GitLabReviewPublicationLifecycleAdapter({
     resolveTarget: async () => target,
-    resolveCurrentHead: async () =>
-      ++revisions === 1 ? head : (options.headAfter ?? head),
+    resolveCurrentHead: async () => {
+      // The head must be read after the threads it vouches for.
+      expect(reads).toBeGreaterThan(0);
+      return options.head ?? head;
+    },
     fetchImpl: fetchImpl as typeof fetch,
   });
   return { adapter, fetchImpl };
@@ -247,8 +253,9 @@ describe("GitLab publication lifecycle inventory", () => {
   });
   it.each([
     { userId: 88 },
-    { headAfter: "f".repeat(40) },
+    { head: "not-a-commit" },
     {
+      paged: true,
       first: [discussion],
       second: [{ ...discussion, notes: [{ ...note, body: "changed" }] }],
     },

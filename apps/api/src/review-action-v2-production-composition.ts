@@ -1,4 +1,5 @@
 import { readGitLabRuntimeTarget } from "./gitlab/gitlab-runtime-config-target.js";
+import { createReviewRunSourceRepositoryResolver } from "./review-run-source-repository.js";
 import { createGitLabReviewMetadataAccess } from "./gitlab/gitlab-review-metadata-access.js";
 import { createGitLabReviewLifecycleAccess } from "./gitlab/gitlab-review-lifecycle-access.js";
 import {
@@ -96,6 +97,11 @@ import {
   createReviewRunGatewayRelay,
   type ReviewRunGatewayRelay,
 } from "./review-run-gateway-relay";
+import {
+  authorizationRevision,
+  authorizationScope,
+  createReviewRunGatewayCurrentAuthority,
+} from "./review-run-gateway-current-authority";
 import {
   createRepositoryReleaseSelector,
   repositoryReleaseBindingsEnv,
@@ -1602,8 +1608,12 @@ export function composeReviewActionV2ProductionRoutes(input: {
     ? createReviewRunGatewayRelay({
         policy: accountGatewayRelayPolicy,
         nativePolicySource: nativeGatewayPolicySource,
-        resolveNvidiaRepository: (authorization) =>
-          readCheckoutTarget(prisma, authorization),
+        resolveSourceRepository: createReviewRunSourceRepositoryResolver({
+          github: (authorization: ReviewRunAuthorization) =>
+            readCheckoutTarget(prisma, authorization),
+          gitlab: (authorization: ReviewRunAuthorization) =>
+            readGitLabRuntimeTarget(prisma, authorization),
+        }),
         isSourceRunTerminal: createReviewRunGatewayTerminalRunReader({
           appId: githubAppId,
           privateKey: githubAppPrivateKey,
@@ -1638,20 +1648,7 @@ export function composeReviewActionV2ProductionRoutes(input: {
         },
         authorizations: runControl.authorizations,
         queries: repositories.authorizations,
-        checkAuthority: async (authorization, freshness) => {
-          if (freshness === "local")
-            return currentRevision.hasCurrentLocalScope(
-              authorizationScope(authorization),
-            );
-          const revision = await currentRevision.resolve(
-            authorizationScope(authorization),
-          );
-          return (
-            revision.status === CurrentReviewRevisionStatus.Found &&
-            canonicalJson(revision.revision) ===
-              canonicalJson(authorizationRevision(authorization))
-          );
-        },
+        checkAuthority: createReviewRunGatewayCurrentAuthority(currentRevision),
         confirmAuthority: confirmAccountGatewayAuthority,
         snapshots: runtimeSnapshots,
         bindings: gatewayBindings,
@@ -2500,7 +2497,9 @@ class ProductionCurrentReviewRevisionAdapter implements CurrentReviewRevisionPor
     return (await this.resolveLocalScope(scope)) !== null;
   }
 
-  async resolve(scope: ReviewExecutionScope) {
+  async resolve(
+    scope: ReviewExecutionScope,
+  ): ReturnType<CurrentReviewRevisionPort["resolve"]> {
     const identity =
       await this.dependencies.identities.findScmRepositoryIdentityById(
         scope.scmRepositoryIdentityId,
@@ -3218,24 +3217,6 @@ function parseCapabilityKey(
     keyId: row.keyId,
     secret: new Uint8Array(secret),
     verifyUntil,
-  };
-}
-
-function authorizationScope(authorization: ReviewRunAuthorization) {
-  return {
-    workspaceId: authorization.workspaceId,
-    repositoryConnectionId: authorization.repositoryConnectionId,
-    scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
-    pullRequestNumber: authorization.pullRequestNumber,
-  };
-}
-
-function authorizationRevision(authorization: ReviewRunAuthorization) {
-  return {
-    baseSha: authorization.baseSha,
-    mergeBaseSha: authorization.mergeBaseSha,
-    headSha: authorization.headSha,
-    reviewRevisionHash: authorization.reviewRevisionHash,
   };
 }
 

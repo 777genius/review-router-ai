@@ -27,28 +27,72 @@ describe.skipIf(!url)(
         throw new Error("gitlab_publication_database_not_empty");
       await db.query(`
       CREATE ROLE gitlab_publication_test_worker NOLOGIN;
+      CREATE ROLE gitlab_publication_test_owner NOLOGIN;
       CREATE TABLE "ReviewPublicationAttemptV2" ("publicationAttemptId" text, "activeClaimId" text, "executionId" text, "authorizationId" text, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "reviewedHeadSha" text, "reviewRevisionHash" text, "producerReleaseId" text, "permitEpoch" bigint, "state" text, "publicationNotAfter" timestamp);
       CREATE TABLE "ReviewPublicationClaimTermV2" ("claimId" text, "publicationAttemptId" text, "fencingToken" bigint, "state" text, "expiresAt" timestamp);
       CREATE TABLE "ReviewPublicationOperationV2" ("publicationOperationId" text, "publicationAttemptId" text, "targetCommitId" text, "reviewRevisionHash" text, "publicationKind" text, "state" text);
       CREATE TABLE "ReviewPublicationOperationAttemptV2" ("operationAttemptId" text, "publicationAttemptId" text, "publicationOperationId" text, "operationCapabilityId" text, "effectReportUntil" timestamp, "state" text, "claimId" text, "claimFencingToken" bigint);
       CREATE TABLE "ReviewRequestedIntent" ("requestId" text, "executionId" text, "authorizationId" text, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "reviewRevisionHash" text, "sourceRunId" text, "sourceRunAttempt" text, "state" text, "supersededByRequestId" text, "baseSha" text, "mergeBaseSha" text, "admissionState" text);
       CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "reviewRevisionHash" text, "producerReleaseId" text, "mutationEpoch" bigint, "state" text, "expiresAt" timestamp, "maxExpiresAt" timestamp, "baseSha" text, "mergeBaseSha" text);
-      CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text, "protectedBranch" text, "runtimeImage" text, "configRefUri" text);
+      CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text, "protectedBranch" text, "runtimeImage" text, "configRefUri" text, "configSha" text);
       CREATE TABLE "RepositoryConnection" ("id" text, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean, "defaultBranch" text, "fullName" text);
       CREATE TABLE "GitLabInstallation" ("id" text, "workspaceId" text, "status" text);
       CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "boundAt" timestamp, "unboundAt" timestamp);
-      CREATE TABLE "GitLabProjectProvisioning" ("id" uuid, "projectId" text, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "tokenId" text);
+      CREATE TABLE "GitLabProjectProvisioning" ("id" uuid, "projectId" text, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "tokenId" text, "managedBranchName" varchar(64), "managedBranchCommitSha" char(40), "managedBranchState" varchar(24));
       CREATE TABLE "GitLabUserAuthorization" ("id" text, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "accessTokenExpiresAt" timestamptz);
       CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text);
       CREATE TABLE "GitLabProjectPublisherCredential" ("provisioningId" uuid, "accountId" text, "tokenId" text, "ciphertext" text, "expiresAt" timestamptz);
       CREATE TABLE "ReviewMutationAuthority" ("scmRepositoryIdentityId" text, "laneKind" text, "epoch" bigint, "mode" text);
       CREATE TABLE "ReviewSchedulingPause" ("workspaceId" text, "scopeKey" text, "repositoryConnectionId" text, "paused" boolean);
     `);
+      // Apply the original routine and every later replacement in order.
+      for (const migration of [
+        "000189_gitlab_publication_custody",
+        "000194_gitlab_publication_managed_branch",
+      ])
+        await db.query(
+          readFileSync(
+            `packages/platform/db/prisma/migrations/${migration}/migration.sql`,
+            "utf8",
+          ),
+        );
+      // Production's function owner is not the migration/table owner. Exercise
+      // the actual release grants rather than allowing a superuser-owned test
+      // function to mask missing privileges on its dependencies.
+      await db.query(`
+        GRANT USAGE ON SCHEMA public TO gitlab_publication_test_owner;
+        GRANT SELECT ON "ReviewPublicationAttemptV2", "ReviewPublicationClaimTermV2",
+          "ReviewPublicationOperationV2", "ReviewPublicationOperationAttemptV2",
+          "ReviewRequestedIntent", "ReviewRunAuthorization", "RepositoryConnection",
+          "GitLabInstallation", "ScmRepositoryIdentity", "GitLabProjectProvisioning",
+          "GitLabUserAuthorization", "WorkspaceMember", "GitLabProjectPublisherCredential",
+          "ReviewMutationAuthority" TO gitlab_publication_test_owner;
+      `);
+      const custodyGrant = readFileSync(
+        "deploy/hetzner/db-grants/worker-gitlab-automation-custody.sql",
+        "utf8",
+      );
+      for (const table of [
+        "GitLabProtectedReviewConfig",
+        "ReviewSchedulingPause",
+      ]) {
+        const statement = custodyGrant.match(
+          new RegExp(
+            `GRANT SELECT \\([^;]+\\)\\s+ON public\\."${table}" TO reviewrouter;`,
+            "u",
+          ),
+        )?.[0];
+        if (!statement)
+          throw new Error(`missing_publication_owner_grant:${table}`);
+        await db.query(
+          statement.replace(
+            "TO reviewrouter;",
+            "TO gitlab_publication_test_owner;",
+          ),
+        );
+      }
       await db.query(
-        readFileSync(
-          "packages/platform/db/prisma/migrations/000189_gitlab_publication_custody/migration.sql",
-          "utf8",
-        ),
+        `ALTER FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) OWNER TO gitlab_publication_test_owner`,
       );
       await db.query(`GRANT USAGE ON SCHEMA public TO gitlab_publication_test_worker;
       GRANT EXECUTE ON FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) TO gitlab_publication_test_worker`);
@@ -64,7 +108,7 @@ describe.skipIf(!url)(
       INSERT INTO "ReviewPublicationOperationAttemptV2" VALUES ('op-attempt','attempt','operation','capability',clock_timestamp()+interval '1 hour','active','claim',9);
       INSERT INTO "ReviewRequestedIntent" VALUES ('request','execution','auth','workspace','repo','identity',5,'head','revision','1234','1','dispatched',NULL,'base','merge','admitted');
       INSERT INTO "ReviewRunAuthorization" VALUES ('auth','workspace','repo','identity',5,'1234','1','head','revision','release',7,'active',clock_timestamp()+interval '1 hour',clock_timestamp()+interval '2 hours','base','merge');
-      INSERT INTO "GitLabProtectedReviewConfig" VALUES ('request','main','ghcr.io/777genius/review-router-gitlab-runtime@sha256:'||repeat('a',64),'gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main');
+      INSERT INTO "GitLabProtectedReviewConfig" VALUES ('request','main','ghcr.io/777genius/review-router-gitlab-runtime@sha256:'||repeat('a',64),'gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main',repeat('c',40));
       INSERT INTO "RepositoryConnection" VALUES ('repo','workspace','identity','installation','123','gitlab','https://gitlab.com',true,false,'main','group/project');
       INSERT INTO "GitLabInstallation" VALUES ('installation','workspace','active');
       INSERT INTO "ScmRepositoryIdentity" VALUES ('identity','workspace','repo','gitlab','https://gitlab.com','123',clock_timestamp(),NULL);
@@ -124,6 +168,97 @@ describe.skipIf(!url)(
       `UPDATE "ReviewSchedulingPause" SET "paused"=true`,
     ])("denies custody after authority changes: %s", async (mutation) => {
       await db.query(mutation);
+      expect((await query()).rowCount).toBe(0);
+    });
+    // Production regression: the protected configuration lives on the ready
+    // managed review branch, not on the repository default branch.
+    const managedBranch = `reviewrouter/managed-${"b".repeat(32)}`;
+    const useManagedBranch = async (
+      state = "ready",
+      name = managedBranch,
+      sha = "c",
+    ) => {
+      await db.query(
+        `UPDATE "GitLabProtectedReviewConfig" SET "protectedBranch"=$1, "configRefUri"='gitlab.com/group/project//.gitlab-ci.yml@refs/heads/'||$1`,
+        [managedBranch],
+      );
+      await db.query(
+        `UPDATE "GitLabProjectProvisioning" SET "managedBranchState"=$1, "managedBranchName"=$2, "managedBranchCommitSha"=repeat($3,40)`,
+        [state, name, sha],
+      );
+    };
+    it("releases the credential for a ready managed branch at the dispatched commit in both modes", async () => {
+      await useManagedBranch();
+      expect((await query()).rowCount).toBe(1);
+      await db.query(
+        `UPDATE "ReviewPublicationOperationV2" SET "state"='reconciling'; UPDATE "ReviewPublicationOperationAttemptV2" SET "state"='stale'`,
+      );
+      expect((await query("reconcile_only")).rowCount).toBe(1);
+    });
+    it.each([
+      [
+        "another managed branch",
+        "ready",
+        `reviewrouter/managed-${"d".repeat(32)}`,
+        "c",
+      ],
+      ["another managed commit", "ready", undefined, "e"],
+      ["a managed branch awaiting repair", "repair_required", undefined, "c"],
+      [
+        "a managed branch awaiting protection",
+        "protect_pending",
+        undefined,
+        "c",
+      ],
+    ])("denies custody for %s", async (_case, state, name, sha) => {
+      await useManagedBranch(state, name ?? managedBranch, sha);
+      expect((await query()).rowCount).toBe(0);
+      expect((await query("reconcile_only")).rowCount).toBe(0);
+    });
+    it("denies a ready managed branch when the run was dispatched on the default branch", async () => {
+      await db.query(
+        `UPDATE "GitLabProjectProvisioning" SET "managedBranchState"='ready', "managedBranchName"='${managedBranch}', "managedBranchCommitSha"=repeat('c',40)`,
+      );
+      expect((await query()).rowCount).toBe(0);
+    });
+    it.each(["create_pending", "protect_pending", "repair_required"])(
+      "denies a default-branch run once the project has a %s managed branch",
+      async (state) => {
+        await db.query(
+          `UPDATE "GitLabProjectProvisioning" SET "managedBranchState"=$1`,
+          [state],
+        );
+        expect((await query()).rowCount).toBe(0);
+        expect((await query("reconcile_only")).rowCount).toBe(0);
+      },
+    );
+    it.each([
+      `UPDATE "GitLabProjectProvisioning" SET "managedBranchName"=NULL`,
+      `UPDATE "GitLabProjectProvisioning" SET "managedBranchCommitSha"=NULL`,
+      `UPDATE "GitLabProtectedReviewConfig" SET "configSha"=NULL`,
+    ])(
+      "denies a ready managed branch with a missing value: %s",
+      async (mutation) => {
+        await useManagedBranch();
+        await db.query(mutation);
+        expect((await query()).rowCount).toBe(0);
+        expect((await query("reconcile_only")).rowCount).toBe(0);
+      },
+    );
+    it("denies a default-branch run when the repository default branch is unknown", async () => {
+      await db.query(`UPDATE "RepositoryConnection" SET "defaultBranch"=NULL`);
+      expect((await query()).rowCount).toBe(0);
+      expect((await query("reconcile_only")).rowCount).toBe(0);
+    });
+    it("denies a managed branch whose authorization is no longer active", async () => {
+      await useManagedBranch();
+      await db.query(
+        `UPDATE "ReviewRunAuthorization" SET "expiresAt"=clock_timestamp()-interval '1 second'`,
+      );
+      expect((await query()).rowCount).toBe(0);
+      await db.query(
+        `UPDATE "ReviewRunAuthorization" SET "expiresAt"=clock_timestamp()+interval '1 hour', "authorizationId"='other'`,
+      );
       expect((await query()).rowCount).toBe(0);
     });
     it("allows only reconciliation after a possible effect when scheduling is paused", async () => {

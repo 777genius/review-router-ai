@@ -43,6 +43,7 @@ async function createProvider() {
   let exchangeCalls = 0;
   let failRefresh = false;
   let authorizedScope = "read_api";
+  let ownerId = 42;
   const server = createServer((request, response) => {
     void (async () => {
       const send = (value: unknown, status = 200) => {
@@ -97,14 +98,17 @@ async function createProvider() {
       }
       if (request.url === "/oauth/token/info") {
         return send({
-          resource_owner_id: 42,
+          resource_owner_id: ownerId,
           expires_in: 7200,
           scope: [authorizedScope],
           application: { uid: configuration.clientId },
         });
       }
       if (request.url === "/api/v4/user") {
-        return send({ id: 42, username: "test-user" });
+        return send({
+          id: ownerId,
+          username: ownerId === 42 ? "test-user" : "user-" + ownerId,
+        });
       }
       return send({}, 404);
     })().catch(() => response.destroy());
@@ -140,6 +144,9 @@ async function createProvider() {
     },
     failNextRefresh() {
       failRefresh = true;
+    },
+    asGitLabUser(id: number) {
+      ownerId = id;
     },
     calls: () => ({ exchangeCalls, refreshCalls }),
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
@@ -477,6 +484,34 @@ describe.skipIf(!adminUrl)(
         ),
       ).toBe(true);
       expect(provider.calls()).toEqual({ exchangeCalls: 1, refreshCalls: 1 });
+    });
+
+    it("lets a different GitLab user take over only after an explicit disconnect", async () => {
+      await connect();
+      const active = await row();
+      provider.asGitLabUser(77);
+      await expect(
+        completeGitLabConnection(
+          provider.authorize(
+            await beginGitLabConnection(active.revision, dependencies),
+          ),
+          dependencies,
+        ),
+      ).rejects.toThrow("gitlab_connection_owner_conflict");
+      expect(await row()).toMatchObject({ externalUserId: "42" });
+
+      await disconnectGitLabConnection(active.revision, dependencies);
+      const revoked = await row();
+      await completeGitLabConnection(
+        provider.authorize(
+          await beginGitLabConnection(revoked.revision, dependencies),
+        ),
+        dependencies,
+      );
+      expect(await row()).toMatchObject({
+        externalUserId: "77",
+        status: "active",
+      });
     });
 
     it("denies later catalogue use if native account ownership is established elsewhere", async () => {

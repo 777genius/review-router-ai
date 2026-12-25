@@ -24,6 +24,7 @@ import { detachRecipientPersonalAccount } from "../actions/personal-account-acti
 
 const h = vi.hoisted(() => ({
   actor: vi.fn(),
+  signInRedirect: vi.fn(async (): Promise<string | null> => null),
   db: vi.fn(),
   workspace: vi.fn(),
   detach: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock(
   "../../../workspace-access/adapters/server/dashboard-mutations",
   () => ({
     getDashboardSignedInActor: h.actor,
+    dashboardSignInRedirectWhenSignedOut: h.signInRedirect,
   }),
 );
 vi.mock("../../../../platform/database/prisma", () => ({
@@ -346,6 +348,27 @@ it.each(["revision_conflict", "workspace_forbidden"] as const)(
     ).toEqual({ status: code === "revision_conflict" ? "conflict" : "denied" });
   },
 );
+
+it("action sends a browser whose session ended to sign-in instead of denying", async () => {
+  vi.spyOn(composition, "productionPersonalAccounts").mockRejectedValue(
+    new ProviderAccountError("workspace_forbidden"),
+  );
+  h.signInRedirect.mockResolvedValueOnce(
+    "/auth/signin?callbackUrl=%2Fdashboard%2Fsetup",
+  );
+  const request = { bindingId: "bx", expectedBindingRevision: 1 };
+  await expect(
+    detachRecipientPersonalAccount("current-scope", "org", request),
+  ).rejects.toMatchObject({
+    digest: expect.stringContaining(
+      "/auth/signin?callbackUrl=%2Fdashboard%2Fsetup",
+    ),
+  });
+  // A signed-in browser that lost access still sees the denial.
+  expect(
+    await detachRecipientPersonalAccount("current-scope", "org", request),
+  ).toEqual({ status: "denied" });
+});
 
 const glmCapability: ConnectionProfileV3 = {
   profileId: "glm-coding-global-responses-apikey-v1",

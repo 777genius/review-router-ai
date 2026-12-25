@@ -16,13 +16,17 @@ import {
   historyHadDenialKey,
   historySeedKey,
   isHistoryAccessFailure,
+  isHistorySignedOut,
 } from "../adapters/outbound-http/history-api";
+import { returnThroughSignIn } from "../../auth/ui";
 
 type Scope = {
   actorId: string;
   workspaceId: string;
   seedId: string;
   denied: boolean;
+  /** The session ended: the page is on its way through sign-in and back. */
+  returning: boolean;
   seedTrusted: boolean;
   request: <T>(read: () => Promise<T>) => Promise<T>;
 };
@@ -32,7 +36,7 @@ export function HistoryScope({
   workspaceId,
   seedId,
   children,
-}: Omit<Scope, "denied" | "seedTrusted" | "request"> & {
+}: Omit<Scope, "denied" | "returning" | "seedTrusted" | "request"> & {
   children: ReactNode;
 }) {
   const client = useQueryClient();
@@ -40,6 +44,7 @@ export function HistoryScope({
     client.getQueryData(historyDeniedSeedKey(actorId, workspaceId, seedId)) ===
     true;
   const [denied, setDenied] = useState(rejectedSeed);
+  const [returning, setReturning] = useState(false);
   const [seedTrusted, setSeedTrusted] = useState(
     () =>
       client.getQueryData(historyHadDenialKey(actorId, workspaceId)) !== true,
@@ -86,6 +91,10 @@ export function HistoryScope({
           const queryKey = historyScopeKey(actorId, workspaceId);
           void client.cancelQueries({ queryKey });
           client.removeQueries({ queryKey });
+          if (isHistorySignedOut(error)) {
+            setReturning(true);
+            returnThroughSignIn();
+          }
         }
         throw error;
       }
@@ -93,8 +102,16 @@ export function HistoryScope({
     [actorId, workspaceId, seedId, client],
   );
   const value = useMemo(
-    () => ({ actorId, workspaceId, seedId, denied, seedTrusted, request }),
-    [actorId, workspaceId, seedId, denied, seedTrusted, request],
+    () => ({
+      actorId,
+      workspaceId,
+      seedId,
+      denied,
+      returning,
+      seedTrusted,
+      request,
+    }),
+    [actorId, workspaceId, seedId, denied, returning, seedTrusted, request],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

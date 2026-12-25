@@ -185,7 +185,7 @@ export function assertProgressSourceIdentity(
   if (!isCanonicalPositiveDecimal(identity.sourceRunId, 20)) {
     throw new Error("progress_source_run_id_invalid");
   }
-  if (!isCanonicalPositiveDecimal(identity.sourceRunAttempt, 10)) {
+  if (!isCanonicalPositiveDecimal(identity.sourceRunAttempt, 20)) {
     throw new Error("progress_source_run_attempt_invalid");
   }
 }

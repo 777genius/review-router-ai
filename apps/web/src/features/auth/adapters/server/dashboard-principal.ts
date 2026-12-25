@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { headers } from "next/headers";
 import {
   assertWorkspaceAdminAllowed,
   listVisibleWorkspaceScope,
@@ -385,4 +386,68 @@ export async function getDashboardWorkspaceScope(): Promise<DashboardWorkspaceSc
   );
   await assertDashboardActorCurrent(actor);
   return result;
+}
+
+/**
+ * The sign-in page for the page that called a server action, or `/dashboard`.
+ * Only a same-origin path of the configured origin is kept; the sign-in page
+ * validates the destination again.
+ */
+export function dashboardSignInPath(
+  referer: string | null,
+  origin: string | undefined,
+): string {
+  let callbackUrl = "/dashboard";
+  if (referer !== null && origin !== undefined) {
+    try {
+      const url = new URL(referer);
+      if (
+        url.origin === new URL(origin).origin &&
+        url.username === "" &&
+        url.password === "" &&
+        !url.pathname.startsWith("//") &&
+        !url.pathname.startsWith("/auth/") &&
+        !url.pathname.startsWith("/api/")
+      ) {
+        callbackUrl = url.pathname + url.search;
+      }
+    } catch {
+      // A missing or foreign page keeps the dashboard destination.
+    }
+  }
+  return "/auth/signin?" + new URLSearchParams({ callbackUrl }).toString();
+}
+
+/**
+ * True only when the session was read and there is none. A live session
+ * without a usable principal (an unavailable owner, a native session of a
+ * bound owner) is not signed out: sending it to sign-in would loop.
+ */
+export async function dashboardHasNoSession(): Promise<boolean> {
+  if (!webAuth.environment().configured) return false;
+  try {
+    return (await webAuth.readSession()).session === null;
+  } catch {
+    // An unreadable session never redirects; keep only a closed diagnostic.
+    process.stderr.write('{"webDashboardSession":"read-failure"}\n');
+    return false;
+  }
+}
+
+/**
+ * Where a server action sends a browser whose session has ended, or `null`
+ * while a session exists or cannot be read. The short Identity session ends
+ * while a page stays open; reporting that as a permission change leaves the
+ * page stuck, while the sign-in page returns through Identity without a click.
+ * A disabled dashboard never redirects.
+ */
+export async function dashboardSignInRedirectWhenSignedOut(): Promise<
+  string | null
+> {
+  if (!dashboardMutationsEnabled() || !(await dashboardHasNoSession()))
+    return null;
+  return dashboardSignInPath(
+    (await headers()).get("referer"),
+    process.env.NEXTAUTH_URL,
+  );
 }

@@ -24,6 +24,7 @@ const gitLabApplicationTail = Object.freeze({
   201: "000191_gitlab_publisher_rotation_worker",
   202: "000192_gitlab_webhook_readiness",
   203: "000193_gitlab_managed_review_branch",
+  204: "000194_gitlab_publication_managed_branch",
 });
 const checkoutOnlyMigrations = Object.freeze([
   "000098_certified_fork_effect_archive",
@@ -133,6 +134,7 @@ const checkoutOnlyMigrations = Object.freeze([
   "000191_gitlab_publisher_rotation_worker",
   "000192_gitlab_webhook_readiness",
   "000193_gitlab_managed_review_branch",
+  "000194_gitlab_publication_managed_branch",
 ]);
 
 /** @returns {ReadonlyArray<Readonly<{migrationName: string, checksum: string}>>} */

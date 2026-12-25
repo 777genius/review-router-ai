@@ -139,7 +139,6 @@ export class GitHubReviewRequestedStartNoticePublisher implements ReviewRequeste
     repository: { readonly owner: string; readonly name: string },
   ): string {
     const intent = input.intent;
-    const updatedAt = this.clock.now().toISOString();
     if (input.notice === ReviewRequestedStartNotice.WaitingForRunner) {
       return formatGithubProgressWaitingForRunnerComment({
         headSha: intent.revision.headSha,
@@ -147,7 +146,6 @@ export class GitHubReviewRequestedStartNoticePublisher implements ReviewRequeste
         queuedUntil: requiredDate(
           reviewRequestedQueuedRunWaitLimit(intent),
         ).toISOString(),
-        updatedAt,
       });
     }
     const sourceRunId = intent.sourceRunId;
@@ -166,7 +164,6 @@ export class GitHubReviewRequestedStartNoticePublisher implements ReviewRequeste
       ),
       runnerAssigned: input.runnerAssigned,
       runUrl: `https://github.com/${repository.owner}/${repository.name}/actions/runs/${sourceRunId}`,
-      updatedAt,
     });
   }
 }

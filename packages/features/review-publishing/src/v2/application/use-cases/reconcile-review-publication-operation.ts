@@ -674,10 +674,16 @@ export class ReconcileReviewPublicationOperation {
       }
     }
 
-    const finalFreshness = await this.authority.readFreshness(
-      input.command.provider,
-      view.attempt.permit,
-    );
+    // Without a cleanup nothing happened since the check above, so GitLab does
+    // not spend its request allowance on repeating it.
+    const finalFreshness =
+      input.command.provider === ReviewV2ScmProvider.GitLab &&
+      duplicates.length === 0
+        ? freshness
+        : await this.authority.readFreshness(
+            input.command.provider,
+            view.attempt.permit,
+          );
     if (finalFreshness.status !== "current") {
       if (reconciliationRiskOperations(view, input.operation).length > 1) {
         return this.settlement.terminalizeKnownAmbiguity({

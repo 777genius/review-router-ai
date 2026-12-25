@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { Children, useEffect, useMemo, useState } from "react";
 import {
-  Check,
   CheckCircle2,
   Circle,
   CircleAlert,
@@ -13,7 +12,7 @@ import {
   Search,
   Wrench,
 } from "lucide-react";
-import { Badge } from "@reviewrouter/ui";
+import { Badge, SelectField } from "@reviewrouter/ui";
 import {
   RepositorySetupRowDisclosureController,
   RepositorySetupStepPillBody,
@@ -82,6 +81,10 @@ const repositoryFilterOptions = [
   readonly label: string;
   readonly icon: unknown;
 }[];
+
+// One label style, so the search and both selects share a baseline.
+const toolbarLabelClass =
+  "font-mono text-[0.62rem] font-semibold uppercase leading-4 tracking-[0.22em] text-slate-500";
 
 export function RepositoryLiveSearch({
   workspaceKey,
@@ -209,39 +212,37 @@ export function RepositoryLiveSearch({
 
   const searchControls = (
     <section
-      className="border-b border-cyan-200/10 bg-transparent px-4 py-4 sm:px-5 sm:py-5 xl:px-7 xl:py-6"
+      className="@container bg-transparent px-4 py-4 sm:px-5 sm:py-5 xl:px-7 xl:py-6"
       data-repository-live-search
     >
-      <p className="mb-3 font-mono text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-slate-500">
-        Find repository
-      </p>
-
-      <div className="grid gap-3 xl:grid-cols-[minmax(20rem,1fr)_auto] xl:items-start">
+      <div className="grid gap-3 @min-[40rem]:grid-cols-[minmax(14rem,1fr)_auto] @min-[40rem]:items-start">
         <div className="grid min-w-0 gap-2">
-          <label className="relative block min-w-0">
-            <span className="sr-only">Find repository</span>
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-              strokeWidth={2}
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPendingRepositoryId(null);
-              }}
-              placeholder="repo, branch, setup status..."
-              className="h-11 w-full rounded-xl border border-cyan-300/45 bg-slate-950/70 pl-10 pr-3 text-sm font-medium text-cyan-50 shadow-[0_0_44px_-34px_rgba(103,232,249,0.95),inset_0_1px_0_rgba(255,255,255,0.04)] outline-none transition placeholder:text-slate-600 hover:border-cyan-300/70 focus:border-cyan-200 focus:ring-2 focus:ring-cyan-300/20 2xl:pr-14"
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <span
-              aria-hidden="true"
-              className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-cyan-200/12 bg-cyan-200/[0.035] px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold text-slate-500 2xl:inline-flex"
-            >
-              ⌘ K
+          <label className="grid min-w-0 gap-2">
+            <span className={toolbarLabelClass}>Find repository</span>
+            <span className="relative block min-w-0">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+                strokeWidth={2}
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPendingRepositoryId(null);
+                }}
+                placeholder="repo, branch, setup status..."
+                className="h-11 w-full rounded-xl border border-cyan-300/45 bg-slate-950/70 pl-10 pr-3 text-sm font-medium text-cyan-50 shadow-[0_0_44px_-34px_rgba(103,232,249,0.95),inset_0_1px_0_rgba(255,255,255,0.04)] outline-none transition placeholder:text-slate-600 hover:border-cyan-300/70 focus:border-cyan-200 focus:ring-2 focus:ring-cyan-300/20 2xl:pr-14"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <span
+                aria-hidden="true"
+                className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-cyan-200/12 bg-cyan-200/[0.035] px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold text-slate-500 2xl:inline-flex"
+              >
+                ⌘ K
+              </span>
             </span>
           </label>
 
@@ -285,70 +286,40 @@ export function RepositoryLiveSearch({
           ) : null}
         </div>
 
-        <div className="grid gap-2">
-          <label className="flex items-center gap-2 text-xs text-slate-300">
-            <span>Source</span>
-            <select
-              aria-label="Repository source"
-              value={provider}
-              onChange={(event) => {
-                setProvider(readRepositoryProviderFilter(event.target.value));
-                setPendingRepositoryId(null);
-              }}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
-            >
-              <option value="all">All sources</option>
-              <option value="github">GitHub</option>
-              <option value="gitlab">GitLab</option>
-            </select>
-          </label>
-          <div
-            className="grid items-stretch gap-1 rounded-xl border border-slate-700/70 bg-slate-950/55 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] grid-cols-2 sm:grid-cols-4 2xl:h-11 2xl:grid-cols-8"
-            role="group"
-            aria-label="Repository filters"
-          >
-            {repositoryFilterOptions.map((option) => {
-              const selected = activeFilter === option.value;
-              const Icon = option.icon;
-
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => {
-                    setActiveFilter(option.value);
-                    setPendingRepositoryId(null);
-                  }}
-                  className={[
-                    "relative flex min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-200 2xl:min-h-0 2xl:h-full",
-                    selected
-                      ? "bg-cyan-300/[0.08] text-cyan-100 ring-1 ring-inset ring-cyan-300/70 shadow-[0_0_45px_-32px_rgba(103,232,249,0.95)]"
-                      : "text-slate-500 hover:bg-cyan-300/[0.035] hover:text-slate-300",
-                  ].join(" ")}
-                >
-                  <Icon
-                    aria-hidden="true"
-                    className={[
-                      "h-4 w-4 shrink-0",
-                      selected ? "text-cyan-200" : "text-slate-500",
-                    ].join(" ")}
-                    strokeWidth={2.1}
-                  />
-                  <span className="whitespace-nowrap">{option.label}</span>
-                  {selected ? (
-                    <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-cyan-200 text-slate-950">
-                      <Check
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5"
-                        strokeWidth={3}
-                      />
-                    </span>
-                  ) : null}
-                </button>
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:items-start">
+          <SelectField
+            label="Repository source"
+            labelClassName={toolbarLabelClass}
+            value={provider}
+            options={[
+              { value: "all", label: "All sources" },
+              { value: "github", label: "GitHub" },
+              { value: "gitlab", label: "GitLab" },
+            ]}
+            onValueChange={(value) => {
+              setProvider(readRepositoryProviderFilter(value));
+              setPendingRepositoryId(null);
+            }}
+          />
+          <SelectField
+            label="Repository filter"
+            labelClassName={toolbarLabelClass}
+            value={activeFilter}
+            options={repositoryFilterOptions.map(
+              ({ value, label, icon: Icon }) => ({
+                value,
+                label,
+                icon: <Icon aria-hidden="true" className="h-4 w-4" />,
+              }),
+            )}
+            onValueChange={(value) => {
+              const option = repositoryFilterOptions.find(
+                (item) => item.value === value,
               );
-            })}
-          </div>
+              if (option) setActiveFilter(option.value);
+              setPendingRepositoryId(null);
+            }}
+          />
         </div>
       </div>
 
@@ -555,7 +526,6 @@ function RepositorySummaryRow({
             repositoryUrl={item.sourceUrl}
             className="min-w-0 break-words text-sm font-semibold leading-snug text-cyan-50 sm:text-[0.95rem]"
           />
-          <Badge tone="neutral">{sourceProviderName(item.provider)}</Badge>
           {item.provider === "github" ? (
             <RepositoryStarsBadge stargazersCount={item.stargazersCount} />
           ) : null}

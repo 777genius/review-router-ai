@@ -36,6 +36,7 @@ export { repositoryAccessRefreshErrorCode } from "../../../dashboard-mutations/s
 export {
   asDashboardGitHubActor,
   assertDashboardWorkspaceAdminAllowed,
+  dashboardSignInRedirectWhenSignedOut,
   getDashboardMutationStatus,
   getDashboardSignedInActor,
   getDashboardWorkspaceScope,

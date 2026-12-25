@@ -13,19 +13,23 @@ afterEach(() => {
 });
 
 describe("CentralSilentSignIn", () => {
-  it("starts one prompt=none attempt and drops its status when the attempt rejects", async () => {
+  it("starts one prompt=none attempt and shows the sign-in page only when the attempt rejects", async () => {
     vi.mocked(signIn).mockRejectedValue(new SyntaxError("not JSON"));
 
     render(
       <StrictMode>
-        <CentralSilentSignIn callbackUrl="https://rr.example/dashboard" />
+        <CentralSilentSignIn callbackUrl="https://rr.example/dashboard">
+          <button>Continue with GitHub</button>
+        </CentralSilentSignIn>
       </StrictMode>,
     );
 
     expect(screen.getByRole("status").textContent).toBe(
       "Signing you back in...",
     );
-    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(screen.queryByRole("button")).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button")).toBeTruthy());
+    expect(screen.queryByRole("status")).toBeNull();
     expect(signIn).toHaveBeenCalledTimes(1);
     expect(signIn).toHaveBeenCalledWith(
       "identity",

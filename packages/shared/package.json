@@ -14,6 +14,11 @@
       "production": "./dist/review-skills-contract.js",
       "default": "./src/review-skills-contract.ts"
     },
+    "./review-merge-risk": {
+      "types": "./src/review-merge-risk.ts",
+      "production": "./dist/review-merge-risk.js",
+      "default": "./src/review-merge-risk.ts"
+    },
     "./scm": {
       "types": "./src/scm/index.ts",
       "production": "./dist/scm/index.js",

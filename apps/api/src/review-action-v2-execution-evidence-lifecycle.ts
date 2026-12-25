@@ -21,6 +21,10 @@ import {
   type ReviewRunAuthorization,
 } from "@reviewrouter/features-review-run-control";
 import {
+  annotateReviewActionV2InternalFailure,
+  ReviewActionV2InternalFailureStage,
+} from "@reviewrouter/features-action-control-plane/v2";
+import {
   ReviewActionV2OperationId,
   ReviewActionV2ProtocolErrorCode,
   ReviewExecutionRestoreResultStatus,
@@ -145,34 +149,48 @@ export async function startExecution(
   );
   await executionLimits(authorization, d);
   const workSlots = parseWorkSlots(request.workSlotsCanonicalJson);
-  assertPrDescriptionWorkSlots(authorization, workSlots);
-  assertLifecycleVerificationWorkSlots(authorization, workSlots);
-  assertLifecycleVerificationAssignmentManifest(
-    authorization,
-    workSlots,
-    request.assignmentManifestCanonicalJson
-      ? parseCanonicalJson(
-          request.assignmentManifestCanonicalJson,
-          "assignment_manifest_invalid",
-        )
-      : null,
-  );
+  try {
+    assertPrDescriptionWorkSlots(authorization, workSlots);
+    assertLifecycleVerificationWorkSlots(authorization, workSlots);
+    assertLifecycleVerificationAssignmentManifest(
+      authorization,
+      workSlots,
+      request.assignmentManifestCanonicalJson
+        ? parseCanonicalJson(
+            request.assignmentManifestCanonicalJson,
+            "assignment_manifest_invalid",
+          )
+        : null,
+    );
+  } catch (error) {
+    throw annotateReviewActionV2InternalFailure(
+      error,
+      ReviewActionV2InternalFailureStage.ExecutionStartWorkSlots,
+    );
+  }
   const now = d.now();
-  const outcome = await d.executions.startReviewExecution.execute({
-    scope: toExecutionScope(authorization),
-    executionId: request.executionId,
-    authorizationId: authorization.authorizationId,
-    compatibilityKey: request.compatibilityKey,
-    planHash: request.planHash,
-    assignmentManifestCanonicalJson: request.assignmentManifestCanonicalJson,
-    assignmentManifestHash: request.assignmentManifestHash,
-    workSlots,
-    sourceRunId: request.sourceRunId,
-    sourceRunAttempt: request.sourceRunAttempt,
-    admissionDeadlineAt: add(now, d.timing.admissionDurationMs),
-    executionDeadlineAt: add(now, d.timing.executionDurationMs),
-    retainUntil: add(now, d.timing.retentionDurationMs),
-  });
+  const outcome = await d.executions.startReviewExecution
+    .execute({
+      scope: toExecutionScope(authorization),
+      executionId: request.executionId,
+      authorizationId: authorization.authorizationId,
+      compatibilityKey: request.compatibilityKey,
+      planHash: request.planHash,
+      assignmentManifestCanonicalJson: request.assignmentManifestCanonicalJson,
+      assignmentManifestHash: request.assignmentManifestHash,
+      workSlots,
+      sourceRunId: request.sourceRunId,
+      sourceRunAttempt: request.sourceRunAttempt,
+      admissionDeadlineAt: add(now, d.timing.admissionDurationMs),
+      executionDeadlineAt: add(now, d.timing.executionDurationMs),
+      retainUntil: add(now, d.timing.retentionDurationMs),
+    })
+    .catch((error: unknown) => {
+      throw annotateReviewActionV2InternalFailure(
+        error,
+        ReviewActionV2InternalFailureStage.ExecutionStartAdmission,
+      );
+    });
   if (
     outcome.status === StartReviewExecutionStatus.AssignmentManifestRejected
   ) {

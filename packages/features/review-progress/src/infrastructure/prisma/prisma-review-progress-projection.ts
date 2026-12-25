@@ -332,7 +332,7 @@ function isOptionalSourceIdentity(value: unknown): boolean {
     typeof value.sourceRunId === "string" &&
     /^[1-9][0-9]{0,19}$/u.test(value.sourceRunId) &&
     typeof value.sourceRunAttempt === "string" &&
-    /^[1-9][0-9]{0,9}$/u.test(value.sourceRunAttempt)
+    /^[1-9][0-9]{0,19}$/u.test(value.sourceRunAttempt)
   );
 }
 

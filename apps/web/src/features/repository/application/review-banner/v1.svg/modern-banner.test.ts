@@ -533,6 +533,10 @@ describe("canonical modern review banner", () => {
     `${first}&total=2`,
     `${first}&reviewed=3&total=2`,
     `${first}&reviewed=0&total=10000`,
+    `${first}&risk=0`,
+    `${first}&risk=6`,
+    `${first}&risk=3.0`,
+    `${first}&risk=`,
     `${first}&new=0&resolved=0&open=0&unverified=0`,
     "state=complete&variant=update",
     "state=complete&variant=update&new=0&resolved=0&open=0",
@@ -546,6 +550,28 @@ describe("canonical modern review banner", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.has("etag")).toBe(false);
     expect(await response.text()).toBe("Invalid banner parameters");
+  });
+
+  it("shows the optional review score in the right corner over a softer, larger logo", async () => {
+    const wide = await GET(
+      request(`${first}&major=1&reviewed=2&total=2&risk=3&theme=light`),
+    ).text();
+    expect(wide).toMatch(
+      /<text x="1164" y="160" font-size="56" fill="#7d4e00" font-weight="700" text-anchor="end">3\/5<\/text>/,
+    );
+    expect(wide).toContain(">Moderate merge risk</text>");
+    expect(wide).toContain("Review score 3/5, Moderate merge risk");
+    expect(wide).toContain('filter="url(#logoSoft)"');
+    expect(wide).toContain("scale(.359375)");
+    const compact = await GET(
+      request(`${first}&critical=1&risk=1&layout=compact`),
+    ).text();
+    expect(compact).toContain(">Score 1/5</text>");
+    expect(compact).not.toContain("brandLogo");
+    // Without a score the installed logo geometry stays byte-identical.
+    const plain = await GET(request(`${first}&reviewed=2&total=2`)).text();
+    expect(plain).not.toMatch(/logoSoft|Review score|REVIEW SCORE/);
+    expect(plain).toContain("scale(.287109375)");
   });
 
   it("keeps optional zero coverage distinct from absent coverage and handles max counts in both layouts/themes", async () => {

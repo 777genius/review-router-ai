@@ -1,3 +1,5 @@
+import { fetchGitLabReadThroughThrottle } from "@reviewrouter/shared/scm";
+
 type GitLabRevision = {
   readonly projectId: string;
   readonly mergeRequestIid: string;
@@ -7,12 +9,35 @@ type GitLabRevision = {
   readonly mergeBaseSha: string;
 };
 
+/** GitLab could not be asked (network, timeout or non-2xx status). The message
+ * stays the generic unavailable code; `transient` marks only failures that say
+ * nothing about the revision itself (throttling, GitLab-side errors, no
+ * answer). A 401/403/404 is an authoritative refusal and is never transient. */
+export class GitLabReviewDiffFactsTransportError extends Error {
+  readonly transient: boolean;
+  constructor(
+    readonly kind: "network" | "timeout" | "http",
+    readonly httpStatus?: number,
+  ) {
+    super("gitlab_diff_facts_unavailable");
+    this.name = "GitLabReviewDiffFactsTransportError";
+    this.transient =
+      kind !== "http" ||
+      httpStatus === 408 ||
+      httpStatus === 429 ||
+      (httpStatus !== undefined && httpStatus >= 500 && httpStatus <= 599);
+  }
+}
+
 /** Read exact, complete GitLab MR diff facts for the existing review-size gate.
  * The caller owns admission, credential custody and revalidation. */
 export class GitLabReviewDiffFacts {
   constructor(
     private readonly token: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly sleep: (milliseconds: number) => Promise<void> = (
+      milliseconds,
+    ) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   ) {
     if (!token || token !== token.trim())
       throw new Error("gitlab_diff_facts_unavailable");
@@ -156,21 +181,27 @@ export class GitLabReviewDiffFacts {
   }
 
   private async request(path: string): Promise<Response> {
+    let response: Response;
     try {
-      const response = await this.fetchImpl(
-        `https://gitlab.com/api/v4${path}`,
-        {
-          method: "GET",
-          redirect: "error",
-          signal: AbortSignal.timeout(10_000),
-          headers: { Accept: "application/json", "PRIVATE-TOKEN": this.token },
-        },
+      response = await fetchGitLabReadThroughThrottle(
+        () =>
+          this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+            method: "GET",
+            redirect: "error",
+            signal: AbortSignal.timeout(10_000),
+            headers: {
+              Accept: "application/json",
+              "PRIVATE-TOKEN": this.token,
+            },
+          }),
+        this.sleep,
       );
-      if (!response.ok) throw new Error();
-      return response;
-    } catch {
-      throw new Error("gitlab_diff_facts_unavailable");
+    } catch (error) {
+      throw transportFailure(error);
     }
+    if (response.ok) return response;
+    await response.body?.cancel().catch(() => {});
+    throw new GitLabReviewDiffFactsTransportError("http", response.status);
   }
   private async json(path: string): Promise<unknown> {
     return boundedJson(await this.request(path));
@@ -216,6 +247,14 @@ function object(value: unknown): Record<string, unknown> {
     throw new Error("gitlab_diff_facts_unavailable");
   return value as Record<string, unknown>;
 }
+function transportFailure(error: unknown) {
+  return new GitLabReviewDiffFactsTransportError(
+    error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError")
+      ? "timeout"
+      : "network",
+  );
+}
 async function boundedJson(response: Response): Promise<unknown> {
   try {
     if (!response.body) throw new Error();
@@ -225,7 +264,14 @@ async function boundedJson(response: Response): Promise<unknown> {
     let text = "";
     try {
       for (;;) {
-        const chunk = await reader.read();
+        let chunk: ReadableStreamReadResult<Uint8Array>;
+        try {
+          chunk = await reader.read();
+        } catch (error) {
+          // The 10 s request signal also covers the body: an abort or a cut
+          // connection says nothing about the revision.
+          throw transportFailure(error);
+        }
         if (chunk.done) break;
         size += chunk.value.byteLength;
         if (size > 4_000_000) throw new Error();
@@ -237,8 +283,10 @@ async function boundedJson(response: Response): Promise<unknown> {
     }
     if (!text) throw new Error();
     return JSON.parse(text) as unknown;
-  } catch {
-    throw new Error("gitlab_diff_facts_unavailable");
+  } catch (error) {
+    // Oversized, empty, non-UTF-8 or malformed bodies stay final.
+    if (error instanceof GitLabReviewDiffFactsTransportError) throw error;
+    throw new Error("gitlab_diff_facts_unavailable", { cause: error });
   }
 }
 function countDiffLines(diff: string): {

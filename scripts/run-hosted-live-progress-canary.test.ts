@@ -215,7 +215,7 @@ describe("hosted live-progress canary", () => {
 
   it("requires every observed update to carry the exact rerun source", () => {
     const config = configFixture();
-    const exact = progress("Reviewing", 1, 72, 1, 108, 1);
+    const exact = progress("reviewing", 1, 72, 1, 108);
     expect(
       parseProgressComment(comment(41, exact), config, {
         sourceRunId: "123",
@@ -279,7 +279,8 @@ describe("hosted live-progress canary", () => {
         sourceRunAttempt: "2",
       }),
     ).toMatchObject({
-      phase: "Reviewing",
+      phase: "reviewing",
+      terminal: "none",
       completedUnits: 1,
       totalUnits: 2,
       coveredFiles: 1,
@@ -288,66 +289,35 @@ describe("hosted live-progress canary", () => {
       excludedFiles: 1,
       exhaustedUnits: 1,
     });
-    expect(
+    expect(() =>
       parseProgressComment(
-        comment(
-          41,
-          body.replace(/^Parts that could not be finished.*\n/mu, ""),
-        ),
+        comment(41, body.replace("parts=1/2", "parts=1/2 extra=1")),
         configFixture(),
-      ).exhaustedUnits,
-    ).toBe(0);
+      ),
+    ).toThrow("hosted_progress_canary_comment_state_invalid");
   });
 
-  it("reads an incomplete comment without a file count as a baseline", () => {
-    // An incomplete review with accepted parts drops the per-file count
-    // (plan 87); a canary run must still start from such a comment.
-    const body = formatGithubProgressComment(
-      computeProgressSnapshot({
-        generation: 1,
-        sourceIdentity: { sourceRunId: "123", sourceRunAttempt: "2" },
-        phase: "terminal",
-        terminal: "complete_with_gaps",
-        updatedAt: "2026-08-13T10:00:01.000Z",
-        slots: [
-          { slotId: "a", required: true, state: "accepted" },
-          { slotId: "b", required: true, state: "accepted" },
-        ],
-        assignmentManifest: {
-          paths: [
-            {
-              pathId: "covered",
-              disposition: "reviewable",
-              requiredCoveringSlotIds: ["a"],
-            },
-          ],
-        },
-      }),
-    );
-    expect(body).not.toContain("Files fully reviewed");
-    const parsed = parseProgressComment(comment(41, body), configFixture());
-    expect(parsed).toMatchObject({
-      phase: "Review incomplete",
-      coveredFiles: null,
-      totalFiles: null,
-    });
-    // A later comment with a count is not a monotonicity break.
+  it("reads an old-format comment without a state line only as a baseline", () => {
+    // A comment written before the plain-language text has no state line; a
+    // canary run must still start from it, but never count it as an update.
+    const old = `<!-- review-router-live-progress -->\n<!-- review-router-live-progress-source run-id=123 run-attempt=2 -->\n**Phase:** Complete`;
+    expect(
+      parseProgressComment(comment(41, old), configFixture()),
+    ).toMatchObject({ phase: null, totalFiles: null });
     expect(() =>
-      assertMonotonic(parsed, {
-        ...parsed,
-        updatedAt: "2026-08-13T10:00:05.000Z",
-        coveredFiles: 0,
-        totalFiles: 1,
+      parseProgressComment(comment(41, old), configFixture(), {
+        sourceRunId: "123",
+        sourceRunAttempt: "2",
       }),
-    ).not.toThrow();
+    ).toThrow("hosted_progress_canary_comment_metric_missing");
   });
 
   it("proves one bot/app comment ID, dynamic updates and exact terminal coverage", async () => {
     const github = fakeGitHub();
     const comments = [
-      [comment(41, progress("Reviewing", 12, 72, 18, 108, 1))],
-      [comment(41, progress("Reviewing", 42, 72, 63, 108, 2))],
-      [comment(41, progress("Complete", 72, 72, 108, 108, 3))],
+      [comment(41, progress("reviewing", 12, 72, 18, 108), 1)],
+      [comment(41, progress("reviewing", 42, 72, 63, 108), 2)],
+      [comment(41, progress("complete", 72, 72, 108, 108), 3)],
     ];
     let index = 0;
     github.getWorkflowRunAttempt.mockImplementation(async () => ({
@@ -366,13 +336,49 @@ describe("hosted live-progress canary", () => {
     expect(result).toMatchObject({
       commentId: 41,
       progressUpdates: 3,
-      terminal: "Complete",
+      terminal: "complete",
     });
   });
 
+  it.each([
+    ["publishing", 72, 108, null],
+    ["reviewing", 42, 63, "hosted_progress_canary_final_coverage_incomplete"],
+  ] as const)(
+    "accepts a removed comment only after full coverage (%s)",
+    async (phase, completed, covered, error) => {
+      const github = fakeGitHub();
+      const comments = [
+        [comment(41, progress("reviewing", 12, 72, 18, 108), 1)],
+        [comment(41, progress(phase, completed, 72, covered, 108), 2)],
+        [],
+      ];
+      let index = 0;
+      github.getWorkflowRunAttempt.mockImplementation(async () => ({
+        ...rerunAttempt(),
+        status: index >= 2 ? "completed" : "in_progress",
+        conclusion: index >= 2 ? "success" : null,
+      }));
+      github.listComments.mockImplementation(
+        async () => comments[Math.min(index++, 2)],
+      );
+      const result = verifyHostedProgressCanary(configFixture(), receipt(), {
+        github,
+        now: tickingClock(),
+        sleep: async () => undefined,
+      });
+      if (error) await expect(result).rejects.toThrow(error);
+      else
+        await expect(result).resolves.toMatchObject({
+          commentId: 41,
+          progressUpdates: 2,
+          terminal: "retired",
+        });
+    },
+  );
+
   it("rejects foreign bot or App identity", async () => {
     const github = readyVerifierGitHub();
-    const foreign = comment(41, progress("Reviewing", 1, 2, 54, 108, 1));
+    const foreign = comment(41, progress("reviewing", 1, 2, 54, 108), 1);
     foreign.performed_via_github_app.slug = "foreign-app";
     github.listComments.mockResolvedValue([foreign]);
     await expect(
@@ -388,10 +394,10 @@ describe("hosted live-progress canary", () => {
     const github = readyVerifierGitHub();
     github.listComments
       .mockResolvedValueOnce([
-        comment(41, progress("Reviewing", 1, 2, 54, 108, 1)),
+        comment(41, progress("reviewing", 1, 2, 54, 108), 1),
       ])
       .mockResolvedValue([
-        comment(42, progress("Complete", 2, 2, 108, 108, 2)),
+        comment(42, progress("complete", 2, 2, 108, 108), 2),
       ]);
     await expect(
       verifyHostedProgressCanary(configFixture(), receipt(), {
@@ -571,8 +577,7 @@ function rerunAttempt() {
     conclusion: null,
   };
 }
-function comment(id: number, body: string) {
-  const second = body.match(/Last update: .*:0(\d) UTC/u)?.[1] ?? "0";
+function comment(id: number, body: string, second = 0) {
   return {
     id,
     body,
@@ -582,14 +587,17 @@ function comment(id: number, body: string) {
   };
 }
 function progress(
-  phase: string,
+  state: "reviewing" | "publishing" | "complete",
   completed: number,
   total: number,
   covered: number,
   files: number,
-  second: number,
 ) {
-  return `<!-- review-router-live-progress -->\n<!-- review-router-live-progress-source run-id=123 run-attempt=2 -->\n**Phase:** ${phase}\nProgress: ${completed} of ${total} parts reviewed (50%)\nFiles fully reviewed: ${covered} of ${files}\nFiles not assigned to any part: 0\nFiles skipped (unavailable or excluded): 0\nLast update: 2026-08-13 10:00:0${second} UTC`;
+  const lifecycle =
+    state === "complete"
+      ? "phase=terminal terminal=complete"
+      : `phase=${state} terminal=none`;
+  return `<!-- review-router-live-progress -->\n<!-- review-router-live-progress-source run-id=123 run-attempt=2 -->\n<!-- review-router-live-progress-state ${lifecycle} parts=${completed}/${total} unfinished=0 retrying=0 recovered=0 files=${covered}/${files} unassigned=0 excluded=0 -->\n**ReviewRouter is reviewing this pull request**`;
 }
 function observation(
   completedUnits: number,
@@ -599,7 +607,7 @@ function observation(
   return {
     commentId: 41,
     updatedAt: `2026-08-13T10:00:0${second}Z`,
-    phase: "Reviewing",
+    phase: "reviewing",
     completedUnits,
     totalUnits: 72,
     coveredFiles,

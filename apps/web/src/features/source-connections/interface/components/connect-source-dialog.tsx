@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, GitBranch, GitPullRequest, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import {
   Button,
   type ButtonProps,
@@ -14,6 +14,7 @@ import {
   DialogTrigger,
   LinkButton,
 } from "@reviewrouter/ui";
+import { SourceProviderLabel } from "../../../provider-catalog/ui";
 import { GitLabConnectButton } from "./gitlab-connect-button";
 
 type ConnectSourceDialogProps = {
@@ -23,6 +24,8 @@ type ConnectSourceDialogProps = {
   readonly triggerSize?: ButtonProps["size"];
   readonly triggerVariant?: ButtonProps["variant"];
   readonly triggerClassName?: string;
+  /** Sources the workspace already has, below the two connect choices. */
+  readonly connectedSources?: React.ReactNode;
 };
 
 export function ConnectSourceDialog({
@@ -30,6 +33,7 @@ export function ConnectSourceDialog({
   triggerSize = "md",
   triggerVariant = "solid",
   triggerClassName = "",
+  connectedSources,
 }: ConnectSourceDialogProps): React.ReactElement {
   return (
     <DialogRoot>
@@ -60,49 +64,46 @@ export function ConnectSourceDialog({
             </DialogClose>
 
             <div className="pr-10">
-              <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-cyan-100">
-                Connect source
-              </p>
-              <DialogTitle className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-cyan-50 sm:text-3xl">
-                Add repositories from GitHub or GitLab
+              <DialogTitle className="text-2xl font-semibold tracking-[-0.02em] text-cyan-50">
+                Connect GitHub or GitLab
               </DialogTitle>
               <DialogDescription className="mt-2 max-w-3xl text-sm leading-6 text-slate-300">
-                Source consent is separate from sign-in. Runtime tokens and
-                Codex auth are written directly to your CI provider.
+                Choose where your code lives. You pick which repositories
+                ReviewRouter can use, and your sign-in stays the same.
               </DialogDescription>
             </div>
 
             <div className="mt-6 grid gap-3 md:grid-cols-2">
               <SourceOption
-                icon={<GitBranch aria-hidden="true" className="size-5" />}
                 title="GitHub"
-                body="Approve your GitHub connection, then choose App access and repositories."
+                body="Connect your account, then install the GitHub App on a user or organization. Each one becomes its own workspace."
                 action={
                   <LinkButton
                     href="/account/repositories"
                     size="sm"
+                    variant="outline"
                     className="w-full justify-center rounded-xl"
                   >
-                    <span className="inline-flex items-center gap-2">
-                      <span>Connect GitHub</span>
-                      <ArrowRight aria-hidden="true" className="size-4" />
-                    </span>
+                    <SourceProviderLabel
+                      provider="github"
+                      label="Connect GitHub"
+                      logoClassName="size-4 [html:not([data-theme=light])_&]:invert"
+                    />
                   </LinkButton>
                 }
               />
               <SourceOption
-                icon={<GitPullRequest aria-hidden="true" className="size-5" />}
                 title="GitLab"
-                body="GitLab setup is in development and not available yet."
+                body="Connect your account, then choose the projects to review."
                 action={
                   <GitLabConnectButton
-                    label="Continue with GitLab"
                     size="sm"
                     className="w-full justify-center rounded-xl"
                   />
                 }
               />
             </div>
+            {connectedSources}
           </div>
         </DialogPopup>
       </DialogPortal>
@@ -111,23 +112,18 @@ export function ConnectSourceDialog({
 }
 
 function SourceOption({
-  icon,
   title,
   body,
   action,
 }: {
-  readonly icon: React.ReactNode;
   readonly title: string;
   readonly body: string;
   readonly action: React.ReactNode;
 }): React.ReactElement {
   return (
-    <section className="grid min-h-64 content-between gap-5 rounded-2xl border border-cyan-200/10 bg-cyan-300/[0.045] p-4">
+    <section className="grid content-between gap-5 rounded-2xl border border-cyan-200/10 bg-cyan-300/[0.045] p-4">
       <div>
-        <div className="grid h-10 w-10 place-items-center rounded-xl border border-cyan-200/15 bg-slate-950/60 text-cyan-100">
-          {icon}
-        </div>
-        <h3 className="mt-4 text-lg font-semibold text-cyan-50">{title}</h3>
+        <h3 className="text-lg font-semibold text-cyan-50">{title}</h3>
         <p className="mt-2 text-sm leading-6 text-slate-300">{body}</p>
       </div>
       {action}

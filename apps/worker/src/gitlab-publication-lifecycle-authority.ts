@@ -89,28 +89,23 @@ export class GitLabPublicationLifecycleAuthority {
       await lease.assertCurrent();
     };
     await assertCurrent();
-    const readCurrentRevision = async () => {
-      await assertCurrent();
-      const gateway = new GitLabProtectedReviewRevisionGateway(
-        lease.accessToken,
-        this.fetchImpl,
-      );
-      const request = {
-        projectId,
-        mergeRequestIid: String(scope.pullRequestNumber),
-      };
-      const revision = await gateway.read(request);
-      const current = await gateway.read(request);
-      if (
-        revision.targetBranch !== current.targetBranch ||
-        revision.targetSha !== current.targetSha ||
-        revision.mergeBaseSha !== current.mergeBaseSha ||
-        revision.headSha !== current.headSha
-      )
-        throw new Error("gitlab_publication_revision_changed");
-      await assertCurrent();
-      return revision;
+    const gateway = new GitLabProtectedReviewRevisionGateway(
+      lease.accessToken,
+      this.fetchImpl,
+    );
+    const request = {
+      projectId,
+      mergeRequestIid: String(scope.pullRequestNumber),
     };
+    const fenced = async <T>(read: () => Promise<T>): Promise<T> => {
+      await assertCurrent();
+      const value = await read();
+      await assertCurrent();
+      return value;
+    };
+    // The caller compares every field with the permit, so a change during the
+    // read already fails there. A second full read would only cost requests.
+    const readCurrentRevision = () => fenced(() => gateway.read(request));
     return {
       projectId,
       botUserId,
@@ -119,7 +114,8 @@ export class GitLabPublicationLifecycleAuthority {
       credentialMode: "bearer" as const,
       assertCurrent,
       readCurrentRevision,
-      readCurrentHead: async () => (await readCurrentRevision()).headSha,
+      /** Head of the open merge request only; the base needs the full revision. */
+      readCurrentHead: () => fenced(() => gateway.readHead(request)),
     };
   }
 }

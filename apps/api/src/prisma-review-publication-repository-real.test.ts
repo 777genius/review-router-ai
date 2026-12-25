@@ -447,6 +447,62 @@ describeWithDatabase("PrismaReviewPublicationRepository real database", () => {
     ).toBe(1);
   });
 
+  it("begins a new attempt only after an attempt released before its write", async () => {
+    const beginAfterProof = async (noEffectReason: string) => {
+      const command = requestCommand(fixture, `released-${randomUUID()}`);
+      await repository.request(command);
+      const claim = await repository.claim(
+        claimCommand(command.publicationAttemptId),
+      );
+      if (claim.status !== ClaimReviewPublicationStatus.Acquired)
+        throw new Error("publication_claim_not_acquired");
+      const begin = (expectedAttemptVersion: bigint) =>
+        repository.begin(
+          beginCommand(
+            command.publicationAttemptId,
+            command.operations[0]!.publicationOperationId,
+            {
+              expectedAttemptVersion,
+              claimId: claim.claim.claimId,
+              claimFencingToken: claim.claim.fencingToken,
+            },
+          ),
+        );
+      const begun = await begin(claim.attempt.version);
+      if (begun.status !== BeginReviewPublicationOperationStatus.Begun)
+        throw new Error("publication_operation_not_begun");
+      const proof = {
+        capability: begun.capability,
+        noEffectProofId: `no-effect-proof-${randomUUID()}`,
+        noEffectReason,
+      };
+      await expect(
+        repository.proveNoEffect({
+          ...proof,
+          noEffectProofHash: digest(
+            canonicalReviewPublicationNoEffectProof(proof),
+          ),
+          provenAt: new Date(),
+        }),
+      ).resolves.toMatchObject({
+        status: ProveReviewPublicationNoEffectStatus.Proven,
+      });
+      return begin(begun.attempt.version);
+    };
+    await expect(
+      beginAfterProof(
+        "released_before_write:publication_live_tuple_unavailable",
+      ),
+    ).resolves.toMatchObject({
+      status: BeginReviewPublicationOperationStatus.Begun,
+    });
+    await expect(
+      beginAfterProof("definitely_no_effect:provider_rejected"),
+    ).resolves.toEqual({
+      status: BeginReviewPublicationOperationStatus.OperationInFlight,
+    });
+  });
+
   it("settles an ambiguous optional description only after required receipts, preserving unknown", async () => {
     const command = requestCommand(fixture, `optional-unknown-${randomUUID()}`);
     const required = command.operations[0]!;

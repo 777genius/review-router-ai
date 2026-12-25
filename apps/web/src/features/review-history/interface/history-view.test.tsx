@@ -22,6 +22,8 @@ import {
   HistoryRequestError,
   historyScopeKey,
 } from "../adapters/outbound-http/history-api";
+const returnThroughSignIn = vi.hoisted(() => vi.fn());
+vi.mock("../../auth/ui", () => ({ returnThroughSignIn }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../adapters/outbound-http/history-api", async () => ({
   ...(await vi.importActual<
@@ -122,6 +124,7 @@ function setup(overrides: Partial<HistoryViewProps> = {}) {
   };
 }
 beforeEach(() => {
+  returnThroughSignIn.mockClear();
   vi.mocked(fetchHistoryList).mockReset();
   vi.mocked(fetchHistoryRuns).mockReset();
   vi.mocked(fetchHistoryRepositories).mockReset();
@@ -154,7 +157,12 @@ describe("Reviews access and cancellation", () => {
           name: "Show review history for acme/project #42",
         }),
       );
-      await screen.findByText(/access is no longer available/);
+      await screen.findByText(
+        status === 401
+          ? /Signing you back in/
+          : /access is no longer available/,
+      );
+      expect(returnThroughSignIn).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
       expect(
         screen.queryByRole("list", { name: "Reviewed pull requests" }),
       ).toBeNull();

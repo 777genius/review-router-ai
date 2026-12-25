@@ -31,6 +31,8 @@ export class FakeGitHubTransport {
     readonly search: string;
   }> = [];
   readonly comments: StoredComment[] = [];
+  /** Comments removed through DELETE, with the body they had at deletion. */
+  readonly deletedComments: StoredComment[] = [];
   readonly checkRuns: StoredCheckRun[] = [];
   revision: FakeGitHubRevision;
   sourceRunId: string;
@@ -276,7 +278,7 @@ export class FakeGitHubTransport {
       }
       if (method === "DELETE") {
         const index = this.comments.findIndex(({ id }) => id === commentId);
-        this.comments.splice(index, 1);
+        this.deletedComments.push(...this.comments.splice(index, 1));
         return new Response(null, { status: 204 });
       }
     }

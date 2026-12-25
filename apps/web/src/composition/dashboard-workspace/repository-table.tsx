@@ -31,7 +31,6 @@ import {
 import { setHostedRepositorySessionSourceClientAction } from "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
 import {
   isRepositoryAvailableForSetup,
-  repositoryWorkflowUpdateCopy,
   repositoryWorkflowVerificationCopy,
 } from "../../features/repository/public";
 import { PROVIDER_SETUP_MAX_REPOSITORIES } from "../../features/provider-setup/public";
@@ -284,11 +283,6 @@ export function RepositoryTable({
                             repositoryUrl={repositoryUrl}
                             className="min-w-0 break-words text-sm font-semibold leading-snug text-cyan-50 sm:text-[0.95rem]"
                           />
-                          <Badge tone="neutral">
-                            {repository.provider === "gitlab"
-                              ? "GitLab"
-                              : "GitHub"}
-                          </Badge>
                           {repository.provider === "github" ? (
                             <RepositoryStarsBadge
                               stargazersCount={repository.stargazersCount}
@@ -363,15 +357,9 @@ export function RepositoryTable({
                           />
                         ) : (
                           <div className="rounded-2xl border border-cyan-200/10 bg-slate-950/45 px-4 pb-1 pt-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] sm:px-5">
-                            {runtimeCompatibility === "update_required" ? (
-                              <p
-                                className="mb-3 text-sm leading-6 text-amber-200"
-                                role="status"
-                              >
-                                {repositoryWorkflowUpdateCopy.status}
-                              </p>
-                            ) : verificationNeeded &&
-                              !gatewayAuthorizationBlocked ? (
+                            {verificationNeeded &&
+                            runtimeCompatibility !== "update_required" &&
+                            !gatewayAuthorizationBlocked ? (
                               <p
                                 className="mb-3 text-sm leading-6 text-slate-400"
                                 role="status"
@@ -409,6 +397,7 @@ export function RepositoryTable({
                             />
                             {repository.provider === "github" ? (
                               <ReviewPauseControl
+                                key={`${workspace.id}:${repository.id}`}
                                 workspaceId={workspace.id}
                                 repositoryId={repository.id}
                                 paused={repository.reviewsPaused === true}

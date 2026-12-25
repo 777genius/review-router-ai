@@ -411,7 +411,11 @@ export function ProviderCredentialChoice({
               model: "",
             }));
           }}
-          hint="This connected account is reused. Credentials stay on the ReviewRouter server."
+          hint={
+            gatewayAccount
+              ? "This connected account is reused. Credentials stay on the ReviewRouter server."
+              : `Choose one of the ${setupProvider ? `${getSetupProvider(setupProvider).label} ` : ""}accounts already added to this workspace, or connect another account to sign in with a different login.`
+          }
         />
       ) : null}
       {setupProvider ? (
