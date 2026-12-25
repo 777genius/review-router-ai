@@ -24,6 +24,7 @@ import {
   ReviewV2PublicationEffectGateDecision,
   ReviewV2PublicationExecutionStatus,
   ReviewV2ScmCredentialPurpose,
+  ReviewV2ScmInventoryReadError,
   ReviewV2ScmMutationError,
   ReviewV2ScmMutationFailureOutcome,
   ReviewV2ScmProvider,
@@ -464,9 +465,12 @@ export class ExecuteReviewV2PublicationOperation {
           mutationSession.gateway,
           begun.operation,
         );
-      } catch {
-        // GitLab inventory reads fail on throttling; that is not a conflict.
-        return isUnreplayableGitLabWrite(command.provider, begun.operation)
+      } catch (error) {
+        // A throttled or interrupted GitLab read is not a conflict. A refusal or
+        // an invalid inventory still needs a person.
+        return isUnreplayableGitLabWrite(command.provider, begun.operation) &&
+          error instanceof ReviewV2ScmInventoryReadError &&
+          error.retryable
           ? stopBeforeWrite(
               retryable("publication_marker_inventory_unavailable"),
             )

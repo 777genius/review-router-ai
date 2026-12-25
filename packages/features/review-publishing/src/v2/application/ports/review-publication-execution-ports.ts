@@ -160,6 +160,17 @@ export class ReviewV2ScmMutationError extends Error {
   }
 }
 
+/** A marker inventory read failed. Only a retryable failure may be repeated as is. */
+export class ReviewV2ScmInventoryReadError extends Error {
+  constructor(
+    readonly safeCode: string,
+    readonly retryable: boolean,
+  ) {
+    super(safeCode);
+    this.name = "ReviewV2ScmInventoryReadError";
+  }
+}
+
 export type ReviewV2ScmReconciliationGateway = Pick<
   ReviewPublicationGatewayPort,
   "findAllByMarker" | "markStaleOrDelete"

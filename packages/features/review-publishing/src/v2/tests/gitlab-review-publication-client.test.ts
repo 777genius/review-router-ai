@@ -216,10 +216,12 @@ describe("GitLab V2 discussion publication", () => {
       });
       const started = Date.now();
       let failedAt = 0;
+      let requestsAtFailure = 0;
       const failure = client
         .applyOperation({ operation, capability: {} as never })
         .catch((error: unknown) => {
           failedAt = Date.now();
+          requestsAtFailure = methods.length;
           return error;
         });
       await vi.advanceTimersByTimeAsync(300_000);
@@ -229,11 +231,31 @@ describe("GitLab V2 discussion publication", () => {
         retryable: true,
       });
       expect(failedAt - started).toBe(25_000);
+      // The abandoned run must not keep spending the throttled request quota.
+      expect(methods).toHaveLength(requestsAtFailure);
       expect(methods).not.toContain("POST");
     } finally {
       vi.useRealTimers();
     }
   });
+
+  it.each([
+    [403, "gitlab_publication_read_rejected", false],
+    [503, "gitlab_publication_read_unavailable", true],
+  ])(
+    "classifies a marker inventory read answered with %i",
+    async (status, safeCode, retryable) => {
+      const client = summaryClient({
+        fetchImpl: async (url) =>
+          String(url).endsWith("/user")
+            ? response({ id: 42 })
+            : new Response(null, { status }),
+      });
+      await expect(
+        client.findAllByMarker({ operation, cursor: null }),
+      ).rejects.toMatchObject({ safeCode, retryable });
+    },
+  );
 
   it("does not cut off a write that already started", async () => {
     vi.useFakeTimers();

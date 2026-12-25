@@ -23,6 +23,7 @@ import {
 } from "../../application/ports/review-publication-payload-port";
 import {
   GITLAB_DIFF_VERSION_CHANGED,
+  ReviewV2ScmInventoryReadError,
   ReviewV2ScmMutationError,
   ReviewV2ScmMutationFailureOutcome,
 } from "../../application/ports/review-publication-execution-ports";
@@ -44,7 +45,8 @@ type SupportedPayload = DiscussionPayload | LifecyclePayload;
 export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicationClientPort {
   private writesStarted = 0;
   private readonly prewriteDeadline: number | null;
-  private abandonedBeforeWrite = false;
+  /** Aborts once the caller was told that nothing was written. */
+  private readonly abandonedBeforeWrite = new AbortController();
 
   constructor(
     private readonly input: {
@@ -85,7 +87,15 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     readonly operation: ReviewPublicationOperation;
     readonly cursor: string | null;
   }) {
-    return this.withinPrewriteBudget(() => this.findByMarker(input));
+    try {
+      return await this.withinPrewriteBudget(() => this.findByMarker(input));
+    } catch (error) {
+      const code = prewriteFailureCode(error);
+      throw new ReviewV2ScmInventoryReadError(
+        code,
+        transientPrewriteFailures.has(code),
+      );
+    }
   }
 
   private async findByMarker(input: {
@@ -351,7 +361,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       timer = setTimeout(
         () => {
           if (this.writesStarted > 0) return;
-          this.abandonedBeforeWrite = true;
+          this.abandonedBeforeWrite.abort();
           reject(new Error("gitlab_publication_prewrite_timeout"));
         },
         Math.max(0, this.prewriteDeadline! - Date.now()),
@@ -557,6 +567,9 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       throw new Error("gitlab_publisher_identity_changed");
   }
   private async read(path: string): Promise<Response> {
+    const abandoned = this.abandonedBeforeWrite.signal;
+    if (abandoned.aborted)
+      throw new Error("gitlab_publication_prewrite_timeout");
     await this.input.assertCurrent();
     let response: Response;
     try {
@@ -565,13 +578,14 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
           (this.input.fetchImpl ?? fetch)(`https://gitlab.com/api/v4${path}`, {
             method: "GET",
             redirect: "error",
-            signal: AbortSignal.timeout(10_000),
+            signal: AbortSignal.any([AbortSignal.timeout(10_000), abandoned]),
             headers: {
               accept: "application/json",
               "PRIVATE-TOKEN": this.input.token,
             },
           }),
         this.input.sleep,
+        abandoned,
       );
     } catch {
       throw new Error("gitlab_publication_read_unavailable");
@@ -594,7 +608,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
   ): Promise<unknown> {
     await this.input.assertCurrent();
     // The caller was already told that nothing was written.
-    if (this.abandonedBeforeWrite)
+    if (this.abandonedBeforeWrite.signal.aborted)
       throw noEffect("gitlab_publication_prewrite_timeout", true);
     this.writesStarted += 1;
     let response: Response;

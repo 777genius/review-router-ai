@@ -30,6 +30,7 @@ import {
   ReviewV2PublicationEffectGateDecision,
   ReviewV2PublicationFreshnessReadStatus,
   ReviewV2ScmCredentialPurpose,
+  ReviewV2ScmInventoryReadError,
   ReviewV2ScmMutationError,
   ReviewV2ScmMutationFailureOutcome,
   ReviewV2ScmProvider,
@@ -1845,6 +1846,40 @@ describe("protocol v2 publication executor", () => {
     expect(cursorCycle.gateway.applyCalls).toBe(0);
   });
 
+  it("retries only a temporary GitLab inventory failure", async () => {
+    const command = {
+      ...executionCommand(),
+      provider: ReviewV2ScmProvider.GitLab,
+    };
+    const operations = [
+      {
+        ...operationPlan(),
+        publicationKind: ReviewPublicationKind.Summary,
+        effectStrategy: ReviewPublicationEffectStrategy.MutableSingleton,
+      },
+    ];
+    const throttled = await createFixture({ operations });
+    throttled.gateway.inventoryError = new ReviewV2ScmInventoryReadError(
+      "gitlab_publication_read_unavailable",
+      true,
+    );
+    await expect(throttled.executor.execute(command)).resolves.toEqual({
+      status: ReviewV2PublicationExecutionStatus.Retryable,
+      safeReason: "publication_marker_inventory_unavailable",
+    });
+
+    const refused = await createFixture({ operations });
+    refused.gateway.inventoryError = new ReviewV2ScmInventoryReadError(
+      "gitlab_publication_read_rejected",
+      false,
+    );
+    await expect(refused.executor.execute(command)).resolves.toEqual({
+      status: ReviewV2PublicationExecutionStatus.ManualRequired,
+      safeReason: "publication_marker_inventory_invalid",
+    });
+    expect(refused.gateway.applyCalls).toBe(0);
+  });
+
   it("fences a claim takeover immediately before apply", async () => {
     const fixture = await createFixture();
     fixture.freshness.onRead = (readCount) => {
@@ -2335,6 +2370,7 @@ class FakeGateway implements ReviewV2ProviderPublicationClientPort {
     readonly objects: readonly ReviewPublicationGatewayObject[];
     readonly nextCursor: string | null;
   }> = [{ objects: [], nextCursor: null }];
+  inventoryError: Error | null = null;
   applyError: Error | null = null;
   objectsOnApplyError: readonly ReviewPublicationGatewayObject[] = [];
   postApplyObjects: readonly ReviewPublicationGatewayObject[] = [];
@@ -2345,6 +2381,7 @@ class FakeGateway implements ReviewV2ProviderPublicationClientPort {
 
   async findAllByMarker(input: { readonly cursor: string | null }) {
     this.requestedCursors.push(input.cursor);
+    if (this.inventoryError) throw this.inventoryError;
     if (input.cursor === null && this.inventorySnapshots.length > 0) {
       return {
         objects: this.inventorySnapshots.shift() ?? [],
