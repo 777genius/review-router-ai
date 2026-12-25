@@ -328,4 +328,6 @@ Scores are confidence / reliability out of 10.
   - Old images keep working during the swap, except that old Prisma clients address provisioning rows by `projectId` alone, which is unambiguous while only GitLab.com rows exist.
   - Isolation test with equal project, user, account and token ids on two instances: end of `deploy/hetzner/db-grants/web-gitlab-inventory.test.sh`.
   - Moved to step 4: the registry tables and `instanceAppId` of section 6 item 1 (nothing reads them yet, and their grants depend on that code), workspace slug, outbox and delivery keys, webhook lock key of the web provisioner, per-app `clientId`.
-- Steps 4-7: not started.
+- Step 4: not done. Only the service account 429 item is implemented: each mutation is retried twice (`Retry-After`, at most 10 s), and a still limited account creation deletes the attempt and reports `gitlab_service_account_rate_limited`.
+  - Note for the registry migration: the runtime ACL in `scripts/run-codex-rotating-release-migration.mjs` grants table privileges broadly and restricts relations one by one, so the app secret column needs an explicit restriction for the API role there, with its verification.
+- Steps 5-7: not started.
