@@ -1195,6 +1195,64 @@ export const productionReviewV2AdjudicationEvidence: ReviewPublicationAdjudicati
     },
   });
 
+export function createProductionPublicationRunControl(input: {
+  readonly authorizations: Pick<
+    PrismaReviewRunAuthorizationRepository,
+    "findReviewRunAuthorizationById"
+  >;
+  readonly releases: Pick<
+    PrismaProducerReleaseRepository,
+    "findProducerReleaseById"
+  >;
+}): ReviewPublicationDecisionPorts["runControl"] {
+  return {
+    async resolve(identity) {
+      try {
+        const [authorization, release] = await Promise.all([
+          input.authorizations.findReviewRunAuthorizationById(
+            identity.authorizationId,
+          ),
+          input.releases.findProducerReleaseById(identity.producerReleaseId),
+        ]);
+        if (!authorization || !release) {
+          return {
+            status: ReviewPublicationRunControlStatus.Missing,
+            ...identity,
+          };
+        }
+        if (authorization.producerReleaseId !== identity.producerReleaseId) {
+          return {
+            status: ReviewPublicationRunControlStatus.Missing,
+            ...identity,
+          };
+        }
+        // The stronger denial first: a revoked release must not look like a revoked run.
+        if (release.state === ProducerReleaseState.Revoked) {
+          return {
+            status: ReviewPublicationRunControlStatus.ProducerReleaseRevoked,
+            ...identity,
+          };
+        }
+        if (authorization.state === ReviewRunAuthorizationState.Revoked) {
+          return {
+            status: ReviewPublicationRunControlStatus.AuthorizationRevoked,
+            ...identity,
+          };
+        }
+        return {
+          status: ReviewPublicationRunControlStatus.Allowed,
+          ...identity,
+        };
+      } catch {
+        return {
+          status: ReviewPublicationRunControlStatus.Unavailable,
+          ...identity,
+        };
+      }
+    },
+  };
+}
+
 function createProductionPublicationDecisions(input: {
   readonly publications: ReviewPublicationAttemptQueryPort;
   readonly resolutionHistory: ReviewPublicationResolutionHistoryPort;
@@ -1257,51 +1315,7 @@ function createProductionPublicationDecisions(input: {
         }
       },
     },
-    runControl: {
-      async resolve(identity) {
-        try {
-          const [authorization, release] = await Promise.all([
-            input.authorizations.findReviewRunAuthorizationById(
-              identity.authorizationId,
-            ),
-            input.releases.findProducerReleaseById(identity.producerReleaseId),
-          ]);
-          if (!authorization || !release) {
-            return {
-              status: ReviewPublicationRunControlStatus.Missing,
-              ...identity,
-            };
-          }
-          if (authorization.producerReleaseId !== identity.producerReleaseId) {
-            return {
-              status: ReviewPublicationRunControlStatus.Missing,
-              ...identity,
-            };
-          }
-          if (authorization.state === ReviewRunAuthorizationState.Revoked) {
-            return {
-              status: ReviewPublicationRunControlStatus.AuthorizationRevoked,
-              ...identity,
-            };
-          }
-          if (release.state === ProducerReleaseState.Revoked) {
-            return {
-              status: ReviewPublicationRunControlStatus.ProducerReleaseRevoked,
-              ...identity,
-            };
-          }
-          return {
-            status: ReviewPublicationRunControlStatus.Allowed,
-            ...identity,
-          };
-        } catch {
-          return {
-            status: ReviewPublicationRunControlStatus.Unavailable,
-            ...identity,
-          };
-        }
-      },
-    },
+    runControl: createProductionPublicationRunControl(input),
     authority: {
       async resolve(scope) {
         try {

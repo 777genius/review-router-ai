@@ -23,6 +23,7 @@ import {
   ProductionReviewV2Freshness,
   productionReviewV2AdjudicationEvidence,
   productionReviewV2PublicationCapabilities,
+  createProductionPublicationRunControl,
   progressOutcome,
   publicationWorkProvider,
   reviewV2CapabilityActiveKeyIdEnv,
@@ -332,17 +333,25 @@ describe("review v2 production worker composition", () => {
     });
   });
 
-  it("reports a revoked run separately only while every other fact is current", async () => {
+  it("reports a revoked run separately when every other fact is current", async () => {
     await expect(
-      productionFreshness("run-revoked").read(
+      productionFreshness("all-current", revokedRunControl("active")).read(
         ReviewV2ScmProvider.GitHub,
         publicationPermit(),
       ),
     ).resolves.toMatchObject({
       status: ReviewV2PublicationFreshnessReadStatus.AuthorizationRevoked,
     });
+  });
+
+  it("never hides a revoked producer release behind a revoked run", async () => {
     await expect(
-      productionFreshness("run-revoked-permit-stale").read(
+      revokedRunControl("revoked").resolve(publicationPermit()),
+    ).resolves.toMatchObject({
+      status: ReviewPublicationRunControlStatus.ProducerReleaseRevoked,
+    });
+    await expect(
+      productionFreshness("all-current", revokedRunControl("revoked")).read(
         ReviewV2ScmProvider.GitHub,
         publicationPermit(),
       ),
@@ -350,6 +359,24 @@ describe("review v2 production worker composition", () => {
       status: ReviewV2PublicationFreshnessReadStatus.Missing,
       safeReason: "publication_live_tuple_not_current",
     });
+  });
+
+  it.each([
+    ["permit-stale", ReviewV2PublicationFreshnessReadStatus.Missing],
+    ["authority-inactive", ReviewV2PublicationFreshnessReadStatus.Missing],
+    ["lifecycle-changed", ReviewV2PublicationFreshnessReadStatus.Missing],
+    ["safety-disabled", ReviewV2PublicationFreshnessReadStatus.Missing],
+    ["context-reuse-stale", ReviewV2PublicationFreshnessReadStatus.Missing],
+    // A deselected or disconnected project makes the live read throw.
+    ["dependency-throw", ReviewV2PublicationFreshnessReadStatus.Unavailable],
+    ["authority", ReviewV2PublicationFreshnessReadStatus.Unavailable],
+  ] as const)("keeps %s stronger than a revoked run", async (fact, status) => {
+    await expect(
+      productionFreshness(fact, revokedRunControl("active")).read(
+        ReviewV2ScmProvider.GitHub,
+        publicationPermit(),
+      ),
+    ).resolves.toMatchObject({ status });
   });
 
   it("returns the complete freshness snapshot when every fact is current", async () => {
@@ -389,10 +416,30 @@ type FreshnessFact =
   | "context-reuse"
   | "dependency-throw"
   | "permit-stale"
-  | "run-revoked"
-  | "run-revoked-permit-stale";
+  | "authority-inactive"
+  | "lifecycle-changed"
+  | "safety-disabled"
+  | "context-reuse-stale";
 
-function productionFreshness(fact: FreshnessFact): ProductionReviewV2Freshness {
+function revokedRunControl(release: "active" | "revoked") {
+  return createProductionPublicationRunControl({
+    authorizations: {
+      findReviewRunAuthorizationById: async () =>
+        ({
+          state: "revoked",
+          producerReleaseId: publicationPermit().producerReleaseId,
+        }) as never,
+    },
+    releases: {
+      findProducerReleaseById: async () => ({ state: release }) as never,
+    },
+  });
+}
+
+function productionFreshness(
+  fact: FreshnessFact,
+  runControl?: ReviewPublicationDecisionPorts["runControl"],
+): ProductionReviewV2Freshness {
   const permit = publicationPermit();
   const decisions: ReviewPublicationDecisionPorts = {
     permits: {
@@ -405,7 +452,7 @@ function productionFreshness(fact: FreshnessFact): ProductionReviewV2Freshness {
             reason: "permit_unavailable",
           };
         }
-        if (fact === "permit-stale" || fact === "run-revoked-permit-stale") {
+        if (fact === "permit-stale") {
           return {
             status: CurrentPublicationPermitStatus.Stale,
             reason: "permit_stale",
@@ -414,15 +461,13 @@ function productionFreshness(fact: FreshnessFact): ProductionReviewV2Freshness {
         return { status: CurrentPublicationPermitStatus.Current, permit };
       },
     },
-    runControl: {
+    runControl: runControl ?? {
       async resolve() {
         return {
           status:
             fact === "run-control"
               ? ReviewPublicationRunControlStatus.Unavailable
-              : fact.startsWith("run-revoked")
-                ? ReviewPublicationRunControlStatus.AuthorizationRevoked
-                : ReviewPublicationRunControlStatus.Allowed,
+              : ReviewPublicationRunControlStatus.Allowed,
           authorizationId: permit.authorizationId,
           producerReleaseId: permit.producerReleaseId,
         };
@@ -434,7 +479,9 @@ function productionFreshness(fact: FreshnessFact): ProductionReviewV2Freshness {
           status:
             fact === "authority"
               ? CurrentMutationAuthorityStatus.Unavailable
-              : CurrentMutationAuthorityStatus.Active,
+              : fact === "authority-inactive"
+                ? CurrentMutationAuthorityStatus.Inactive
+                : CurrentMutationAuthorityStatus.Active,
           mutationEpoch: fact === "authority" ? null : permit.permitEpoch,
         };
       },
@@ -454,7 +501,9 @@ function productionFreshness(fact: FreshnessFact): ProductionReviewV2Freshness {
           status:
             fact === "lifecycle"
               ? CurrentPublicationLifecycleStatus.Unavailable
-              : CurrentPublicationLifecycleStatus.Current,
+              : fact === "lifecycle-changed"
+                ? CurrentPublicationLifecycleStatus.Changed
+                : CurrentPublicationLifecycleStatus.Current,
           lifecycleStateHash:
             fact === "lifecycle" ? null : permit.lifecycleStateHash,
           commandLedgerWatermark:
@@ -468,7 +517,9 @@ function productionFreshness(fact: FreshnessFact): ProductionReviewV2Freshness {
           status:
             fact === "safety"
               ? CurrentReviewSafetyDecisionStatus.Unavailable
-              : CurrentReviewSafetyDecisionStatus.Allowed,
+              : fact === "safety-disabled"
+                ? CurrentReviewSafetyDecisionStatus.Disabled
+                : CurrentReviewSafetyDecisionStatus.Allowed,
           decisionHash:
             fact === "safety" ? null : permit.publicationSafetyDecisionHash,
         };
@@ -481,7 +532,9 @@ function productionFreshness(fact: FreshnessFact): ProductionReviewV2Freshness {
         status:
           fact === "context-reuse"
             ? ReviewV2ContextReusePublicationStatus.Unavailable
-            : ReviewV2ContextReusePublicationStatus.Current,
+            : fact === "context-reuse-stale"
+              ? ReviewV2ContextReusePublicationStatus.Stale
+              : ReviewV2ContextReusePublicationStatus.Current,
       };
     },
   };
