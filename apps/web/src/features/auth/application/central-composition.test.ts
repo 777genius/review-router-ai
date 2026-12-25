@@ -66,7 +66,10 @@ vi.mock("./auth-route", () => ({
       };
     };
     try {
-      await provider.options.profile({}, { access_token: "TEST_access" });
+      await provider.options.profile(
+        {},
+        { access_token: "TEST_access", refresh_token: "TEST_refresh" },
+      );
     } catch {
       return new Response(null, {
         status: 302,
@@ -101,9 +104,13 @@ const authority = {
   })),
   use: vi.fn(),
   forget: vi.fn(),
+  endSignIn: vi.fn<(refreshToken: string) => Promise<void>>(),
 } satisfies CentralSessionAuthorityPort;
 
-function compose(accountCreation: CentralAccountCreation) {
+function compose(
+  accountCreation: CentralAccountCreation,
+  persistentSignIn = false,
+) {
   return createCentralWebAuth({
     configuration: {
       origin,
@@ -117,6 +124,7 @@ function compose(accountCreation: CentralAccountCreation) {
       maximumIntents: 8,
       brokerHints: { github: "github-app", gitlab: "gitlab-com" },
       accountCreation,
+      persistentSignIn,
     },
     authorityConfigurationIdentity: "a".repeat(64),
     createAuthority: () => authority,
@@ -190,6 +198,23 @@ describe("central sign-in admission", () => {
       );
     }
     expect(store.hasBinding).not.toHaveBeenCalled();
+  });
+
+  it("ends a persistent sign-in at Identity when its callback fails", async () => {
+    const attempt = async (persistentSignIn: boolean) => {
+      const auth = compose("closed", persistentSignIn);
+      await route(auth, "signin/identity", "POST");
+      await route(auth, "callback/identity?code=TEST&state=" + state);
+    };
+    await attempt(false);
+    expect(authority.endSignIn).not.toHaveBeenCalled();
+    await attempt(true);
+    authority.resolve.mockRejectedValueOnce(new Error("identity_refused"));
+    await attempt(true);
+    expect(authority.endSignIn.mock.calls).toEqual([
+      ["TEST_refresh"],
+      ["TEST_refresh"],
+    ]);
   });
 
   it("returns a failed callback to the sign-in page without a session cookie", async () => {

@@ -616,6 +616,8 @@ sign-in); erasure does not exist and was not exercised.
 
 [Repository and connection experience](2026-12-21-repository-and-connection-experience.md) - repository controls, pause autosave and reconnect/recovery presentation; production `installed` (RR `f8b25265`, 2026-12-25), feature acceptance unverified. The principal conflict and Identity redirect remain separate.
 
+[Persistent sign-in](2026-12-25-persistent-sign-in.md) - the server renews sessions with an Identity refresh token instead of sending people through sign-in. Needs an Identity release, one Keycloak client scope, migration 000196 and a Web setting, in that order; staging and production `pending`.
+
 [Session return and Repositories page](2026-12-25-session-return-and-repositories-ui.md) - an open page returns by itself after the short session ends, and Repositories sources move into the Add workspace dialog. Web-only ordinary rollout; staging `pending`; production `installed` (RR `f8b25265`, 2026-12-25), feature acceptance unverified.
 
 [Signed-out return to sign-in](2026-12-20-signed-out-return.md) - an ended Identity session returns through sign-in instead of the home page or a false "access changed". Web-only ordinary rollout; staging `pending`; production `installed` (RR `6f2a83a9`, 2026-12-20), feature acceptance unverified.

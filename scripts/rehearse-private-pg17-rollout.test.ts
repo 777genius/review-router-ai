@@ -1330,9 +1330,10 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000193_gitlab_managed_review_branch" &&
         name !== "000194_gitlab_publication_managed_branch" &&
         name !== "000195_gitlab_namespace_workspaces" &&
+        name !== "000196_auth_session_renewal" &&
         name !== "000198_gitlab_revoked_publication_reconcile",
     );
-    expect(migrationNames).toHaveLength(206);
+    expect(migrationNames).toHaveLength(207);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1744,6 +1745,7 @@ describe("disposable dual-version rehearsal", () => {
       "000193_gitlab_managed_review_branch",
       "000194_gitlab_publication_managed_branch",
       "000195_gitlab_namespace_workspaces",
+      "000196_auth_session_renewal",
       "000198_gitlab_revoked_publication_reconcile",
       "000150_skills_catalog_security",
       "000151_review_history",
@@ -1905,6 +1907,7 @@ describe("disposable dual-version rehearsal", () => {
         "000193_gitlab_managed_review_branch",
         "000194_gitlab_publication_managed_branch",
         "000195_gitlab_namespace_workspaces",
+        "000196_auth_session_renewal",
         "000198_gitlab_revoked_publication_reconcile",
       ].flatMap((migrationName) => [
         names.filter((name) => name !== migrationName),
@@ -2111,6 +2114,7 @@ describe("disposable dual-version rehearsal", () => {
     "000193_gitlab_managed_review_branch",
     "000194_gitlab_publication_managed_branch",
     "000195_gitlab_namespace_workspaces",
+    "000196_auth_session_renewal",
     "000198_gitlab_revoked_publication_reconcile",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
@@ -2233,6 +2237,7 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000193_gitlab_managed_review_branch" &&
                 name !== "000194_gitlab_publication_managed_branch" &&
                 name !== "000195_gitlab_namespace_workspaces" &&
+                name !== "000196_auth_session_renewal" &&
                 name !== "000198_gitlab_revoked_publication_reconcile" &&
                 name !== "000155_usage_member_report_index" &&
                 name !== "000156_verified_thread_reply" &&

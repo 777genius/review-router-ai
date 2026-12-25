@@ -8,6 +8,11 @@ export interface CentralWebAuthConfiguration {
   readonly secret: string;
   readonly sessionCookie: string;
   readonly sessionMaxAgeSeconds: number;
+  /**
+   * Keep people signed in: the sign-in asks Identity for offline access and the
+   * server renews the short session itself.
+   */
+  readonly persistentSignIn?: boolean;
   readonly intentMaxAgeSeconds: number;
   readonly maximumIntents: number;
   /** Identity broker aliases behind the "Continue with GitHub/GitLab" buttons. */

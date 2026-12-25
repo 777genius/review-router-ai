@@ -181,6 +181,28 @@ describe("production shared Identity Web configuration", () => {
     });
   });
 
+  it("can end stored sign-ins at Identity whether or not renewal is on", () => {
+    const client = {
+      clientId: "reviewrouter-human",
+      clientSecret: "human-secret",
+    };
+    const signInClient = () => {
+      createProductionCentralWebAuth();
+      (
+        mocks.centralAuthDependencies as { createAuthority: () => unknown }
+      ).createAuthority();
+      return mocks.createIdentitySessionAuthority.mock.lastCall?.[1] as unknown;
+    };
+    stubValidConfiguration();
+    expect(signInClient()).toEqual({ client });
+    vi.stubEnv("IDENTITY_PERSISTENT_SIGN_IN", "enabled");
+    vi.stubEnv("REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY", "TEST_".repeat(8));
+    expect(signInClient()).toEqual({
+      client,
+      renewalStore: expect.anything() as unknown,
+    });
+  });
+
   it("keeps new-account creation closed unless the operator opens it", () => {
     stubValidConfiguration();
     createProductionCentralWebAuth();

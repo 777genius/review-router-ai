@@ -1,4 +1,5 @@
 import type {
+  CentralEndedSignIn,
   CentralLoginTransactionPort,
   CentralSessionRead,
   CentralSessionTransactionPort,
@@ -15,11 +16,17 @@ import {
   accountWhere,
   databaseTime,
   sessionFacts,
+  sessionRecord,
   userFacts,
   type PrismaCentralSessionTransaction,
 } from "./central-session-records";
 import { ensurePersonalWorkspaceOwner } from "./personal-workspace";
 import { lifecycleAllowsLocalSession } from "./central-lifecycle-records";
+import {
+  endAbandonedSessions,
+  openRefreshToken,
+  sealRefreshToken,
+} from "./central-session-renewal";
 
 export class PrismaLocalSessionTransaction implements CentralSessionTransactionPort {
   private open = true;
@@ -72,7 +79,7 @@ export class PrismaLocalSessionTransaction implements CentralSessionTransactionP
     assertSessionDigest(tokenDigest);
     const row = await this.transaction.authSession.findUnique({
       where: { tokenDigest },
-      include: { binding: { include: { user: true } } },
+      ...sessionRecord,
     });
     if (
       row === null ||
@@ -99,20 +106,32 @@ export class PrismaLocalSessionTransaction implements CentralSessionTransactionP
     return { session: sessionFacts(row), user: userFacts(row.binding.user) };
   }
 
-  async revokeSession(tokenDigest: string): Promise<void> {
-    await this.operation(async () => {
+  async revokeSession(tokenDigest: string): Promise<CentralEndedSignIn | null> {
+    return this.operation(async () => {
       assertSessionDigest(tokenDigest);
       const rows = await this.transaction.$queryRaw<
-        { id: string; revokedAt: Date | null }[]
-      >`SELECT "id", "revokedAt" FROM "AuthSession"
+        {
+          id: string;
+          revokedAt: Date | null;
+          authoritySessionId: string;
+          refreshTokenCiphertext: string | null;
+        }[]
+      >`SELECT "id", "revokedAt", "authoritySessionId", "refreshTokenCiphertext" FROM "AuthSession"
           WHERE "tokenDigest" = ${tokenDigest} FOR UPDATE`;
       const row = rows[0];
-      if (row === undefined || row.revokedAt !== null) return;
+      if (row === undefined || row.revokedAt !== null) return null;
       const now = await databaseTime(this.transaction);
       await this.transaction.authSession.update({
         where: { id: row.id },
         data: { revokedAt: now },
       });
+      const refreshToken = openRefreshToken(
+        tokenDigest,
+        row.refreshTokenCiphertext,
+      );
+      return refreshToken === null
+        ? null
+        : { authoritySessionId: row.authoritySessionId, refreshToken };
     });
   }
 }
@@ -199,10 +218,12 @@ export class PrismaCentralLoginTransaction
     readonly tokenDigest: string;
     readonly userId: string;
     readonly requestedExpiresAt: Date;
+    readonly refreshToken?: string;
   }): Promise<CentralSessionFacts> {
     return this.operation(async () => {
       const tokenDigest = input.tokenDigest;
       const userId = input.userId;
+      const refreshToken = input.refreshToken;
       const requestedExpiresAt = input.requestedExpiresAt.getTime();
       assertSessionDigest(tokenDigest);
       if (
@@ -237,6 +258,7 @@ export class PrismaCentralLoginTransaction
       if (expiresAt <= now) {
         throw new CentralSessionFailure("expired-admission");
       }
+      await endAbandonedSessions(this.transaction, binding.id, now);
       const row = await this.transaction.authSession.create({
         data: {
           tokenDigest,
@@ -252,8 +274,12 @@ export class PrismaCentralLoginTransaction
           sessionDeadline: this.admission.sessionDeadline,
           createdAt: now,
           expiresAt,
+          refreshTokenCiphertext:
+            refreshToken === undefined
+              ? null
+              : sealRefreshToken(tokenDigest, refreshToken),
         },
-        include: { binding: { include: { user: true } } },
+        ...sessionRecord,
       });
       this.issued = {
         sessionId: row.id,

@@ -12,11 +12,20 @@ export interface CentralSessionRead {
   readonly user: CentralUserFacts;
 }
 
+/** Identity's side of a revoked session, handed over once. */
+export interface CentralEndedSignIn {
+  readonly authoritySessionId: string;
+  readonly refreshToken: string;
+}
+
 export interface CentralSessionTransactionPort {
   /** Returns locally unrevoked, unexpired facts, never an authenticated principal. */
   findSession(tokenDigest: string): Promise<CentralSessionRead | null>;
-  /** Idempotent local revocation; absence is not a central logout receipt. */
-  revokeSession(tokenDigest: string): Promise<void>;
+  /**
+   * Idempotent local revocation; absence is not a central logout receipt.
+   * Returns the erased Identity refresh token so the caller can end it there.
+   */
+  revokeSession(tokenDigest: string): Promise<CentralEndedSignIn | null>;
 }
 
 export interface CentralLoginTransactionPort extends CentralSessionTransactionPort {
@@ -30,12 +39,49 @@ export interface CentralLoginTransactionPort extends CentralSessionTransactionPo
     readonly tokenDigest: string;
     readonly userId: string;
     readonly requestedExpiresAt: Date;
+    /** Lets the server renew this session; stored encrypted. */
+    readonly refreshToken?: string;
   }): Promise<CentralSessionFacts>;
   isIssuedSession(input: {
     readonly tokenDigest: string;
     readonly userId: string;
     readonly expiresAt: Date;
   }): Promise<boolean>;
+}
+
+/** The single right to use a one-time refresh token, until its lease ends. */
+export interface CentralSessionRenewalClaim {
+  readonly refreshToken: string;
+  readonly claimedUntil: Date;
+}
+
+/**
+ * Server-side renewal of one browser session. Identity ends the whole sign-in
+ * when a rotated refresh token is presented twice, so every use needs a claim.
+ * No method owns network IO.
+ */
+export interface CentralSessionRenewalStorePort {
+  /** `busy`: another process holds the claim. `null`: not renewable. */
+  claimRenewal(
+    tokenDigest: string,
+  ): Promise<CentralSessionRenewalClaim | "busy" | null>;
+  releaseRenewal(tokenDigest: string, claimedUntil: Date): Promise<void>;
+  /** Stores the rotated token and releases the claim; false after revocation. */
+  saveRenewal(
+    tokenDigest: string,
+    claimedUntil: Date,
+    refreshToken: string,
+  ): Promise<boolean>;
+  /**
+   * Extends the same local session with a fresh admission of the same sign-in,
+   * under the same lifecycle checks as a login. Null when it no longer applies.
+   */
+  renewSession(
+    tokenDigest: string,
+    admission: CentralAdmissionFacts,
+  ): Promise<CentralSessionFacts | null>;
+  /** Identity refused the sign-in for good. */
+  endRenewal(tokenDigest: string): Promise<void>;
 }
 
 export interface CentralSessionStorePort {

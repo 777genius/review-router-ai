@@ -19,7 +19,10 @@ import {
   type CentralWebAuthConfiguration,
 } from "./central-auth-configuration";
 import { createCentralAuthOptions } from "./central-auth-options";
-import { CentralSessionRequest } from "./central-session-request";
+import {
+  CentralSessionRequest,
+  centralSessionDigest,
+} from "./central-session-request";
 import {
   centralSilentSignInAllowed,
   centralSilentSignInCookies,
@@ -146,7 +149,11 @@ export function createCentralWebAuth(
     configuration.sessionCookie,
     configuration.origin,
   );
-  const ownerFor = (choice: CentralLoginChoice, target: string) =>
+  const ownerFor = (
+    choice: CentralLoginChoice,
+    target: string,
+    replacedToken?: string,
+  ) =>
     new CentralSessionRequest(
       dependencies.store,
       authority,
@@ -154,6 +161,8 @@ export function createCentralWebAuth(
       target,
       configuration.sessionCookie,
       dependencies.cancelConsent,
+      undefined,
+      replacedToken ? centralSessionDigest(replacedToken) : undefined,
     );
 
   async function handleRoute(
@@ -249,6 +258,9 @@ export function createCentralWebAuth(
         ? "automatic"
         : "existing-bound",
       intent?.callbackUrl ?? configuration.origin,
+      callback
+        ? request.cookies.get(configuration.sessionCookie)?.value
+        : undefined,
     );
     const target = { value: configuration.origin };
     const options = createCentralAuthOptions(
@@ -259,7 +271,8 @@ export function createCentralWebAuth(
       hint ?? undefined,
     );
     const silent = prompt === "none" || intent?.silent === true;
-    const failed = (status: number): Response => {
+    const failed = async (status: number): Promise<Response> => {
+      await owner.abandonSignIn();
       const callbackUrl = intent?.callbackUrl ?? target.value;
       if (silent) return quiet(status, callbackUrl);
       return fail(
