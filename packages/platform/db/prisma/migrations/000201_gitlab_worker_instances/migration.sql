@@ -36,6 +36,17 @@ BEGIN
 END
 $urls$;
 
+-- Every enabled instance: the ID token issuers the API trusts. A token setup
+-- has no grant, yet its jobs still authenticate to the API.
+CREATE FUNCTION public.rr_gitlab_api_instance_urls()
+RETURNS SETOF text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $issuers$
+BEGIN
+  RETURN QUERY SELECT i."baseUrl"::text FROM public."GitLabInstance" i
+  WHERE i."disabledAt" IS NULL ORDER BY 1;
+END
+$issuers$;
+
 -- The one app an existing grant was issued through, never an app chosen by id.
 CREATE FUNCTION public.rr_gitlab_worker_instance_app(p_authorization_id text)
 RETURNS TABLE("instanceId" text, "baseUrl" text, "appId" text, "ownerUserId" text, "clientId" text, "encryptedClientSecret" text)
@@ -63,6 +74,7 @@ BEGIN
     ALTER FUNCTION public.rr_gitlab_automation_release(text,integer,text,uuid) OWNER TO reviewrouter_release_schema_owner;
     ALTER FUNCTION public.rr_gitlab_worker_instance_urls() OWNER TO reviewrouter_release_schema_owner;
     ALTER FUNCTION public.rr_gitlab_worker_instance_app(text) OWNER TO reviewrouter_release_schema_owner;
+    ALTER FUNCTION public.rr_gitlab_api_instance_urls() OWNER TO reviewrouter_release_schema_owner;
     IF temporary_create THEN REVOKE CREATE ON SCHEMA public FROM reviewrouter_release_schema_owner; END IF;
   END IF;
 END
@@ -70,4 +82,5 @@ $owner_handoff$;
 REVOKE ALL ON FUNCTION public.rr_gitlab_automation_release(text,integer,text,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.rr_gitlab_worker_instance_urls() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.rr_gitlab_worker_instance_app(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.rr_gitlab_api_instance_urls() FROM PUBLIC;
 COMMIT;

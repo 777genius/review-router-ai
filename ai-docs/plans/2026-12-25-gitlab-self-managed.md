@@ -241,7 +241,7 @@ No data backfill beyond the default.
 
 ### Rollback
 
-Turn the flag off, then go back only by `swap` to the kept containers; migrations stay applied. Do not release the old SHA instead: its migrate step reapplies the old ACL and grant files, which refuse the new routine bodies and leave the roles without EXECUTE. If it was run anyway, reapply the grant files of the new release. After a user instance has rows, rolling back images requires deleting those rows first, because old code looks projects up by id alone.
+Turn the flag off, then go back only by `swap` to the kept containers; migrations stay applied. Do not release the old SHA instead: its migrate step reapplies the old ACL and grant files, which refuse the new routine bodies and leave the roles without EXECUTE. If it was run anyway, reapply the grant files of the new release. After a user instance has rows, rolling back images requires deleting those rows first, because old code looks projects up by id alone. Also restore the old `REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON` on web, API and worker before rolling images back: the old parser rejects `supportsSelfManaged`.
 
 ## 7. Delivery
 

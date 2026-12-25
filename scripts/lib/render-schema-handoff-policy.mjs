@@ -402,7 +402,7 @@ const gitLabApplicationExtensions = Object.freeze([
   Object.freeze({
     migrationName: "000201_gitlab_worker_instances",
     checksum:
-      "687e1171974bea8de142cf65bcece16fec875d6a2237cc6a87cd335c7b34843a",
+      "eaacc3547357fb81bf39491a0a89a79dd37da9ac129aac9bee8d05e6eeda3ed4",
   }),
   Object.freeze({
     migrationName: "000200_gitlab_instance_registry",

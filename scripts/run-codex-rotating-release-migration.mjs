@@ -3001,7 +3001,8 @@ BEGIN
          WHEN proname='rr_gitlab_activation_publisher_ready' THEN role_kind='worker' AND argument_types='jsonb'
          WHEN proname='rr_gitlab_rotation_candidates' THEN role_kind='worker' AND argument_types IN ('text, integer','text, integer, text')
          WHEN proname='rr_gitlab_automation_release' THEN role_kind='worker' AND argument_types='text, integer, text, uuid'
-         WHEN proname='rr_gitlab_worker_instance_urls' THEN role_kind IN ('api','worker') AND argument_types=''
+         WHEN proname='rr_gitlab_worker_instance_urls' THEN role_kind='worker' AND argument_types=''
+         WHEN proname='rr_gitlab_api_instance_urls' THEN role_kind='api' AND argument_types=''
          WHEN proname='rr_gitlab_worker_instance_app' THEN role_kind='worker' AND argument_types='text'
          WHEN proname='rr_gitlab_rotation_read' THEN role_kind='worker' AND argument_types='jsonb'
          WHEN proname='rr_gitlab_rotation_change' THEN role_kind='worker' AND argument_types='jsonb, text, jsonb'

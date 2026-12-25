@@ -61,7 +61,8 @@ export function createPublicAddressPolicy(input: {
 function addDeniedCidr(blocked: BlockList, cidr: string): void {
   const [network = "", prefix, ...rest] = cidr.trim().split("/");
   const family = isIP(network);
-  const bits = prefix === undefined ? (family === 4 ? 32 : 128) : Number(prefix);
+  const bits =
+    prefix === undefined ? (family === 4 ? 32 : 128) : Number(prefix);
   if (
     family === 0 ||
     rest.length > 0 ||

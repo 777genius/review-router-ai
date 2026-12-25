@@ -19,7 +19,7 @@ export async function readGitLabApiBaseUrls(
 ): Promise<string[]> {
   if (!readGitLabInstanceDeniedCidrs(env)) return [gitLabDotComBaseUrl];
   const rows = await reader.$queryRaw<Array<{ baseUrl: string }>>`
-    SELECT url AS "baseUrl" FROM public.rr_gitlab_worker_instance_urls() AS url
+    SELECT url AS "baseUrl" FROM public.rr_gitlab_api_instance_urls() AS url
   `;
   return [gitLabDotComBaseUrl, ...rows.map((row) => row.baseUrl)];
 }

@@ -533,6 +533,7 @@ describe.skipIf(!databaseUrl)(
         );
         await expect(current.hasCurrentLocalScope(scope)).resolves.toBe(true);
         await expect(current.readLifecycleTarget(scope)).resolves.toEqual({
+          instance: expect.objectContaining({ baseUrl: "https://gitlab.com" }),
           projectId: "123",
           botUserId: "57",
           token: input.token,

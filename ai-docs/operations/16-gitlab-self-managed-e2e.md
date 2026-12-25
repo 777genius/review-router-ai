@@ -6,7 +6,7 @@ Manual, not in CI. Run before turning the flag on for anyone.
 
 - A throwaway GitLab CE 19.0+ (and one unlicensed EE) on a separate host with public DNS, a public certificate and port 443, plus its own runner.
 - A new release binding with `"supportsSelfManaged": true` on web, API and worker.
-- Web, API and worker: `REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED=1` and `..._DENIED_CIDRS` with our own public addresses. Web and worker also: `..._ALLOWED_USERS` with the test user only.
+- Web, API and worker: `REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED=1` and `..._DENIED_CIDRS` with our own public addresses. Web also: `..._ALLOWED_USERS` with the test user only (only web reads it).
 - `raw.githubusercontent.com` and `ghcr.io` reachable from the instance and runner.
 
 ## OAuth path
@@ -30,6 +30,8 @@ Manual, not in CI. Run before turning the flag on for anyone.
 ## Off state
 
 With the flag off, or for a user outside the allowlist: no "Connect your own GitLab" button, `/setup/gitlab/instance` is not found, `/setup/gitlab` returns to the repositories page.
+
+The allowlist does not stop connected instances. To stop them, set `REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED=0` on web, API and worker.
 
 ## Cleanup
 

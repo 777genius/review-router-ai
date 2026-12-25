@@ -26,7 +26,8 @@ BEGIN
     'public.rr_gitlab_rotation_candidates(text,integer,text)',
     'public.rr_gitlab_automation_release(text,integer,text,uuid)',
     'public.rr_gitlab_worker_instance_urls()',
-    'public.rr_gitlab_worker_instance_app(text)'] LOOP
+    'public.rr_gitlab_worker_instance_app(text)',
+    'public.rr_gitlab_api_instance_urls()'] LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL THEN CONTINUE; END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_roles o ON o.oid = p.proowner
@@ -81,7 +82,8 @@ BEGIN
     ('public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)', 'd4adb442c7191b681f0153fd62cfabd7fe6fb9d4c662bcd87308beb52b3f40a3'),
     ('public.rr_gitlab_automation_release(text,integer,text,uuid)', '031c7caf4fa364067e4b801123479f451f9e1e07b17bbfee1037a46967798ac3'),
     ('public.rr_gitlab_worker_instance_urls()', '70ebfeaa4ce6280bc6f0fe5096c6f360c5ad220aa7861d9654ce086becc6a2cf'),
-    ('public.rr_gitlab_worker_instance_app(text)', '1588b9adea484f8e6cb9cc5e8f1158d858eb84ffbf98bff17f1b310dbc00cd67')
+    ('public.rr_gitlab_worker_instance_app(text)', '1588b9adea484f8e6cb9cc5e8f1158d858eb84ffbf98bff17f1b310dbc00cd67'),
+    ('public.rr_gitlab_api_instance_urls()', '7a3408cf1ce527943a9b8b08591e0a3eaf29626fc058bbdc5b0448b3db968b55')
   ) AS expected(signature, digest) LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
@@ -180,7 +182,8 @@ BEGIN
   END LOOP;
   -- The API reads the instance list to decide which ID token issuers it trusts.
   -- Granted here because the denial above removes every earlier grant.
-  GRANT EXECUTE ON FUNCTION public.rr_gitlab_worker_instance_urls() TO reviewrouter_api;
+  ALTER FUNCTION public.rr_gitlab_api_instance_urls() OWNER TO reviewrouter;
+  GRANT EXECUTE ON FUNCTION public.rr_gitlab_api_instance_urls() TO reviewrouter_api;
 END
 $handoff$;
 DO $check$
@@ -219,13 +222,19 @@ BEGIN
     IF NOT pg_catalog.has_function_privilege('reviewrouter_worker',signature,'EXECUTE')
       OR pg_catalog.has_function_privilege('public',signature,'EXECUTE')
       OR pg_catalog.has_function_privilege('reviewrouter_api',signature,'EXECUTE')
-        IS DISTINCT FROM (signature = 'public.rr_gitlab_worker_instance_urls()')
       OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_web',
         'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
         WHERE pg_catalog.has_function_privilege(runtime.role_name,signature,'EXECUTE')) THEN
       RAISE EXCEPTION 'gitlab automation custody ACL incompatible';
     END IF;
   END LOOP;
+  signature := 'public.rr_gitlab_api_instance_urls()';
+  IF NOT pg_catalog.has_function_privilege('reviewrouter_api',signature,'EXECUTE')
+    OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['public','reviewrouter_web','reviewrouter_worker',
+      'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
+      WHERE pg_catalog.has_function_privilege(runtime.role_name,signature,'EXECUTE')) THEN
+    RAISE EXCEPTION 'gitlab automation custody ACL incompatible';
+  END IF;
 END
 $check$;
 COMMIT;

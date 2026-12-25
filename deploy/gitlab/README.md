@@ -52,7 +52,9 @@ with an OAuth app of that instance (full flow, 19.0+) or with a token ("Basic
 setup": manual CI variables, `include: remote`, no protected review, branch
 update, rotation or "Repo access"). Set
 `REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED` and `..._DENIED_CIDRS` on web, API and
-worker, and `..._ALLOWED_USERS` on web and worker. Reviews run on the customer's
+worker, and `..._ALLOWED_USERS` on web. The allowlist only limits who can
+connect: it does not stop instances already connected. The kill switch is
+`REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED=0` on all three processes. Reviews run on the customer's
 runners, whose administrators can read the review credentials.
 
 The token setup of the web app no longer reads

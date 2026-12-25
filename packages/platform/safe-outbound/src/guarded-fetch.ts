@@ -187,7 +187,10 @@ function toConnectError(error: Error & { code?: string }): SafeOutboundError {
   );
 }
 
-function redirectOrigin(location: string | null, from: URL): string | undefined {
+function redirectOrigin(
+  location: string | null,
+  from: URL,
+): string | undefined {
   if (!location) return undefined;
   try {
     return parsePublicHttpsUrl(new URL(location, from)).origin;
