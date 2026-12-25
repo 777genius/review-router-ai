@@ -606,6 +606,8 @@ sign-in); erasure does not exist and was not exercised.
 
 [Repository and connection experience](2026-12-21-repository-and-connection-experience.md) - repository controls, pause autosave and reconnect/recovery presentation; Web rollout `pending`. The principal conflict and Identity redirect remain separate.
 
+[Session return and Repositories page](2026-12-25-session-return-and-repositories-ui.md) - an open page returns by itself after the short session ends, and Repositories sources move into the Add workspace dialog. Web-only ordinary rollout; staging and production `pending`.
+
 [Signed-out return to sign-in](2026-12-20-signed-out-return.md) - an ended Identity session returns through sign-in instead of the home page or a false "access changed". Web-only ordinary rollout; staging and production `pending`.
 
 [Consistent GitLab sign-in and flat repository sources](2026-12-20-consistent-signin-flat-sources.md) - the landing GitLab CTA signs in with one click and lands on the dashboard, the account sign-in keeps its subsection, and Repository sources is a flat list. Web-only ordinary rollout; staging and production `pending`.

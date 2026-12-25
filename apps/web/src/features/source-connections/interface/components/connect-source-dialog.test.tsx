@@ -24,7 +24,7 @@ vi.mock("@reviewrouter/ui", () => ({
     <p>{children}</p>
   ),
   DialogPopup: ({ children }: { readonly children: React.ReactNode }) => (
-    <div role="dialog" aria-label="Add repositories from GitHub or GitLab">
+    <div role="dialog" aria-label="Connect GitHub or GitLab">
       {children}
     </div>
   ),
@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 describe("ConnectSourceDialog", () => {
-  it("offers separate GitHub consent and a disabled GitLab beta CTA", () => {
+  it("offers GitHub and GitLab account connections", () => {
     render(
       <ConnectSourceDialog
         appInstallUrl="https://github.com/apps/reviewrouter/installations/new"
@@ -83,7 +83,7 @@ describe("ConnectSourceDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect source" }));
 
     const dialog = screen.getByRole("dialog", {
-      name: "Add repositories from GitHub or GitLab",
+      name: "Connect GitHub or GitLab",
     });
     expect(within(dialog).getByText("GitHub")).toBeTruthy();
     expect(within(dialog).getByText("GitLab")).toBeTruthy();
@@ -95,10 +95,10 @@ describe("ConnectSourceDialog", () => {
 
     expect(
       within(dialog)
-        .getByRole("link", { name: "Continue with GitLab" })
+        .getByRole("link", { name: "Connect GitLab" })
         .getAttribute("href"),
     ).toBe("/account/repositories");
-    expect(within(dialog).queryByText("In development")).toBeNull();
+    expect(within(dialog).queryByText(/in development/i)).toBeNull();
     expect(document.body.innerHTML).not.toContain("/setup/gitlab");
   });
 
@@ -108,7 +108,7 @@ describe("ConnectSourceDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect source" }));
 
     const dialog = screen.getByRole("dialog", {
-      name: "Add repositories from GitHub or GitLab",
+      name: "Connect GitHub or GitLab",
     });
     expect(
       within(dialog)
@@ -119,7 +119,7 @@ describe("ConnectSourceDialog", () => {
       within(dialog).queryByText("GitHub App URL is not configured"),
     ).toBeNull();
     expect(
-      within(dialog).getByRole("link", { name: "Continue with GitLab" }),
+      within(dialog).getByRole("link", { name: "Connect GitLab" }),
     ).toBeTruthy();
     expect(document.body.innerHTML).not.toContain("/setup/gitlab");
   });

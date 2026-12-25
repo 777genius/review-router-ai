@@ -1,18 +1,13 @@
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
 import { WorkspaceOtherSettings } from "../../features/provider-setup/ui";
 import { Badge, LinkButton } from "@reviewrouter/ui";
-import {
-  RepositoryFirstRunGuide,
-  repositoryScanKey,
-} from "../../features/repository/ui";
+import { RepositoryFirstRunGuide } from "../../features/repository/ui";
 import { readApiKeySetupIntent } from "../../features/provider-catalog/public";
 import { projectRepositorySetupStatus } from "@reviewrouter/features-workflow-provisioning";
 import {
   defaultWorkspaceReviewPolicy,
   effectiveReviewSettings,
 } from "@reviewrouter/features-review-config";
-import { WorkspaceSourceConnectionPanel } from "../../features/dashboard-workspace/server";
-import { isGitLabAccountConnectionConfigured } from "../../features/source-connections/server";
 import {
   type DashboardRepositoryAccessScope,
   OrgRulesetAdvancedCard,
@@ -436,22 +431,6 @@ export function WorkspaceCard({
 
         {selectedSection === "repositories" ? (
           <>
-            <WorkspaceSourceConnectionPanel
-              workspaceId={workspace.id}
-              workspaceKey={workspaceKey}
-              appInstallUrl={appInstallUrl}
-              installations={activeInstallations}
-              gitLabInstallations={workspace.gitLabInstallations}
-              gitLabAccountAvailable={isGitLabAccountConnectionConfigured()}
-              repositories={repositories}
-              scanQueryKey={
-                repositoryScan
-                  ? repositoryScanKey(repositoryScan.actorId, workspace.id)
-                  : null
-              }
-              hasWorkspaceWideAccess={hasWorkspaceWideAccess}
-              mutationsEnabled={mutationsEnabled}
-            />
             {firstRunGuide ? (
               <RepositoryFirstRunGuide providerStep={workspaceProviderStep} />
             ) : defaultSummary.profile ? null : (
