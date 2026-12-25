@@ -362,6 +362,7 @@ describe.skipIf(!databaseUrl)(
         managedBranchName: null,
         managedBranchCommitSha: null,
         managedBranchState: null,
+        managedBranchRuntimeImage: null,
       });
       await store.capture(capture);
       await expect(read()).resolves.toMatchObject({ targetBranch: "release" });
@@ -1589,7 +1590,7 @@ const schema = [
   `CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" "GitLabInstallationStatus", "sourceKind" text DEFAULT 'project', "namespacePath" text DEFAULT 'group/project', "installedByUserId" text DEFAULT 'user', "sourceBaseUrl" text DEFAULT 'https://gitlab.com', "updatedAt" timestamp)`,
   `CREATE UNIQUE INDEX "GitLabInstallation_unique_path" ON "GitLabInstallation" ("workspaceId", "sourceBaseUrl", "namespacePath")`,
   `CREATE UNIQUE INDEX "RepositoryConnection_unique_path" ON "RepositoryConnection" ("workspaceId", "provider", "fullName", "sourceBaseUrl")`,
-  `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "updatedAt" timestamptz, "managedBranchName" text, "managedBranchCommitSha" text, "managedBranchState" text)`,
+  `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "updatedAt" timestamptz, "managedBranchName" text, "managedBranchCommitSha" text, "managedBranchState" text, "managedBranchRuntimeImage" text, "webhookVerifiedAt" timestamptz, "webhookConfigDigest" text)`,
   `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "clientId" text, "externalUserId" text, "revision" int, "login" text, "encryptedAccessToken" text, "encryptedRefreshToken" text, "accessTokenExpiresAt" timestamptz, "refreshAttemptId" uuid, "refreshDeadline" timestamptz, "createdAt" timestamptz, "updatedAt" timestamptz)`,
   `CREATE TABLE "User" ("id" text primary key)`,
   `CREATE TABLE "UserExternalIdentity" ("id" text primary key, "userId" text, "provider" "ScmProvider", "externalUserId" text, UNIQUE ("provider", "externalUserId"), UNIQUE ("userId", "provider"))`,
