@@ -3049,6 +3049,12 @@
       "kind": "composition",
       "target": "src/composition/dashboard-workspace/provider-usage-section.tsx"
     },
+    "src/composition/dashboard-workspace/refresh-repositories.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/refresh-repositories.tsx"
+    },
     "src/composition/dashboard-workspace/repository-access-refresh.tsx": {
       "feature": null,
       "sub": null,

@@ -8,14 +8,11 @@ export async function DashboardWorkspaceLayout({
 }: {
   readonly children: ReactNode;
 }): Promise<React.ReactElement> {
-  const { workspaces, mutationStatus, signedInActor } =
-    await loadDashboardBaseShellData();
+  const { workspaces, mutationStatus } = await loadDashboardBaseShellData();
   return (
     <DashboardShell
       workspaces={workspaces}
       appInstallUrl={getGitHubAppInstallUrl()}
-      actorId={signedInActor?.userId ?? null}
-      mutationsEnabled={mutationStatus.enabled}
       fallbackUser={{
         githubLogin: mutationStatus.sourceLogin,
         githubAvatarUrl: mutationStatus.sourceAvatarUrl,

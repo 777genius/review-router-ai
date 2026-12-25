@@ -10,7 +10,7 @@ export function RepositoryListEmptyState({
   canRequestScan,
 }: {
   readonly installation: DashboardWorkspace["installations"][number] | null;
-  /** The viewer has Refresh repositories in the Add workspace dialog. */
+  /** The toolbar offers this viewer Refresh repositories. */
   readonly canRequestScan: boolean;
 }): React.ReactElement {
   const settingsUrl = installation
@@ -38,7 +38,7 @@ export function RepositoryListEmptyState({
           )}
           ; ReviewRouter scans again when that access changes.
           {canRequestScan
-            ? " If it already has access, open Add workspace and use Refresh repositories."
+            ? " If it already has access, use Refresh repositories."
             : null}
         </p>
       ) : (
