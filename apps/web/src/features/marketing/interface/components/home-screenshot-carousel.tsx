@@ -50,8 +50,8 @@ const slides = [
   },
   {
     src: "/landing/repositories.webp",
-    width: 2272,
-    height: 1362,
+    width: 2000,
+    height: 1259,
     label: "Repositories",
     alt: "ReviewRouter repositories page: searchable repository list with setup status and bulk selection",
   },
