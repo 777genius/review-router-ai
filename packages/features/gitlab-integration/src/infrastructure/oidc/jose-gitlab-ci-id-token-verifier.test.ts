@@ -1,11 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import {
+  createLocalJWKSet,
+  errors,
+  exportJWK,
+  generateKeyPair,
+  SignJWT,
+} from "jose";
 import { JoseGitLabCiIdTokenVerifier } from "./jose-gitlab-ci-id-token-verifier";
 
 const issuer = "https://gitlab.example.com";
 const audience = "reviewrouter";
 
 describe("JoseGitLabCiIdTokenVerifier", () => {
+  it("reports a JWKS timeout as temporary without accepting the token", async () => {
+    const { privateKey } = await generateKeyPair("RS256");
+    const token = await new SignJWT({})
+      .setProtectedHeader({ alg: "RS256", kid: "test-key" })
+      .setIssuer(issuer)
+      .setAudience(audience)
+      .sign(privateKey);
+    const verifier = new JoseGitLabCiIdTokenVerifier({
+      issuer,
+      jwks: async () => {
+        throw new errors.JWKSTimeout();
+      },
+    });
+    await expect(verifier.verify({ token, audience })).rejects.toThrow(
+      "gitlab_ci_jwks_unavailable",
+    );
+  });
   it("verifies GitLab CI ID tokens with configured issuer and audience", async () => {
     const { publicKey, privateKey } = await generateKeyPair("RS256");
     const jwk = await exportJWK(publicKey);

@@ -1,18 +1,13 @@
-import { AccountGatewayAccountsSection } from "../../features/account-gateway/server";
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
 import { WorkspaceOtherSettings } from "../../features/provider-setup/ui";
 import { Badge, LinkButton } from "@reviewrouter/ui";
-import {
-  RepositoryFirstRunGuide,
-  repositoryScanKey,
-} from "../../features/repository/ui";
+import { RepositoryFirstRunGuide } from "../../features/repository/ui";
 import { readApiKeySetupIntent } from "../../features/provider-catalog/public";
 import { projectRepositorySetupStatus } from "@reviewrouter/features-workflow-provisioning";
 import {
   defaultWorkspaceReviewPolicy,
   effectiveReviewSettings,
 } from "@reviewrouter/features-review-config";
-import { WorkspaceSourceConnectionPanel } from "../../features/dashboard-workspace/server";
 import {
   type DashboardRepositoryAccessScope,
   OrgRulesetAdvancedCard,
@@ -25,17 +20,10 @@ import {
   type ProviderSetupDialogTarget,
 } from "../../features/provider-setup/server";
 import { enableOrgRulesetWorkflowClientAction } from "../../features/provider-setup/adapters/actions/org-ruleset-actions";
-import { setHostedRepositorySessionSourceClientAction } from "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
-import {
-  importHostedPoolAccountClientAction,
-  pollHostedPoolDeviceLoginClientAction,
-  startHostedPoolDeviceLoginClientAction,
-  setHostedPoolAccountStateClientAction,
-  removeHostedPoolAccountClientAction,
-} from "../../features/hosted-account-pool/adapters/actions/hosted-pool-account-actions";
 import {
   isRepositoryAvailableForSetup,
   readRepositorySetupFilter,
+  readRepositoryProviderFilter,
   showsFirstRunGuide,
   summarizeRepositorySetup,
   isSetupRecoveryIssue,
@@ -52,7 +40,6 @@ import {
   credentialStepOf,
   isProviderSecretCheckError,
 } from "../../features/provider-setup/public";
-import { HostedPoolSettingsPanel } from "../../features/hosted-account-pool/ui";
 import { buildPendingOrganizationInstallRequest } from "../../features/source-connections/public";
 import {
   type GatewayAgentProfileOption,
@@ -78,6 +65,7 @@ import { WorkspaceDiagnostics } from "./workspace-diagnostics";
 import { WorkspacePolicySection } from "./workspace-policy-section";
 import { WorkspaceActionNotice } from "./workspace-action-notice";
 import { ProviderUsageSection } from "./provider-usage-section";
+import { WorkspaceSetupSection } from "./workspace-setup-section";
 export { listDashboardRepositoryAccess } from "../../features/repository/server";
 
 export function WorkspaceCard({
@@ -170,50 +158,14 @@ export function WorkspaceCard({
   // nothing about saved policy and must never enter the policy creation flow.
   if (selectedSection === "setup")
     return (
-      <div
-        id="dashboard-section-content"
-        className="min-w-0 space-y-5 scroll-mt-28"
-      >
-        <DashboardInstallRequestToast
-          request={buildPendingOrganizationInstallRequest(params)}
-        />
-        <DashboardActionToast
-          params={params}
-          selectedSection={selectedSection}
-        />
-        <DashboardSectionHeader selectedSection="providers" />
-        {providerHubNav}
-        <AccountGatewayAccountsSection
-          workspaceId={workspace.id}
-          workspaceName={workspace.name}
-        />
-
-        {hasWorkspaceWideAccess ? (
-          <HostedPoolSettingsPanel
-            workspaceId={workspace.id}
-            view={hostedPool}
-            mutationsEnabled={mutationsEnabled}
-            actions={{
-              importAccount: importHostedPoolAccountClientAction,
-              startDeviceLogin: startHostedPoolDeviceLoginClientAction,
-              pollDeviceLogin: pollHostedPoolDeviceLoginClientAction,
-              setAccountState: setHostedPoolAccountStateClientAction,
-              removeAccount: removeHostedPoolAccountClientAction,
-              setRepositorySource: setHostedRepositorySessionSourceClientAction,
-            }}
-          />
-        ) : (
-          <section className="rounded-[1.5rem] border border-cyan-200/10 bg-slate-950/60 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.035)]">
-            <h3 className="text-sm font-semibold text-cyan-50">
-              ChatGPT accounts for reviews
-            </h3>
-            <p className="mt-3 text-sm leading-6 text-slate-400">
-              Only workspace owners and admins can connect ChatGPT sessions.
-              GitHub and GitLab repository connections are on Repositories.
-            </p>
-          </section>
-        )}
-      </div>
+      <WorkspaceSetupSection
+        params={params}
+        providerHubNav={providerHubNav}
+        workspace={workspace}
+        hostedPool={hostedPool}
+        hasWorkspaceWideAccess={hasWorkspaceWideAccess}
+        mutationsEnabled={mutationsEnabled}
+      />
     );
   if (selectedSection === "usage")
     return (
@@ -309,6 +261,7 @@ export function WorkspaceCard({
     initialIntent: keySetupIntent ?? undefined,
   } as const;
   const requestedRepositoryFullName = readParam(params.repository);
+  const requestedRepositoryId = readParam(params.repository_id);
   const providerSecretCheckFailedRepositoryFullName =
     isProviderSecretCheckError(readParam(params.error))
       ? requestedRepositoryFullName
@@ -317,11 +270,18 @@ export function WorkspaceCard({
   const repositorySearchFilter = readRepositorySetupFilter((name) =>
     readParam(params[name]),
   );
-  const requestedRepository = requestedRepositoryFullName
+  const matchingRepositories = repositories.filter(
+    (repository) => repository.fullName === requestedRepositoryFullName,
+  );
+  const requestedRepository = requestedRepositoryId
     ? repositories.find(
-        (repository) => repository.fullName === requestedRepositoryFullName,
+        (repository) =>
+          repository.id === requestedRepositoryId &&
+          repository.fullName === requestedRepositoryFullName,
       )
-    : undefined;
+    : matchingRepositories.length === 1
+      ? matchingRepositories[0]
+      : undefined;
   const selectedRepository = requestedRepository ?? null;
   const selectedRepositoryLegacy =
     selectedRepository != null &&
@@ -341,16 +301,23 @@ export function WorkspaceCard({
       );
       return {
         ...repository,
-        setupStatus: projectRepositorySetupStatus({
-          workflowProvisioningStatus: repositoryProvisioning?.status ?? null,
-          legacySetupStatus: repository.setupStatus,
-        }),
-        setupNeedsAttention: isSetupRecoveryIssue(
-          repositoryProvisioning?.errorMessage ?? null,
-        ),
+        setupStatus:
+          repository.provider === "gitlab"
+            ? repository.setupStatus
+            : projectRepositorySetupStatus({
+                workflowProvisioningStatus:
+                  repositoryProvisioning?.status ?? null,
+                legacySetupStatus: repository.setupStatus,
+              }),
+        setupNeedsAttention:
+          repository.provider === "github" &&
+          isSetupRecoveryIssue(repositoryProvisioning?.errorMessage ?? null),
         installedWorkflowRequirement:
           repositoryProvisioning?.installedWorkflowRequirement ?? null,
-        workflowProvisioning: repositoryProvisioning ?? null,
+        workflowProvisioning:
+          repository.provider === "github"
+            ? (repositoryProvisioning ?? null)
+            : null,
       };
     }),
     health,
@@ -464,20 +431,6 @@ export function WorkspaceCard({
 
         {selectedSection === "repositories" ? (
           <>
-            <WorkspaceSourceConnectionPanel
-              workspaceId={workspace.id}
-              workspaceKey={workspaceKey}
-              installations={activeInstallations}
-              gitLabInstallations={workspace.gitLabInstallations}
-              repositories={repositories}
-              scanQueryKey={
-                repositoryScan
-                  ? repositoryScanKey(repositoryScan.actorId, workspace.id)
-                  : null
-              }
-              hasWorkspaceWideAccess={hasWorkspaceWideAccess}
-              mutationsEnabled={mutationsEnabled}
-            />
             {firstRunGuide ? (
               <RepositoryFirstRunGuide providerStep={workspaceProviderStep} />
             ) : defaultSummary.profile ? null : (
@@ -506,7 +459,11 @@ export function WorkspaceCard({
               initialWorkspaceParam={readParam(params.workspace) || null}
               searchQuery={repositorySearchQuery}
               searchFilter={repositorySearchFilter}
+              searchProvider={readRepositoryProviderFilter(
+                readParam(params.provider),
+              )}
               selectedRepositoryFullName={selectedRepository?.fullName ?? null}
+              selectedRepositoryId={selectedRepository?.id ?? null}
               directConfigRepositoryIds={
                 hasWorkspaceWideAccess
                   ? null

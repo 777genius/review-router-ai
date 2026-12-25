@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Clock } from "@reviewrouter/shared";
 import type { GitLabActionSessionTokenServicePort } from "../ports/gitlab-action-session-token-service-port";
 import type { GitLabCiIdTokenVerifierPort } from "../ports/gitlab-ci-id-token-verifier-port";
@@ -54,6 +54,8 @@ const mergeRequest: GitLabMergeRequestIdentity = {
   headSha,
   sourceProjectId: "123",
   targetProjectId: "123",
+  sourceBranch: "feature",
+  headPipelineId: "1001",
   state: "opened",
 };
 
@@ -118,9 +120,90 @@ class StaticSessions implements GitLabActionSessionTokenServicePort {
 }
 
 describe("exchangeGitLabCiIdToken", () => {
-  it("issues a provider-neutral action session after GitLab API revalidation", async () => {
+  it.each([
+    { headPipelineId: "1002" },
+    { headPipelineId: undefined },
+    { sourceBranch: "other" },
+  ])(
+    "rejects managed sessions whose MR does not match the signed pipeline",
+    async (changes) => {
+      const repositories = new InMemoryRepositories();
+      repositories.repository = { ...repository, requiresJobToken: true };
+      const sessions = new StaticSessions();
+      await expect(
+        exchangeGitLabCiIdToken(
+          {
+            idToken: "id-token",
+            jobToken: "ci-job-token",
+            audience: "reviewrouter",
+            mergeRequestIid: "5",
+            headSha,
+          },
+          {
+            verifier: new StaticVerifier(),
+            repositories,
+            mergeRequests: new StaticMergeRequests({
+              ...mergeRequest,
+              ...changes,
+            }),
+            sessions,
+            clock,
+          },
+        ),
+      ).rejects.toThrow("gitlab_merge_request_pipeline_mismatch");
+      expect(sessions.signedClaims).toBeNull();
+    },
+  );
+  it("requires a live job token for a managed account installation", async () => {
+    const repositories = new InMemoryRepositories();
+    repositories.repository = {
+      ...repository,
+      requiresJobToken: true,
+      publisherAccountId: "57",
+    };
+    const mergeRequests = new StaticMergeRequests();
+    const lookup = vi.spyOn(mergeRequests, "getMergeRequest");
     const sessions = new StaticSessions();
+    const dependencies = {
+      verifier: new StaticVerifier(),
+      repositories,
+      mergeRequests,
+      sessions,
+      clock,
+    };
+    const input = {
+      idToken: "id-token",
+      audience: "reviewrouter",
+      mergeRequestIid: "5",
+      headSha,
+    };
+    await expect(exchangeGitLabCiIdToken(input, dependencies)).rejects.toThrow(
+      "gitlab_job_token_required",
+    );
+    expect(lookup).not.toHaveBeenCalled();
+    expect(sessions.signedClaims).toBeNull();
+    await expect(
+      exchangeGitLabCiIdToken(
+        { ...input, jobToken: "ci-job-token" },
+        dependencies,
+      ),
+    ).resolves.toMatchObject({
+      repository: "group/project",
+      publisherAccountId: "57",
+    });
+    expect(lookup).toHaveBeenCalledWith(
+      expect.objectContaining({ jobId: "2002", jobToken: "ci-job-token" }),
+    );
+  });
 
+  it("rechecks job token requirement if management starts during provider IO", async () => {
+    const repositories = new InMemoryRepositories();
+    const mergeRequests = new StaticMergeRequests();
+    vi.spyOn(mergeRequests, "getMergeRequest").mockImplementation(async () => {
+      repositories.repository = { ...repository, requiresJobToken: true };
+      return mergeRequest;
+    });
+    const sessions = new StaticSessions();
     await expect(
       exchangeGitLabCiIdToken(
         {
@@ -131,8 +214,34 @@ describe("exchangeGitLabCiIdToken", () => {
         },
         {
           verifier: new StaticVerifier(),
+          repositories,
+          mergeRequests,
+          sessions,
+          clock,
+        },
+      ),
+    ).rejects.toThrow("gitlab_job_token_required");
+    expect(sessions.signedClaims).toBeNull();
+  });
+
+  it("issues a provider-neutral action session after GitLab API revalidation", async () => {
+    const sessions = new StaticSessions();
+    const mergeRequests = new StaticMergeRequests();
+    const getMergeRequest = vi.spyOn(mergeRequests, "getMergeRequest");
+
+    await expect(
+      exchangeGitLabCiIdToken(
+        {
+          idToken: "id-token",
+          jobToken: "ci-job-token",
+          audience: "reviewrouter",
+          mergeRequestIid: "5",
+          headSha,
+        },
+        {
+          verifier: new StaticVerifier(),
           repositories: new InMemoryRepositories(),
-          mergeRequests: new StaticMergeRequests(),
+          mergeRequests,
           sessions,
           clock,
         },
@@ -144,6 +253,12 @@ describe("exchangeGitLabCiIdToken", () => {
       repository: "group/project",
     });
 
+    expect(getMergeRequest).toHaveBeenCalledWith({
+      projectId: "123",
+      mergeRequestIid: "5",
+      jobId: "2002",
+      jobToken: "ci-job-token",
+    });
     expect(sessions.signedClaims).toMatchObject({
       provider: "gitlab",
       repositoryExternalId: "123",
@@ -241,6 +356,71 @@ describe("exchangeGitLabCiIdToken", () => {
       ),
     ).rejects.toThrow("gitlab_merge_request_fork_unsupported");
   });
+
+  it("rejects a different SHA from the signed job before reading the merge request", async () => {
+    const mergeRequests = new StaticMergeRequests();
+    const lookup = vi.spyOn(mergeRequests, "getMergeRequest");
+    const sessions = new StaticSessions();
+    await expect(
+      exchangeGitLabCiIdToken(
+        {
+          idToken: "id-token",
+          jobToken: "ci-job-token",
+          audience: "reviewrouter",
+          mergeRequestIid: "5",
+          headSha,
+        },
+        {
+          verifier: new StaticVerifier({ ...claims, sha: "c".repeat(40) }),
+          repositories: new InMemoryRepositories(),
+          mergeRequests,
+          sessions,
+          clock,
+        },
+      ),
+    ).rejects.toThrow("gitlab_ci_head_sha_mismatch");
+    expect(lookup).not.toHaveBeenCalled();
+    expect(sessions.signedClaims).toBeNull();
+  });
+
+  it.each(["deselected", "removed", "reassigned"] as const)(
+    "denies a new session when repository admission changes during provider IO: %s",
+    async (change) => {
+      const repositories = new InMemoryRepositories();
+      const sessions = new StaticSessions();
+      const mergeRequests = new StaticMergeRequests();
+      vi.spyOn(mergeRequests, "getMergeRequest").mockImplementation(
+        async () => {
+          repositories.repository =
+            change === "removed"
+              ? null
+              : change === "reassigned"
+                ? { ...repository, workspaceId: "other_workspace" }
+                : { ...repository, selected: false };
+          return mergeRequest;
+        },
+      );
+      await expect(
+        exchangeGitLabCiIdToken(
+          {
+            idToken: "id-token",
+            jobToken: "ci-job-token",
+            audience: "reviewrouter",
+            mergeRequestIid: "5",
+            headSha,
+          },
+          {
+            verifier: new StaticVerifier(),
+            repositories,
+            mergeRequests,
+            sessions,
+            clock,
+          },
+        ),
+      ).rejects.toThrow("repository_not_selected");
+      expect(sessions.signedClaims).toBeNull();
+    },
+  );
 
   it("rejects stale head SHA before issuing a session", async () => {
     await expect(

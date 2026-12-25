@@ -176,7 +176,7 @@ async function rrSso(page: Page, provider: JointProvider): Promise<void> {
   await page.goto(
     origin +
       "/auth/signin?callbackUrl=" +
-      encodeURIComponent(origin + "/connections"),
+      encodeURIComponent(origin + "/account/repositories"),
   );
   const callback = page.waitForResponse((response) => {
     const url = new URL(response.url());
@@ -199,9 +199,9 @@ async function rrSso(page: Page, provider: JointProvider): Promise<void> {
       : beginActualLogin(page.context()).then((url) => page.goto(url.href)),
   ]).then(([value]) => value);
   assert.equal(response.status(), 302);
-  await page.waitForURL(origin + "/connections");
+  await page.waitForURL(origin + "/account/repositories");
   await page
-    .getByRole("heading", { name: "Source connections", exact: true })
+    .getByRole("heading", { name: "Repositories", exact: true })
     .waitFor();
 }
 
@@ -443,7 +443,7 @@ async function run(): Promise<void> {
     const firstRr = await session(database, firstRrCookie);
     missingEmail(await readActualSession(context), firstRr.expires_at);
     await rrPage
-      .getByRole("heading", { name: "Source connections", exact: true })
+      .getByRole("heading", { name: "Repositories", exact: true })
       .waitFor();
     stage = "second-real-gettok-sso";
     const gettokPage = await context.newPage();
@@ -655,9 +655,9 @@ async function run(): Promise<void> {
     );
     assert.equal(await token(context), rrCookie);
     assert.equal(await gettokCookie(context), retainedGettokCookie);
-    await rrPage.goto(origin + "/connections");
+    await rrPage.goto(origin + "/account/repositories");
     await rrPage
-      .getByText("Sign in to manage your source connections.", { exact: true })
+      .getByText("Sign in to manage your account.", { exact: true })
       .waitFor();
     assert.equal(await token(context), rrCookie);
     assert.ok(Date.now() < originalDeadline);

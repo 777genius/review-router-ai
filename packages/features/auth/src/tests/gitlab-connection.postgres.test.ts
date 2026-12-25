@@ -1,0 +1,574 @@
+import { createHash, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { Issuer } from "openid-client";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
+import {
+  beginGitLabConnection,
+  completeGitLabConnection,
+  disconnectGitLabConnection,
+  OpenIdGitLabConnectionOAuth,
+  PrismaGitLabConnectionStore,
+  withGitLabConnection,
+  type GitLabConnectionDependencies,
+  type ScmConsentActor,
+} from "../gitlab-connection";
+import { PrismaUserRepository } from "../infrastructure/prisma/prisma-user-repository";
+import { connectionTestEnvironment as env } from "./github-connection-oauth-fixture";
+import { createConnectionTestDatabase } from "./github-connection-postgres-fixture";
+
+const adminUrl = process.env.AUTH_TEST_POSTGRES_ADMIN_URL;
+if (process.env.GITHUB_AUTH_REQUIRE_POSTGRES === "1" && !adminUrl) {
+  throw new Error("gitlab_consent_disposable_postgres_required");
+}
+
+const configuration = {
+  sourceBaseUrl: "https://gitlab.com" as const,
+  clientId: "TEST_client",
+  callbackUrl: "https://reviewrouter.example/api/connections/gitlab/callback",
+};
+
+async function createProvider() {
+  let challenge = "";
+  let generation = 0;
+  let refreshCalls = 0;
+  let exchangeCalls = 0;
+  let failRefresh = false;
+  let authorizedScope = "read_api";
+  let ownerId = 42;
+  const server = createServer((request, response) => {
+    void (async () => {
+      const send = (value: unknown, status = 200) => {
+        response.writeHead(status, { "content-type": "application/json" });
+        response.end(JSON.stringify(value));
+      };
+      if (request.method === "POST" && request.url === "/oauth/token") {
+        let body = "";
+        for await (const chunk of request) body += String(chunk);
+        const form = new URLSearchParams(body);
+        if (
+          form.get("client_id") !== configuration.clientId ||
+          form.get("client_secret") !== "TEST_secret"
+        ) {
+          return send({ error: "invalid_client" }, 401);
+        }
+        if (form.get("grant_type") === "authorization_code") {
+          exchangeCalls++;
+          if (
+            form.get("code") !== "TEST_code" ||
+            createHash("sha256")
+              .update(form.get("code_verifier") ?? "")
+              .digest("base64url") !== challenge
+          ) {
+            return send({ error: "invalid_grant" }, 400);
+          }
+        } else if (form.get("grant_type") === "refresh_token") {
+          refreshCalls++;
+          if (form.get("refresh_token") !== "TEST_refresh_" + generation) {
+            return send({ error: "invalid_grant" }, 400);
+          }
+          if (failRefresh) {
+            generation++;
+            return send({ error: "temporarily_unavailable" }, 503);
+          }
+        } else {
+          return send({ error: "unsupported_grant_type" }, 400);
+        }
+        generation++;
+        return send({
+          access_token: "TEST_access_" + generation,
+          refresh_token: "TEST_refresh_" + generation,
+          token_type: "bearer",
+          expires_in: 7200,
+        });
+      }
+      if (
+        request.headers.authorization?.toLowerCase() !==
+        "bearer test_access_" + generation
+      ) {
+        return send({ error: "unauthorized" }, 401);
+      }
+      if (request.url === "/oauth/token/info") {
+        return send({
+          resource_owner_id: ownerId,
+          expires_in: 7200,
+          scope: [authorizedScope],
+          application: { uid: configuration.clientId },
+        });
+      }
+      if (request.url === "/api/v4/user") {
+        return send({
+          id: ownerId,
+          username: ownerId === 42 ? "test-user" : "user-" + ownerId,
+        });
+      }
+      return send({}, 404);
+    })().catch(() => response.destroy());
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("fixture");
+  const origin = `http://127.0.0.1:${address.port}`;
+  return {
+    oauth: new OpenIdGitLabConnectionOAuth(
+      configuration,
+      "TEST_secret",
+      new Issuer({
+        issuer: origin,
+        authorization_endpoint: origin + "/oauth/authorize",
+        token_endpoint: origin + "/oauth/token",
+      }),
+      origin,
+    ),
+    authorize(url: string, scope = "read_api") {
+      const params = new URL(url).searchParams;
+      challenge = params.get("code_challenge") ?? "";
+      expect(params.get("scope")).toBe(scope);
+      authorizedScope = scope;
+      expect(params.get("code_challenge_method")).toBe("S256");
+      return {
+        state: params.get("state") ?? "",
+        result: { kind: "code" as const, code: "TEST_code" },
+      };
+    },
+    failNextRefresh() {
+      failRefresh = true;
+    },
+    asGitLabUser(id: number) {
+      ownerId = id;
+    },
+    calls: () => ({ exchangeCalls, refreshCalls }),
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+describe.skipIf(!adminUrl)(
+  "GitLab consent, custody and rotating refresh on PostgreSQL",
+  () => {
+    let database: Awaited<ReturnType<typeof createConnectionTestDatabase>>;
+    let provider: Awaited<ReturnType<typeof createProvider>>;
+    let actor: ScmConsentActor;
+    let dependencies: GitLabConnectionDependencies;
+    let store: PrismaGitLabConnectionStore;
+
+    beforeAll(async () => {
+      if (!adminUrl) throw new Error("disposable_postgres_required");
+      database = await createConnectionTestDatabase(adminUrl);
+      await database.sql.query(
+        await readFile(
+          new URL(
+            "../../../../platform/db/prisma/migrations/000176_gitlab_account_connection/migration.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      await database.sql.query(
+        await readFile(
+          new URL(
+            "../../../../platform/db/prisma/migrations/000177_gitlab_setup_consent/migration.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      await database.sql.query(
+        await readFile(
+          new URL(
+            "../../../../platform/db/prisma/migrations/000178_gitlab_publisher_rotation/migration.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      for (const name of [
+        "000183_gitlab_webhook_create_fence",
+        "000192_gitlab_webhook_readiness",
+        "000193_gitlab_managed_review_branch",
+      ]) {
+        await database.sql.query(
+          await readFile(
+            new URL(
+              `../../../../platform/db/prisma/migrations/${name}/migration.sql`,
+              import.meta.url,
+            ),
+            "utf8",
+          ),
+        );
+      }
+    });
+    beforeEach(async () => {
+      await database.reset();
+      actor = await database.owner();
+      provider = await createProvider();
+      store = new PrismaGitLabConnectionStore(database.prisma, env);
+      dependencies = {
+        configuration,
+        oauth: provider.oauth,
+        store,
+        principals: {
+          async read() {
+            return actor;
+          },
+        },
+      };
+    });
+    afterEach(async () => {
+      await provider?.close();
+    });
+    afterAll(async () => {
+      await database?.close();
+    });
+
+    const authorize = async (revision: number | null = null) =>
+      provider.authorize(await beginGitLabConnection(revision, dependencies));
+    const connect = async () =>
+      completeGitLabConnection(await authorize(), dependencies);
+    const row = () =>
+      database.prisma.gitLabUserAuthorization.findUniqueOrThrow({
+        where: {
+          userId_sourceBaseUrl: {
+            userId: actor.userId,
+            sourceBaseUrl: configuration.sourceBaseUrl,
+          },
+        },
+      });
+    const expire = async () => {
+      await database.prisma.gitLabUserAuthorization.update({
+        where: { id: (await row()).id },
+        data: { accessTokenExpiresAt: new Date(Date.now() - 1000) },
+      });
+    };
+
+    it("upgrades only with explicit setup consent and keeps the scope through refresh", async () => {
+      await connect();
+      const before = await row();
+      const oldLease = await store.lease(actor, configuration);
+      if (oldLease.kind !== "ready") throw new Error("expected_ready_lease");
+      const consent = provider.authorize(
+        await beginGitLabConnection(before.revision, dependencies, "api"),
+        "api",
+      );
+      expect(await completeGitLabConnection(consent, dependencies)).toEqual({
+        outcome: "connected",
+      });
+      expect(await row()).toMatchObject({
+        scope: "api",
+        revision: before.revision + 1,
+      });
+      await expect(
+        store.assertLease(actor, configuration, oldLease),
+      ).rejects.toThrow("gitlab_connection_changed");
+      expect(
+        await withGitLabConnection(dependencies, async (lease) => lease.scope),
+      ).toBe("api");
+      await expire();
+      expect(
+        await withGitLabConnection(dependencies, async (lease) => lease.scope),
+      ).toBe("api");
+      expect(await row()).toMatchObject({ scope: "api", status: "active" });
+    });
+
+    it("does not grant setup authority when explicit upgrade is declined", async () => {
+      await connect();
+      const before = await row();
+      const consent = provider.authorize(
+        await beginGitLabConnection(before.revision, dependencies, "api"),
+        "api",
+      );
+      await expect(
+        completeGitLabConnection(
+          { state: consent.state, result: { kind: "declined" } },
+          dependencies,
+        ),
+      ).resolves.toEqual({ outcome: "declined" });
+      expect(await row()).toEqual(before);
+      expect(
+        await withGitLabConnection(dependencies, async (lease) => lease.scope),
+      ).toBe("read_api");
+    });
+
+    it("does not accept a grant under a different durable consent scope", async () => {
+      await connect();
+      const before = await row();
+      const consent = provider.authorize(
+        await beginGitLabConnection(before.revision, dependencies, "api"),
+        "api",
+      );
+      const claim = await store.claim({
+        actor,
+        configuration,
+        state: consent.state,
+      });
+      const grant = await provider.oauth.exchange({
+        state: consent.state,
+        code: "TEST_code",
+        claim,
+      });
+      await expect(
+        store.complete({ ...claim, scope: "read_api" }, grant),
+      ).rejects.toThrow("gitlab_connection_intent_unavailable");
+      expect(await row()).toEqual(before);
+    });
+
+    it("atomically fences managed project dispatch when the connection is disconnected", async () => {
+      await connect();
+      const before = await row();
+      const consent = provider.authorize(
+        await beginGitLabConnection(before.revision, dependencies, "api"),
+        "api",
+      );
+      await completeGitLabConnection(consent, dependencies);
+      const active = await row();
+      const workspace = await database.prisma.workspace.findFirstOrThrow({
+        where: { personalOwnerUserId: actor.userId },
+        select: { id: true },
+      });
+      const attemptId = randomUUID();
+      await database.prisma.gitLabProjectProvisioning.create({
+        data: {
+          id: attemptId,
+          username: `reviewrouter_${attemptId.replaceAll("-", "")}`,
+          userId: actor.userId,
+          workspaceId: workspace.id,
+          authorizationId: active.id,
+          authorizationRevision: active.revision,
+          projectId: "123",
+          phase: "completed",
+          accountId: "57",
+          tokenId: "81",
+        },
+      });
+      const inFlightId = randomUUID();
+      await database.prisma.gitLabProjectProvisioning.create({
+        data: {
+          id: inFlightId,
+          username: `reviewrouter_${inFlightId.replaceAll("-", "")}`,
+          userId: actor.userId,
+          workspaceId: workspace.id,
+          authorizationId: active.id,
+          authorizationRevision: active.revision,
+          projectId: "124",
+          phase: "token_pending",
+          accountId: "58",
+        },
+      });
+      const rotationId = randomUUID();
+      await database.prisma.gitLabProjectProvisioning.create({
+        data: {
+          id: rotationId,
+          username: `reviewrouter_${rotationId.replaceAll("-", "")}`,
+          userId: actor.userId,
+          workspaceId: workspace.id,
+          authorizationId: active.id,
+          authorizationRevision: active.revision,
+          projectId: "125",
+          phase: "rotation_file_pending",
+          accountId: "59",
+          tokenId: "82",
+          rotationAttemptId: randomUUID(),
+          replacementTokenId: "83",
+        },
+      });
+      await disconnectGitLabConnection(active.revision, dependencies);
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: inFlightId },
+        }),
+      ).toMatchObject({ phase: "repair_required" });
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: rotationId },
+        }),
+      ).toMatchObject({
+        phase: "repair_required",
+        tokenId: "82",
+        replacementTokenId: "83",
+      });
+      expect(await row()).toMatchObject({
+        status: "revoked",
+        encryptedAccessToken: null,
+      });
+      expect(
+        await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
+          where: { id: attemptId },
+        }),
+      ).toMatchObject({ phase: "suspended" });
+    });
+
+    it("connects once, stores only encrypted credentials and preserves existing identity and SCM assets", async () => {
+      const original = await database.identitySnapshot();
+      const input = await authorize();
+      const outcomes = await Promise.allSettled([
+        completeGitLabConnection(input, dependencies),
+        completeGitLabConnection(input, dependencies),
+      ]);
+      expect(outcomes.filter((value) => value.status === "fulfilled")).toEqual([
+        { status: "fulfilled", value: { outcome: "connected" } },
+      ]);
+      expect(provider.calls()).toEqual({ exchangeCalls: 1, refreshCalls: 0 });
+      const saved = await row();
+      expect(saved).toMatchObject({
+        status: "active",
+        scope: "read_api",
+        externalUserId: "42",
+        revision: 0,
+      });
+      expect(saved.encryptedAccessToken).toMatch(/^v1:/u);
+      expect(saved.encryptedRefreshToken).toMatch(/^v1:/u);
+      expect(JSON.stringify(saved)).not.toContain("TEST_access_");
+      expect(JSON.stringify(saved)).not.toContain("TEST_refresh_");
+      expect(await database.identitySnapshot()).toEqual(original);
+      expect(
+        await withGitLabConnection(dependencies, async (lease) => ({
+          id: lease.externalUserId,
+          valid: lease.accessToken === "TEST_access_1",
+        })),
+      ).toEqual({ id: "42", valid: true });
+    });
+
+    it("keeps the prior grant when reconnect consent is declined or the session closes", async () => {
+      await connect();
+      const original = await row();
+      const decline = await authorize(original.revision);
+      expect(
+        await completeGitLabConnection(
+          {
+            state: decline.state,
+            result: { kind: "declined" },
+          },
+          dependencies,
+        ),
+      ).toEqual({ outcome: "declined" });
+      expect(await row()).toEqual(original);
+      const pending = await authorize(original.revision);
+      await database.store.cancelSession(actor.sessionId);
+      await expect(
+        completeGitLabConnection(pending, dependencies),
+      ).rejects.toThrow();
+      expect(await row()).toEqual(original);
+      expect(provider.calls().exchangeCalls).toBe(1);
+    });
+
+    it("claims one refresh, rejects a competing use and protects the new grant from old cleanup", async () => {
+      await connect();
+      await expire();
+      const claim = await store.lease(actor, configuration);
+      if (claim.kind !== "refresh") throw new Error("refresh_claim_required");
+      await expect(store.lease(actor, configuration)).rejects.toThrow(
+        "gitlab_connection_busy",
+      );
+      const grant = await provider.oauth.refresh(claim);
+      await store.commitRefresh(actor, configuration, claim, grant);
+      await store.failRefresh(claim);
+      expect(await row()).toMatchObject({
+        revision: 1,
+        status: "active",
+        refreshAttemptId: null,
+      });
+      expect(
+        await withGitLabConnection(
+          dependencies,
+          async (lease) => lease.accessToken === "TEST_access_2",
+        ),
+      ).toBe(true);
+      expect(provider.calls()).toEqual({ exchangeCalls: 1, refreshCalls: 1 });
+    });
+
+    it("lets a different GitLab user take over only after an explicit disconnect", async () => {
+      await connect();
+      const active = await row();
+      provider.asGitLabUser(77);
+      await expect(
+        completeGitLabConnection(
+          provider.authorize(
+            await beginGitLabConnection(active.revision, dependencies),
+          ),
+          dependencies,
+        ),
+      ).rejects.toThrow("gitlab_connection_owner_conflict");
+      expect(await row()).toMatchObject({ externalUserId: "42" });
+
+      await disconnectGitLabConnection(active.revision, dependencies);
+      const revoked = await row();
+      await completeGitLabConnection(
+        provider.authorize(
+          await beginGitLabConnection(revoked.revision, dependencies),
+        ),
+        dependencies,
+      );
+      expect(await row()).toMatchObject({
+        externalUserId: "77",
+        status: "active",
+      });
+    });
+
+    it("denies later catalogue use if native account ownership is established elsewhere", async () => {
+      await connect();
+      const native = await new PrismaUserRepository(
+        database.prisma,
+      ).upsertExternalIdentity({
+        provider: "gitlab",
+        externalUserId: "42",
+        login: "test-user",
+        primaryEmail: null,
+        avatarUrl: null,
+      });
+      expect(native.userId).not.toBe(actor.userId);
+      expect(await store.read(actor.userId, configuration)).toMatchObject({
+        state: "conflict",
+        login: null,
+      });
+      await expect(
+        withGitLabConnection(dependencies, async () => true),
+      ).rejects.toThrow("gitlab_connection_owner_conflict");
+    });
+
+    it("does not retry a potentially consumed refresh token after provider failure", async () => {
+      await connect();
+      await expire();
+      provider.failNextRefresh();
+      await expect(
+        withGitLabConnection(dependencies, async () => true),
+      ).rejects.toThrow();
+      expect(await row()).toMatchObject({
+        status: "reconnect-required",
+        encryptedAccessToken: null,
+        encryptedRefreshToken: null,
+      });
+      await expect(
+        withGitLabConnection(dependencies, async () => true),
+      ).rejects.toThrow("gitlab_connection_reconnect_required");
+      expect(provider.calls().refreshCalls).toBe(1);
+    });
+
+    it("disconnect prevents a previously claimed refresh from restoring credentials", async () => {
+      await connect();
+      await expire();
+      const claim = await store.lease(actor, configuration);
+      if (claim.kind !== "refresh") throw new Error("refresh_claim_required");
+      const grant = await provider.oauth.refresh(claim);
+      await disconnectGitLabConnection(claim.revision, dependencies);
+      await expect(
+        store.commitRefresh(actor, configuration, claim, grant),
+      ).rejects.toThrow("gitlab_connection_changed");
+      await store.failRefresh(claim);
+      expect(await row()).toMatchObject({
+        status: "revoked",
+        encryptedAccessToken: null,
+        encryptedRefreshToken: null,
+      });
+    });
+  },
+);

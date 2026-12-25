@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import Fastify from "fastify";
+import { createHash } from "node:crypto";
+import { fetchGitLabReviewRuntimeConfig } from "../../../packages/features/review-publishing/src/interface/cli/gitlab-review-run-authorization";
 import {
   parseReviewReviewerPlan,
   reviewerPlanContract,
@@ -13,7 +16,11 @@ import {
 } from "@reviewrouter/features-review-run-control";
 import { parseReviewConfigurationStrict } from "@reviewrouter/features-review-config";
 import { workspacePolicyFixture } from "../../../packages/features/review-config/src/tests/current-policy-fixture";
-import { createReviewRunGatewayCheckout } from "./review-run-gateway-checkout";
+import {
+  createGitLabReviewRunGatewayRuntimeConfig,
+  createReviewRunGatewayCheckout,
+  registerReviewRunCheckoutRoute,
+} from "./review-run-gateway-checkout";
 import type { ReadSelectedGatewayModelSettings } from "./review-run-gateway-model-settings";
 
 function fixture(
@@ -92,7 +99,9 @@ function fixture(
       agenticContext: true,
       fastMode: false,
       agentProfile,
-      agentProfileDigest: "b".repeat(64),
+      agentProfileDigest: createHash("sha256")
+        .update(canonicalJson(agentProfile))
+        .digest("hex"),
       concurrencyGroupId: `allocation-${sharedAllocation ? 0 : providerIndex}`,
       investigationGrant: null,
     })),
@@ -198,6 +207,31 @@ function fixture(
     maxInFlight: 4,
     timeoutMs: 30_000,
   });
+  const gitlabRepository = vi.fn(async () => ({
+    projectId: "456",
+    repositoryConnectionId: "repository-1",
+    scmRepositoryIdentityId: "scm-1",
+  }));
+  const gitlab = createGitLabReviewRunGatewayRuntimeConfig({
+    authorizations: {
+      resolveReviewRunAuthorizationToken: async () => ({
+        status: ReviewRunAuthorizationTokenResolutionStatus.Valid,
+        authorization,
+      }),
+    },
+    bindings: {
+      read: async ({ allocationId }) =>
+        deniedAllocations.has(allocationId!)
+          ? { status: "denied" }
+          : { status: "live", binding: null },
+      attach: async () => ({ status: "denied" }),
+    },
+    confirmAuthority: async () => parentLive,
+    resolveRepository: gitlabRepository,
+    readSelectedModelSettings: settings,
+    maxInFlight: 4,
+    timeoutMs: 30_000,
+  });
   return {
     snapshot,
     configuration,
@@ -206,6 +240,10 @@ function fixture(
     repository,
     settings,
     issuer,
+    gitlabRepository,
+    gitlab,
+    issueGitLab: () =>
+      gitlab.issue("verified-parent-token", new AbortController().signal),
     revokeParent: () => {
       parentLive = false;
     },
@@ -218,6 +256,86 @@ function fixture(
 }
 
 describe("multi-reviewer checkout projection", () => {
+  it("serves only the scoped GitLab runtime configuration with a bearer capability", async () => {
+    const f = fixture();
+    const app = Fastify();
+    await registerReviewRunCheckoutRoute(app, f.gitlab);
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/gitlab/action/v1/review-run/runtime-config",
+        headers: {
+          authorization: "Bearer verified-parent-token",
+          "content-type": "application/json",
+        },
+        payload: "{}",
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["cache-control"]).toBe("no-store");
+      expect(response.json()).toEqual(await f.issueGitLab());
+      expect(response.body).not.toContain("private-account");
+      expect(response.body).not.toContain("verified-parent-token");
+      const config = await fetchGitLabReviewRuntimeConfig({
+        apiUrl: "https://reviewrouter.example",
+        authorizationToken: "verified-parent-token",
+        fetchImpl: async (_url, request) => {
+          const reply = await app.inject({
+            method: "POST",
+            url: "/api/gitlab/action/v1/review-run/runtime-config",
+            headers: request?.headers as Record<string, string>,
+            payload: request?.body as string,
+          });
+          return new Response(reply.body, { status: reply.statusCode });
+        },
+      });
+      expect(config).toEqual(response.json());
+      const invalid = await app.inject({
+        method: "POST",
+        url: "/api/gitlab/action/v1/review-run/runtime-config",
+        headers: {
+          authorization: "Bearer verified-parent-token",
+          "content-type": "application/json",
+        },
+        payload: '{"repository":"other"}',
+      });
+      expect(invalid.statusCode).toBe(400);
+    } finally {
+      await app.close();
+    }
+  });
+  it("issues the same frozen reviewer configuration for GitLab without an SCM token or private gateway identity", async () => {
+    const f = fixture();
+    const result = await f.issueGitLab();
+    const github = await f.issue();
+    expect(result).toEqual(github.runtimeConfig);
+    expect(f.gitlabRepository).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(result)).not.toContain("private-account");
+    expect(JSON.stringify(result)).not.toContain("private-connection");
+    expect(JSON.stringify(result)).not.toContain("verified-parent-token");
+    expect(JSON.stringify(result)).not.toContain("t".repeat(100));
+  });
+
+  it("refuses GitLab configuration when repository identity changes during issuance", async () => {
+    const f = fixture();
+    f.gitlabRepository
+      .mockResolvedValueOnce({
+        projectId: "456",
+        repositoryConnectionId: "repository-1",
+        scmRepositoryIdentityId: "scm-1",
+      })
+      .mockResolvedValueOnce({
+        projectId: "457",
+        repositoryConnectionId: "repository-1",
+        scmRepositoryIdentityId: "scm-1",
+      });
+    await expect(f.issueGitLab()).rejects.toThrow("authorization_denied");
+  });
+
+  it("refuses GitLab configuration after authority is revoked", async () => {
+    const f = fixture();
+    f.revokeParent();
+    await expect(f.issueGitLab()).rejects.toThrow("authorization_denied");
+  });
   it("exports each authorized profile by exact reviewer despite later config and environment changes", async () => {
     const profiles = [
       "openrouter-openai-responses-apikey-v1",

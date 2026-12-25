@@ -567,4 +567,62 @@ describe("release workflow contract", () => {
     expect(gitlabImage).toContain("actions: read");
     expect(gitlabImage).not.toMatch(/uses: [^@\n]+@v\d/gu);
   });
+
+  it("attests the exact GitLab runtime digest and source before declaring a release successful", () => {
+    expect(gitlabImage).toContain('if [[ "$SHA" != "$GITHUB_SHA" ]]');
+    expect(gitlabImage).toContain("attestations: write");
+    expect(gitlabImage).toContain("id-token: write");
+    expect(gitlabImage).toContain(
+      "subject-digest: ${{ steps.image.outputs.digest }}",
+    );
+    expect(gitlabImage).toContain(
+      'gh attestation verify "oci://${IMAGE_NAME}@${IMAGE_DIGEST}"',
+    );
+    expect(gitlabImage).toContain(
+      '--source-ref refs/heads/main --source-digest "$SOURCE_SHA"',
+    );
+    expect(gitlabImage).toContain(
+      '--signer-workflow "$GITHUB_REPOSITORY/.github/workflows/gitlab-runtime-image.yml"',
+    );
+    expect(gitlabImage.indexOf("Build and push")).toBeLessThan(
+      gitlabImage.indexOf("Attest immutable runtime image"),
+    );
+    expect(gitlabImage.indexOf("Attest immutable runtime image")).toBeLessThan(
+      gitlabImage.indexOf("Verify runtime image attestation"),
+    );
+    expect(
+      gitlabImage.indexOf("Verify runtime image attestation"),
+    ).toBeLessThan(gitlabImage.indexOf("Promote verified image"));
+    expect(gitlabImage.indexOf("Promote verified image")).toBeLessThan(
+      gitlabImage.indexOf("Verify anonymous pull"),
+    );
+    expect(gitlabImage).toContain('"$IMAGE_NAME@$IMAGE_DIGEST"');
+    expect(gitlabImage).toContain(
+      'm["containerimage.descriptor"]?.digest!==process.argv[2]',
+    );
+  });
+
+  it("builds the GitLab engine only from a pinned commit on its main branch", () => {
+    const revision = readFileSync(
+      "deploy/gitlab/review-engine.commit",
+      "utf8",
+    ).trim();
+    const dockerfile = readFileSync("deploy/gitlab/Dockerfile", "utf8");
+    expect(revision).toMatch(/^[a-f0-9]{40}$/u);
+    expect(gitlabImage).toContain("repository: 777genius/review-router");
+    expect(gitlabImage).toContain(
+      "ref: ${{ steps.review-engine.outputs.sha }}",
+    );
+    expect(gitlabImage).toContain(
+      'merge-base --is-ancestor "$ENGINE_SHA" refs/remotes/origin/main',
+    );
+    expect(gitlabImage.indexOf("Verify review engine source")).toBeLessThan(
+      gitlabImage.indexOf("Build and push"),
+    );
+    expect(dockerfile).toContain("src/gitlab-managed-entry.ts");
+    expect(dockerfile).toContain(
+      "/usr/local/lib/reviewrouter-gitlab-engine.cjs",
+    );
+    expect(dockerfile).toContain("/usr/local/lib/context-gateway.release.json");
+  });
 });

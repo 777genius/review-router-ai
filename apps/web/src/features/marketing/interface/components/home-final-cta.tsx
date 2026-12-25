@@ -6,6 +6,7 @@ type HomeFinalCtaProps = Omit<HomeCtaClusterProps, "size" | "className">;
 export function HomeFinalCta({
   appInstallUrl,
   hasConnectedApp,
+  signedIn,
   githubHref,
   githubLabel,
 }: HomeFinalCtaProps): React.ReactElement {
@@ -38,6 +39,7 @@ export function HomeFinalCta({
         <HomeCtaCluster
           appInstallUrl={appInstallUrl}
           hasConnectedApp={hasConnectedApp}
+          signedIn={signedIn}
           githubHref={githubHref}
           githubLabel={githubLabel}
           className="mt-7 justify-center"

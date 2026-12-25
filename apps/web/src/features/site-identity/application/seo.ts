@@ -6,7 +6,7 @@ export const defaultSeoTitle =
   "ReviewRouter | Free privacy-first AI code review in CI";
 
 export const defaultSeoDescription =
-  "Free privacy-first AI code review for complex GitHub codebases. Configure Codex Subscription, Claude Subscription, OpenAI, and OpenRouter reviews while code, PR diffs, and secrets stay in CI.";
+  "AI code review in CI for GitHub and GitLab. Connect your repositories and configure your preferred AI provider with ReviewRouter.";
 
 export const seoKeywords = [
   "AI code review",

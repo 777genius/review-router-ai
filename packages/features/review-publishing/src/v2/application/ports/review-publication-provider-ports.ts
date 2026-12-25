@@ -3,6 +3,7 @@ import {
   type ReviewPublicationPermitIdentity,
   type ReviewPublicationOperation,
   type ReviewPublicationOperationCapabilityFacts,
+  type ReviewPublicationClaimTerm,
 } from "../../domain/review-publication-attempt";
 import { type ReviewPublicationGatewayObject } from "./review-publication-ports";
 import {
@@ -42,5 +43,6 @@ export interface ReviewV2ProviderCredentialPort {
     readonly purpose: ReviewV2ScmCredentialPurpose;
     readonly permit: ReviewPublicationPermitIdentity;
     readonly capability: ReviewPublicationOperationCapabilityFacts;
+    readonly claim: ReviewPublicationClaimTerm;
   }): Promise<ReviewV2ProviderPublicationClientSession>;
 }

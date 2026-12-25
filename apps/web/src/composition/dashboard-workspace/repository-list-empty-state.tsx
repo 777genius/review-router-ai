@@ -10,7 +10,7 @@ export function RepositoryListEmptyState({
   canRequestScan,
 }: {
   readonly installation: DashboardWorkspace["installations"][number] | null;
-  /** The viewer has Refresh repos under Repository sources. */
+  /** The viewer has Refresh repositories in the Add workspace dialog. */
   readonly canRequestScan: boolean;
 }): React.ReactElement {
   const settingsUrl = installation
@@ -38,14 +38,13 @@ export function RepositoryListEmptyState({
           )}
           ; ReviewRouter scans again when that access changes.
           {canRequestScan
-            ? " If it already has access, use Refresh repos under Repository sources."
+            ? " If it already has access, open Add workspace and use Refresh repositories."
             : null}
         </p>
       ) : (
         <p className="mt-3 text-sm leading-6 text-slate-300">
-          No source repositories are connected to this workspace yet. Use
-          Connect source to add GitHub App repositories. GitLab is in
-          development and not available yet.
+          No source repositories are connected to this workspace yet. Use Add
+          workspace to connect GitHub or GitLab.
         </p>
       )}
     </div>

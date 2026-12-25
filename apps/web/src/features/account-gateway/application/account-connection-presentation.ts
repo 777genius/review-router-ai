@@ -43,7 +43,7 @@ export function operationStateText(
         ? "Declined"
         : state === "unresolved"
           ? "Checking status"
-          : "Status unavailable";
+          : "Not confirmed yet";
 }
 export function validAuthorizationURL(
   value: string | undefined,

@@ -21,6 +21,7 @@ import {
   isStatisticsAccessFailure,
   statisticsReportKey,
   isStatisticsScopeMismatch,
+  isStatisticsSignedOut,
 } from "../adapters/outbound-http/statistics-api";
 import {
   instantLabel,
@@ -64,6 +65,7 @@ function StatisticsInstance({
     { namespace: "review-statistics", actorId, workspaceId, seedId },
     isStatisticsAccessFailure,
     isStatisticsScopeMismatch,
+    isStatisticsSignedOut,
   );
   const { denied } = scope;
   const [filter, setFilter] = useState<StatisticsFilter>(initialReport.filter);
@@ -223,7 +225,11 @@ function StatisticsInstance({
           </Button>
         </div>
       </header>
-      {denied ? (
+      {scope.returning ? (
+        <p role="status" className={styles.status}>
+          Signing you back in...
+        </p>
+      ) : denied ? (
         <p role="alert" className={styles.status}>
           Statistics access is no longer available. Use Refresh to open an
           authorized workspace report again.

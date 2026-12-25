@@ -44,6 +44,7 @@ import {
 } from "./review-run-gateway-close-diagnostic";
 import { createCloseAuthorityGate } from "./review-run-gateway-close-authority-gate";
 import { createReviewRunGatewayCapacity } from "./review-run-gateway-capacity";
+import type { ReviewRunSourceRepository } from "./review-run-source-repository";
 import {
   parseReviewReviewerId,
   reviewerPlanContract,
@@ -170,6 +171,16 @@ class RelayFailure extends Error {
     super(code);
   }
 }
+/** Thrown by `checkAuthority` when the authority check itself could not
+ * complete (SCM throttled/erroring/timing out) and no stale, changed or revoked
+ * fact was observed. It never grants anything: the relay refuses the call before
+ * any native dispatch, but as retryable capacity rather than a final denial. */
+export class ReviewRunAuthorityUnavailableError extends Error {
+  constructor() {
+    super("review_run_authority_unavailable");
+    this.name = "ReviewRunAuthorityUnavailableError";
+  }
+}
 type RelayDiagnostic = {
   stage:
     | "resolve"
@@ -191,8 +202,8 @@ type GatewayRequestStage =
 function emitRequestFailureDiagnostic(
   error: unknown,
   kind: "companion" | "ordinary",
-  stage: GatewayRequestStage,
-  requestRef: string,
+  stage: GatewayRequestStage | "resolve",
+  requestRef: string | undefined,
   relayCode?: string,
 ) {
   try {
@@ -219,7 +230,7 @@ function emitRequestFailureDiagnostic(
             ? "review_run_companion_gateway_request_failed"
             : "review_run_gateway_request_failed",
         stage,
-        requestRef,
+        ...(requestRef === undefined ? {} : { requestRef }),
         ...(relayCode === undefined ? {} : { relayCode }),
         ...(sdkCode === undefined ? {} : { sdkCode }),
         ...(effect.success ? { effect: effect.data } : {}),
@@ -276,14 +287,14 @@ export function createReviewRunGatewayRelay(input: {
     | "expireOrRevokeReviewRunAuthorization"
   >;
   readonly queries: ReviewRunAuthorizationQueryPort;
-  /** Resolve the current authorized workspace/installation repository binding before NVIDIA dispatch. */
-  readonly resolveNvidiaRepository?: (
+  /** Resolve the run's current trusted source repository binding (GitHub or
+   * GitLab) before NVIDIA dispatch. `null` is a final local denial. */
+  readonly resolveSourceRepository?: (
     authorization: ReviewRunAuthorization,
-  ) => Promise<{
-    readonly githubRepositoryId: string;
-    readonly repositoryFullName: string;
-  } | null>;
+  ) => Promise<ReviewRunSourceRepository | null>;
   // Full SCM freshness at phase boundaries; opaque chunks keep every local guard.
+  // `false` is a final denial; a transient check failure throws
+  // ReviewRunAuthorityUnavailableError instead.
   readonly checkAuthority: (
     authorization: ReviewRunAuthorization,
     freshness: "full" | "local",
@@ -381,6 +392,25 @@ export function createReviewRunGatewayRelay(input: {
       );
     } catch {
       // Observation cannot change admission or release retained custody.
+    }
+    return new RelayFailure("relay_saturated", 503);
+  }
+  // The runtime retries, in the same lease and without spending an attempt,
+  // only the closed 503 `relay_saturated` + `not_dispatched` envelope with no
+  // request reference. A transient authority check failure is exactly that
+  // case: nothing was dispatched and nothing was decided, so reuse the envelope
+  // instead of a 401 the runtime must treat as a revoked run. The true cause is
+  // logged here and never added to the body, which must stay closed.
+  function authorityUnavailable(freshness: "full" | "local") {
+    try {
+      console.warn(
+        JSON.stringify({
+          event: "review_run_gateway_authority_unavailable",
+          freshness,
+        }),
+      );
+    } catch {
+      // Observation cannot change the refusal.
     }
     return new RelayFailure("relay_saturated", 503);
   }
@@ -487,7 +517,15 @@ export function createReviewRunGatewayRelay(input: {
         "run",
       );
     const auth = result.authorization;
-    if (!(await input.checkAuthority(auth, freshness)))
+    let current: boolean;
+    try {
+      current = await input.checkAuthority(auth, freshness);
+    } catch (error) {
+      if (error instanceof ReviewRunAuthorityUnavailableError)
+        throw authorityUnavailable(freshness);
+      throw error;
+    }
+    if (!current)
       throw new RelayFailure(
         "authorization_denied",
         401,
@@ -1599,6 +1637,13 @@ export function createReviewRunGatewayRelay(input: {
       throw new RelayFailure("invalid_request", 400);
     const bytes = new Uint8Array(raw); // Capture caller-owned bytes before any await.
     const finish = reserve();
+    // Local refusals before native preparation were silent; later stages keep
+    // their own diagnostics. `companionKind` is only known once a lane exists.
+    let resolving = true;
+    // Unauthenticated or revoked tokens are refused per request; log only
+    // refusals after the run authority itself resolved.
+    let authorized = false;
+    let companionKind: (() => "companion" | "ordinary") | undefined;
     try {
       if (controller.signal.aborted)
         throw new RelayFailure("authorization_denied", 401);
@@ -1619,12 +1664,27 @@ export function createReviewRunGatewayRelay(input: {
         ]);
         if (controller.signal.aborted)
           throw new RelayFailure("authorization_denied", 401);
+        authorized = true;
         lane = selected(auth, reviewerId);
+        const capability = lane.snapshot.modelDispatchCapability;
+        companionKind = () => {
+          try {
+            return (
+              typeof companionSource === "function"
+                ? companionSource(capability)
+                : companionSource
+            )
+              ? "companion"
+              : "ordinary";
+          } catch {
+            return "ordinary";
+          }
+        };
         // Checkout is not mandatory for every relay caller: require the trusted
         // current repository binding again at the actual inference boundary.
         if (lane.gateway.profileRef === "nvidia-build-chat-apikey-v1") {
           const source = await Promise.race([
-            input.resolveNvidiaRepository?.(auth) ?? Promise.resolve(null),
+            input.resolveSourceRepository?.(auth) ?? Promise.resolve(null),
             cancelled,
           ]);
           if (controller.signal.aborted)
@@ -1883,6 +1943,7 @@ export function createReviewRunGatewayRelay(input: {
                 "effect_unknown",
               ),
             );
+          resolving = false;
           if (diagnostic) diagnostic.stage = "prepare";
           const prepared = await session.preparation.prepare();
           try {
@@ -1908,6 +1969,7 @@ export function createReviewRunGatewayRelay(input: {
               ),
             );
         }
+        resolving = false;
         if (claim) {
           return await scopedResponse(
             auth,
@@ -2144,7 +2206,15 @@ export function createReviewRunGatewayRelay(input: {
               requestRef,
             );
             await usageOutcome(
-              error instanceof GatewayError ? error.effect : "effect_unknown",
+              error instanceof GatewayError
+                ? error.effect
+                : // Our own pre-forward check refused before the SDK call.
+                  // Assigned inside the SDK pre-forward callback.
+                  (requestStage as GatewayRequestStage) === "local_authority" &&
+                    error instanceof RelayFailure &&
+                    error.effect === "not_dispatched"
+                  ? "not_dispatched"
+                  : "effect_unknown",
             );
             if (
               !(error instanceof GatewayError) ||
@@ -2193,7 +2263,16 @@ export function createReviewRunGatewayRelay(input: {
       } catch (error) {
         session.aborts.delete(controller);
         const failure = safeFailure(error);
-        if (failure.failureScope || !lane.reviewer) throw error;
+        // A retryable unreferenced refusal keeps its closed envelope so the
+        // runtime can retry it; it is not a reviewer or allocation failure.
+        if (
+          failure.failureScope ||
+          !lane.reviewer ||
+          (failure.code === "relay_saturated" &&
+            failure.effect === "not_dispatched" &&
+            failure.requestRef === undefined)
+        )
+          throw error;
         const allocationFailure =
           !session.preparation.hasSession() ||
           /budget|exhaust|epoch|execution_(?:closed|expired|revoked)|account_revoked/.test(
@@ -2225,6 +2304,16 @@ export function createReviewRunGatewayRelay(input: {
       }
     } catch (error) {
       finish();
+      if (resolving && authorized && !controller.signal.aborted) {
+        const failure = safeFailure(error);
+        emitRequestFailureDiagnostic(
+          error,
+          companionKind?.() ?? "ordinary",
+          "resolve",
+          c.reference.safeParse(failure.requestRef).data,
+          failure.code,
+        );
+      }
       throw error;
     }
   }

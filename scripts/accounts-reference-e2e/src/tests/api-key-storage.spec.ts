@@ -244,9 +244,11 @@ test("API key storage creates all three GitHub profiles and preserves identity w
   // ReviewRouter storage connects Kimi in the dialog itself, or offers a new
   // connection beside one an earlier step left in this workspace.
   await expect(
-    replacement
-      .getByRole("region", { name: "Connect Kimi", exact: true })
-      .or(replacement.getByRole("button", { name: "New connection" })),
+    replacement.getByRole("region", { name: "Connect Kimi", exact: true }).or(
+      replacement.getByRole("button", {
+        name: /^Connect another .+ account$/,
+      }),
+    ),
   ).toBeVisible();
   expect(
     (await savedProfiles()).find((profile) => profile.id === original.id),

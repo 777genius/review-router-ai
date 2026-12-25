@@ -38,13 +38,18 @@ summary without permission escalation.
 
 ## Comment and update cadence
 
-The comment shows the phase, then "Progress: N of M parts reviewed" with a bar
-only when the review has at least two required parts (almost every hosted review
-has one part, where a percentage would only jump from 0% to 100%). File lines
-appear when coverage is valid, retry lines only when their number is not zero,
-then "Started" and "Last update".
+The comment is written for anyone reading the pull request
+(`ai-docs/plans/2026-12-19-progress-comment-plain-language.md`). While the
+review runs it shows a step and a bar: Getting ready 10%, Reviewing the changes
+20-70% (the share of settled required parts), Putting the findings together
+80%, Posting the results 90%. The bar is not a time estimate. A complete review
+ends as one line that points to the review summary and inline comments; an
+incomplete, failed, cancelled or replaced review says so in plain words, with
+what to do next. The comment shows no counts, clock times or retry details;
+tools read the hidden `<!-- review-router-live-progress-state ... -->` line
+instead.
 
-- A phase change (Preparing, Reviewing, Assembling results) and every terminal
+- A phase change (preparing, reviewing, assembling, publishing) and every terminal
   state are scheduled at once, and so is a new review taking over the PR
   comment.
 - Same-phase count updates wait `progressCommentMinEditIntervalMs` (60 s) after
@@ -68,7 +73,9 @@ then "Started" and "Last update".
    same applies when writes come back after the kill switch.
 3. Run one review on a disposable PR. Expect one comment with the
    `<!-- review-router-live-progress -->` marker, updated in place, that ends
-   in Complete or Review incomplete (the same verdict as the review summary).
+   as "Review finished" or "the review is not complete" (the same verdict as
+   the review summary; the hidden state line says `terminal=complete` or
+   `terminal=complete_with_gaps`).
 4. Watch `lastErrorCode` and `failureCount` on `ReviewProgressPublicationV1`
    and the worker log line `ReviewRouter worker phases failed` for
    `review_v2.progress_*` phases.

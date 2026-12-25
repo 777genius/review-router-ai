@@ -8,6 +8,10 @@ import {
   CodeBlock,
   LinkButton,
 } from "@reviewrouter/ui";
+import {
+  NotInstalledPanel,
+  type ProjectOutcome,
+} from "./gitlab-install-outcomes";
 
 type GitLabProject = {
   readonly projectId: string;
@@ -39,6 +43,7 @@ type InstallResult = {
     readonly projectId: string;
     readonly mergeRequestUrl: string;
   }[];
+  readonly results: readonly ProjectOutcome[];
 };
 
 type CodexCommandResult = {
@@ -377,6 +382,8 @@ function GitLabInstallResult({
           failed.
         </p>
       </div>
+
+      <NotInstalledPanel results={result.results} projects={selectedProjects} />
 
       {result.setupMergeRequests.length > 0 ? (
         <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-5">

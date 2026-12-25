@@ -1,4 +1,8 @@
 import type {
+  MergeRiskChangeFacts,
+  MergeRiskPriorFindings,
+} from "@reviewrouter/shared";
+import type {
   ReviewFinding,
   ReviewPublicationPlan,
 } from "./review-publication";
@@ -25,6 +29,8 @@ export function renderReviewSummaryMarkdown(input: {
   readonly sourceBaseUrl?: string | undefined;
   readonly bannerBaseUrl?: string | undefined;
   readonly reviewState?: ReviewSummaryState | undefined;
+  readonly change?: MergeRiskChangeFacts | undefined;
+  readonly priorFindings?: MergeRiskPriorFindings | undefined;
 }): string {
   const marker = reviewSummaryMarker(input.plan.marker);
   const reservedBytes = Buffer.byteLength(`${marker}\n`, "utf8");
@@ -36,6 +42,8 @@ export function renderReviewSummaryMarkdown(input: {
       sourceBaseUrl: input.sourceBaseUrl,
       bannerBaseUrl: input.bannerBaseUrl,
       reviewState: input.reviewState,
+      change: input.change,
+      priorFindings: input.priorFindings,
       findings: input.plan.findings,
       maxBytes: maxPublicationBodyBytes - reservedBytes,
     }),

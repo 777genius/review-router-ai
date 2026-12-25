@@ -10,6 +10,7 @@ import {
   ReviewPublicationTerminalOutcome,
   hasEveryRequiredCanonicalReceipt,
   isOptionalPrDescriptionOperation,
+  isReleasedBeforeWrite,
   operationCapabilityFacts,
   publicationOperationsWithExternalEffectRisk,
   selectCanonicalExternalEffect,
@@ -83,7 +84,9 @@ export function latestProvenNoEffectAttempt(
     .filter(
       (attempt) =>
         attempt.publicationOperationId === operation.publicationOperationId &&
-        attempt.state === ReviewPublicationOperationAttemptState.NoEffectProven,
+        attempt.state ===
+          ReviewPublicationOperationAttemptState.NoEffectProven &&
+        !isReleasedBeforeWrite(attempt),
     )
     .sort(
       (left, right) =>

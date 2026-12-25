@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { constants as fsConstants } from "node:fs";
 import {
   chmod,
+  chown,
+  copyFile,
   mkdir,
   mkdtemp,
+  open,
   readFile,
   rm,
+  stat,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -18,6 +24,12 @@ import {
 import { createReviewFindingsArtifactFromModelOutput } from "../../domain/review-model-output-artifact";
 import { publishReviewFindingsArtifact } from "../../application/use-cases/publish-review-findings-artifact";
 import { GitLabReviewPublisher } from "../../infrastructure/gitlab/gitlab-review-publisher";
+import { readEncryptedGitLabPublisherCredential } from "../../infrastructure/gitlab/gitlab-encrypted-publisher-credential";
+import {
+  authorizeGitLabReviewRun,
+  fetchGitLabReviewRuntimeConfig,
+} from "./gitlab-review-run-authorization";
+import { runGitLabManagedReviewProcess } from "./gitlab-managed-review-process";
 
 type FetchLike = typeof fetch;
 
@@ -43,6 +55,7 @@ type FileSystem = {
   readonly mkdtemp: typeof mkdtemp;
   readonly rm: typeof rm;
   readonly chmod: typeof chmod;
+  readonly stat: typeof stat;
 };
 
 export type GitLabReviewCliInput = {
@@ -55,6 +68,8 @@ export type GitLabReviewCliInput = {
   readonly stdout?: CliStream | undefined;
   readonly stderr?: CliStream | undefined;
   readonly now?: Date | undefined;
+  readonly retryDelay?: ((milliseconds: number) => Promise<void>) | undefined;
+  readonly runManaged?: typeof runGitLabManagedReviewProcess | undefined;
 };
 
 type CliOptions = {
@@ -69,10 +84,13 @@ type GitLabControlPlaneSessionMetadata = {
   readonly exchanged: true;
   readonly repository: string;
   readonly expiresAt: string;
+  readonly publisherAccountId?: string | undefined;
+  readonly runnerEnvironment?: string | undefined;
 };
 
 const defaultCodexModel = "gpt-5.5";
 const defaultTimeoutMs = 15 * 60 * 1000;
+const maxDiffBytes = 2_000_000;
 
 export async function runGitLabReviewCli(
   input: GitLabReviewCliInput = {},
@@ -89,6 +107,7 @@ export async function runGitLabReviewCli(
     mkdtemp: input.fs?.mkdtemp ?? mkdtemp,
     rm: input.fs?.rm ?? rm,
     chmod: input.fs?.chmod ?? chmod,
+    stat: input.fs?.stat ?? stat,
   };
 
   if (options.help) {
@@ -102,12 +121,100 @@ export async function runGitLabReviewCli(
       readOptionalEnv(env, "REVIEWROUTER_FINDINGS_ARTIFACT_PATH") ??
       reviewFindingsArtifactFileName,
   );
-  const controlPlaneSession = options.skipPublish
+  let controlPlaneSession = options.skipPublish
     ? null
     : await maybeExchangeGitLabControlPlaneSession({
         env,
         fetchImpl: input.fetchImpl ?? fetch,
+        retryPendingDispatch: true,
+        retryDelay: input.retryDelay,
       });
+  if (controlPlaneSession && "skipped" in controlPlaneSession) {
+    stdout.write(
+      `${JSON.stringify({ protocolVersion: 1, status: "skipped", reason: controlPlaneSession.reason }, null, 2)}\n`,
+    );
+    return;
+  }
+  if (
+    !options.skipPublish &&
+    readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID") &&
+    !controlPlaneSession
+  )
+    throw new Error("gitlab_control_plane_session_incomplete");
+  if (
+    controlPlaneSession &&
+    readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID") &&
+    !options.modelOutputFile
+  ) {
+    if (controlPlaneSession.runnerEnvironment !== "gitlab-hosted")
+      throw new Error("gitlab_review_hosted_runner_required");
+    if (options.diffFile)
+      throw new Error("gitlab_review_managed_diff_override_invalid");
+    const apiUrl = readRequiredEnv(env, "REVIEWROUTER_API_URL");
+    const idToken = readRequiredEnv(env, "REVIEWROUTER_ID_TOKEN");
+    const jobToken = readRequiredEnv(env, "CI_JOB_TOKEN");
+    const requestId = readRequiredEnv(env, "REVIEWROUTER_REQUEST_ID");
+    const revision = {
+      mergeRequestIid: readRequiredMergeRequestIid(env),
+      headSha: readRequiredEnv(env, "REVIEWROUTER_HEAD_SHA"),
+      ...readProtectedTarget(env),
+    };
+    const fetchImpl = input.fetchImpl ?? fetch;
+    const authorization = await authorizeGitLabReviewRun({
+      apiUrl,
+      idToken,
+      jobToken,
+      requestId,
+      pipelineId: readRequiredEnv(env, "CI_PIPELINE_ID"),
+      jobId: readRequiredEnv(env, "CI_JOB_ID"),
+      revision,
+      fetchImpl,
+      ...(input.now ? { now: () => input.now! } : {}),
+    });
+    if ("skipped" in authorization) {
+      stdout.write(
+        `${JSON.stringify({ protocolVersion: 1, status: "skipped", reason: "max_changed_lines_exceeded" }, null, 2)}\n`,
+      );
+      return;
+    }
+    const runtimeConfig = await fetchGitLabReviewRuntimeConfig({
+      apiUrl,
+      authorizationToken: authorization.authorizationToken,
+      fetchImpl,
+    });
+    const result = await (input.runManaged ?? runGitLabManagedReviewProcess)({
+      cwd,
+      buildsDirectory: readRequiredEnv(env, "CI_BUILDS_DIR"),
+      apiUrl,
+      audience: readRequiredEnv(env, "REVIEWROUTER_ID_TOKEN_AUDIENCE"),
+      repository: controlPlaneSession.repository,
+      requestId,
+      idToken,
+      jobToken,
+      revision,
+      authorization,
+      runtimeConfig,
+      fetchImpl,
+    });
+    if (result.outcome !== "completed")
+      throw new Error(`gitlab_review_managed_${result.outcome}`);
+    stdout.write(
+      `${JSON.stringify({ protocolVersion: 1, status: "completed", provider: "gitlab" }, null, 2)}\n`,
+    );
+    return;
+  }
+  // The default Codex process uses an isolated home. Fail before reading the
+  // diff when it has neither auth nor an explicit provider configuration; a
+  // workspace provider is not wired into this path yet.
+  if (
+    !options.modelOutputFile &&
+    !readOptionalEnv(env, "REVIEWROUTER_CODEX_COMMAND") &&
+    !readOptionalEnv(env, "OPENAI_API_KEY") &&
+    !readOptionalEnv(env, "CODEX_AUTH_JSON") &&
+    !readOptionalEnv(env, "CODEX_CONFIG_TOML")
+  ) {
+    throw new Error("gitlab_review_model_not_configured");
+  }
   const modelOutput = options.modelOutputFile
     ? JSON.parse(
         await fs.readFile(resolve(cwd, options.modelOutputFile), "utf8"),
@@ -153,7 +260,53 @@ export async function runGitLabReviewCli(
     return;
   }
 
+  // Analysis may take several minutes. Recheck the job, selected repository
+  // and current MR head immediately before handing findings to the publisher.
+  if (readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID")) {
+    await (input.runCommand ?? nodeCommandRunner)({
+      command: "reviewrouter-gitlab-fetch-merge-request",
+      args: [],
+      cwd,
+      env,
+      timeoutMs: 60_000,
+      maxStdoutBytes: 4_096,
+      maxStderrBytes: 4_096,
+    });
+  }
+  if (controlPlaneSession) {
+    const currentSession = await maybeExchangeGitLabControlPlaneSession({
+      env,
+      fetchImpl: input.fetchImpl ?? fetch,
+    });
+    if (
+      !currentSession ||
+      "skipped" in currentSession ||
+      currentSession.repository !== controlPlaneSession.repository ||
+      currentSession.publisherAccountId !==
+        controlPlaneSession.publisherAccountId
+    ) {
+      throw new Error("gitlab_control_plane_repository_changed");
+    }
+    controlPlaneSession = currentSession;
+  }
+
   const target = buildGitLabTargetFromEnv(env);
+  const encryptionKey = env.REVIEWROUTER_GITLAB_CREDENTIAL_KEY;
+  const publisherToken = readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID")
+    ? await readProtectedGitLabPublisherCredential({
+        env,
+        fetchImpl: input.fetchImpl ?? fetch,
+      })
+    : encryptionKey !== undefined
+      ? await readEncryptedGitLabPublisherCredential({
+          projectId: target.repositoryExternalId,
+          accountId: controlPlaneSession?.publisherAccountId ?? "",
+          jobToken: readRequiredEnv(env, "CI_JOB_TOKEN"),
+          key: encryptionKey,
+          fetchImpl: input.fetchImpl ?? fetch,
+          now: input.now ?? new Date(),
+        })
+      : readRequiredEnv(env, "REVIEWROUTER_GITLAB_TOKEN");
   const result = await publishReviewFindingsArtifact(
     {
       artifactJson,
@@ -166,7 +319,7 @@ export async function runGitLabReviewCli(
     },
     {
       publisher: new GitLabReviewPublisher({
-        token: readRequiredEnv(env, "REVIEWROUTER_GITLAB_TOKEN"),
+        token: publisherToken,
         ...(readOptionalEnv(env, "REVIEWROUTER_GITLAB_API_BASE_URL")
           ? {
               apiBaseUrl: readOptionalEnv(
@@ -199,6 +352,57 @@ export async function runGitLabReviewCli(
       2,
     )}\n`,
   );
+}
+
+/** Release the bot credential only after analysis and fresh protected admission. */
+async function readProtectedGitLabPublisherCredential(input: {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly fetchImpl: FetchLike;
+}): Promise<string> {
+  const apiUrl = new URL(readRequiredEnv(input.env, "REVIEWROUTER_API_URL"));
+  const isLoopback =
+    apiUrl.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(apiUrl.hostname);
+  if (
+    (apiUrl.protocol !== "https:" && !isLoopback) ||
+    apiUrl.username ||
+    apiUrl.password ||
+    apiUrl.search ||
+    apiUrl.hash
+  )
+    throw new Error("gitlab_reviewrouter_api_url_invalid");
+  const url = `${apiUrl.toString().replace(/\/+$/, "")}/api/gitlab/action/v1/publisher`;
+  const response = await input.fetchImpl(url, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
+    headers: { accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify({
+      idToken: readRequiredEnv(input.env, "REVIEWROUTER_ID_TOKEN"),
+      jobToken: readRequiredEnv(input.env, "CI_JOB_TOKEN"),
+      requestId: readRequiredEnv(input.env, "REVIEWROUTER_REQUEST_ID"),
+      mergeRequestIid: readRequiredMergeRequestIid(input.env),
+      headSha: readRequiredEnv(input.env, "REVIEWROUTER_HEAD_SHA"),
+      ...readProtectedTarget(input.env),
+    }),
+  });
+  if (!response.ok)
+    throw new Error(
+      `gitlab_protected_publisher_unavailable:${response.status}`,
+    );
+  const value: unknown = await response.json();
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("gitlab_protected_publisher_invalid");
+  const record = value as Record<string, unknown>;
+  if (
+    record.protocolVersion !== 1 ||
+    typeof record.publisherToken !== "string" ||
+    !record.publisherToken ||
+    record.publisherToken !== record.publisherToken.trim() ||
+    record.publisherToken.length > 16_384
+  )
+    throw new Error("gitlab_protected_publisher_invalid");
+  return record.publisherToken;
 }
 
 function parseCliOptions(argv: readonly string[]): CliOptions {
@@ -256,43 +460,75 @@ async function readDiff(input: {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly options: CliOptions;
-  readonly fs: Pick<FileSystem, "readFile">;
+  readonly fs: Pick<FileSystem, "readFile" | "mkdtemp" | "rm" | "stat">;
   readonly runCommand: CommandRunner;
 }): Promise<string> {
   if (input.options.diffFile) {
-    return input.fs.readFile(
+    return readBoundedDiff(
       resolve(input.cwd, input.options.diffFile),
-      "utf8",
+      input.fs,
     );
   }
   const headSha =
     readOptionalEnv(input.env, "REVIEWROUTER_HEAD_SHA") ??
     readRequiredEnv(input.env, "CI_COMMIT_SHA");
-  const baseSha =
-    readOptionalEnv(input.env, "REVIEWROUTER_BASE_SHA") ??
-    readOptionalEnv(input.env, "CI_MERGE_REQUEST_DIFF_BASE_SHA") ??
-    (await resolveFallbackMergeRequestBaseSha({
+  const baseSha = readOptionalEnv(input.env, "REVIEWROUTER_REQUEST_ID")
+    ? readRequiredEnv(input.env, "REVIEWROUTER_MERGE_BASE_SHA")
+    : (readOptionalEnv(input.env, "REVIEWROUTER_BASE_SHA") ??
+      readOptionalEnv(input.env, "CI_MERGE_REQUEST_DIFF_BASE_SHA") ??
+      (await resolveFallbackMergeRequestBaseSha({
+        cwd: input.cwd,
+        env: input.env,
+        headSha,
+        runCommand: input.runCommand,
+      })));
+  if (
+    !/^[a-fA-F0-9]{40}$/u.test(baseSha) ||
+    !/^[a-fA-F0-9]{40}$/u.test(headSha)
+  )
+    throw new Error("gitlab_review_diff_revision_invalid");
+  const dir = await input.fs.mkdtemp(join(tmpdir(), "reviewrouter-diff-"));
+  try {
+    const path = join(dir, "review.diff");
+    await input.runCommand({
+      command: "git",
+      args: [
+        "diff",
+        "--no-ext-diff",
+        "--unified=80",
+        `--output=${path}`,
+        baseSha,
+        headSha,
+        "--",
+      ],
       cwd: input.cwd,
-      env: input.env,
-      headSha,
-      runCommand: input.runCommand,
-    }));
-  const diff = await input.runCommand({
-    command: "git",
-    args: ["diff", "--no-ext-diff", "--unified=80", baseSha, headSha, "--"],
-    cwd: input.cwd,
-    timeoutMs: readPositiveIntegerEnv(
-      input.env,
-      "REVIEWROUTER_GIT_DIFF_TIMEOUT_MS",
-      60_000,
-    ),
-    maxStdoutBytes: 2_000_000,
-    maxStderrBytes: 128_000,
-  });
-  if (!diff.stdout.trim()) {
-    throw new Error("gitlab_review_diff_empty");
+      timeoutMs: readPositiveIntegerEnv(
+        input.env,
+        "REVIEWROUTER_GIT_DIFF_TIMEOUT_MS",
+        60_000,
+      ),
+      maxStdoutBytes: 128_000,
+      maxStderrBytes: 128_000,
+    });
+    const diff = await readBoundedDiff(path, input.fs);
+    if (!diff.trim()) throw new Error("gitlab_review_diff_empty");
+    return diff;
+  } finally {
+    await input.fs.rm(dir, { recursive: true, force: true });
   }
-  return diff.stdout;
+}
+
+async function readBoundedDiff(
+  path: string,
+  fs: Pick<FileSystem, "readFile" | "stat">,
+): Promise<string> {
+  const metadata = await fs.stat(path);
+  if (!metadata.isFile() || metadata.size > maxDiffBytes)
+    throw new Error("gitlab_review_diff_too_large");
+  const diff = await fs.readFile(path, "utf8");
+  if (Buffer.byteLength(diff) > maxDiffBytes)
+    throw new Error("gitlab_review_diff_too_large");
+  return diff;
 }
 
 async function runCodexReview(input: {
@@ -302,6 +538,9 @@ async function runCodexReview(input: {
   readonly runCommand: CommandRunner;
   readonly diff: string;
 }): Promise<unknown> {
+  if (readOptionalEnv(input.env, "REVIEWROUTER_REQUEST_ID")) {
+    return runIsolatedCodexReview(input);
+  }
   const tempDir = await input.fs.mkdtemp(
     join(tmpdir(), "reviewrouter-gitlab-"),
   );
@@ -321,36 +560,209 @@ async function runCodexReview(input: {
       env: input.env,
       fs: input.fs,
     });
-    await input.runCommand({
-      command:
-        readOptionalEnv(input.env, "REVIEWROUTER_CODEX_COMMAND") ?? "codex",
-      args: buildCodexExecArgs({
-        model: readOptionalEnv(input.env, "CODEX_MODEL") ?? defaultCodexModel,
-        reasoningEffort: readOptionalEnv(input.env, "CODEX_REASONING_EFFORT"),
-        schemaFile,
-        outputFile,
-        workspace: input.cwd,
-      }),
-      cwd: input.cwd,
-      env: buildCodexCommandEnvironment({ env: input.env, codexHome }),
-      stdin: buildGitLabReviewPrompt({ env: input.env, diff: input.diff }),
-      timeoutMs: readPositiveIntegerEnv(
-        input.env,
-        "REVIEWROUTER_CODEX_TIMEOUT_MS",
-        defaultTimeoutMs,
-      ),
-      maxStdoutBytes: 128_000,
-      maxStderrBytes: 128_000,
-    });
+    const hasExplicitConfig = !!readOptionalEnv(input.env, "CODEX_CONFIG_TOML");
+    let configuredModelFailed = false;
+    try {
+      await input.runCommand({
+        command:
+          readOptionalEnv(input.env, "REVIEWROUTER_CODEX_COMMAND") ?? "codex",
+        args: buildCodexExecArgs({
+          model: readOptionalEnv(input.env, "CODEX_MODEL") ?? defaultCodexModel,
+          reasoningEffort: readOptionalEnv(input.env, "CODEX_REASONING_EFFORT"),
+          hasExplicitConfig,
+          schemaFile,
+          outputFile,
+          workspace: input.cwd,
+        }),
+        cwd: input.cwd,
+        env: buildCodexCommandEnvironment({ env: input.env, codexHome }),
+        stdin: buildGitLabReviewPrompt({ env: input.env, diff: input.diff }),
+        timeoutMs: readPositiveIntegerEnv(
+          input.env,
+          "REVIEWROUTER_CODEX_TIMEOUT_MS",
+          defaultTimeoutMs,
+        ),
+        maxStdoutBytes: 128_000,
+        maxStderrBytes: 128_000,
+      });
+    } catch (error) {
+      if (!hasExplicitConfig) throw error;
+      configuredModelFailed = true;
+    }
+    // Config parsing and provider diagnostics can quote individual secret
+    // values from TOML; matching only the whole config cannot redact them, so
+    // the original error is deliberately not attached as a cause.
+    if (configuredModelFailed)
+      throw new Error("gitlab_review_configured_model_failed");
     return JSON.parse(await input.fs.readFile(outputFile, "utf8"));
   } finally {
     await input.fs.rm(tempDir, { recursive: true, force: true });
   }
 }
 
+/** The protected job feeds only the diff to an unprivileged, empty filesystem. */
+async function runIsolatedCodexReview(input: {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly runCommand: CommandRunner;
+  readonly diff: string;
+}): Promise<unknown> {
+  if (process.platform !== "linux" || process.getuid?.() !== 0)
+    throw new Error("gitlab_review_isolation_unavailable");
+  if (readOptionalEnv(input.env, "REVIEWROUTER_CODEX_COMMAND"))
+    throw new Error("gitlab_review_isolation_command_invalid");
+  const root = await mkdtemp(join(tmpdir(), "reviewrouter-model-jail-"));
+  try {
+    await chmod(root, 0o755);
+    for (const path of [
+      "bin",
+      "etc/ssl/certs",
+      "proc/self",
+      "dev",
+      "home/codex",
+      "work",
+      "tmp",
+    ])
+      await mkdir(join(root, path), { recursive: true, mode: 0o755 });
+    for (const path of [
+      "bin",
+      "etc",
+      "etc/ssl",
+      "etc/ssl/certs",
+      "proc",
+      "proc/self",
+      "dev",
+      "home",
+    ])
+      await chmod(join(root, path), 0o755);
+    await copyFile(
+      "/usr/local/lib/reviewrouter-codex",
+      join(root, "bin/codex"),
+    );
+    await chmod(join(root, "bin/codex"), 0o555);
+    await copyFile(
+      "/etc/ssl/certs/ca-certificates.crt",
+      join(root, "etc/ssl/certs/ca-certificates.crt"),
+    );
+    await copyFile("/etc/resolv.conf", join(root, "etc/resolv.conf"));
+    await copyFile("/etc/hosts", join(root, "etc/hosts"));
+    for (const path of [
+      "etc/ssl/certs/ca-certificates.crt",
+      "etc/resolv.conf",
+      "etc/hosts",
+    ])
+      await chmod(join(root, path), 0o444);
+    await symlink("/bin/codex", join(root, "proc/self/exe"));
+    await writeFile(join(root, "dev/null"), "", { mode: 0o666 });
+    await chmod(join(root, "dev/null"), 0o666);
+    await writeFile(
+      join(root, "schema.json"),
+      JSON.stringify(modelOutputJsonSchema),
+      { mode: 0o444 },
+    );
+    await chmod(join(root, "schema.json"), 0o444);
+    for (const path of ["home/codex", "work", "tmp"]) {
+      await chown(join(root, path), 65534, 65534);
+      await chmod(join(root, path), 0o700);
+    }
+    const home = join(root, "home/codex");
+    for (const [name, key] of [
+      ["auth.json", "CODEX_AUTH_JSON"],
+      ["config.toml", "CODEX_CONFIG_TOML"],
+    ] as const) {
+      const value = readOptionalEnv(input.env, key);
+      if (value) {
+        const path = join(home, name);
+        await writeFile(path, value, { mode: 0o600 });
+        await chown(path, 65534, 65534);
+        await chmod(path, 0o600);
+      }
+    }
+    const config = !!readOptionalEnv(input.env, "CODEX_CONFIG_TOML");
+    let configuredModelFailed = false;
+    const args = buildCodexExecArgs({
+      model: readOptionalEnv(input.env, "CODEX_MODEL") ?? defaultCodexModel,
+      reasoningEffort: readOptionalEnv(input.env, "CODEX_REASONING_EFFORT"),
+      hasExplicitConfig: config,
+      schemaFile: "/schema.json",
+      outputFile: "/work/review-model-output.json",
+      workspace: "/work",
+    });
+    // Chroot is the filesystem boundary. The Codex inner sandbox cannot use
+    // /proc in this minimal filesystem, so it must not be mistaken for one.
+    const sandbox = args.indexOf("--sandbox");
+    const isolatedArgs = [...args];
+    isolatedArgs[sandbox + 1] = "danger-full-access";
+    isolatedArgs.splice(
+      isolatedArgs.indexOf("exec") + 1,
+      0,
+      "--skip-git-repo-check",
+    );
+    try {
+      await input.runCommand({
+        command: "/usr/sbin/chroot",
+        args: [
+          "--userspec=65534:65534",
+          "--groups=65534",
+          root,
+          "/bin/codex",
+          ...isolatedArgs,
+        ],
+        cwd: root,
+        env: {
+          PATH: "/bin",
+          HOME: "/home/codex",
+          CODEX_HOME: "/home/codex",
+          TMPDIR: "/tmp",
+          LANG: "C.UTF-8",
+          CI: "true",
+          OPENAI_API_KEY: input.env.OPENAI_API_KEY,
+          CODEX_API_KEY: readOptionalEnv(input.env, "CODEX_AUTH_JSON")
+            ? undefined
+            : input.env.OPENAI_API_KEY,
+        },
+        stdin: buildGitLabReviewPrompt({ env: input.env, diff: input.diff }),
+        timeoutMs: readPositiveIntegerEnv(
+          input.env,
+          "REVIEWROUTER_CODEX_TIMEOUT_MS",
+          defaultTimeoutMs,
+        ),
+        maxStdoutBytes: 128_000,
+        maxStderrBytes: 128_000,
+      });
+    } catch (error) {
+      if (!config) throw error;
+      configuredModelFailed = true;
+    }
+    // The original error is deliberately not attached: it can quote secrets.
+    if (configuredModelFailed)
+      throw new Error("gitlab_review_configured_model_failed");
+    // The jailed process owns its output directory. Refuse symlinks, devices,
+    // pipes and oversized output before reading anything as the privileged job.
+    const file = await open(
+      join(root, "work/review-model-output.json"),
+      fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW | fsConstants.O_NONBLOCK,
+    );
+    try {
+      const metadata = await file.stat();
+      if (!metadata.isFile() || metadata.size > 2_000_000)
+        throw new Error("gitlab_review_model_output_invalid");
+      const bytes = Buffer.alloc(2_000_001);
+      const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
+      if (bytesRead > 2_000_000)
+        throw new Error("gitlab_review_model_output_invalid");
+      return JSON.parse(bytes.subarray(0, bytesRead).toString("utf8"));
+    } finally {
+      await file.close();
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
 function buildCodexExecArgs(input: {
   readonly model: string;
   readonly reasoningEffort?: string | undefined;
+  readonly hasExplicitConfig: boolean;
   readonly schemaFile: string;
   readonly outputFile: string;
   readonly workspace: string;
@@ -364,7 +776,6 @@ function buildCodexExecArgs(input: {
     "--config",
     'approval_policy="never"',
     "--ephemeral",
-    "--ignore-user-config",
     "--ignore-rules",
     "--color",
     "never",
@@ -376,6 +787,10 @@ function buildCodexExecArgs(input: {
     input.outputFile,
     "-",
   ];
+  // The home is a fresh private directory containing only explicitly supplied
+  // files. Ignoring its config would also ignore CODEX_CONFIG_TOML.
+  if (!input.hasExplicitConfig)
+    args.splice(args.indexOf("--ephemeral"), 0, "--ignore-user-config");
   if (input.reasoningEffort?.trim()) {
     args.splice(
       args.indexOf("--ephemeral"),
@@ -465,15 +880,20 @@ function buildCodexCommandEnvironment(input: {
     CI: "true",
     CODEX_HOME: input.codexHome,
     OPENAI_API_KEY: input.env.OPENAI_API_KEY,
+    CODEX_API_KEY: readOptionalEnv(input.env, "CODEX_AUTH_JSON")
+      ? undefined
+      : input.env.OPENAI_API_KEY,
   };
 }
 
 function buildGitLabTargetFromEnv(
   env: Readonly<Record<string, string | undefined>>,
 ) {
-  const startSha =
-    readOptionalEnv(env, "REVIEWROUTER_START_SHA") ??
-    readOptionalEnv(env, "CI_MERGE_REQUEST_DIFF_START_SHA");
+  const protectedReview = !!readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID");
+  const startSha = protectedReview
+    ? undefined
+    : (readOptionalEnv(env, "REVIEWROUTER_START_SHA") ??
+      readOptionalEnv(env, "CI_MERGE_REQUEST_DIFF_START_SHA"));
   return {
     provider: "gitlab" as const,
     repositoryExternalId:
@@ -486,9 +906,10 @@ function buildGitLabTargetFromEnv(
     headSha:
       readOptionalEnv(env, "REVIEWROUTER_HEAD_SHA") ??
       readRequiredEnv(env, "CI_COMMIT_SHA"),
-    baseSha:
-      readOptionalEnv(env, "REVIEWROUTER_BASE_SHA") ??
-      readOptionalEnv(env, "CI_MERGE_REQUEST_DIFF_BASE_SHA"),
+    baseSha: protectedReview
+      ? readRequiredEnv(env, "REVIEWROUTER_MERGE_BASE_SHA")
+      : (readOptionalEnv(env, "REVIEWROUTER_BASE_SHA") ??
+        readOptionalEnv(env, "CI_MERGE_REQUEST_DIFF_BASE_SHA")),
     ...(startSha ? { startSha } : {}),
   };
 }
@@ -526,7 +947,13 @@ async function resolveFallbackMergeRequestBaseSha(input: {
 async function maybeExchangeGitLabControlPlaneSession(input: {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly fetchImpl: FetchLike;
-}): Promise<GitLabControlPlaneSessionMetadata | null> {
+  readonly retryPendingDispatch?: boolean | undefined;
+  readonly retryDelay?: ((milliseconds: number) => Promise<void>) | undefined;
+}): Promise<
+  | GitLabControlPlaneSessionMetadata
+  | { readonly skipped: true; readonly reason: "max_changed_lines_exceeded" }
+  | null
+> {
   const apiUrl = readOptionalEnv(input.env, "REVIEWROUTER_API_URL");
   const idToken = readOptionalEnv(input.env, "REVIEWROUTER_ID_TOKEN");
   if (!apiUrl && !idToken) {
@@ -537,23 +964,68 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
   }
 
   const audience = readOptionalEnv(input.env, "REVIEWROUTER_ID_TOKEN_AUDIENCE");
-  const response = await input.fetchImpl(
-    `${normalizeUrlBase(apiUrl, "gitlab_reviewrouter_api_url_invalid")}/api/gitlab/action/v1/session/exchange`,
-    {
+  const requestId = readOptionalEnv(input.env, "REVIEWROUTER_REQUEST_ID");
+  const url = `${normalizeUrlBase(apiUrl, "gitlab_reviewrouter_api_url_invalid")}/api/gitlab/action/v1/session/exchange`;
+  const request = () =>
+    input.fetchImpl(url, {
       method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
       headers: {
         accept: "application/json",
         "content-type": "application/json",
       },
       body: JSON.stringify({
         idToken,
+        ...(readOptionalEnv(input.env, "CI_JOB_TOKEN")
+          ? { jobToken: readOptionalEnv(input.env, "CI_JOB_TOKEN") }
+          : {}),
         ...(audience ? { audience } : {}),
+        ...(requestId ? { requestId } : {}),
+        ...(requestId ? readProtectedTarget(input.env) : {}),
         mergeRequestIid: readRequiredMergeRequestIid(input.env),
-        headSha: readRequiredEnv(input.env, "CI_COMMIT_SHA"),
+        headSha: requestId
+          ? readRequiredEnv(input.env, "REVIEWROUTER_HEAD_SHA")
+          : readRequiredEnv(input.env, "CI_COMMIT_SHA"),
       }),
-    },
-  );
+    });
+  let response = await request();
+  // The protected admission decision is durable and idempotent. Retry a
+  // temporary server failure once; redirects are never followed.
+  if ([502, 503, 504].includes(response.status)) {
+    response = await request();
+  }
+  // A protected job can start before the worker commits the pipeline/job
+  // identity, and GitLab may not have collected the diff yet. Retry only the
+  // explicit transient admission responses during startup.
+  if (requestId && input.retryPendingDispatch) {
+    for (let attempt = 0; attempt < 45; attempt += 1) {
+      if (!(await isProtectedAdmissionPending(response))) break;
+      await (
+        input.retryDelay ??
+        ((milliseconds) =>
+          new Promise<void>((resolve) => setTimeout(resolve, milliseconds)))
+      )(1_000);
+      response = await request();
+    }
+  }
   if (!response.ok) {
+    if (requestId && response.status === 422) {
+      const body: unknown = await response
+        .clone()
+        .json()
+        .catch(() => null);
+      if (
+        body &&
+        typeof body === "object" &&
+        "error" in body &&
+        body.error &&
+        typeof body.error === "object" &&
+        "code" in body.error &&
+        body.error.code === "gitlab_review_size_exceeded"
+      )
+        return { skipped: true, reason: "max_changed_lines_exceeded" };
+    }
     throw new Error(
       `gitlab_control_plane_session_exchange_failed:${response.status}`,
     );
@@ -566,7 +1038,78 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
     exchanged: true,
     repository: body.repository,
     expiresAt: body.expiresAt,
+    ...(body.runnerEnvironment
+      ? { runnerEnvironment: body.runnerEnvironment }
+      : {}),
+    ...(body.publisherAccountId
+      ? { publisherAccountId: body.publisherAccountId }
+      : {}),
   };
+}
+
+async function isProtectedAdmissionPending(
+  response: Response,
+): Promise<boolean> {
+  if (response.status !== 403 && response.status !== 503) return false;
+  try {
+    const value: unknown = await response.clone().json();
+    return (
+      !!value &&
+      typeof value === "object" &&
+      "error" in value &&
+      !!value.error &&
+      typeof value.error === "object" &&
+      "code" in value.error &&
+      ((response.status === 403 &&
+        value.error.code === "gitlab_protected_review_not_authorized") ||
+        (response.status === 503 &&
+          [
+            "gitlab_diff_facts_unavailable",
+            "gitlab_review_admission_unavailable",
+          ].includes(String(value.error.code))))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function readProtectedTarget(
+  env: Readonly<Record<string, string | undefined>>,
+): {
+  readonly targetBranch: string;
+  readonly targetSha: string;
+  readonly mergeBaseSha: string;
+} {
+  const encoded = readRequiredEnv(env, "REVIEWROUTER_TARGET_BRANCH_B64");
+  if (!/^[A-Za-z0-9_-]{1,1366}$/u.test(encoded))
+    throw new Error("gitlab_review_target_branch_invalid");
+  const bytes = Buffer.from(encoded, "base64url");
+  if (
+    bytes.toString("base64url") !== encoded ||
+    !bytes.length ||
+    bytes.length > 1024
+  )
+    throw new Error("gitlab_review_target_branch_invalid");
+  let targetBranch: string;
+  try {
+    targetBranch = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("gitlab_review_target_branch_invalid");
+  }
+  if (
+    !targetBranch ||
+    targetBranch.length > 255 ||
+    /[\p{Cc}\u0020]/u.test(targetBranch)
+  )
+    throw new Error("gitlab_review_target_branch_invalid");
+  const targetSha = readRequiredEnv(env, "REVIEWROUTER_TARGET_SHA");
+  const mergeBaseSha = readRequiredEnv(env, "REVIEWROUTER_MERGE_BASE_SHA");
+  if (
+    !/^[a-f0-9]{40}$/u.test(targetSha) ||
+    !/^[a-f0-9]{40}$/u.test(mergeBaseSha)
+  )
+    throw new Error("gitlab_review_target_revision_invalid");
+  return { targetBranch, targetSha, mergeBaseSha };
 }
 
 function readMaxInlineCommentsFromEnv(
@@ -693,6 +1236,8 @@ function isControlPlaneSessionExchangeResponse(value: unknown): value is {
   readonly sessionToken: string;
   readonly expiresAt: string;
   readonly repository: string;
+  readonly publisherAccountId?: string | undefined;
+  readonly runnerEnvironment?: string | undefined;
 } {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -705,7 +1250,13 @@ function isControlPlaneSessionExchangeResponse(value: unknown): value is {
     typeof record.expiresAt === "string" &&
     record.expiresAt.length > 0 &&
     typeof record.repository === "string" &&
-    record.repository.length > 0
+    record.repository.length > 0 &&
+    (record.runnerEnvironment === undefined ||
+      record.runnerEnvironment === "gitlab-hosted") &&
+    (record.publisherAccountId === undefined ||
+      (typeof record.publisherAccountId === "string" &&
+        /^[1-9][0-9]{0,15}$/u.test(record.publisherAccountId) &&
+        Number.isSafeInteger(Number(record.publisherAccountId))))
   );
 }
 
@@ -715,11 +1266,12 @@ async function nodeCommandRunner(
   return new Promise((resolvePromise, reject) => {
     const child = spawn(input.command, input.args, {
       cwd: input.cwd,
-      env: { ...process.env, ...input.env },
+      env: input.env ?? process.env,
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
     let stderr = "";
+    let stdinClosedEarly = false;
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
       reject(new Error("gitlab_review_command_timeout"));
@@ -736,6 +1288,17 @@ async function nodeCommandRunner(
       clearTimeout(timer);
       reject(error);
     });
+    child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+      // A child that exits early can close stdin before the prompt is written.
+      // Its close handler reports the exit code and redacted diagnostics.
+      if (error.code === "EPIPE") {
+        stdinClosedEarly = true;
+        return;
+      }
+      clearTimeout(timer);
+      child.kill("SIGTERM");
+      reject(new Error("gitlab_review_command_stdin_failed"));
+    });
     child.on("close", (code) => {
       clearTimeout(timer);
       if (code !== 0) {
@@ -745,10 +1308,14 @@ async function nodeCommandRunner(
               command: input.command,
               code,
               stderr,
-              env: { ...process.env, ...input.env },
+              env: input.env ?? process.env,
             }),
           ),
         );
+        return;
+      }
+      if (stdinClosedEarly) {
+        reject(new Error("gitlab_review_command_stdin_failed"));
         return;
       }
       resolvePromise({ stdout, stderr });

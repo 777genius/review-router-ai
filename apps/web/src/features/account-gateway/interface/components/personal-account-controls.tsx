@@ -63,6 +63,7 @@ export function PersonalAccountControls({
   queryClient,
   managementRows = [],
   managementActions,
+  managementStatus,
   currentWorkspaceId,
   workspaceList,
 }: {
@@ -72,6 +73,7 @@ export function PersonalAccountControls({
   currentWorkspaceId?: string | undefined;
   managementRows?: readonly AccountView[];
   managementActions?: (account: AccountView) => ReactNode;
+  managementStatus?: (account: AccountView) => ReactNode;
   workspaceList?: PersonalWorkspaceList | undefined;
 }) {
   const [client] = useState(() => queryClient ?? new QueryClient());
@@ -85,6 +87,7 @@ export function PersonalAccountControls({
         currentWorkspaceId={currentWorkspaceId}
         managementRows={managementRows}
         managementActions={managementActions}
+        managementStatus={managementStatus}
         workspaceList={workspaceList}
       />
     </QueryClientProvider>
@@ -96,6 +99,7 @@ function PersonalControls({
   api,
   managementRows,
   managementActions,
+  managementStatus,
   currentWorkspaceId,
   workspaceList,
 }: {
@@ -104,6 +108,7 @@ function PersonalControls({
   currentWorkspaceId: string | undefined;
   managementRows: readonly AccountView[];
   managementActions: ((account: AccountView) => ReactNode) | undefined;
+  managementStatus: ((account: AccountView) => ReactNode) | undefined;
   workspaceList: PersonalWorkspaceList | undefined;
 }) {
   const client = useQueryClient();
@@ -489,6 +494,7 @@ function PersonalControls({
       workspaceList={workspaceList}
       managementRows={managementRows}
       managementActions={managementActions}
+      managementStatus={managementStatus}
       lifecycleActivities={lifecycleActivities}
       selected={selected}
       setSelected={setSelected}

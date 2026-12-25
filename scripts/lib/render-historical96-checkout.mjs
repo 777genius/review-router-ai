@@ -8,6 +8,24 @@ import {
 // remain subject to complete source admission before this boundary is applied.
 const historical96Manifest =
   "sha256:5faad7059a2f57055086dd1571e87706c261a486e8952334401f1d91cc41c97b";
+const gitLabApplicationTail = Object.freeze({
+  189: "000179_gitlab_protected_review_config",
+  190: "000180_gitlab_publisher_custody",
+  191: "000181_gitlab_review_target_branch",
+  192: "000182_gitlab_submission_receipt",
+  193: "000183_gitlab_webhook_create_fence",
+  194: "000184_gitlab_webhook_scope",
+  195: "000185_gitlab_automation_custody",
+  196: "000186_gitlab_inventory_rename",
+  197: "000187_gitlab_permission_suspension",
+  198: "000188_gitlab_runtime_image_receipt",
+  199: "000189_gitlab_publication_custody",
+  200: "000190_gitlab_activation_publisher",
+  201: "000191_gitlab_publisher_rotation_worker",
+  202: "000192_gitlab_webhook_readiness",
+  203: "000193_gitlab_managed_review_branch",
+  204: "000194_gitlab_publication_managed_branch",
+});
 const checkoutOnlyMigrations = Object.freeze([
   "000098_certified_fork_effect_archive",
   "000099_certified_fork_proof_facts",
@@ -97,6 +115,26 @@ const checkoutOnlyMigrations = Object.freeze([
   "000172_central_identity_lifecycle_inbox",
   "000173_review_scheduling_pause",
   "000174_central_owner_adoption",
+  "000175_gitlab_inventory_apply",
+  "000176_gitlab_account_connection",
+  "000177_gitlab_setup_consent",
+  "000178_gitlab_publisher_rotation",
+  "000179_gitlab_protected_review_config",
+  "000180_gitlab_publisher_custody",
+  "000181_gitlab_review_target_branch",
+  "000182_gitlab_submission_receipt",
+  "000183_gitlab_webhook_create_fence",
+  "000184_gitlab_webhook_scope",
+  "000185_gitlab_automation_custody",
+  "000186_gitlab_inventory_rename",
+  "000187_gitlab_permission_suspension",
+  "000188_gitlab_runtime_image_receipt",
+  "000189_gitlab_publication_custody",
+  "000190_gitlab_activation_publisher",
+  "000191_gitlab_publisher_rotation_worker",
+  "000192_gitlab_webhook_readiness",
+  "000193_gitlab_managed_review_branch",
+  "000194_gitlab_publication_managed_branch",
 ]);
 
 /** @returns {ReadonlyArray<Readonly<{migrationName: string, checksum: string}>>} */
@@ -130,6 +168,27 @@ export function readRenderHistorical96CheckoutInventory() {
     !(
       checkout.length === 184 &&
       checkout.at(-1)?.migrationName === "000174_central_owner_adoption"
+    ) &&
+    !(
+      checkout.length === 185 &&
+      checkout.at(-1)?.migrationName === "000175_gitlab_inventory_apply"
+    ) &&
+    !(
+      checkout.length === 186 &&
+      checkout.at(-1)?.migrationName === "000176_gitlab_account_connection"
+    ) &&
+    !(
+      checkout.length === 187 &&
+      checkout.at(-1)?.migrationName === "000177_gitlab_setup_consent"
+    ) &&
+    !(
+      checkout.length === 188 &&
+      checkout.at(-1)?.migrationName === "000178_gitlab_publisher_rotation"
+    ) &&
+    // Each later GitLab application migration adds exactly one checkout row.
+    !(
+      checkout.length > 188 &&
+      checkout.at(-1)?.migrationName === gitLabApplicationTail[checkout.length]
     )
   )
     throw new Error("render_historical96_checkout_rejected:count");

@@ -194,3 +194,53 @@ Negative:
 - GitHub Container registry supports publishing from GitHub Actions with
   `GITHUB_TOKEN` and public packages can be pulled anonymously:
   https://docs.github.com/packages/getting-started-with-github-container-registry/about-github-container-registry
+
+## Amendment 2026-12-13: first real-project run
+
+A run against real gitlab.com projects changed the install rules above:
+
+- Setting `ci_config_path` replaces the pipeline a project runs today. A project
+  with its own root `.gitlab-ci.yml` therefore gets a setup merge request that
+  adds the include to that file (keeping the project's own includes) instead of
+  the direct `ci_config_path` rollout.
+- A project that already runs another `ci_config_path` is skipped with a visible
+  reason; a setup merge request into the root file would never be used.
+- The pipeline GitLab would build (control file plus the project's own file) is
+  linted before any merge request or branch is created, and a refusal writes no
+  variable. A project that already runs the control file only has its variables
+  refreshed. A group variable written for one project is visible to every
+  project below that group.
+- The control file declares no `stages:` list, because a list there replaces the
+  default stages of every including project.
+
+## Amendment 2026-12-15: managed ReviewRouter publication
+
+The owner explicitly approved using the existing ReviewRouter mechanism for
+GitLab reviews. This supersedes the CI-local-only data and token-custody
+statements above for the managed GitLab path. It does not change the legacy
+manual CI-local path or authorize putting the user's GitLab OAuth token in CI.
+
+The managed runtime reads the selected GitLab revision in CI. Depending on the
+configured model route, model requests and responses can transit ReviewRouter
+servers and can contain source material or findings. The V2 control plane
+persists observations (including finding text and paths) and the finalized
+publication projection; the existing worker renders and posts GitLab comments
+with the project service-account credential held encrypted by ReviewRouter.
+ReviewRouter also processes the metadata needed to authorize, recover and
+deduplicate the run. Do not log provider bodies, secrets, raw prompts or review
+content unnecessarily. Access, logs, backups and model-provider retention need
+separate qualification and must not be represented as already verified.
+
+The current V2 configuration assigns a 30-day retention horizon to evidence
+and execution artifacts; this is not a guaranteed deletion deadline. Existing
+pruners require eligible records and their production scheduling, backups and
+dependent records have not been qualified. Do not promise automatic deletion
+at 30 days until that behavior has been verified end to end.
+
+This is an architectural decision, not proof of deployment readiness. Disclose
+the managed data flow during GitLab setup and resolve conflicting public
+privacy statements before enabling the feature. Existing records are not
+automatically migrated or deleted by this amendment; any future migration or
+retention change must account for in-flight runs and publication recovery.
+Continue to require scoped server-side credentials, runner isolation, exact
+revision fencing, normal release gates and actual end-to-end verification.

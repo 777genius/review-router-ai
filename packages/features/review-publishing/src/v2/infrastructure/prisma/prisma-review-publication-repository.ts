@@ -26,6 +26,7 @@ import {
   isActiveReviewPublicationOperation,
   isAttemptLevelNoEffectOutcome,
   isExactPublicationSiblingTerminalizationPlan,
+  isReleasedBeforeWrite,
   operationCapabilityFacts,
   publicationOperationsWithExternalEffectRisk,
   selectCanonicalExternalEffect,
@@ -631,8 +632,8 @@ export class PrismaReviewPublicationRepository
         };
       }
       if (operationRow.state === DbOperationState.in_flight) {
-        const inFlight =
-          await transaction.reviewPublicationOperationAttemptV2.findFirst({
+        const attempts =
+          await transaction.reviewPublicationOperationAttemptV2.findMany({
             where: {
               publicationOperationId: operationRow.publicationOperationId,
               OR: [
@@ -643,9 +644,13 @@ export class PrismaReviewPublicationRepository
                 },
               ],
             },
-            select: { operationAttemptId: true },
           });
-        if (inFlight !== null) {
+        if (
+          attempts.some(
+            (attempt) =>
+              !isReleasedBeforeWrite(toDomainOperationAttempt(attempt)),
+          )
+        ) {
           return {
             status: BeginReviewPublicationOperationStatus.OperationInFlight,
           };

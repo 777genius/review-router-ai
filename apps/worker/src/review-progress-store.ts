@@ -104,8 +104,9 @@ export class PrismaReviewProgressPublicationStore {
 
   async complete(input: {
     readonly publication: ClaimedReviewProgress;
-    readonly commentId: bigint;
-    readonly bodyHash: string;
+    /** Null once the terminal progress comment was removed from GitHub. */
+    readonly commentId: bigint | null;
+    readonly bodyHash: string | null;
     readonly now: Date;
     /** False when the GitHub operation did not write the canonical comment body. */
     readonly repairOnFenceLoss?: boolean;

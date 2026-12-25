@@ -36,10 +36,12 @@ import type { NativeGatewayRelayPolicyObservation } from "./native-gateway-relay
 import {
   createReviewRunGatewayRelay,
   createReviewRunGatewayTerminalGate,
+  ReviewRunAuthorityUnavailableError,
   prepareReviewRunGatewayResponses,
   registerReviewRunGatewayRelayRoutes,
   readReviewRunCompanionDispatchContext,
 } from "./review-run-gateway-relay";
+import type { ReviewRunSourceRepository } from "./review-run-source-repository";
 import {
   createReviewRunHostedModelRoute,
   registerReviewRunHostedModelRoute,
@@ -2796,16 +2798,30 @@ it("allows NVIDIA relay for an ordinary authorized repository and preserves pre-
     model,
     authKind: "api_key" as const,
   };
-  const repository = {
-    githubRepositoryId: "456",
-    repositoryFullName: "customer/private-source",
+  const github: ReviewRunSourceRepository = {
+    provider: "github",
+    target: {
+      githubInstallationId: "1",
+      githubRepositoryId: "456",
+      repositoryFullName: "customer/private-source",
+    },
   };
-  for (const failure of [
-    null,
-    "missing repository",
-    "foreign authority",
-    "stale allocation",
+  const gitlab: ReviewRunSourceRepository = {
+    provider: "gitlab",
+    target: {
+      projectId: "123",
+      repositoryConnectionId: "repository-1",
+      scmRepositoryIdentityId: "identity-1",
+    },
+  };
+  for (const [failure, repository] of [
+    [null, github],
+    [null, gitlab],
+    ["missing repository", github],
+    ["foreign authority", gitlab],
+    ["stale allocation", github],
   ] as const) {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const f = await fixture(
       32768,
       0,
@@ -2819,6 +2835,7 @@ it("allows NVIDIA relay for an ordinary authorized repository and preserves pre-
       undefined,
       failure === "missing repository" ? null : repository,
     );
+    log.mockClear();
     try {
       if (failure === "foreign authority") f.revoke("authorization-1");
       if (failure === "stale allocation")
@@ -2838,6 +2855,25 @@ it("allows NVIDIA relay for an ordinary authorized repository and preserves pre-
         expect(f.intents).toHaveLength(0);
         expect(f.admissions).toHaveLength(0);
         expect(f.requestBodies).toHaveLength(0);
+        // The local refusal before native preparation is now observable.
+        // Only an authorized run refused by the source gate is logged;
+        // revoked authority and stale allocations stay silent per request.
+        const events = log.mock.calls.map(([line]) => JSON.parse(String(line)));
+        const resolveEvents = events.filter(
+          (event) => event?.stage === "resolve",
+        );
+        expect(resolveEvents).toEqual(
+          failure === "missing repository"
+            ? [
+                {
+                  event: "review_run_gateway_request_failed",
+                  stage: "resolve",
+                  relayCode: "authorization_denied",
+                },
+              ]
+            : [],
+        );
+        expect(JSON.stringify(log.mock.calls)).not.toContain("authorization-1");
       } else {
         const response = await pending;
         expect(response.kind).toBe("stream");
@@ -2849,6 +2885,7 @@ it("allows NVIDIA relay for an ordinary authorized repository and preserves pre-
         expect(f.requestBodies).toHaveLength(1);
       }
     } finally {
+      log.mockRestore();
       await f.relay.shutdown();
     }
   }
@@ -2878,8 +2915,12 @@ it("releases NVIDIA relay capacity when repository lookup stalls and caller abor
         return new Promise<never>(() => {});
       }
       return {
-        githubRepositoryId: "1390973362",
-        repositoryFullName: "777genius/rr-hosted-pool-e2e-20260927",
+        provider: "github" as const,
+        target: {
+          githubInstallationId: "1",
+          githubRepositoryId: "1390973362",
+          repositoryFullName: "777genius/rr-hosted-pool-e2e-20260927",
+        },
       };
     },
   );
@@ -2975,14 +3016,8 @@ async function fixture(
   },
   nativeRefusalStatus?: number,
   nvidiaRepository?:
-    | {
-        readonly githubRepositoryId: string;
-        readonly repositoryFullName: string;
-      }
-    | (() => Promise<{
-        readonly githubRepositoryId: string;
-        readonly repositoryFullName: string;
-      } | null>)
+    | ReviewRunSourceRepository
+    | (() => Promise<ReviewRunSourceRepository | null>)
     | null,
 ) {
   const retryProofCalls: { requestRef: string; executionRef: string }[] = [];
@@ -3630,7 +3665,7 @@ async function fixture(
       },
     },
     queries: queries as never,
-    resolveNvidiaRepository: async () =>
+    resolveSourceRepository: async () =>
       typeof nvidiaRepository === "function"
         ? nvidiaRepository()
         : (nvidiaRepository ?? null),
@@ -4220,6 +4255,61 @@ async function streamRun(
   }
   return response.kind;
 }
+
+it.each([1, 2, 3])(
+  "answers transient authority failure at full check %i with the retryable closed 503, never 401",
+  async (failingCheck) => {
+    const f = await fixture(MiB);
+    const original = f.relayInput.checkAuthority;
+    let fullChecks = 0;
+    vi.spyOn(f.relayInput, "checkAuthority").mockImplementation(
+      async (auth, freshness) => {
+        if (freshness === "full" && ++fullChecks === failingCheck)
+          throw new ReviewRunAuthorityUnavailableError();
+        return original(auth, freshness);
+      },
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const refusal = await streamRun(f, "authorization-1").catch(
+        (reason: unknown) => reason,
+      );
+      expect(refusal).toMatchObject({
+        code: "relay_saturated",
+        statusCode: 503,
+        effect: "not_dispatched",
+      });
+      // Closed envelope: the runtime retries it only without these fields.
+      expect(refusal).toMatchObject({
+        requestRef: undefined,
+        failureScope: undefined,
+        failureCause: undefined,
+      });
+      expect(f.requestRefs).toHaveLength(0);
+      expect(
+        f.effects.filter(({ effect }) => effect !== "not_dispatched"),
+      ).toEqual([]);
+      expect(
+        warn.mock.calls.some(([line]) =>
+          String(line).includes("review_run_gateway_authority_unavailable"),
+        ),
+      ).toBe(true);
+      // The same lease continues once the check completes again.
+      await expect(streamRun(f, "authorization-1")).resolves.toBe("stream");
+      // A completed check that denies stays a final 401.
+      f.revoke("authorization-1");
+      await expect(streamRun(f, "authorization-1")).rejects.toMatchObject({
+        code: "authorization_denied",
+        statusCode: 401,
+      });
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+      await f.relay.shutdown();
+    }
+  },
+);
 
 const reclaimBatchEvent = "review_run_gateway_relay_reclaim_batch";
 // Independent expected vector: extra fields, double counts and sensitive values

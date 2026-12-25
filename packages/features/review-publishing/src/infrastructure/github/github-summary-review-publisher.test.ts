@@ -39,6 +39,17 @@ describe("GitHubSummaryReviewPublisher", () => {
       if (href.endsWith("/repos/owner/repo/issues/7/comments?per_page=100")) {
         return jsonResponse([]);
       }
+      if (
+        href.endsWith("/repos/owner/repo/pulls/7/files?per_page=100&page=1")
+      ) {
+        return jsonResponse([
+          {
+            filename: "db/migrations/002.sql",
+            additions: 20,
+            deletions: 4,
+          },
+        ]);
+      }
       if (href.endsWith("/repos/owner/repo/issues/7/comments")) {
         return jsonResponse({ id: 1001 });
       }
@@ -64,8 +75,62 @@ describe("GitHubSummaryReviewPublisher", () => {
       "POST https://github.test/repos/owner/repo/issues/7/comments",
     );
     expect(bodies[0]).toContain("reviewrouter:review:v1 summary");
-    expect(JSON.parse(bodies[0]!).body).toContain("<picture>");
-    expect(methods).toHaveLength(2);
+    const body = JSON.parse(bodies[0]!).body as string;
+    expect(body).toContain("<picture>");
+    expect(body).toContain("risk=2");
+    expect(body).toContain(
+      "Why this score: 1 major finding; touches database migrations.",
+    );
+    expect(methods).toHaveLength(3);
+  });
+
+  it("reads the file list once per head, skips it for critical findings and reports failures", async () => {
+    const fileReads: string[] = [];
+    const warnings: string[] = [];
+    let failFiles = false;
+    const fetchImpl = vi.fn(async (url: string | URL) => {
+      const href = String(url);
+      if (href.includes("/pulls/7/files")) {
+        fileReads.push(href);
+        return failFiles
+          ? jsonResponse({ message: "rate limited" }, 403)
+          : jsonResponse([{ filename: "src/app.ts", additions: 1 }]);
+      }
+      if (href.endsWith("/issues/7/comments?per_page=100"))
+        return jsonResponse([
+          { id: 1001, body: "<!-- reviewrouter:review:v1 summary -->\nOld" },
+        ]);
+      return jsonResponse({ id: 1001 });
+    }) as unknown as typeof fetch;
+    const publisher = new GitHubSummaryReviewPublisher({
+      token: "ghs-token",
+      apiBaseUrl: "https://github.test",
+      fetchImpl,
+      onWarning: (code) => warnings.push(code),
+    });
+
+    await publisher.publishReview(createPlan());
+    await publisher.publishReview(createPlan());
+    expect(fileReads).toHaveLength(1);
+
+    const critical = createReviewPublicationPlan({
+      ...createPlan(),
+      target: { ...createPlan().target, headSha: "b".repeat(40) },
+      findings: [{ ...createPlan().findings[0]!, severity: "critical" }],
+    });
+    await publisher.publishReview(critical);
+    expect(fileReads).toHaveLength(1);
+
+    failFiles = true;
+    await publisher.publishReview(
+      createReviewPublicationPlan({
+        ...createPlan(),
+        target: { ...createPlan().target, headSha: "c".repeat(40) },
+      }),
+    );
+    expect(warnings).toEqual([
+      "github_pull_request_files_unavailable:github_pull_request_files_lookup_failed:403",
+    ]);
   });
 
   it("updates an existing marker-based summary comment", async () => {
@@ -134,8 +199,10 @@ describe("GitHubSummaryReviewPublisher", () => {
     await publisher.publishReview(createPlan());
 
     expect(refreshToken).toHaveBeenCalledTimes(1);
+    // Comment lookup (401, retry), file list for the score, then the POST.
     expect(authorizations).toEqual([
       "Bearer ghs-expired-token",
+      "Bearer ghs-refreshed-token",
       "Bearer ghs-refreshed-token",
       "Bearer ghs-refreshed-token",
     ]);

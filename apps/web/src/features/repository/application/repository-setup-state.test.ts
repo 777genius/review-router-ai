@@ -106,6 +106,7 @@ describe("repository setup filter", () => {
     ["public", "visibility=public"],
     ["attention", "setup=attention"],
     ["setting_up", "setup=setting_up"],
+    ["unverified", "setup=unverified"],
     ["ready", "setup=ready"],
     ["not_set_up", "setup=not_set_up"],
   ])("%s round-trips through the URL", (filter, query) => {
@@ -147,6 +148,12 @@ describe("repository order and counts", () => {
   });
 
   it("counts only repositories that can be set up", () => {
+    expect(summarizeRepositorySetup(["unverified"])).toMatchObject({
+      unverified: 1,
+      ready: 0,
+      label: "1 awaiting review verification",
+      tone: "warning",
+    });
     expect(
       summarizeRepositorySetup([
         "ready",

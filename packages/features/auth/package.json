@@ -19,6 +19,11 @@
       "production": "./dist/central-session.js",
       "default": "./src/central-session.ts"
     },
+    "./gitlab-connection": {
+      "types": "./src/gitlab-connection.ts",
+      "production": "./dist/gitlab-connection.js",
+      "default": "./src/gitlab-connection.ts"
+    },
     "./github-connection": {
       "types": "./src/github-connection.ts",
       "production": "./dist/github-connection.js",

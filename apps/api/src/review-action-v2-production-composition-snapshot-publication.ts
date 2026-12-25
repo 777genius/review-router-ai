@@ -47,6 +47,7 @@ import {
   hasPendingPrDescriptionContinuation,
   ReviewPublicationTerminalOutcome,
   renderCanonicalReviewPublication,
+  renderCanonicalGitLabReviewPublication,
   resolveReviewPublicationRenderPolicyVersion,
   resolveCurrentReviewPublicationOperationIdentity,
   reviewPublicationAttemptId,
@@ -60,6 +61,7 @@ import {
   type ReviewPublicationAttemptQueryPort,
   type ReviewPublicationDecisionPorts,
   type ReviewPublicationPermitIdentity,
+  type ReviewPublicationScope,
   type ReviewPublicationPlanningLimits,
   type ReviewPublicationResolutionHistoryPort,
   type ReviewPublicationLifecycleVerificationFact,
@@ -221,6 +223,22 @@ export function composeReviewActionV2SnapshotPublicationRoutes(input: {
     requestPublication: publicationApplication.request,
     capabilities: input.capabilities,
     digest: input.digest,
+    providerForScope: async (scope) => {
+      const repository = await input.prisma.repositoryConnection.findFirst({
+        where: {
+          id: scope.repositoryConnectionId,
+          workspaceId: scope.workspaceId,
+          scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
+        },
+        select: { provider: true },
+      });
+      if (
+        !repository ||
+        (repository.provider !== "github" && repository.provider !== "gitlab")
+      )
+        throw new Error("review_publication_provider_unavailable");
+      return repository.provider;
+    },
     contextPolicy: input.contextPolicy,
     liveLifecycle: input.liveLifecycle,
     resolutionHistory,
@@ -246,6 +264,9 @@ export function createReviewActionV2SnapshotPublicationRoutes(input: {
   >["request"];
   readonly capabilities: ReviewActionV2ExecutionEvidenceCapabilityAdapter;
   readonly digest: ReviewActionV2DigestPort;
+  readonly providerForScope?: (
+    scope: ReviewPublicationScope,
+  ) => Promise<"github" | "gitlab">;
   readonly contextPolicy: ReviewPublicationContextPolicyPort;
   readonly verifyCompanionDispatchEvidence?: (
     facts: Omit<
@@ -298,6 +319,9 @@ export function createReviewActionV2SnapshotPublicationRoutes(input: {
             requestPublication: input.requestPublication,
             capabilities: input.capabilities,
             digest: input.digest,
+            ...(input.providerForScope
+              ? { providerForScope: input.providerForScope }
+              : {}),
             contextPolicy: input.contextPolicy,
             ...(input.ensureResolutionHistory
               ? { ensureResolutionHistory: input.ensureResolutionHistory }
@@ -576,6 +600,9 @@ async function requestPublication(
     >["request"];
     readonly capabilities: ReviewActionV2ExecutionEvidenceCapabilityAdapter;
     readonly digest: ReviewActionV2DigestPort;
+    readonly providerForScope?: (
+      scope: ReviewPublicationScope,
+    ) => Promise<"github" | "gitlab">;
     readonly contextPolicy: ReviewPublicationContextPolicyPort;
     readonly ensureResolutionHistory?: EnsureReviewResolutionHistory;
     readonly verifyCompanionDispatchEvidence?: (
@@ -650,6 +677,9 @@ async function requestPublication(
   });
   const existing =
     await dependencies.publications.findById(publicationAttemptId);
+  const provider =
+    (await dependencies.providerForScope?.(artifact.publicationPermit)) ??
+    "github";
   const envelopeFor = (includeVerifiedFixReplies: boolean) =>
     publishedEnvelope({
       artifact,
@@ -658,6 +688,7 @@ async function requestPublication(
       protocolLimitsProfileId: limits.protocolLimitsProfileId,
       limitsDigest: limits.limitsDigest,
       includeVerifiedFixReplies,
+      provider,
     });
   const envelope = envelopeFor(true);
   const planningLimits = publicationLimits(
@@ -1254,6 +1285,7 @@ function publishedEnvelope(input: {
   readonly protocolLimitsProfileId: string;
   readonly limitsDigest: string;
   readonly includeVerifiedFixReplies: boolean;
+  readonly provider: "github" | "gitlab";
 }): PublishedReviewProjectionPublicationEnvelope {
   const projection = parseCanonicalRecord(
     input.projectionCanonicalJson,
@@ -1275,6 +1307,7 @@ function publishedEnvelope(input: {
       ? ReviewPublicationProjectionCoverage.Partial
       : ReviewPublicationProjectionCoverage.Completed;
   let rendered;
+  let gitlab;
   try {
     rendered = renderCanonicalReviewPublication(
       {
@@ -1292,6 +1325,24 @@ function publishedEnvelope(input: {
         utf8ByteLength: (value) => Buffer.byteLength(value, "utf8"),
       },
     );
+    if (input.provider === "gitlab") {
+      gitlab = renderCanonicalGitLabReviewPublication(
+        {
+          coverage,
+          renderPolicyVersion: resolveReviewPublicationRenderPolicyVersion(
+            input.artifact.projectionPolicyVersion,
+          ),
+          includeVerifiedFixReplies: input.includeVerifiedFixReplies,
+          targetCommitId: input.artifact.reviewedHeadSha,
+          occurrenceStates: publicationOccurrenceStates(projection.occurrences),
+          source: publishing,
+        },
+        {
+          digestUtf8: sha256,
+          utf8ByteLength: (value) => Buffer.byteLength(value, "utf8"),
+        },
+      );
+    }
   } catch (error) {
     const issue = publicationRenderingInvariantIssue(error);
     if (issue !== null) {
@@ -1320,22 +1371,28 @@ function publishedEnvelope(input: {
     ),
     summary: {
       semantic: rendered.summary.semantic,
-      ...bodyFactsOf(rendered.summary),
+      ...bodyFactsOf(gitlab?.summary ?? rendered.summary),
     },
-    ...(rendered.prDescription === undefined
+    ...(gitlab || rendered.prDescription === undefined
       ? {}
       : { prDescription: bodyFactsOf(rendered.prDescription) }),
     managedCheck:
-      rendered.managedCheck === null
+      gitlab || rendered.managedCheck === null
         ? null
         : bodyFactsOf(rendered.managedCheck),
-    inlineReviews: rendered.inlineReviews.map((entry) => ({
-      chunkIndex: entry.chunkIndex,
-      delivery: entry.delivery,
-      create: bodyFactsOf(entry.create),
-      submit: bodyFactsOf(entry.submit),
-    })),
-    lifecycle: rendered.lifecycle.map((entry) => ({
+    inlineReviews: gitlab
+      ? gitlab.inlineReviews.map((entry) => ({
+          chunkIndex: entry.chunkIndex,
+          delivery: entry.delivery,
+          body: bodyFactsOf(entry.body),
+        }))
+      : rendered.inlineReviews.map((entry) => ({
+          chunkIndex: entry.chunkIndex,
+          delivery: entry.delivery,
+          create: bodyFactsOf(entry.create),
+          submit: bodyFactsOf(entry.submit),
+        })),
+    lifecycle: (gitlab?.lifecycle ?? rendered.lifecycle).map((entry) => ({
       chunkIndex: entry.chunkIndex,
       semantic: entry.semantic,
       ...bodyFactsOf(entry),
@@ -1348,7 +1405,9 @@ function publicationRenderingInvariantIssue(error: unknown): string | null {
   return error.message === "publication_occurrence_counts_invalid" ||
     error.message === "publication_occurrence_counts_mismatch" ||
     error.message === "publication_occurrence_state_invalid" ||
-    error.message === "publication_pr_description_markdown_invalid"
+    error.message === "publication_pr_description_markdown_invalid" ||
+    error.message === "gitlab_publication_comments_mismatch" ||
+    error.message === "gitlab_publication_marker_invalid"
     ? error.message
     : null;
 }

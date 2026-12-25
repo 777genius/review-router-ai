@@ -37,15 +37,7 @@ export function CentralSignInButton({
       aria-busy={pending}
       onClick={() => {
         setPending(true);
-        void signIn("identity", { callbackUrl }, { kc_idp_hint: brokerHint })
-          .catch(() => {
-            showActionToast({
-              tone: "danger",
-              title: "Sign in unavailable",
-              body: "Sign in could not be started. Please try again.",
-            });
-          })
-          .finally(() => setPending(false));
+        startCentralSignIn(brokerHint, callbackUrl, () => setPending(false));
       }}
     >
       <span className="grid size-6 shrink-0 place-items-center rounded-md bg-white">
@@ -54,4 +46,24 @@ export function CentralSignInButton({
       {pending ? `Opening ${name}...` : `Continue with ${name}`}
     </Button>
   );
+}
+
+/**
+ * Sends Identity straight to one provider, so every sign-in entry point
+ * returns to `callbackUrl` after a single provider round trip.
+ */
+export function startCentralSignIn(
+  brokerHint: string,
+  callbackUrl: string,
+  onSettled: () => void,
+): void {
+  void signIn("identity", { callbackUrl }, { kc_idp_hint: brokerHint })
+    .catch(() => {
+      showActionToast({
+        tone: "danger",
+        title: "Sign in unavailable",
+        body: "Sign in could not be started. Please try again.",
+      });
+    })
+    .finally(onSettled);
 }

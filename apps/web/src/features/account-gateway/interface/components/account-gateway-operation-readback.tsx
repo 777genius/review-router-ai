@@ -5,20 +5,22 @@ import {
   NativeConnectionForm,
   type NativeConnectionSubmission,
 } from "../../features/native/ui";
-import { type AccountProfileView } from "../../../provider-catalog/public";
-import { useEffect, useRef, useState } from "react";
+import {
+  accountProviderIdentity,
+  type AccountProfileView,
+} from "../../../provider-catalog/public";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@reviewrouter/ui";
 import { AccountIdentity, AccountProviderLogo } from "./account-identity";
-import { AccountStatusLine } from "./account-status-icon";
+import { neverConnected } from "../../application/accounts-copy";
 import { readAccountResult } from "../../application/account-read-result";
-import {
-  operationStateText,
-  type OAuthCompletionPresentation,
-} from "../../application/account-connection-presentation";
+import type { OAuthCompletionPresentation } from "../../application/account-connection-presentation";
+import { OperationOutcome } from "./account-gateway-operation-outcome";
 import type {
   AccountOperationView,
   AccountsResult,
+  AccountView,
 } from "../../application/account-views";
 import type {
   AccountGatewayManagementApi,
@@ -29,10 +31,19 @@ import {
   keyUnconfirmedText,
   statusText,
 } from "./account-gateway-control-presentation";
-import { operationKey } from "../state/account-gateway-operation-state";
+import {
+  operationKey,
+  staleUnconfirmedMs,
+} from "../state/account-gateway-operation-state";
+import {
+  signInWindowMs,
+  unconfirmedRecheckMs,
+  useOperationLifetime,
+} from "../hooks/use-operation-lifetime";
 import {
   ConnectWorkspaceAttach,
   DeviceCodeHandoff,
+  ExistingSignInRefresh,
   KeyUpdateContinuation,
   OAuthCompletionForm,
   type DeviceAuthorization,
@@ -42,12 +53,17 @@ export function OperationReadback({
   context,
   scope,
   nonce,
+  startedAt,
+  onState,
   listFailed,
   deviceAuthorization,
   completionProvider,
   beginContinuation,
   nativeContinuation,
   profiles,
+  accounts = [],
+  refreshExisting,
+  submitExisting,
   inline = false,
   startAnother,
   cancel,
@@ -60,10 +76,17 @@ export function OperationReadback({
   managementScope,
   addToWorkspace,
   onConnected,
+  retainUnknown,
 }: {
   context: string;
   scope: string;
   nonce: string;
+  /** When this tab started the request; unknown for older saved requests. */
+  startedAt?: number | undefined;
+  /** The latest known state, so the host can keep its form available. */
+  onState?:
+    | ((nonce: string, state: AccountOperationView["state"]) => void)
+    | undefined;
   listFailed: boolean;
   startAnother(): void;
   /** An embedded form may leave a waiting request and start over. */
@@ -73,6 +96,11 @@ export function OperationReadback({
   beginContinuation(intent: OAuthFormIntent): Promise<void>;
   nativeContinuation(submission: NativeConnectionSubmission): Promise<void>;
   profiles: readonly AccountProfileView[];
+  /** The owner's current connections, offered when a new sign-in is unconfirmed. */
+  accounts?: readonly AccountView[];
+  /** Refreshes the sign-in of an existing connection (its own new request). */
+  refreshExisting?: ((intent: OAuthFormIntent) => Promise<void>) | undefined;
+  submitExisting?: ComponentProps<typeof ExistingSignInRefresh>["submit"];
   inline?: boolean;
   dismiss(): void;
   refresh(): Promise<void>;
@@ -84,9 +112,12 @@ export function OperationReadback({
   addToWorkspace?: AddConnectionToWorkspace | undefined;
   /** Once the new connection is added to the workspace it was made from. */
   onConnected?: ((bindingId: string) => void) | undefined;
+  retainUnknown?: boolean;
 }) {
   const client = useQueryClient();
-  const [pollUntil] = useState(() => Date.now() + 15 * 60000);
+  const [pollUntil] = useState(
+    () => (startedAt ?? Date.now()) + signInWindowMs,
+  );
   const promoted = useRef(false);
   const [completionOffered, setCompletionOffered] = useState(false);
   const [completionSpent, setCompletionSpent] = useState(false);
@@ -129,10 +160,31 @@ export function OperationReadback({
           ? Date.parse(deviceAuthorization.expiresAt)
           : pollUntil)
         ? Math.max(3000, (deviceAuthorization?.intervalSeconds ?? 3) * 1000)
-        : false,
+        : // An unconfirmed result can still settle; recheck it for a while.
+          query.state.data?.status === "ok" &&
+            query.state.data.value.state === "unknown" &&
+            startedAt !== undefined &&
+            Date.now() - startedAt < staleUnconfirmedMs
+          ? unconfirmedRecheckMs
+          : false,
   });
   const data = operation.data;
   const state = data?.status === "ok" ? data.value.state : "unresolved";
+  const { expired } = useOperationLifetime({
+    nonce,
+    data,
+    isError: operation.isError,
+    isFetched: operation.isFetched,
+    isFetching: operation.isFetching,
+    startedAt,
+    expiresAt: deviceAuthorization
+      ? Date.parse(deviceAuthorization.expiresAt)
+      : pollUntil,
+    onState,
+    dismiss,
+    retainUnknown,
+  });
+  const [showExisting, setShowExisting] = useState(false);
   useEffect(() => {
     if (state === "applied" && !promoted.current) {
       promoted.current = true;
@@ -286,6 +338,34 @@ export function OperationReadback({
         }
     : completionProvider;
   const terminal = state === "applied" || state === "rejected";
+  // A new sign-in the provider account cannot join: the Gateway keeps it
+  // unconfirmed, e.g. when this provider account is already connected here.
+  const unconfirmedSignIn =
+    state === "unknown" &&
+    data?.status === "ok" &&
+    Boolean(data.value.oauthMethod) &&
+    !data.value.account &&
+    !data.value.resume &&
+    !data.value.native;
+  const signInProvider = savedCompletion?.providerId ?? completion?.providerId;
+  const existingSignIns = unconfirmedSignIn
+    ? accounts.filter((account) => {
+        const profile = profiles.find((p) => p.id === account.profileId);
+        return (
+          profile?.authKind === "oauth" &&
+          profile.canReconnect === true &&
+          !profile.connection?.nativeMethods &&
+          account.authKind === "oauth" &&
+          account.canManage === true &&
+          account.state !== "disabled" &&
+          account.state !== "tombstoned" &&
+          // The failed sign-in leaves such a row itself; it holds no login.
+          !neverConnected(account) &&
+          (!signInProvider ||
+            accountProviderIdentity(profile) === signInProvider)
+        );
+      })
+    : [];
   const attachConnected =
     addToWorkspace && state === "applied" ? addToWorkspace : undefined;
   return (
@@ -309,43 +389,36 @@ export function OperationReadback({
         ) : (
           <p className="font-medium text-cyan-50">Account connection</p>
         )}
-        <div className={state === "applied" ? "text-emerald-300" : undefined}>
-          <AccountStatusLine
-            kind={
-              state === "applied"
-                ? "ready"
-                : state === "pending"
-                  ? "confirming"
-                  : state === "rejected"
-                    ? "attention"
-                    : "unknown"
-            }
-            text={operationStateText(state)}
-          />
-        </div>
-        {state === "applied" ? (
-          <p className="text-sm text-slate-400">
-            {data?.status === "ok" && data.value.oauthMethod
-              ? "Sign-in complete."
-              : "Request completed."}{" "}
-            {attachConnected
-              ? null
-              : managementScope === "personal"
-                ? "Organization access can be granted separately via Access."
-                : "Availability for reviews depends on workspace access and model selection."}
-          </p>
-        ) : state === "pending" ? (
-          <p className="text-sm text-slate-400">
-            Waiting for provider confirmation. This page checks automatically;
-            you can close it and return to this request.
-          </p>
-        ) : state === "unknown" ? (
-          <p className="text-sm text-slate-400">
-            The result is not confirmed yet. Check this request before starting
-            again.
-          </p>
-        ) : null}
+        <OperationOutcome
+          state={state}
+          expired={expired}
+          unconfirmedSignIn={unconfirmedSignIn}
+          providerLabel={completion?.label}
+          signIn={data?.status === "ok" && Boolean(data.value.oauthMethod)}
+          attached={Boolean(attachConnected)}
+          managementScope={managementScope}
+        />
       </div>
+      {unconfirmedSignIn && !showExisting ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={false}
+          onClick={() => setShowExisting(true)}
+        >
+          I used a login that is already connected
+        </Button>
+      ) : null}
+      {unconfirmedSignIn && showExisting ? (
+        <ExistingSignInRefresh
+          accounts={existingSignIns}
+          profiles={profiles}
+          listFailed={listFailed}
+          managementScope={managementScope}
+          begin={refreshExisting}
+          submit={submitExisting}
+        />
+      ) : null}
       {attachConnected ? (
         <ConnectWorkspaceAttach
           nonce={nonce}
@@ -374,14 +447,18 @@ export function OperationReadback({
           Status could not be refreshed. The last confirmed result is shown.
         </p>
       ) : null}
-      {!terminal || listFailed || operation.isError ? (
+      {(!terminal && !expired) || listFailed || operation.isError ? (
         <Button
           variant="outline"
           size="sm"
           disabled={operation.isFetching || keyContinuationBusy}
           onClick={() => void checkStatus()}
         >
-          {state === "applied" ? "Refresh account details" : "Check status"}
+          {operation.isFetching
+            ? "Checking…"
+            : state === "applied"
+              ? "Refresh account details"
+              : "Check status"}
         </Button>
       ) : null}
       {keySubmitFailure ? (
@@ -470,19 +547,21 @@ export function OperationReadback({
           }}
         />
       ) : null}
-      {inline && terminal ? (
+      {inline && state === "applied" ? (
         <Button variant="outline" size="sm" onClick={startAnother}>
           Add another account
         </Button>
       ) : null}
-      {cancel && !terminal ? (
+      {cancel && state === "pending" && !expired ? (
         <Button variant="ghost" size="sm" onClick={cancel}>
           Cancel sign-in
         </Button>
       ) : null}
-      {(terminal && !inline) || state === "unknown" ? (
+      {(terminal && !(inline && state === "applied")) ||
+      state === "unknown" ||
+      expired ? (
         <Button variant="outline" size="sm" onClick={dismiss}>
-          {state === "unknown" ? "Hide" : "Dismiss"}
+          {state === "unknown" || expired ? "Hide" : "Dismiss"}
         </Button>
       ) : null}
     </div>

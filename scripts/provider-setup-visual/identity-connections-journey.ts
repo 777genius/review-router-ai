@@ -59,12 +59,12 @@ export async function runConnectionJourney(input: {
   const { page, fixture } = input;
   const facts = await fixture.assets();
   const checks: string[] = [];
-  await page.goto(input.origin + "/connections?result=__proto__");
+  await page.goto(input.origin + "/account/repositories?result=__proto__");
   await page
-    .getByRole("heading", { name: "Source connections", exact: true })
+    .getByRole("heading", { name: "Repositories", exact: true })
     .waitFor();
   assert.equal(await page.getByRole("status").count(), 0);
-  await page.goto(input.origin + "/connections");
+  await page.goto(input.origin + "/account/repositories");
   await page.getByText("GitHub is not connected.", { exact: false }).waitFor();
   const connect = page.getByRole("button", {
     name: "Connect GitHub",
@@ -81,9 +81,11 @@ export async function runConnectionJourney(input: {
 
   await fixture.seedGrant();
   const grant = await fixture.grant();
-  await page.goto(input.origin + "/connections");
+  await page.goto(input.origin + "/account/repositories");
   await page
-    .getByText("Connected as " + uiLongLogin + ".", { exact: false })
+    .getByText("Your own GitHub consent is active as " + uiLongLogin + ".", {
+      exact: false,
+    })
     .waitFor();
   assert.equal(
     await page
@@ -100,7 +102,7 @@ export async function runConnectionJourney(input: {
   let operationFailure: { readonly error: unknown } | undefined;
   let cleanupFailure: { readonly error: unknown } | undefined;
   try {
-    await stale.goto(input.origin + "/connections");
+    await stale.goto(input.origin + "/account/repositories");
     await stale
       .getByRole("button", { name: "Disconnect GitHub", exact: true })
       .waitFor();
@@ -123,7 +125,9 @@ export async function runConnectionJourney(input: {
       page.getByRole("button", { name: "Disconnect GitHub", exact: true }),
     );
     await page.keyboard.press("Enter");
-    await page.waitForURL(input.origin + "/connections?result=disconnected");
+    await page.waitForURL(
+      input.origin + "/account/repositories?result=disconnected",
+    );
     const revoked = await fixture.grant();
     assert.equal(revoked.revision, grant.revision + 1);
     assert.ok(revoked.revokedAt !== null);
@@ -135,13 +139,15 @@ export async function runConnectionJourney(input: {
       ),
     );
     await held.release();
-    await stale.waitForURL(input.origin + "/connections?result=expired");
+    await stale.waitForURL(
+      input.origin + "/account/repositories?result=expired",
+    );
     await stale
       .getByRole("status")
       .filter({ hasText: "expired or was replaced" })
       .waitFor();
     assert.deepEqual(await fixture.grant(), revoked);
-    await stale.goto(input.origin + "/connections");
+    await stale.goto(input.origin + "/account/repositories");
     await stale
       .getByText("Reconnect GitHub to renew your consent.", { exact: false })
       .waitFor();
@@ -257,11 +263,14 @@ async function holdStaleDisconnect(
             "expired",
             "unavailable",
           ] as const) {
-            if (location === origin + "/connections?result=" + result)
+            if (location === origin + "/account/repositories?result=" + result)
               code = `303-${result}`;
           }
           diagnostic = { code, status };
-          assert.equal(location, origin + "/connections?result=expired");
+          assert.equal(
+            location,
+            origin + "/account/repositories?result=expired",
+          );
         })(),
       );
     },
@@ -398,7 +407,9 @@ async function declineConnection(input: {
     await cancel.waitFor();
     await tabTo(input.page, cancel);
     await input.page.keyboard.press("Enter");
-    await input.page.waitForURL(input.origin + "/connections?result=declined");
+    await input.page.waitForURL(
+      input.origin + "/account/repositories?result=declined",
+    );
     await input.page
       .getByRole("status")
       .filter({ hasText: "consent was cancelled" })
@@ -496,7 +507,7 @@ async function signoutRecovery(input: {
     await openSignoutMenu(page, input.width, fixture.login);
     await page.keyboard.press("Enter");
     await bounded(observed.promise);
-    assert.equal(new URL(page.url()).pathname, "/connections");
+    assert.equal(new URL(page.url()).pathname, "/account/repositories");
     assert.equal(
       (await context.cookies()).find(
         (cookie) => cookie.name === uiSessionCookie,
@@ -517,7 +528,7 @@ async function signoutRecovery(input: {
         .count(),
       0,
     );
-    assert.equal(new URL(page.url()).pathname, "/connections");
+    assert.equal(new URL(page.url()).pathname, "/account/repositories");
     assert.equal(
       (await context.cookies()).find(
         (cookie) => cookie.name === uiSessionCookie,

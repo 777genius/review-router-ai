@@ -28,6 +28,8 @@ import {
   statisticsFixture,
 } from "../application/statistics.test-fixtures";
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
+const returnThroughSignIn = vi.hoisted(() => vi.fn());
+vi.mock("../../auth/ui", () => ({ returnThroughSignIn }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../adapters/outbound-http/statistics-api", async () => ({
   ...(await vi.importActual<
@@ -122,6 +124,7 @@ async function refresh() {
   );
 }
 beforeEach(() => {
+  returnThroughSignIn.mockClear();
   router.refresh.mockClear();
   router.replace.mockClear();
   window.history.replaceState(
@@ -383,10 +386,13 @@ describe("Statistics", () => {
         { items: [issueFixture()] },
       );
       await refresh();
-      expect(await screen.findByRole("alert")).toHaveProperty(
-        "textContent",
-        expect.stringContaining("access is no longer available"),
+      // An ended session is not lost access: the page returns through sign-in.
+      await screen.findByText(
+        status === 401
+          ? /Signing you back in/
+          : /access is no longer available/,
       );
+      expect(returnThroughSignIn).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
       expect(screen.queryByLabelText("All-severity review summary")).toBeNull();
       await waitFor(() =>
         expect(
@@ -455,7 +461,11 @@ describe("Statistics", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "View issues caught →" }),
       );
-      await screen.findByText(/access is no longer available/);
+      await screen.findByText(
+        status === 401
+          ? /Signing you back in/
+          : /access is no longer available/,
+      );
       expect(screen.queryByLabelText("All-severity review summary")).toBeNull();
       expect(
         screen.queryByRole("region", { name: "Review activity" }),

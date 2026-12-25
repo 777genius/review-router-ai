@@ -67,6 +67,8 @@ function statusForError(message: string): number {
   if (message === "request_body_too_large") return 413;
   if (
     message.includes("gitlab_repository_already_owned") ||
+    message.includes("gitlab_repository_installation_conflict") ||
+    message.includes("gitlab_repository_full_name_conflict") ||
     message.includes("gitlab_install_superseded") ||
     message.includes("gitlab_connect_project_selection_stale")
   )

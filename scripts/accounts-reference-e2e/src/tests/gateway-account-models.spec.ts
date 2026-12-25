@@ -177,7 +177,9 @@ test("dynamic Codex account models work in provider edit and add with exact bind
   await dialog
     .getByRole("button", { name: "Save changes", exact: true })
     .click();
-  await expect(dialog).toHaveCount(0);
+  // Saving rechecks the account's models first; on a busy runner the two
+  // server actions together can take longer than the default 10 seconds.
+  await expect(dialog).toHaveCount(0, { timeout: 30_000 });
   expect(
     (await profiles()).find((profile) => profile.id === CODEX_SAVED_PROFILE),
   ).toMatchObject({

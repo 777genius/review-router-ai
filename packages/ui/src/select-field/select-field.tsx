@@ -25,6 +25,8 @@ export type SelectFieldProps = {
   /** Helper text under the control. */
   readonly hint?: ReactNode;
   readonly className?: string;
+  /** Matches the label to a neighbouring field in the same row. */
+  readonly labelClassName?: string;
 } & (
   | { readonly value: string; readonly defaultValue?: never }
   | { readonly value?: never; readonly defaultValue: string }
@@ -41,6 +43,7 @@ export function SelectField({
   placeholder,
   hint,
   className,
+  labelClassName,
 }: SelectFieldProps): React.ReactElement {
   const hintId = useId();
   // Only a controlled select knows its value here.
@@ -55,7 +58,12 @@ export function SelectField({
     <label
       className={cn("grid min-w-0 gap-2 text-sm text-slate-300", className)}
     >
-      <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
+      <span
+        className={cn(
+          "font-mono text-xs font-semibold uppercase tracking-[0.14em] text-slate-400",
+          labelClassName,
+        )}
+      >
         {label}
       </span>
       <BaseSelect.Root

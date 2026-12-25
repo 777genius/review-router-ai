@@ -1,6 +1,7 @@
 export * from "./domain/review-publication-attempt";
 export * from "./domain/review-publication-operation-planning";
 export * from "./domain/canonical-review-publication-renderer";
+export * from "./domain/gitlab-review-publication-renderer";
 export * from "./domain/review-lifecycle-thread-state-witness";
 export * from "./domain/review-finding-marker";
 export * from "./domain/canonical-review-publication-json";

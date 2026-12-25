@@ -1,5 +1,7 @@
 "use client";
 
+import { AccountConnectionWarning } from "./account-connection-warning";
+
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { Button } from "@reviewrouter/ui";
@@ -15,6 +17,7 @@ import {
 import {
   accountsCopy,
   connectionRowStatus,
+  neverConnected,
 } from "../../application/accounts-copy";
 import type {
   AccountView,
@@ -37,6 +40,7 @@ export function AccountGatewayOwnInventory({
   pageFailed,
   disabled,
   renderActions,
+  renderStatus,
   detach,
 }: {
   readonly accounts: readonly AccountView[];
@@ -53,6 +57,7 @@ export function AccountGatewayOwnInventory({
   readonly pageFailed: boolean;
   readonly disabled: boolean;
   readonly renderActions: (account: AccountView) => ReactNode;
+  readonly renderStatus: (account: AccountView) => ReactNode;
   readonly detach: (account: AccountView) => void;
 }): React.ReactElement {
   return (
@@ -129,16 +134,17 @@ export function AccountGatewayOwnInventory({
                   pendingChange: account.binding?.fencePending,
                 })}
               />
-              {personal ? null : (
+              {personal || neverConnected(account) ? null : (
                 <WorkspaceUseLine use={bindingWorkspaceUse(account.binding)} />
               )}
             </div>
-            {account.state === "quarantined" ? (
-              <p className="mt-1 text-xs text-slate-400">
-                Connection could not be confirmed. Use a supported reconnect
-                action if available, or check the original request below.
-              </p>
-            ) : null}
+            <AccountConnectionWarning
+              account={account}
+              listed={accounts}
+              unsettled={
+                pageFailed || lifecycleActivities.has(account.connectionId)
+              }
+            />
           </div>
           <div className="space-y-2">
             {!personal &&
@@ -166,6 +172,7 @@ export function AccountGatewayOwnInventory({
               </Button>
             ) : null}
           </div>
+          {renderStatus(account)}
         </div>
       ))}
     </div>
