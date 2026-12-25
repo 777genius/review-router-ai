@@ -981,9 +981,21 @@ lifecycleCase.each([
           (entry: { mutationEligible: boolean }) => entry.mutationEligible,
         ),
       ).toHaveLength(valid && scenario !== "report_only" ? 2 : 0);
-      expect(envelope.publishing.summary.body).toContain(
-        valid ? "2 fixes verified" : "0 fixes verified",
-      );
+      const summaryBody: string = envelope.publishing.summary.body;
+      if (valid) {
+        expect(summaryBody).toContain("2 fixes verified");
+      } else {
+        // The summary omits zero facts, so no verified fix may be claimed at all.
+        expect(summaryBody).not.toMatch(/\bfix(?:es)? verified\b/iu);
+        const unverifiedCount = envelope.publishing.lifecycle.filter(
+          (entry: { verification: { confirmationState: string } }) =>
+            entry.verification.confirmationState === "unverified",
+        ).length;
+        expect(unverifiedCount).toBeGreaterThan(0);
+        expect(summaryBody).toContain(
+          `**Verification:** ${unverifiedCount} previous ${unverifiedCount === 1 ? "issue" : "issues"} not verified`,
+        );
+      }
       if (valid) {
         expect(
           envelope.publishing.lifecycle
