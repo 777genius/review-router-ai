@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma, Workspace, WorkspaceMember } from "@prisma/client";
 import type { WorkspaceMembership } from "../../application/ports/workspace-membership-repository-port";
+import { ensureWorkspaceOwner } from "./source-workspace";
 
 interface PersonalWorkspaceTransaction {
   $queryRaw: Prisma.TransactionClient["$queryRaw"];
@@ -57,26 +58,16 @@ export async function ensurePersonalWorkspaceOwner(
           name: owner.name ?? "Personal workspace",
         },
       });
-  const member = await transaction.workspaceMember.upsert({
-    where: {
-      workspaceId_userId: {
-        workspaceId: workspace.id,
-        userId: owner.userId,
-      },
-    },
-    // A later login never upgrades a previously restricted membership.
-    update: {},
-    create: {
-      workspaceId: workspace.id,
-      userId: owner.userId,
-      githubLogin: owner.githubLogin,
-      role: "owner",
-    },
+  // A later login never upgrades a previously restricted membership.
+  const role = await ensureWorkspaceOwner(transaction, {
+    workspaceId: workspace.id,
+    userId: owner.userId,
+    githubLogin: owner.githubLogin,
   });
   return {
     workspaceId: workspace.id,
     workspaceSlug: workspace.slug,
-    role: member.role,
+    role,
     source: "personal",
   };
 }

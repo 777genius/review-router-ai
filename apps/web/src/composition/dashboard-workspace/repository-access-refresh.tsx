@@ -10,6 +10,7 @@ import { GitHubAccountAvatar } from "../../features/site-chrome/ui";
 import { ConnectSourceDialog } from "../../features/source-connections/ui";
 import type { DashboardSection } from "../../features/dashboard-navigation/public";
 import { SourceProviderLabel } from "../../features/provider-catalog/ui";
+import { GitLabAccessCheck } from "./gitlab-access-check";
 
 export function DashboardEmptyAccessState({
   repositoryAccess,
@@ -81,6 +82,7 @@ export function DashboardEmptyAccessState({
               className="rounded-2xl"
             />
           ) : null}
+          <GitLabAccessCheck state={repositoryAccess.gitLab} />
         </div>
       </section>
     </main>

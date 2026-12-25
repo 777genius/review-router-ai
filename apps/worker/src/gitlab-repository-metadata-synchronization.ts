@@ -176,14 +176,13 @@ export class GitLabRepositoryMetadataSynchronizer {
             AND EXISTS (SELECT 1 FROM "GitLabInstallation" g JOIN "GitLabProjectProvisioning" p
               ON p."workspaceId" = r."workspaceId" AND p."projectId" = r."externalRepositoryId"
               JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
-              JOIN "WorkspaceMember" m ON m."workspaceId" = r."workspaceId" AND m."userId" = p."userId"
               JOIN "ScmRepositoryIdentity" s ON s."scmRepositoryIdentityId" = r."scmRepositoryIdentityId"
               WHERE g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
                 AND g."status"::text = 'active' AND g."sourceKind" = 'project'
                 AND p."phase" = 'completed' AND p."userId" = ${scope.userId} AND p."authorizationId" = ${scope.authorizationId}
                 AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
                 AND u."clientId" = ${this.clientId} AND u."externalUserId" = ${scope.externalUserId} AND u."revision" = ${scope.authorizationRevision}
-                AND u."accessTokenExpiresAt" > clock_timestamp() AND m."role"::text IN ('owner', 'admin')
+                AND u."accessTokenExpiresAt" > clock_timestamp()
                 AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
                 AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = 'https://gitlab.com'
                 AND s."externalRepositoryId" = r."externalRepositoryId" AND s."version" = ${scope.bindingVersion}

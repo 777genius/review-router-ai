@@ -1,0 +1,106 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  createPrismaClient,
+  type PrismaClient,
+} from "@reviewrouter/platform-db";
+import type { GitLabConnectionLease } from "@reviewrouter/features-auth/gitlab-connection";
+import { ensureGitLabNamespaceWorkspace } from "./gitlab-namespace-workspace";
+
+const databaseUrl = process.env.REVIEW_ROUTER_TEST_DATABASE_URL;
+describe.skipIf(!databaseUrl)(
+  "first GitLab namespace connection on PostgreSQL",
+  () => {
+    const prefix = `gitlab-namespace-${randomUUID()}`;
+    const namespaceId = String(
+      Number.parseInt(randomUUID().replaceAll("-", "").slice(0, 12), 16),
+    );
+    const slug = `gl-${namespaceId}`;
+    let prisma: PrismaClient;
+
+    beforeAll(async () => {
+      const url = new URL(databaseUrl!);
+      if (
+        !/test|e2e/u.test(url.pathname) ||
+        !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
+      )
+        throw new Error("gitlab_namespace_test_database_must_be_disposable");
+      prisma = createPrismaClient({ databaseUrl: databaseUrl!, poolMax: 4 });
+    });
+    afterAll(async () => {
+      await prisma?.workspace.deleteMany({ where: { slug } });
+      await prisma?.gitLabUserAuthorization.deleteMany({
+        where: { id: { startsWith: prefix } },
+      });
+      await prisma?.user.deleteMany({ where: { id: { startsWith: prefix } } });
+      await prisma?.$disconnect();
+    });
+
+    async function connectingOwner(index: number) {
+      const id = `${prefix}-${index}`;
+      const now = new Date();
+      await prisma.user.create({ data: { id } });
+      await prisma.gitLabUserAuthorization.create({
+        data: {
+          id,
+          userId: id,
+          sourceBaseUrl: "https://gitlab.com",
+          clientId: "client",
+          externalUserId: String(Number(namespaceId) + index),
+          login: id,
+          scope: "api",
+          revision: 1,
+          status: "active",
+          encryptedAccessToken: "synthetic",
+          encryptedRefreshToken: "synthetic",
+          accessTokenExpiresAt: new Date(now.getTime() + 3_600_000),
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+      return {
+        userId: id,
+        authorizationId: id,
+        revision: 1,
+        externalUserId: String(Number(namespaceId) + index),
+      } as GitLabConnectionLease;
+    }
+
+    it("creates one workspace and one owner for two parallel owners", async () => {
+      const leases = [await connectingOwner(1), await connectingOwner(2)];
+      // Both requests see no workspace before either may create it.
+      let waiting = 0;
+      let open!: () => void;
+      const bothProven = new Promise<void>((resolve) => (open = resolve));
+      const gateway = {
+        resolveProjectRootNamespace: async () => ({
+          id: namespaceId,
+          name: "Team",
+          kind: "group" as const,
+          ownerUserId: null,
+        }),
+        isRootNamespaceOwner: async () => {
+          if (++waiting === leases.length) open();
+          await bothProven;
+          return true;
+        },
+      };
+      const results = await Promise.all(
+        leases.map((lease, index) =>
+          ensureGitLabNamespaceWorkspace(prisma, gateway, {
+            projectId: String(index + 1),
+            lease,
+          }),
+        ),
+      );
+      const workspaces = await prisma.workspace.findMany({
+        where: { slug },
+        select: { id: true, members: { select: { role: true } } },
+      });
+      expect(workspaces).toEqual([
+        { id: results[0]!.workspaceId, members: [{ role: "owner" }] },
+      ]);
+      expect(results[1]).toEqual(results[0]);
+    });
+  },
+);

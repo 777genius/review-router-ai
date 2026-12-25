@@ -5,7 +5,10 @@ import {
 } from "../../../workspace-access/server";
 import { isGitHubAuthConfigured } from "../../../auth/public";
 import { describeSourceFacts } from "../../../source-connections/public";
-import { getGitHubAppInstallUrl } from "../../../source-connections/server";
+import {
+  getGitHubAppInstallUrl,
+  isManualGitLabSetupAvailable,
+} from "../../../source-connections/server";
 import { describeAccountSourceStatus } from "../../application/account-source-status";
 import { loadAccountSources } from "../../server";
 import { GitHubConsentControls } from "./github-consent-controls";
@@ -176,13 +179,15 @@ export async function AccountRepositoriesPage({
                     enabled={mutations.enabled}
                   />
                 ) : null}
-                <LinkButton href="/setup/gitlab" variant="outline" size="sm">
-                  {gitlabConnection
-                    ? "Advanced manual GitLab setup"
-                    : connected
-                      ? "Add GitLab group"
-                      : "Connect GitLab"}
-                </LinkButton>
+                {isManualGitLabSetupAvailable() ? (
+                  <LinkButton href="/setup/gitlab" variant="outline" size="sm">
+                    {gitlabConnection
+                      ? "Advanced manual GitLab setup"
+                      : connected
+                        ? "Add GitLab group"
+                        : "Connect GitLab"}
+                  </LinkButton>
+                ) : null}
               </div>
             )}
           </section>

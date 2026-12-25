@@ -29,7 +29,10 @@ export async function projectGitLabManagedRepositoryStatus(
   workspaceId: string,
   repositories: readonly Repository[],
   supportedRuntimeImages: ReadonlySet<string> | null,
-): Promise<readonly Repository[]> {
+  viewerUserId: string | null = null,
+): Promise<
+  readonly (Repository & { readonly gitLabConnectedByViewer?: boolean })[]
+> {
   const projectIds = repositories
     .filter(
       (repository) =>
@@ -40,7 +43,12 @@ export async function projectGitLabManagedRepositoryStatus(
   if (projectIds.length === 0) return repositories;
   const receipts = await prisma.gitLabProjectProvisioning.findMany({
     where: { workspaceId, projectId: { in: projectIds } },
-    select: { projectId: true, phase: true, managedBranchRuntimeImage: true },
+    select: {
+      projectId: true,
+      phase: true,
+      managedBranchRuntimeImage: true,
+      userId: true,
+    },
   });
   const blocked = new Set(
     receipts
@@ -53,11 +61,25 @@ export async function projectGitLabManagedRepositoryStatus(
       )
       .map((receipt) => receipt.projectId),
   );
-  return repositories.map((repository) =>
-    repository.provider === "gitlab" &&
-    repository.sourceBaseUrl === "https://gitlab.com" &&
-    blocked.has(repository.externalRepositoryId)
-      ? { ...repository, setupStatus: "needs_attention" as const }
-      : repository,
+  const connectedByViewer = new Set(
+    receipts
+      .filter((receipt) => receipt.userId === viewerUserId)
+      .map((receipt) => receipt.projectId),
   );
+  return repositories.map((repository) => {
+    if (
+      repository.provider !== "gitlab" ||
+      repository.sourceBaseUrl !== "https://gitlab.com"
+    )
+      return repository;
+    return {
+      ...repository,
+      ...(blocked.has(repository.externalRepositoryId)
+        ? { setupStatus: "needs_attention" as const }
+        : {}),
+      gitLabConnectedByViewer: connectedByViewer.has(
+        repository.externalRepositoryId,
+      ),
+    };
+  });
 }

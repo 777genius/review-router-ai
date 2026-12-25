@@ -60,6 +60,7 @@ import {
 } from "./dashboard-search-params";
 import { DashboardActionToast } from "./dashboard-action-toast";
 import { DashboardEmptyAccessState } from "./repository-access-refresh";
+import { GitLabAccessCheck } from "./gitlab-access-check";
 import { WorkspaceCard } from "./dashboard-workspace-page";
 
 export type DashboardWorkspacePageProps = {
@@ -107,7 +108,11 @@ export async function DashboardWorkspacePage({
               }).toString()
           : "/",
       );
-    if (readParam(params.workspace) || readParam(params.installation_id))
+    // An expired GitLab check hides the workspace only until it is repeated.
+    if (
+      (readParam(params.workspace) || readParam(params.installation_id)) &&
+      repositoryAccess.gitLab !== "check_needed"
+    )
       notFound();
     return (
       <>
@@ -136,7 +141,17 @@ export async function DashboardWorkspacePage({
     readParam(params.workspace),
     readParam(params.installation_id),
   );
-  if (!selectedWorkspace) notFound();
+  if (!selectedWorkspace) {
+    if (repositoryAccess.gitLab !== "check_needed") notFound();
+    return (
+      <main className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
+        <GitLabAccessCheck state={repositoryAccess.gitLab} />
+        <NavigationContentReady
+          completionKey={JSON.stringify(["gitlab-check", params])}
+        />
+      </main>
+    );
+  }
   const workspaceKey = dashboardWorkspaceUrlKey(
     selectedWorkspace.workspace,
     workspaces,
@@ -160,6 +175,12 @@ export async function DashboardWorkspacePage({
   return (
     <>
       <DashboardShellSnapshot workspaces={workspaces} />
+      <div className="mb-4 flex justify-end empty:hidden">
+        <GitLabAccessCheck
+          state={repositoryAccess.gitLab}
+          quiet={selectedSection !== "repositories"}
+        />
+      </div>
       <Suspense key={sectionBoundaryKey} fallback={<DashboardSectionLoading />}>
         <DashboardSectionContent
           context={context}

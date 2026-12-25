@@ -125,11 +125,12 @@ export class DashboardRateLimitPolicy {
 
   async assertRepositoryAccessRefreshAllowed(input: {
     readonly userId: string;
+    readonly provider?: "github" | "gitlab";
   }): Promise<void> {
     await this.assertOperationAllowed({
       operation: "repository_access_refresh",
       workspaceId: `user:${input.userId}`,
-      resourceId: "github",
+      resourceId: input.provider ?? "github",
       ...dashboardMutationLimits.repositoryAccessRefresh,
     });
   }

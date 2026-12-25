@@ -81,6 +81,14 @@
   "platform": ["database", "http-guards", "read-timing"],
   "useEdges": [
     {
+      "from": "account-gateway",
+      "to": "source-connections"
+    },
+    {
+      "from": "dashboard-navigation",
+      "to": "provider-catalog"
+    },
+    {
       "from": "account-gateway/lifecycle",
       "to": "account-gateway"
     },

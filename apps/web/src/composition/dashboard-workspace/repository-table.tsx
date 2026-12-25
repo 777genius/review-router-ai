@@ -351,9 +351,7 @@ export function RepositoryTable({
                           <GitLabRepositoryDetails
                             repository={repository}
                             workspaceId={workspace.id}
-                            canManage={
-                              mutationsEnabled && canEditRepositorySettings
-                            }
+                            mutationsEnabled={mutationsEnabled}
                           />
                         ) : (
                           <div className="rounded-2xl border border-cyan-200/10 bg-slate-950/45 px-4 pb-1 pt-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] sm:px-5">

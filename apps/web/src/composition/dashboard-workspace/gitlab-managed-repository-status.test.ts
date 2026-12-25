@@ -46,7 +46,12 @@ describe("GitLab managed publisher status", () => {
     );
     expect(findMany).toHaveBeenCalledWith({
       where: { workspaceId: "workspace", projectId: { in: ["1", "2", "3"] } },
-      select: { projectId: true, phase: true, managedBranchRuntimeImage: true },
+      select: {
+        projectId: true,
+        phase: true,
+        managedBranchRuntimeImage: true,
+        userId: true,
+      },
     });
     expect(result.map((item) => item.setupStatus)).toEqual([
       "needs_attention",

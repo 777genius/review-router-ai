@@ -61,7 +61,7 @@ BEGIN
       AND lang.lanname = 'plpgsql' AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']::text[]
       AND owner.rolname IN ('reviewrouter_release_schema_owner', 'reviewrouter', session_user)
       AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc, 'UTF8')), 'hex') =
-        'cd91b37bff06b1c375a19458b5f4f7030dec20211dd4cef36e69e60e5c372706'
+        '8ff3e1568abe1230f2fe7f416b9a20d95f5b915226478b6cf4d9fa69881ce41e'
   ) THEN RAISE EXCEPTION 'gitlab webhook scope routine integrity failed'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'reviewrouter' AND NOT rolsuper AND NOT rolbypassrls)
     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'reviewrouter_api' AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls)
@@ -71,7 +71,7 @@ BEGIN
     RAISE EXCEPTION 'gitlab webhook scope role topology incompatible';
   END IF;
   FOREACH relation_name IN ARRAY ARRAY['RepositoryConnection','GitLabInstallation','GitLabProjectProvisioning',
-    'GitLabUserAuthorization','WorkspaceMember','ScmRepositoryIdentity'] LOOP
+    'GitLabUserAuthorization','ScmRepositoryIdentity'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_roles o ON o.oid = c.relowner
       WHERE c.oid = pg_catalog.to_regclass(pg_catalog.format('public.%I', relation_name))
         AND o.rolname IN ('reviewrouter', 'reviewrouter_release_schema_owner', session_user)) THEN
@@ -89,7 +89,7 @@ DO $handoff$
 DECLARE relation_name text;
 BEGIN
   FOREACH relation_name IN ARRAY ARRAY['RepositoryConnection','GitLabInstallation','GitLabProjectProvisioning',
-    'GitLabUserAuthorization','WorkspaceMember','ScmRepositoryIdentity'] LOOP
+    'GitLabUserAuthorization','ScmRepositoryIdentity'] LOOP
     IF NOT pg_catalog.has_table_privilege('reviewrouter', pg_catalog.format('public.%I', relation_name), 'SELECT')
        AND relation_name NOT IN ('GitLabUserAuthorization','GitLabProjectProvisioning') THEN
       RAISE EXCEPTION 'gitlab webhook scope owner cannot read relation';

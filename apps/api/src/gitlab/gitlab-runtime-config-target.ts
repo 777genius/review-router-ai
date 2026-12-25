@@ -20,14 +20,13 @@ export async function readGitLabRuntimeTarget(
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
       JOIN "GitLabProjectProvisioning" p ON p."workspaceId" = r."workspaceId" AND p."projectId" = r."externalRepositoryId"
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
-      JOIN "WorkspaceMember" m ON m."workspaceId" = r."workspaceId" AND m."userId" = p."userId"
       WHERE r."id" = ${authorization.repositoryConnectionId} AND r."workspaceId" = ${authorization.workspaceId}
         AND r."scmRepositoryIdentityId" = ${authorization.scmRepositoryIdentityId}
         AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
         AND r."selected" AND NOT r."archived" AND g."status"::text = 'active' AND g."sourceKind" = 'project'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
         AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
-        AND u."accessTokenExpiresAt" > clock_timestamp() AND m."role"::text IN ('owner', 'admin')
+        AND u."accessTokenExpiresAt" > clock_timestamp()
     `;
   return rows.length === 1 ? rows[0]! : null;
 }

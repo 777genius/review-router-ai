@@ -3,6 +3,7 @@ import {
   rotateRemovedScmRepositoryIdentityEpoch,
 } from "@reviewrouter/platform-db";
 import type { PrismaClient, Prisma } from "@prisma/client";
+import { ensureSourceWorkspace } from "@reviewrouter/features-auth";
 import type { GitHubInstallationRepositoryPort } from "../../application/ports/github-installation-repository-port";
 import type { GitHubInstallationSnapshot } from "../../domain/github-installation";
 
@@ -39,25 +40,11 @@ export class PrismaGitHubInstallationRepository implements GitHubInstallationRep
       where: { githubInstallationId: BigInt(snapshot.githubInstallationId) },
       select: { id: true, workspaceId: true, status: true },
     });
-    const workspaceId = existingInstallation
-      ? existingInstallation.workspaceId
-      : (
-          await tx.workspace.upsert({
-            where: { slug: workspaceSlugForInstallation(snapshot) },
-            update: { name: snapshot.accountLogin },
-            create: {
-              slug: workspaceSlugForInstallation(snapshot),
-              name: snapshot.accountLogin,
-            },
-          })
-        ).id;
-
-    if (existingInstallation) {
-      await tx.workspace.update({
-        where: { id: workspaceId },
-        data: { name: snapshot.accountLogin },
-      });
-    }
+    const { workspaceId } = await ensureSourceWorkspace(tx, {
+      knownWorkspaceId: existingInstallation?.workspaceId,
+      slug: workspaceSlugForInstallation(snapshot),
+      name: snapshot.accountLogin,
+    });
 
     await tx.gitHubInstallation.upsert({
       where: { githubInstallationId: BigInt(snapshot.githubInstallationId) },

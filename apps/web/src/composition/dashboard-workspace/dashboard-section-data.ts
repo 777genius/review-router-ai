@@ -172,6 +172,7 @@ export async function loadDashboardSectionData(
         workspace.id,
         allowedRepositories,
         readSupportedGitLabRuntimeImages(process.env),
+        signedInActor?.userId ?? null,
       )
     : allowedRepositories;
   const visibleRepositoryIds = new Set(
