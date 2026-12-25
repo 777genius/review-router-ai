@@ -14,7 +14,6 @@ import {
   resolveGitLabManagedBranch,
   resolveGitLabManagedRuntimeImage,
 } from "./gitlab-managed-branch-scope";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** Evidence for direct V2 initialization, captured from the protected project. */
 export class GitLabProtectedActivationInventory {
@@ -25,9 +24,7 @@ export class GitLabProtectedActivationInventory {
       GitLabAutomationCredentialLeases,
       "acquireProject"
     >,
-    private readonly clientId: string,
     private readonly runtimeImages: GitLabRuntimeImages,
-    private readonly fetchImpl: typeof fetch = fetch,
     private readonly webhookDigest?: (scope: {
       projectId: string;
       workspaceId: string;
@@ -38,6 +35,7 @@ export class GitLabProtectedActivationInventory {
 
   async inspect(input: {
     readonly projectId: string;
+    readonly sourceBaseUrl: string;
     readonly scmRepositoryIdentityId: string;
   }): Promise<{
     readonly inventoryHash: string;
@@ -48,7 +46,7 @@ export class GitLabProtectedActivationInventory {
     readonly userId: string;
     readonly assertCurrent: () => Promise<void>;
   }> {
-    const first = await this.scopes.read(input.projectId, this.clientId);
+    const first = await this.scopes.read(input.projectId, input.sourceBaseUrl);
     if (first.scmRepositoryIdentityId !== input.scmRepositoryIdentityId)
       throw new Error("gitlab_activation_scope_changed");
     const lease = await this.leases.acquireProject({
@@ -60,8 +58,12 @@ export class GitLabProtectedActivationInventory {
       userId: first.userId,
       authorizationId: first.authorizationId,
       externalUserId: first.externalUserId,
+      sourceBaseUrl: first.sourceBaseUrl,
     });
-    const current = await this.scopes.read(input.projectId, this.clientId);
+    const current = await this.scopes.read(
+      input.projectId,
+      input.sourceBaseUrl,
+    );
     if (
       !sameGitLabReviewIngressScope(first, current) ||
       lease.userId !== current.userId ||
@@ -72,7 +74,10 @@ export class GitLabProtectedActivationInventory {
       throw new Error("gitlab_activation_scope_changed");
     const assertCurrent = async () => {
       await lease.assertCurrent();
-      const latest = await this.scopes.read(input.projectId, this.clientId);
+      const latest = await this.scopes.read(
+        input.projectId,
+        input.sourceBaseUrl,
+      );
       if (
         !sameGitLabReviewIngressScope(current, latest) ||
         latest.authorizationRevision !== lease.revision
@@ -85,7 +90,7 @@ export class GitLabProtectedActivationInventory {
       token: lease.accessToken,
       tokenAuthMode: "bearer",
       assertCurrent,
-      instance: gitLabDotCom(this.fetchImpl),
+      instance: lease.instance,
     });
     const managedBranch = resolveGitLabManagedBranch(current);
     const runtimeImage = resolveGitLabManagedRuntimeImage(
@@ -103,7 +108,6 @@ export class GitLabProtectedActivationInventory {
     const publisherScope = JSON.stringify({
       ...current,
       purpose: "inventory",
-      clientId: this.clientId,
       webhookConfigDigest: this.webhookDigest?.(current) ?? "",
     });
     const assertReady = async () => {

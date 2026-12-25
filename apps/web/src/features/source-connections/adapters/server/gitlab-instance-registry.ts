@@ -6,6 +6,7 @@ import {
 import {
   createUserGitLabFetch,
   GitLabInstanceError,
+  gitLabInstanceAppSecretBinding,
   gitLabInstanceCallbackPath,
   selectGitLabInstanceApp,
   type GitLabInstanceAppRegistration,
@@ -54,14 +55,6 @@ export function gitLabInstanceCallbackUrl(baseUrl: string): string {
   return (
     resolveReviewRouterPublicWebUrl() + gitLabInstanceCallbackPath(baseUrl)
   );
-}
-
-/** Binds a ciphertext to its row, so it cannot be moved to another app. */
-export function gitLabInstanceAppSecretBinding(input: {
-  readonly instanceId: string;
-  readonly ownerUserId: string;
-}): string {
-  return `gitlab-instance-app:${input.instanceId}:${input.ownerUserId}`;
 }
 
 export class PrismaGitLabInstanceRegistry implements GitLabInstanceRegistryPort {

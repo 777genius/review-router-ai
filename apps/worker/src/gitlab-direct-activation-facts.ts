@@ -40,7 +40,6 @@ export class GitLabDirectActivationFacts implements ReviewMutationDirectV2Initia
     if (
       !identity ||
       identity.provider !== ScmProvider.GitLab ||
-      identity.normalizedSourceBaseUrl !== "https://gitlab.com" ||
       !identity.currentWorkspaceId ||
       !identity.currentRepositoryConnectionId ||
       !identity.boundAt ||
@@ -49,6 +48,7 @@ export class GitLabDirectActivationFacts implements ReviewMutationDirectV2Initia
       throw new Error("gitlab_activation_identity_unavailable");
     const inventory = await d.inventory.inspect({
       projectId: identity.externalRepositoryId,
+      sourceBaseUrl: identity.normalizedSourceBaseUrl,
       scmRepositoryIdentityId: identity.scmRepositoryIdentityId,
     });
     if (

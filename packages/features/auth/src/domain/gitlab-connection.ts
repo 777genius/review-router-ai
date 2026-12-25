@@ -113,6 +113,9 @@ export function validateGitLabDiscoveryGrant(
   }
 }
 
+/** The refresh request never left this process, so the token is unused. */
+export const gitLabRefreshNotSent = "gitlab_connection_refresh_not_sent";
+
 /** Server-only credential lease. Callers receive only a scoped operation result. */
 export type GitLabConnectionLease = {
   readonly userId: string;

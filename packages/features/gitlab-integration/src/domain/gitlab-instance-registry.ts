@@ -61,6 +61,14 @@ export function gitLabInstanceId(baseUrl: string): string {
     .slice(0, 32);
 }
 
+/** Binds a secret ciphertext to its row, so it cannot be moved to another app. */
+export function gitLabInstanceAppSecretBinding(input: {
+  readonly instanceId: string;
+  readonly ownerUserId: string;
+}): string {
+  return `gitlab-instance-app:${input.instanceId}:${input.ownerUserId}`;
+}
+
 /** One redirect URI per instance, against OAuth mix-up (RFC 9700 4.4). */
 export function gitLabInstanceCallbackPath(baseUrl: string): string {
   return `/api/connections/gitlab/callback/i/${gitLabInstanceId(baseUrl)}`;

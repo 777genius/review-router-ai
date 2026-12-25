@@ -516,6 +516,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
         projections,
         freshness,
         input.env,
+        gitlabComponents!.instances,
       )
     : undefined;
   const operationCapabilityIssuer =
@@ -604,6 +605,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
           identityCommands: scmIdentities,
           authorityQueries: authorities,
         }),
+        gitlabComponents!.instances,
       )
     : undefined;
   const gitlabActivationBindings =
@@ -693,6 +695,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
               digest,
             }),
             () => input.clock.now(),
+            gitlabComponents.instances,
           );
           return {
             sweep,

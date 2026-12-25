@@ -747,9 +747,8 @@ done
 [ "$(worker "SELECT string_agg(id, ',' ORDER BY id) FROM public.rr_gitlab_rotation_candidates('',10)")" = 'scope-repository' ] &&
   [ "$(scalar "SELECT string_agg(id, ',') FROM public.rr_gitlab_rotation_candidates('',10,'$other')")" = b-repository ] ||
   fail "rotation candidates did not keep the instances separate"
-if worker "SELECT 1 FROM public.rr_gitlab_rotation_candidates('',10,'$other')" > /dev/null 2>&1; then
-  fail "worker reached the instance routine before it can use an instance"
-fi
+[ "$(worker "SELECT string_agg(id, ',') FROM public.rr_gitlab_rotation_candidates('',10,'$other')")" = b-repository ] ||
+  fail "worker could not list the publishers of one instance"
 [ "$(worker "SELECT string_agg(\"provisioningId\", ',') FROM public.rr_gitlab_rotation_read('$scope_b'::jsonb)")" = 247f7ae7-4166-4244-9dcc-3306d1e77f76 ] ||
   fail "rotation read crossed GitLab instances"
 [ "$(worker "SELECT public.rr_gitlab_rotation_change('$scope_b'::jsonb - 'sourceBaseUrl','claim','$rotation_claim'::jsonb)")" = f ] &&
@@ -787,5 +786,17 @@ done
 if web -c "INSERT INTO public.\"GitLabInstance\" (id, \"baseUrl\", \"createdByUserId\") VALUES ('instance-2', 'https://alt.gitlab.com', 'scope-user')" > /dev/null 2>&1; then
   fail "GitLab.com was registered as a user instance"
 fi
+# The worker gets one secret, and only the app of the grant it names.
+database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/worker-instance-grant.log" 2>&1 ||
+  fail "worker custody grant did not converge after the canonical ACL"
+database -c "UPDATE public.\"GitLabUserAuthorization\" SET \"instanceAppId\"='app-1' WHERE id='b-auth'" > /dev/null
+[ "$(worker "SELECT * FROM public.rr_gitlab_worker_instance_urls()")" = "$other" ] &&
+  [ "$(worker "SELECT \"appId\" || '|' || \"encryptedClientSecret\" FROM public.rr_gitlab_worker_instance_app('b-auth')")" = 'app-1|synthetic-replaced' ] &&
+  [ "$(worker "SELECT count(*) FROM public.rr_gitlab_worker_instance_app('scope-auth')")" = 0 ] ||
+  fail "worker instance routines are not bound to the grant"
+database -c "UPDATE public.\"GitLabUserAuthorization\" SET status='refreshing', \"refreshAttemptId\"='33333333-3333-4333-8333-333333333333', \"refreshDeadline\"=clock_timestamp()+interval '1 minute' WHERE id='b-auth'" > /dev/null
+[ "$(worker "SELECT public.rr_gitlab_automation_release(id, revision, \"externalUserId\", '33333333-3333-4333-8333-333333333333') FROM (SELECT 'b-auth'::text AS id, $(scalar "SELECT revision FROM public.\"GitLabUserAuthorization\" WHERE id='b-auth'") AS revision, '$(scalar "SELECT \"externalUserId\" FROM public.\"GitLabUserAuthorization\" WHERE id='b-auth'")'::text AS \"externalUserId\") g")" = t ] &&
+  [ "$(scalar "SELECT status || '|' || (\"encryptedRefreshToken\" IS NOT NULL) FROM public.\"GitLabUserAuthorization\" WHERE id='b-auth'")" = 'active|true' ] ||
+  fail "an unsent refresh did not keep the grant"
 echo "ok - only web reads GitLab instance app secrets"
 echo "PASS - web GitLab inventory routine contract ($WORK)"

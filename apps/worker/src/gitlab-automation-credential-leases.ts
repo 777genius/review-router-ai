@@ -1,22 +1,25 @@
 import {
+  gitLabRefreshNotSent,
   PrismaGitLabAutomationStore,
   type GitLabAutomationIdentity,
   type GitLabAutomationProjectIdentity,
-  type GitLabConnectionConfiguration,
-  type GitLabConnectionOAuthPort,
 } from "@reviewrouter/features-auth/gitlab-connection";
 import { ReviewRequestedIntentState } from "@reviewrouter/features-review-executions";
 import type { GitLabDispatchCredentialLeases } from "./gitlab-review-dispatch-authority";
+import type { GitLabWorkerInstances } from "./gitlab-worker-instances";
 
 /** Uses the existing OAuth refresh protocol without a browser session. */
 export class GitLabAutomationCredentialLeases implements GitLabDispatchCredentialLeases {
   constructor(
     private readonly store: Pick<
       PrismaGitLabAutomationStore,
-      "lease" | "commitRefresh" | "failRefresh" | "assertLease"
+      | "lease"
+      | "commitRefresh"
+      | "failRefresh"
+      | "releaseRefresh"
+      | "assertLease"
     >,
-    private readonly oauth: Pick<GitLabConnectionOAuthPort, "refresh">,
-    private readonly configuration: GitLabConnectionConfiguration,
+    private readonly instances: Pick<GitLabWorkerInstances, "connection">,
   ) {}
 
   async acquire(
@@ -32,6 +35,7 @@ export class GitLabAutomationCredentialLeases implements GitLabDispatchCredentia
       userId: scope.userId,
       authorizationId: scope.authorizationId,
       externalUserId: scope.externalUserId,
+      sourceBaseUrl: scope.sourceBaseUrl,
       intentState: intent.state,
       intentVersion: intent.version,
       purpose:
@@ -56,26 +60,27 @@ export class GitLabAutomationCredentialLeases implements GitLabDispatchCredentia
     signal?: AbortSignal,
   ) {
     signal?.throwIfAborted();
-    let lease = await this.store.lease(identity, this.configuration);
+    const { configuration, oauth, instance } =
+      await this.instances.connection(identity);
+    let lease = await this.store.lease(identity, configuration);
     if (lease.kind === "refresh") {
       const claim = lease;
       try {
         signal?.throwIfAborted();
-        const grant = await this.oauth.refresh(claim);
+        const grant = await oauth.refresh(claim);
         signal?.throwIfAborted();
-        await this.store.commitRefresh(
-          identity,
-          this.configuration,
-          claim,
-          grant,
-        );
+        await this.store.commitRefresh(identity, configuration, claim, grant);
       } catch (error) {
+        if (error instanceof Error && error.message === gitLabRefreshNotSent) {
+          await this.store.releaseRefresh(claim);
+          throw error;
+        }
         await this.store.failRefresh(claim);
         throw error;
       }
       // The provider refresh token rotates. Never repeat it on an uncertain
       // response, including cancellation after the provider call.
-      lease = await this.store.lease(identity, this.configuration);
+      lease = await this.store.lease(identity, configuration);
       if (lease.kind === "refresh") {
         await this.store.failRefresh(lease);
         throw new Error("gitlab_connection_reconnect_required");
@@ -84,6 +89,8 @@ export class GitLabAutomationCredentialLeases implements GitLabDispatchCredentia
     signal?.throwIfAborted();
     const current = lease;
     return {
+      /** The only host this token may be sent to. */
+      instance,
       userId: current.userId,
       authorizationId: current.authorizationId,
       revision: current.revision,
@@ -92,7 +99,7 @@ export class GitLabAutomationCredentialLeases implements GitLabDispatchCredentia
       accessTokenExpiresAt: current.accessTokenExpiresAt,
       assertCurrent: async () => {
         signal?.throwIfAborted();
-        await this.store.assertLease(identity, this.configuration, current);
+        await this.store.assertLease(identity, configuration, current);
         signal?.throwIfAborted();
       },
     };

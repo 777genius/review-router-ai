@@ -1,3 +1,4 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { spawn } from "node:child_process";
 import {
   constants,
@@ -255,22 +256,23 @@ describe.skipIf(!enabled)("real GitLab ingress through durable worker", () => {
       const store = new PrismaReviewRequestedIntentStore(worker);
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(worker, secretEnv),
-        {
-          refresh: async () => {
-            throw new Error("unexpected_disposable_refresh");
+        dotComInstances({
+          configuration: {
+            sourceBaseUrl: "https://gitlab.com",
+            clientId: "client",
+            callbackUrl: "https://gitlab.com/api/connections/gitlab/callback",
           },
-        },
-        {
-          sourceBaseUrl: "https://gitlab.com",
-          clientId: "client",
-          callbackUrl: "https://gitlab.com/api/connections/gitlab/callback",
-        },
+          oauth: {
+            refresh: async () => {
+              throw new Error("unexpected_disposable_refresh");
+            },
+          },
+        }),
       );
       const ingress = new GitLabReviewRequestIngress({
         authority: new GitLabReviewIngressAuthorityAdapter(
-          new GitLabReviewIngressScopes(worker),
+          new GitLabReviewIngressScopes(worker, "client"),
           leases,
-          "client",
         ),
         intents: new ReviewRequestedIntentService(store, store),
         reviewDrafts: async () => false,
@@ -309,9 +311,8 @@ describe.skipIf(!enabled)("real GitLab ingress through durable worker", () => {
         );
         const gateway = new GitLabReviewRequestedDispatchGateway(
           new GitLabReviewDispatchAuthorityAdapter(
-            new GitLabReviewDispatchScope(worker),
+            new GitLabReviewDispatchScope(worker, "client"),
             leases,
-            "client",
           ),
           new GitLabProtectedReviewConfigStore(worker),
           { current: runtimeImage, supported: new Set([runtimeImage]) },

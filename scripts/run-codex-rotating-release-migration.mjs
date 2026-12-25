@@ -2997,9 +2997,12 @@ BEGIN
          WHEN proname='rr_gitlab_automation_fail' THEN role_kind='worker' AND argument_types='text, integer, text, uuid'
          WHEN proname='rr_gitlab_inventory_rename' THEN role_kind='worker' AND argument_types='jsonb, timestamp without time zone, text, text, text, text'
          WHEN proname='rr_gitlab_project_suspend' THEN role_kind='worker' AND argument_types='jsonb, timestamp without time zone'
-         WHEN proname='rr_gitlab_publication_credential' THEN role_kind='worker' AND argument_types='text, text, text, text, text, bigint, text'
+         WHEN proname='rr_gitlab_publication_credential' THEN role_kind='worker' AND argument_types IN ('text, text, text, text, text, bigint, text','text, text, text, text, text, bigint, text, text')
          WHEN proname='rr_gitlab_activation_publisher_ready' THEN role_kind='worker' AND argument_types='jsonb'
-         WHEN proname='rr_gitlab_rotation_candidates' THEN role_kind='worker' AND argument_types='text, integer'
+         WHEN proname='rr_gitlab_rotation_candidates' THEN role_kind='worker' AND argument_types IN ('text, integer','text, integer, text')
+         WHEN proname='rr_gitlab_automation_release' THEN role_kind='worker' AND argument_types='text, integer, text, uuid'
+         WHEN proname='rr_gitlab_worker_instance_urls' THEN role_kind='worker' AND argument_types=''
+         WHEN proname='rr_gitlab_worker_instance_app' THEN role_kind='worker' AND argument_types='text'
          WHEN proname='rr_gitlab_rotation_read' THEN role_kind='worker' AND argument_types='jsonb'
          WHEN proname='rr_gitlab_rotation_change' THEN role_kind='worker' AND argument_types='jsonb, text, jsonb'
          WHEN proname='rr_gitlab_managed_branch_update' THEN role_kind='worker' AND argument_types='jsonb, text, jsonb'

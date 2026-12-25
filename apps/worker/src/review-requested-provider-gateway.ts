@@ -77,7 +77,6 @@ export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGa
         workspaceId: true,
         scmRepositoryIdentityId: true,
         provider: true,
-        sourceBaseUrl: true,
       },
     });
     input.signal?.throwIfAborted();
@@ -89,11 +88,8 @@ export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGa
     )
       throw new Error("review_requested_dispatch_repository_unavailable");
     if (repository.provider === "github") return "github";
-    if (
-      repository.provider === "gitlab" &&
-      repository.sourceBaseUrl === "https://gitlab.com"
-    )
-      return "gitlab";
+    // The GitLab gateway resolves the repository's instance itself.
+    if (repository.provider === "gitlab") return "gitlab";
     throw new Error("review_requested_dispatch_provider_unsupported");
   }
 }

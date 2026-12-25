@@ -96,12 +96,6 @@ describe("review dispatch provider routing", () => {
       provider: "gitlab",
       sourceBaseUrl: "https://gitlab.com",
     },
-    {
-      workspaceId: "workspace",
-      scmRepositoryIdentityId: "identity",
-      provider: "gitlab",
-      sourceBaseUrl: "https://attacker.test",
-    },
   ])(
     "does not fall back to another provider for a mismatched repository",
     async (row) => {

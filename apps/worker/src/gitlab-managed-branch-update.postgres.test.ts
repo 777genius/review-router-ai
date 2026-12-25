@@ -1,3 +1,4 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { encryptServerToken } from "@reviewrouter/features-auth";
@@ -242,21 +243,24 @@ describe.skipIf(!workerUrl || !adminUrl)(
       const release = { inspect: vi.fn().mockResolvedValue({}) };
       const dependencies = {
         prisma,
-        scopes: new GitLabReviewIngressScopes(prisma),
+        scopes: new GitLabReviewIngressScopes(prisma, "client"),
         leases: new GitLabAutomationCredentialLeases(
           new PrismaGitLabAutomationStore(prisma, env),
-          { refresh: vi.fn() },
-          {
-            sourceBaseUrl: "https://gitlab.com",
-            clientId: "client",
-            callbackUrl: "https://example.com/api/connections/gitlab/callback",
-          },
+          dotComInstances({
+            configuration: {
+              sourceBaseUrl: "https://gitlab.com",
+              clientId: "client",
+              callbackUrl:
+                "https://example.com/api/connections/gitlab/callback",
+            },
+            oauth: { refresh: vi.fn() },
+            fetch: fetchImpl,
+          }),
         ),
         release: release as never,
-        clientId: "client",
+        instances: dotComInstances(),
         currentImage: newImage,
         now: () => new Date(clock),
-        fetchImpl,
       };
       const off = new GitLabManagedBranchUpdateSweep({
         ...dependencies,

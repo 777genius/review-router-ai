@@ -11,7 +11,7 @@ import {
 import type { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
 import type { GitLabReviewDispatchAuthority } from "./gitlab-review-requested-dispatch-gateway";
 import { resolveGitLabManagedBranch } from "./gitlab-managed-branch-scope";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import type { GitLabInstance } from "@reviewrouter/shared/scm";
 
 type Scope = Awaited<ReturnType<GitLabReviewDispatchScope["read"]>>;
 
@@ -28,6 +28,7 @@ export interface GitLabDispatchCredentialLeases {
     readonly revision: number;
     readonly externalUserId: string;
     readonly accessToken: string;
+    readonly instance: GitLabInstance;
     readonly assertCurrent: () => Promise<void>;
   }>;
 }
@@ -39,19 +40,17 @@ export class GitLabReviewDispatchAuthorityAdapter implements GitLabReviewDispatc
       "read" | "assertCurrent"
     >,
     private readonly leases: GitLabDispatchCredentialLeases,
-    private readonly clientId: string,
-    private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
   async open(intent: ReviewRequestedIntent, signal?: AbortSignal) {
     signal?.throwIfAborted();
-    let scope = await this.scopes.read({ intent, clientId: this.clientId });
+    let scope = await this.scopes.read({ intent });
     signal?.throwIfAborted();
     const lease = await this.leases.acquire({ intent, scope, signal });
     // A successful rotating refresh advances the authorization revision.
     // Re-read durable ownership before accepting the newly issued lease.
     if (lease.revision !== scope.authorizationRevision)
-      scope = await this.scopes.read({ intent, clientId: this.clientId });
+      scope = await this.scopes.read({ intent });
     if (
       lease.userId !== scope.userId ||
       lease.authorizationId !== scope.authorizationId ||
@@ -71,7 +70,6 @@ export class GitLabReviewDispatchAuthorityAdapter implements GitLabReviewDispatc
       await lease.assertCurrent();
       await this.scopes.assertCurrent({
         intent,
-        clientId: this.clientId,
         expected: scope,
         purpose,
       });
@@ -89,20 +87,20 @@ export class GitLabReviewDispatchAuthorityAdapter implements GitLabReviewDispatc
       installation: new GitLabInstallationGateway({
         token: lease.accessToken,
         tokenAuthMode: "bearer",
-        instance: gitLabDotCom(this.fetchImpl),
+        instance: lease.instance,
         assertCurrent,
       }),
       revisions: new GitLabProtectedReviewRevisionGateway(
         lease.accessToken,
-        gitLabDotCom(this.fetchImpl),
+        lease.instance,
       ),
       pipelines: new GitLabProtectedReviewPipelineGateway(
         lease.accessToken,
-        gitLabDotCom(this.fetchImpl),
+        lease.instance,
       ),
       jobs: new GitLabProtectedReviewJobGateway(
         lease.accessToken,
-        gitLabDotCom(this.fetchImpl),
+        lease.instance,
       ),
       assertCurrent,
     };

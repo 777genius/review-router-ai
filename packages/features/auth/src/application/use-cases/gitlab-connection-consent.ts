@@ -1,5 +1,6 @@
 import type { GitLabConnectionDependencies } from "../ports/gitlab-connection-store-port";
 import {
+  gitLabRefreshNotSent,
   validateGitLabDiscoveryGrant,
   type GitLabConnectionClaim,
   type GitLabConnectionConfiguration,
@@ -132,6 +133,12 @@ export async function withGitLabConnection<Value>(
         grant,
       );
     } catch (error) {
+      if (error instanceof Error && error.message === gitLabRefreshNotSent) {
+        await dependencies.store.releaseRefresh(claim);
+        throw new Error("gitlab_connection_provider_unavailable", {
+          cause: error,
+        });
+      }
       await dependencies.store.failRefresh(claim);
       throw error;
     }

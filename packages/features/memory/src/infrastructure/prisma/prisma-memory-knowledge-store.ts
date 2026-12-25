@@ -1454,3 +1454,5 @@ function assertMemoryInteractiveTransaction(
   )
     throw new MemoryKnowledgeError("invalid_input");
 }
+
+export type { HindsightMemoryProvider as QualificationHindsight } from '../hindsight/hindsight-memory-provider';

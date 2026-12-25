@@ -17,6 +17,8 @@ import { reviewLifecycleThreadStateHash } from "../review-lifecycle-thread-state
 import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
 type GitLabLifecycleTarget = Readonly<{
+  /** The instance the token belongs to; defaults to the adapter's. */
+  instance?: GitLabInstance;
   projectId: string;
   botUserId: string;
   token: string;
@@ -309,9 +311,10 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
     path: string,
   ): Promise<Response> {
     await target.assertCurrent?.();
+    const instance = target.instance ?? this.input.instance;
     const response = await fetchGitLabReadThroughThrottle(
       () =>
-        this.input.instance.fetch(`${this.input.instance.apiUrl}${path}`, {
+        instance.fetch(`${instance.apiUrl}${path}`, {
           method: "GET",
           redirect: "error",
           signal: AbortSignal.timeout(10_000),

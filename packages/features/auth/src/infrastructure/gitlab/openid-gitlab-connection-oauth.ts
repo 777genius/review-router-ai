@@ -6,10 +6,12 @@ import {
   type TokenSet,
 } from "openid-client";
 import type { Agent } from "node:http";
+import { findSafeOutboundError } from "@reviewrouter/platform-safe-outbound";
 import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import { z } from "zod";
 import type { GitLabConnectionOAuthPort } from "../../application/ports/gitlab-connection-oauth-port";
 import {
+  gitLabRefreshNotSent,
   isGitLabConnectionTarget,
   type GitLabConnectionConfiguration,
   GitLabConsentStart,
@@ -35,6 +37,26 @@ const tokenInfoSchema = z.object({
   application: z.object({ uid: z.string() }),
   expires_in: z.number().int().positive().max(86_400),
 });
+
+const connectFailureCodes = new Set([
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ECONNREFUSED",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+]);
+
+/** Timeouts and resets can follow a sent request, so they do not qualify. */
+function raisedBeforeRequestSent(error: unknown): boolean {
+  const outbound = findSafeOutboundError(error);
+  if (outbound) return outbound.raisedBeforeRequestSent;
+  const code = (error as { code?: unknown } | null)?.code;
+  return (
+    typeof code === "string" &&
+    (connectFailureCodes.has(code) ||
+      /CERT|SELF_SIGNED|^ERR_TLS|UNABLE_TO_VERIFY/u.test(code))
+  );
+}
 
 /** Read-only transport. The application must consume a durable intent first. */
 export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
@@ -152,10 +174,20 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
   }
 
   async refresh(claim: GitLabRefreshClaim): Promise<GitLabDiscoveryGrant> {
-    try {
-      const tokens = await this.client.refresh(claim.refreshToken, {
+    // Only this first request carries the token. Later failures never release
+    // it. The provider error is dropped: it may hold response bodies.
+    const tokens = await this.client
+      .refresh(claim.refreshToken, {
         exchangeBody: { redirect_uri: this.configuration.callbackUrl },
+      })
+      .catch((error: unknown) => {
+        throw new Error(
+          raisedBeforeRequestSent(error)
+            ? gitLabRefreshNotSent
+            : "gitlab_connection_provider_unavailable",
+        );
       });
+    try {
       const grant = await this.observeGrant(tokens, claim.scope);
       if (grant.externalUserId !== claim.externalUserId) {
         throw new Error("gitlab_connection_provider_invalid");

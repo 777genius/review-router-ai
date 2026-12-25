@@ -1,3 +1,4 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -218,18 +219,16 @@ describe.skipIf(!bundleText)("real GitLab publisher rotation", () => {
       }
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(prisma, env),
-        oauth,
-        configuration,
+        dotComInstances({ configuration: configuration, oauth: oauth }),
       );
       const sweep = new GitLabPublisherRotationSweep({
         store: new PrismaGitLabPublisherRotationStore(
           prisma,
-          bundle.clientId,
+          dotComInstances(),
           env,
         ),
-        scopes: new GitLabReviewIngressScopes(prisma),
+        scopes: new GitLabReviewIngressScopes(prisma, "client"),
         leases,
-        clientId: bundle.clientId,
         apiBaseUrl: "https://api.example",
         audience: "reviewrouter",
         env,

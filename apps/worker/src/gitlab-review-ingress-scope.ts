@@ -3,6 +3,9 @@ import type { PrismaClient } from "@reviewrouter/platform-db";
 
 export type GitLabReviewIngressScope = Readonly<{
   projectId: string;
+  sourceBaseUrl: string;
+  /** Client id of the app the grant was issued through. */
+  clientId: string;
   workspaceId: string;
   repositoryConnectionId: string;
   scmRepositoryIdentityId: string;
@@ -22,21 +25,36 @@ export type GitLabReviewIngressScope = Readonly<{
 
 /** Resolve a selected project's owner and current canonical SCM binding. */
 export class GitLabReviewIngressScopes {
-  constructor(private readonly prisma: Pick<PrismaClient, "$queryRaw">) {}
+  constructor(
+    private readonly prisma: Pick<PrismaClient, "$queryRaw">,
+    /** The product app, which every GitLab.com grant must belong to. */
+    private readonly dotComClientId: string,
+  ) {}
+
+  /** The instance of a canonical repository identity. */
+  async sourceBaseUrl(scmRepositoryIdentityId: string): Promise<string> {
+    const rows = await this.prisma.$queryRaw<Array<{ sourceBaseUrl: string }>>`
+      SELECT "normalizedSourceBaseUrl" AS "sourceBaseUrl" FROM "ScmRepositoryIdentity"
+      WHERE "scmRepositoryIdentityId" = ${scmRepositoryIdentityId} AND "provider"::text = 'gitlab'
+    `;
+    if (rows.length !== 1)
+      throw new Error("gitlab_review_ingress_scope_unavailable");
+    return rows[0]!.sourceBaseUrl;
+  }
 
   async read(
     projectId: string,
-    clientId: string,
+    sourceBaseUrl: string,
     allowArchived = false,
   ): Promise<GitLabReviewIngressScope> {
     if (
       !/^[1-9][0-9]{0,15}$/u.test(projectId) ||
       !Number.isSafeInteger(Number(projectId)) ||
-      !/^[^\s]{1,256}$/u.test(clientId)
+      !sourceBaseUrl.startsWith("https://")
     )
       throw new Error("gitlab_review_ingress_scope_invalid");
     const rows = await this.prisma.$queryRaw<GitLabReviewIngressScope[]>`
-      SELECT r."externalRepositoryId" AS "projectId", r."workspaceId", r."id" AS "repositoryConnectionId",
+      SELECT r."externalRepositoryId" AS "projectId", r."sourceBaseUrl", u."clientId", r."workspaceId", r."id" AS "repositoryConnectionId",
         r."scmRepositoryIdentityId", r."fullName", r."archived", p."userId", u."id" AS "authorizationId",
         u."revision" AS "authorizationRevision", u."externalUserId", s."version" AS "bindingVersion",
         p."managedBranchName", p."managedBranchCommitSha", p."managedBranchState", p."managedBranchRuntimeImage", p."managedBranchTargetImage"
@@ -48,10 +66,10 @@ export class GitLabReviewIngressScopes {
         AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
         AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = r."sourceBaseUrl"
         AND s."externalRepositoryId" = r."externalRepositoryId" AND s."boundAt" IS NOT NULL AND s."unboundAt" IS NULL
-      WHERE r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl} AND r."externalRepositoryId" = ${projectId}
+      WHERE r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${sourceBaseUrl} AND r."externalRepositoryId" = ${projectId}
         AND r."selected" AND (${allowArchived} OR NOT r."archived") AND g."status"::text = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
-        AND u."sourceBaseUrl" = r."sourceBaseUrl" AND u."clientId" = ${clientId}
+        AND u."sourceBaseUrl" = r."sourceBaseUrl" AND (r."sourceBaseUrl" <> ${gitLabDotComBaseUrl} OR u."clientId" = ${this.dotComClientId})
         AND u."status" IN ('active', 'refreshing') AND u."scope" = 'api'
     `;
     if (rows.length !== 1)
@@ -85,6 +103,8 @@ export function sameGitLabReviewIngressScope(
   b: GitLabReviewIngressScope,
 ) {
   return (
+    a.sourceBaseUrl === b.sourceBaseUrl &&
+    a.clientId === b.clientId &&
     a.projectId === b.projectId &&
     a.workspaceId === b.workspaceId &&
     a.repositoryConnectionId === b.repositoryConnectionId &&

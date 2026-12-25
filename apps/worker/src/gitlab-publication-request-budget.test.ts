@@ -1,3 +1,4 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { createHash } from "node:crypto";
 import { encryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 import {
@@ -183,12 +184,11 @@ async function createFixture(inlineComments: number) {
           authorizationId: "auth",
           revision: 4,
           externalUserId: "88",
+          instance: gitLabDotCom(gitlab.fetch),
           accessToken: "owner-token",
           assertCurrent: async () => {},
         }) as never,
     },
-    "client",
-    gitlab.fetch,
   );
   const lifecycle = new GitLabReviewPublicationLifecycleAdapter({
     resolveTarget: (input) => authority.open(input),
@@ -374,7 +374,7 @@ async function createFixture(inlineComments: number) {
     },
     freshness,
     env,
-    gitlab.fetch,
+    dotComInstances({ fetch: gitlab.fetch }),
   );
   const fixture = {
     gitlab,

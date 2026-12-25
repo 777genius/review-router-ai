@@ -10,7 +10,6 @@ import type {
   GitLabReviewIngressScope,
   GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 type RotationReceipt = ProtectedGitLabPublisherRotation & {
   readonly rotationAttemptId: string;
@@ -27,6 +26,7 @@ export interface GitLabPublisherRotationStore {
       id: string;
       projectId: string;
       scmRepositoryIdentityId: string;
+      sourceBaseUrl: string;
     }[]
   >;
   forScope(scope: GitLabReviewIngressScope): GitLabPublisherRotationScope;
@@ -79,12 +79,10 @@ export class GitLabPublisherRotationSweep {
       store: GitLabPublisherRotationStore;
       scopes: Pick<GitLabReviewIngressScopes, "read">;
       leases: Pick<GitLabAutomationCredentialLeases, "acquireProject">;
-      clientId: string;
       apiBaseUrl: string;
       audience: string;
       env: Readonly<Record<string, string | undefined>>;
       now: () => Date;
-      fetchImpl?: typeof fetch;
     },
   ) {}
 
@@ -121,9 +119,13 @@ export class GitLabPublisherRotationSweep {
     id: string;
     projectId: string;
     scmRepositoryIdentityId: string;
+    sourceBaseUrl: string;
   }): Promise<boolean> {
     const { d } = this;
-    const initial = await d.scopes.read(candidate.projectId, d.clientId);
+    const initial = await d.scopes.read(
+      candidate.projectId,
+      candidate.sourceBaseUrl,
+    );
     if (
       initial.repositoryConnectionId !== candidate.id ||
       initial.scmRepositoryIdentityId !== candidate.scmRepositoryIdentityId
@@ -138,8 +140,12 @@ export class GitLabPublisherRotationSweep {
       userId: initial.userId,
       authorizationId: initial.authorizationId,
       externalUserId: initial.externalUserId,
+      sourceBaseUrl: initial.sourceBaseUrl,
     });
-    const current = await d.scopes.read(candidate.projectId, d.clientId);
+    const current = await d.scopes.read(
+      candidate.projectId,
+      candidate.sourceBaseUrl,
+    );
     if (
       !sameScope(initial, current) ||
       lease.userId !== current.userId ||
@@ -192,7 +198,7 @@ export class GitLabPublisherRotationSweep {
       token: lease.accessToken,
       tokenAuthMode: "bearer",
       assertCurrent,
-      instance: gitLabDotCom(d.fetchImpl),
+      instance: lease.instance,
     });
     await gateway.assertProtectedProjectPublisher({
       projectId: input.projectId,
@@ -222,7 +228,7 @@ export class GitLabPublisherRotationSweep {
       credentials: store,
       accounts: new GitLabProjectServiceAccounts(
         lease.accessToken,
-        gitLabDotCom(d.fetchImpl),
+        lease.instance,
       ),
       gateway,
       assertCurrent,

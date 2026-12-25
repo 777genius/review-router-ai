@@ -2,7 +2,7 @@ import type { PrismaClient } from "@reviewrouter/platform-db";
 import { GitLabInstallationGateway } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
 import type { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
-import { gitLabDotCom, gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
+import type { GitLabWorkerInstances } from "./gitlab-worker-instances";
 
 /** Refresh an already selected project's metadata under its owner's OAuth lease. */
 export class GitLabRepositoryMetadataSynchronizer {
@@ -19,9 +19,8 @@ export class GitLabRepositoryMetadataSynchronizer {
       GitLabAutomationCredentialLeases,
       "acquireProject"
     >,
-    private readonly clientId: string,
+    private readonly instances: Pick<GitLabWorkerInstances, "baseUrls">,
     private readonly now: () => Date = () => new Date(),
-    private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
   async synchronize(
@@ -34,7 +33,7 @@ export class GitLabRepositoryMetadataSynchronizer {
       where: {
         id: { gt: this.after },
         provider: "gitlab",
-        sourceBaseUrl: gitLabDotComBaseUrl,
+        sourceBaseUrl: { in: await this.instances.baseUrls() },
         selected: true,
         scmRepositoryIdentityId: { not: null },
         gitlabInstallation: { status: "active", sourceKind: "project" },
@@ -45,7 +44,12 @@ export class GitLabRepositoryMetadataSynchronizer {
       },
       orderBy: { id: "asc" },
       take: limit,
-      select: { id: true, externalRepositoryId: true, lastSyncedAt: true },
+      select: {
+        id: true,
+        externalRepositoryId: true,
+        sourceBaseUrl: true,
+        lastSyncedAt: true,
+      },
     });
     if (!rows.length) {
       this.after = "";
@@ -59,7 +63,7 @@ export class GitLabRepositoryMetadataSynchronizer {
       try {
         const initial = await this.scopes.read(
           row.externalRepositoryId,
-          this.clientId,
+          row.sourceBaseUrl,
           true,
         );
         if (initial.repositoryConnectionId !== row.id)
@@ -73,10 +77,11 @@ export class GitLabRepositoryMetadataSynchronizer {
           userId: initial.userId,
           authorizationId: initial.authorizationId,
           externalUserId: initial.externalUserId,
+          sourceBaseUrl: initial.sourceBaseUrl,
         });
         const scope = await this.scopes.read(
           row.externalRepositoryId,
-          this.clientId,
+          row.sourceBaseUrl,
           true,
         );
         if (
@@ -96,7 +101,7 @@ export class GitLabRepositoryMetadataSynchronizer {
           token: lease.accessToken,
           tokenAuthMode: "bearer",
           assertCurrent: lease.assertCurrent,
-          instance: gitLabDotCom(this.fetchImpl),
+          instance: lease.instance,
         });
         let archived = false;
         let project:
@@ -122,7 +127,6 @@ export class GitLabRepositoryMetadataSynchronizer {
             const scopeJson = JSON.stringify({
               ...scope,
               purpose: "inventory",
-              clientId: this.clientId,
             });
             const result = await this.prisma.$queryRaw<
               Array<{ changed: boolean }>
@@ -149,7 +153,6 @@ export class GitLabRepositoryMetadataSynchronizer {
           const scopeJson = JSON.stringify({
             ...scope,
             purpose: "inventory",
-            clientId: this.clientId,
           });
           const renamed = await this.prisma.$queryRaw<
             Array<{ changed: boolean }>
@@ -170,7 +173,7 @@ export class GitLabRepositoryMetadataSynchronizer {
             "visibility" = CASE WHEN ${archived} THEN r."visibility" ELSE ${project?.visibility ?? null}::"RepositoryVisibility" END,
             "archived" = ${archived}, "lastSyncedAt" = clock_timestamp(), "updatedAt" = clock_timestamp()
           WHERE r."id" = ${row.id} AND r."workspaceId" = ${scope.workspaceId}
-            AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl}
+            AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${scope.sourceBaseUrl}
             AND r."externalRepositoryId" = ${scope.projectId} AND r."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId}
             AND r."fullName" = ${scope.fullName} AND r."selected" AND r."archived" = ${scope.archived}
             AND r."lastSyncedAt" IS NOT DISTINCT FROM ${row.lastSyncedAt}
@@ -182,7 +185,7 @@ export class GitLabRepositoryMetadataSynchronizer {
                 AND g."status"::text = 'active' AND g."sourceKind" = 'project'
                 AND p."phase" = 'completed' AND p."userId" = ${scope.userId} AND p."authorizationId" = ${scope.authorizationId}
                 AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"
-                AND u."clientId" = ${this.clientId} AND u."externalUserId" = ${scope.externalUserId} AND u."revision" = ${scope.authorizationRevision}
+                AND u."clientId" = ${scope.clientId} AND u."externalUserId" = ${scope.externalUserId} AND u."revision" = ${scope.authorizationRevision}
                 AND u."accessTokenExpiresAt" > clock_timestamp()
                 AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
                 AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = r."sourceBaseUrl"

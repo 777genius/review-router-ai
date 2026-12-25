@@ -139,7 +139,12 @@ function fixture() {
     safetyControls,
   };
 }
-const target = { projectId: "123", scmRepositoryIdentityId: "identity" };
+const target = {
+  projectId: "123",
+
+  sourceBaseUrl: "https://gitlab.com",
+  scmRepositoryIdentityId: "identity",
+};
 describe("GitLab direct activation", () => {
   it("initializes the actual mutation authority after the real proof is recollected", async () => {
     const kit = createReviewRunControlTestKit();
@@ -232,7 +237,11 @@ describe("GitLab direct activation", () => {
       digest: kit.digest,
     });
     await expect(
-      activation.activate({ projectId: "123", scmRepositoryIdentityId: id }),
+      activation.activate({
+        projectId: "123",
+        sourceBaseUrl: "https://gitlab.com",
+        scmRepositoryIdentityId: id,
+      }),
     ).resolves.toBe("created");
     const authority = await kit.store.findReviewMutationAuthority({
       scmRepositoryIdentityId: id,

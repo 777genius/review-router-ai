@@ -10,6 +10,7 @@ import {
 import { GitLabAutomationCredentialLeases } from "../../../../../../worker/src/gitlab-automation-credential-leases";
 import { GitLabRepositoryMetadataSynchronizer } from "../../../../../../worker/src/gitlab-repository-metadata-synchronization";
 import { GitLabReviewIngressScopes } from "../../../../../../worker/src/gitlab-review-ingress-scope";
+import { dotComInstances } from "../../../../../../worker/src/test-support/gitlab-instances";
 
 /** Real selected-project metadata sync on a disposable CI project and database. */
 export async function qualifyLiveGitLabRepositorySync(input: {
@@ -124,14 +125,13 @@ export async function qualifyLiveGitLabRepositorySync(input: {
       throw new Error("disposable_gitlab_live_sync_rename_failed");
     const leases = new GitLabAutomationCredentialLeases(
       new PrismaGitLabAutomationStore(prisma, input.env),
-      input.oauth,
-      input.configuration,
+      dotComInstances(input),
     );
     const sync = new GitLabRepositoryMetadataSynchronizer(
       prisma,
-      new GitLabReviewIngressScopes(prisma),
+      new GitLabReviewIngressScopes(prisma, input.configuration.clientId),
       leases,
-      input.configuration.clientId,
+      dotComInstances(),
     );
     const result = await sync.synchronize(10);
     if (result.scanned !== 1 || result.updated !== 1 || result.failed !== 0)

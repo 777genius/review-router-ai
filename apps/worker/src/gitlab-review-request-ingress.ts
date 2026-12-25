@@ -18,7 +18,10 @@ type CurrentMergeRequest = Readonly<{
 /** Resolve the selected GitLab.com project and workspace authority. Scheduling
  * admission is separate so cancellation still works while reviews are paused. */
 export interface GitLabReviewIngressAuthority {
-  open(projectId: string): Promise<{
+  open(
+    projectId: string,
+    scmRepositoryIdentityId: string,
+  ): Promise<{
     projectId: string;
     workspaceId: string;
     repositoryConnectionId: string;
@@ -85,7 +88,10 @@ export class GitLabReviewRequestIngress {
     )
       throw new Error("gitlab_review_ingress_invalid");
     const d = this.dependencies;
-    const context = await d.authority.open(input.hint.projectId);
+    const context = await d.authority.open(
+      input.hint.projectId,
+      input.expectedScope.scmRepositoryIdentityId,
+    );
     if (
       context.projectId !== input.hint.projectId ||
       context.workspaceId !== input.expectedScope.workspaceId ||

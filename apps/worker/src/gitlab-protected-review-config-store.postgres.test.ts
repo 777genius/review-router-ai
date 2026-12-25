@@ -1,3 +1,5 @@
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
@@ -363,7 +365,7 @@ describe.skipIf(!databaseUrl)(
     });
 
     it("resolves the exact selected GitLab scope without returning a credential", async () => {
-      const scope = new GitLabReviewDispatchScope(prisma);
+      const scope = new GitLabReviewDispatchScope(prisma, "client");
       const intent = {
         requestId,
         version: 3n,
@@ -373,9 +375,10 @@ describe.skipIf(!databaseUrl)(
         scmRepositoryIdentityId: "identity",
         pullRequestNumber: 5,
       } as ReviewRequestedIntent;
-      const read = () => scope.read({ intent, clientId: "client" });
+      const read = () => scope.read({ intent });
       await expect(read()).resolves.toEqual({
         projectId: "123",
+        sourceBaseUrl: "https://gitlab.com",
         fullName: "group/project",
         userId: "user",
         authorizationId: "authorization",
@@ -400,7 +403,7 @@ describe.skipIf(!databaseUrl)(
     });
 
     it("rechecks ownership across the durable dispatch transition and fails on revocation", async () => {
-      const scope = new GitLabReviewDispatchScope(prisma);
+      const scope = new GitLabReviewDispatchScope(prisma, "client");
       const intent = {
         requestId,
         version: 3n,
@@ -410,24 +413,24 @@ describe.skipIf(!databaseUrl)(
         scmRepositoryIdentityId: "identity",
         pullRequestNumber: 5,
       } as ReviewRequestedIntent;
-      const expected = await scope.read({ intent, clientId: "client" });
+      const expected = await scope.read({ intent });
       await store.capture(capture);
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'reconciling_dispatch', "version" = 4 WHERE "requestId" = ${requestId}`;
-      await expect(scope.read({ intent, clientId: "client" })).rejects.toThrow(
+      await expect(scope.read({ intent })).rejects.toThrow(
         "gitlab_review_scope_unavailable",
       );
       await expect(
-        scope.assertCurrent({ intent, clientId: "client", expected }),
+        scope.assertCurrent({ intent, expected }),
       ).resolves.toBeUndefined();
       await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "revision" = 5`;
-      await expect(
-        scope.assertCurrent({ intent, clientId: "client", expected }),
-      ).rejects.toThrow("gitlab_review_scope_changed");
+      await expect(scope.assertCurrent({ intent, expected })).rejects.toThrow(
+        "gitlab_review_scope_changed",
+      );
       await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "revision" = 4`;
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "supersededByRequestId" = 'new' WHERE "requestId" = ${requestId}`;
-      await expect(
-        scope.assertCurrent({ intent, clientId: "client", expected }),
-      ).rejects.toThrow("gitlab_review_scope_unavailable");
+      await expect(scope.assertCurrent({ intent, expected })).rejects.toThrow(
+        "gitlab_review_scope_unavailable",
+      );
     });
 
     it("leases and refreshes a workspace-owned OAuth grant without a browser session", async () => {
@@ -449,7 +452,7 @@ describe.skipIf(!databaseUrl)(
         scmRepositoryIdentityId: "identity",
         pullRequestNumber: 5,
       } as ReviewRequestedIntent;
-      const scopeReader = new GitLabReviewDispatchScope(prisma);
+      const scopeReader = new GitLabReviewDispatchScope(prisma, "client");
       const store = new PrismaGitLabAutomationStore(prisma, env);
       const refresh = vi.fn().mockResolvedValue({
         sourceBaseUrl: "https://gitlab.com",
@@ -462,13 +465,9 @@ describe.skipIf(!databaseUrl)(
       });
       const leases = new GitLabAutomationCredentialLeases(
         store,
-        { refresh },
-        configuration,
+        dotComInstances({ configuration: configuration, oauth: { refresh } }),
       );
-      const initialScope = await scopeReader.read({
-        intent,
-        clientId: "client",
-      });
+      const initialScope = await scopeReader.read({ intent });
       const current = await leases.acquire({ intent, scope: initialScope });
       expect(current.accessToken).toBe("synthetic-access");
       await expect(current.assertCurrent()).resolves.toBeUndefined();
@@ -523,6 +522,7 @@ describe.skipIf(!databaseUrl)(
         projectId: "123",
         userId: "user",
         authorizationId: "authorization",
+        sourceBaseUrl: "https://gitlab.com",
         externalUserId: "12",
         purpose: "active" as const,
         intentState: "dispatching",
@@ -889,18 +889,16 @@ describe.skipIf(!databaseUrl)(
           "https://reviewrouter.example/api/connections/gitlab/callback",
       };
       await prisma.$executeRaw`DELETE FROM "ReviewRequestedIntent"`;
-      const scopes = new GitLabReviewIngressScopes(prisma);
+      const scopes = new GitLabReviewIngressScopes(prisma, "client");
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(prisma, env),
-        { refresh: vi.fn() },
-        configuration,
+        dotComInstances({
+          configuration: configuration,
+          oauth: { refresh: vi.fn() },
+        }),
       );
-      const authority = new GitLabReviewIngressAuthorityAdapter(
-        scopes,
-        leases,
-        "client",
-      );
-      const context = await authority.open("123");
+      const authority = new GitLabReviewIngressAuthorityAdapter(scopes, leases);
+      const context = await authority.open("123", "identity");
       expect(context).toMatchObject({
         projectId: "123",
         workspaceId: "workspace",
@@ -921,7 +919,7 @@ describe.skipIf(!databaseUrl)(
         "gitlab_review_ingress_scope_changed",
       );
       await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "selected" = false`;
-      await expect(authority.open("123")).rejects.toThrow(
+      await expect(authority.open("123", "identity")).rejects.toThrow(
         "gitlab_review_ingress_scope_unavailable",
       );
     });
@@ -945,21 +943,25 @@ describe.skipIf(!databaseUrl)(
       await prisma.$transaction(async (tx) => {
         await tx.$executeRawUnsafe(`SET LOCAL ROLE gitlab_scope_worker`);
         await expect(
-          new GitLabReviewIngressScopes(tx).read("123", "client"),
+          new GitLabReviewIngressScopes(tx, "client").read(
+            "123",
+            "https://gitlab.com",
+          ),
         ).resolves.toMatchObject({
           projectId: "123",
           workspaceId: "workspace",
           authorizationRevision: 4,
         });
-        const scope = await new GitLabReviewIngressScopes(tx).read(
+        const scope = await new GitLabReviewIngressScopes(tx, "client").read(
           "123",
-          "client",
+          "https://gitlab.com",
         );
         const lifecycle = new GitLabPublicationLifecycleAuthority(
           tx,
-          new GitLabReviewIngressScopes(tx),
+          new GitLabReviewIngressScopes(tx, "client"),
           {
             acquireProject: async () => ({
+              instance: gitLabDotCom(),
               userId: scope.userId,
               authorizationId: scope.authorizationId,
               revision: scope.authorizationRevision,
@@ -969,7 +971,6 @@ describe.skipIf(!databaseUrl)(
               assertCurrent: async () => {},
             }),
           },
-          "client",
         );
         await expect(
           lifecycle.open({
@@ -1014,6 +1015,7 @@ describe.skipIf(!databaseUrl)(
         projectId: "123",
         userId: "user",
         authorizationId: "authorization",
+        sourceBaseUrl: "https://gitlab.com",
         externalUserId: "12",
         purpose: "ingress" as const,
       };
@@ -1029,8 +1031,7 @@ describe.skipIf(!databaseUrl)(
       });
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(prisma, env),
-        { refresh },
-        configuration,
+        dotComInstances({ configuration: configuration, oauth: { refresh } }),
       );
       const current = await leases.acquireProject(identity);
       expect(current.accessToken).toBe("synthetic-access");
@@ -1052,18 +1053,21 @@ describe.skipIf(!databaseUrl)(
     });
 
     it("refreshes selected project metadata and refuses a stale owner", async () => {
-      const scopes = new GitLabReviewIngressScopes(prisma);
+      const scopes = new GitLabReviewIngressScopes(prisma, "client");
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(prisma, {
           REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
         }),
-        { refresh: vi.fn() },
-        {
-          sourceBaseUrl: "https://gitlab.com",
-          clientId: "client",
-          callbackUrl:
-            "https://reviewrouter.example/api/connections/gitlab/callback",
-        },
+        dotComInstances({
+          configuration: {
+            sourceBaseUrl: "https://gitlab.com",
+            clientId: "client",
+            callbackUrl:
+              "https://reviewrouter.example/api/connections/gitlab/callback",
+          },
+          oauth: { refresh: vi.fn() },
+          fetch: (url, init) => fetchImpl(url, init),
+        }),
       );
       let revoke = false;
       const fetchImpl: typeof fetch = async (url) => {
@@ -1086,9 +1090,8 @@ describe.skipIf(!databaseUrl)(
         prisma,
         scopes,
         leases,
-        "client",
+        dotComInstances(),
         () => new Date(),
-        fetchImpl,
       );
       await expect(sync.synchronize(10)).resolves.toEqual({
         scanned: 1,
@@ -1118,18 +1121,21 @@ describe.skipIf(!databaseUrl)(
     });
 
     it("pauses archived projects and resumes only after GitLab confirms access to an unarchived project", async () => {
-      const scopes = new GitLabReviewIngressScopes(prisma);
+      const scopes = new GitLabReviewIngressScopes(prisma, "client");
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(prisma, {
           REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
         }),
-        { refresh: vi.fn() },
-        {
-          sourceBaseUrl: "https://gitlab.com",
-          clientId: "client",
-          callbackUrl:
-            "https://reviewrouter.example/api/connections/gitlab/callback",
-        },
+        dotComInstances({
+          configuration: {
+            sourceBaseUrl: "https://gitlab.com",
+            clientId: "client",
+            callbackUrl:
+              "https://reviewrouter.example/api/connections/gitlab/callback",
+          },
+          oauth: { refresh: vi.fn() },
+          fetch: (url, init) => fetchImpl(url, init),
+        }),
       );
       let archived = true;
       let permission = true;
@@ -1153,15 +1159,16 @@ describe.skipIf(!databaseUrl)(
         prisma,
         scopes,
         leases,
-        "client",
+        dotComInstances(),
         () => new Date(time),
-        fetchImpl,
       );
       await expect(sync.synchronize(10)).resolves.toMatchObject({ updated: 1 });
-      await expect(scopes.read("123", "client")).rejects.toThrow(
+      await expect(scopes.read("123", "https://gitlab.com")).rejects.toThrow(
         "gitlab_review_ingress_scope_unavailable",
       );
-      await expect(scopes.read("123", "client", true)).resolves.toMatchObject({
+      await expect(
+        scopes.read("123", "https://gitlab.com", true),
+      ).resolves.toMatchObject({
         archived: true,
       });
       await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "lastSyncedAt" = NULL`;
@@ -1169,31 +1176,38 @@ describe.skipIf(!databaseUrl)(
       archived = false;
       permission = false;
       await expect(sync.synchronize(10)).resolves.toMatchObject({ failed: 1 });
-      await expect(scopes.read("123", "client", true)).resolves.toMatchObject({
+      await expect(
+        scopes.read("123", "https://gitlab.com", true),
+      ).resolves.toMatchObject({
         archived: true,
       });
       await sync.synchronize(10); // reset cursor
       time += 300_001;
       permission = true;
       await expect(sync.synchronize(10)).resolves.toMatchObject({ updated: 1 });
-      await expect(scopes.read("123", "client")).resolves.toMatchObject({
+      await expect(
+        scopes.read("123", "https://gitlab.com"),
+      ).resolves.toMatchObject({
         archived: false,
       });
     });
 
     it("pauses only the selected project when the grant owner loses GitLab permission", async () => {
-      const scopes = new GitLabReviewIngressScopes(prisma);
+      const scopes = new GitLabReviewIngressScopes(prisma, "client");
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(prisma, {
           REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
         }),
-        { refresh: vi.fn() },
-        {
-          sourceBaseUrl: "https://gitlab.com",
-          clientId: "client",
-          callbackUrl:
-            "https://reviewrouter.example/api/connections/gitlab/callback",
-        },
+        dotComInstances({
+          configuration: {
+            sourceBaseUrl: "https://gitlab.com",
+            clientId: "client",
+            callbackUrl:
+              "https://reviewrouter.example/api/connections/gitlab/callback",
+          },
+          oauth: { refresh: vi.fn() },
+          fetch: (url, init) => fetchImpl(url, init),
+        }),
       );
       const fetchImpl: typeof fetch = async (url) =>
         String(url).includes("/members/all/")
@@ -1211,9 +1225,8 @@ describe.skipIf(!databaseUrl)(
         prisma,
         scopes,
         leases,
-        "client",
+        dotComInstances(),
         () => new Date(),
-        fetchImpl,
       );
       await expect(sync.synchronize(10)).resolves.toEqual({
         scanned: 1,
@@ -1227,24 +1240,27 @@ describe.skipIf(!databaseUrl)(
           JOIN "RepositoryConnection" r ON r."externalRepositoryId" = p."projectId"
       `;
       expect(rows[0]).toEqual({ phase: "suspended", setup: "needs_attention" });
-      await expect(scopes.read("123", "client")).rejects.toThrow(
+      await expect(scopes.read("123", "https://gitlab.com")).rejects.toThrow(
         "gitlab_review_ingress_scope_unavailable",
       );
     });
 
     it("synchronizes a project rename and its installation anchor atomically", async () => {
-      const scopes = new GitLabReviewIngressScopes(prisma);
+      const scopes = new GitLabReviewIngressScopes(prisma, "client");
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(prisma, {
           REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
         }),
-        { refresh: vi.fn() },
-        {
-          sourceBaseUrl: "https://gitlab.com",
-          clientId: "client",
-          callbackUrl:
-            "https://reviewrouter.example/api/connections/gitlab/callback",
-        },
+        dotComInstances({
+          configuration: {
+            sourceBaseUrl: "https://gitlab.com",
+            clientId: "client",
+            callbackUrl:
+              "https://reviewrouter.example/api/connections/gitlab/callback",
+          },
+          oauth: { refresh: vi.fn() },
+          fetch: (url, init) => fetchImpl(url, init),
+        }),
       );
       const fetchImpl: typeof fetch = async (url) =>
         String(url).includes("/members/all/")
@@ -1262,9 +1278,8 @@ describe.skipIf(!databaseUrl)(
         prisma,
         scopes,
         leases,
-        "client",
+        dotComInstances(),
         () => new Date(),
-        fetchImpl,
       );
       await expect(sync.synchronize(10)).resolves.toEqual({
         scanned: 1,
@@ -1290,25 +1305,30 @@ describe.skipIf(!databaseUrl)(
         namespacePath: "new-group/sub/project-renamed",
         scm: "identity",
       });
-      await expect(scopes.read("123", "client")).resolves.toMatchObject({
+      await expect(
+        scopes.read("123", "https://gitlab.com"),
+      ).resolves.toMatchObject({
         fullName: "new-group/sub/project-renamed",
       });
     });
 
     it("does not partially rename when the destination installation is already owned", async () => {
       await prisma.$executeRaw`INSERT INTO "GitLabInstallation" ("id","workspaceId","status","namespacePath") VALUES ('other','workspace','active','new-group/project')`;
-      const scopes = new GitLabReviewIngressScopes(prisma);
+      const scopes = new GitLabReviewIngressScopes(prisma, "client");
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(prisma, {
           REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
         }),
-        { refresh: vi.fn() },
-        {
-          sourceBaseUrl: "https://gitlab.com",
-          clientId: "client",
-          callbackUrl:
-            "https://reviewrouter.example/api/connections/gitlab/callback",
-        },
+        dotComInstances({
+          configuration: {
+            sourceBaseUrl: "https://gitlab.com",
+            clientId: "client",
+            callbackUrl:
+              "https://reviewrouter.example/api/connections/gitlab/callback",
+          },
+          oauth: { refresh: vi.fn() },
+          fetch: (url, init) => fetchImpl(url, init),
+        }),
       );
       const fetchImpl: typeof fetch = async (url) =>
         String(url).includes("/members/all/")
@@ -1326,9 +1346,8 @@ describe.skipIf(!databaseUrl)(
         prisma,
         scopes,
         leases,
-        "client",
+        dotComInstances(),
         () => new Date(),
-        fetchImpl,
       );
       await expect(sync.synchronize(10)).resolves.toEqual({
         scanned: 1,
@@ -1366,17 +1385,15 @@ describe.skipIf(!databaseUrl)(
         pullRequestNumber: 5,
       } as ReviewRequestedIntent;
       await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt" = clock_timestamp() WHERE "id" = 'authorization'`;
-      const scope = await new GitLabReviewDispatchScope(prisma).read({
+      const scope = await new GitLabReviewDispatchScope(prisma, "client").read({
         intent,
-        clientId: "client",
       });
       const refresh = vi
         .fn()
         .mockRejectedValue(new Error("provider_unavailable"));
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(prisma, env),
-        { refresh },
-        configuration,
+        dotComInstances({ configuration: configuration, oauth: { refresh } }),
       );
       await expect(leases.acquire({ intent, scope })).rejects.toThrow(
         "provider_unavailable",
@@ -1410,6 +1427,7 @@ describe.skipIf(!databaseUrl)(
         projectId: "123",
         userId: "user",
         authorizationId: "authorization",
+        sourceBaseUrl: "https://gitlab.com",
         externalUserId: "12",
         purpose: "active" as const,
         intentState: "dispatching",
@@ -1450,6 +1468,7 @@ describe.skipIf(!databaseUrl)(
         projectId: "123",
         userId: "user",
         authorizationId: "authorization",
+        sourceBaseUrl: "https://gitlab.com",
         externalUserId: "12",
         purpose: "active" as const,
         intentState: "dispatching",
@@ -1613,7 +1632,7 @@ const schema = [
   `CREATE UNIQUE INDEX "GitLabInstallation_unique_path" ON "GitLabInstallation" ("workspaceId", "sourceBaseUrl", "namespacePath")`,
   `CREATE UNIQUE INDEX "RepositoryConnection_unique_path" ON "RepositoryConnection" ("workspaceId", "provider", "fullName", "sourceBaseUrl")`,
   `CREATE TABLE "GitLabProjectProvisioning" ("projectId" text primary key, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "updatedAt" timestamptz, "managedBranchName" text, "managedBranchCommitSha" text, "managedBranchState" text, "managedBranchRuntimeImage" text, "managedBranchTargetImage" text, "sourceBaseUrl" text DEFAULT 'https://gitlab.com')`,
-  `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "clientId" text, "externalUserId" text, "revision" int, "login" text, "encryptedAccessToken" text, "encryptedRefreshToken" text, "accessTokenExpiresAt" timestamptz, "refreshAttemptId" uuid, "refreshDeadline" timestamptz, "createdAt" timestamptz, "updatedAt" timestamptz)`,
+  `CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "instanceAppId" text, "clientId" text, "externalUserId" text, "revision" int, "login" text, "encryptedAccessToken" text, "encryptedRefreshToken" text, "accessTokenExpiresAt" timestamptz, "refreshAttemptId" uuid, "refreshDeadline" timestamptz, "createdAt" timestamptz, "updatedAt" timestamptz)`,
   `CREATE TABLE "User" ("id" text primary key)`,
   `CREATE TABLE "UserExternalIdentity" ("id" text primary key, "userId" text, "provider" "ScmProvider", "externalUserId" text, UNIQUE ("provider", "externalUserId"), UNIQUE ("userId", "provider"))`,
   `CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text)`,

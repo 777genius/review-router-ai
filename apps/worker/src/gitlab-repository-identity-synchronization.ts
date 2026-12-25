@@ -1,10 +1,10 @@
-import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import {
   ScmProvider,
   ScmRepositoryIdentityBindingStatus,
   type ManageScmRepositoryIdentities,
 } from "@reviewrouter/features-review-run-control";
+import type { GitLabWorkerInstances } from "./gitlab-worker-instances";
 
 /** Bind the inventory projection through the existing fenced identity owner.
  * A cursor prevents a conflicting project from starving later projects. */
@@ -16,6 +16,7 @@ export class GitLabRepositoryIdentitySynchronizer {
       ManageScmRepositoryIdentities,
       "resolveOrRegisterScmRepositoryIdentity" | "bindScmRepositoryIdentity"
     >,
+    private readonly instances: Pick<GitLabWorkerInstances, "baseUrls">,
   ) {}
 
   async synchronize(
@@ -27,7 +28,7 @@ export class GitLabRepositoryIdentitySynchronizer {
       where: {
         id: { gt: this.after },
         provider: "gitlab",
-        sourceBaseUrl: gitLabDotComBaseUrl,
+        sourceBaseUrl: { in: await this.instances.baseUrls() },
         selected: true,
         archived: false,
         scmRepositoryIdentityId: null,
@@ -35,7 +36,12 @@ export class GitLabRepositoryIdentitySynchronizer {
       },
       orderBy: { id: "asc" },
       take: limit,
-      select: { id: true, workspaceId: true, externalRepositoryId: true },
+      select: {
+        id: true,
+        workspaceId: true,
+        sourceBaseUrl: true,
+        externalRepositoryId: true,
+      },
     });
     if (!rows.length) {
       this.after = "";
@@ -54,7 +60,7 @@ export class GitLabRepositoryIdentitySynchronizer {
         const resolved =
           await this.identities.resolveOrRegisterScmRepositoryIdentity({
             provider: ScmProvider.GitLab,
-            sourceBaseUrl: gitLabDotComBaseUrl,
+            sourceBaseUrl: row.sourceBaseUrl,
             externalRepositoryId: row.externalRepositoryId,
           });
         const result = await this.identities.bindScmRepositoryIdentity({

@@ -590,6 +590,23 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
     });
   }
 
+  async releaseRefresh(claim: GitLabRefreshClaim): Promise<void> {
+    await this.prisma.gitLabUserAuthorization.updateMany({
+      where: {
+        id: claim.authorizationId,
+        revision: claim.revision,
+        externalUserId: claim.externalUserId,
+        status: "refreshing",
+        refreshAttemptId: claim.attemptId,
+      },
+      data: {
+        status: "active",
+        refreshAttemptId: null,
+        refreshDeadline: null,
+      },
+    });
+  }
+
   async assertLease(
     input: ScmConsentActor,
     config: GitLabConnectionConfiguration,

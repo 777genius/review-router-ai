@@ -7,25 +7,34 @@ import type {
   GitLabPublisherRotationScope,
   GitLabPublisherRotationStore,
 } from "./gitlab-publisher-rotation";
+import type { GitLabWorkerInstances } from "./gitlab-worker-instances";
 
 /** Only the security-definer routines may access or replace bot ciphertext. */
 export class PrismaGitLabPublisherRotationStore implements GitLabPublisherRotationStore {
   constructor(
     private readonly prisma: Pick<PrismaClient, "$queryRaw">,
-    private readonly clientId: string,
+    private readonly instances: Pick<GitLabWorkerInstances, "baseUrls">,
     private readonly env: Readonly<Record<string, string | undefined>>,
   ) {}
 
   async candidates(after: string, limit: number) {
+    const baseUrls = await this.instances.baseUrls();
     return this.prisma.$queryRaw<
-      Array<{ id: string; projectId: string; scmRepositoryIdentityId: string }>
+      Array<{
+        id: string;
+        projectId: string;
+        scmRepositoryIdentityId: string;
+        sourceBaseUrl: string;
+      }>
     >`
-      SELECT * FROM public.rr_gitlab_rotation_candidates(${after}, ${limit})
+      SELECT c.*, i.url AS "sourceBaseUrl" FROM unnest(${baseUrls}::text[]) AS i(url)
+      CROSS JOIN LATERAL public.rr_gitlab_rotation_candidates(${after}, ${limit}::integer, i.url) c
+      ORDER BY c."id" ASC LIMIT ${limit}
     `;
   }
 
   forScope(scope: GitLabReviewIngressScope): GitLabPublisherRotationScope {
-    const base = { ...scope, purpose: "inventory", clientId: this.clientId };
+    const base = { ...scope, purpose: "inventory" };
     let credentialHash: string | undefined;
     let activeInput: ProtectedGitLabPublisherRotation | undefined;
     const action = async (
