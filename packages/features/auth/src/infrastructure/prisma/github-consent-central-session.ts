@@ -5,7 +5,11 @@ import {
   requireLiveGitHubConnectionActor,
   type GitHubConnectionActor,
 } from "../../domain/github-connection";
-import { accountWhere, lockAccount } from "./central-session-records";
+import {
+  accountWhere,
+  lockAccount,
+  sessionRecord,
+} from "./central-session-records";
 import { lifecycleAllowsLocalSession } from "./central-lifecycle-records";
 import {
   assertConsentSessionOpen,
@@ -39,7 +43,7 @@ export async function lockGitHubConsentActor(
   `;
   const row = await tx.authSession.findUnique({
     where: { id: actor.sessionId },
-    include: { binding: { include: { user: true } } },
+    ...sessionRecord,
   });
   if (
     row === null ||

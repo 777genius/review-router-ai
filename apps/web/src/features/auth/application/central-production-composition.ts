@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { PrismaGitHubConnectionStore } from "@reviewrouter/features-auth/github-connection";
 import { PrismaCentralSessionStore } from "@reviewrouter/features-auth/central-session";
+import { getTokenEncryptionStatus } from "@reviewrouter/features-auth";
 import { createIdentitySessionAuthority } from "@reviewrouter/features-auth/identity/session";
 import type { IdentitySessionConfiguration } from "@reviewrouter/features-auth/identity/configuration";
 import { getPrisma } from "../../../platform/database/prisma";
@@ -37,6 +38,19 @@ function accountCreation(): CentralAccountCreation {
   if (value !== "closed" && value !== "automatic")
     throw new Error("central_identity_configuration_invalid");
   return value;
+}
+
+/**
+ * Requires Identity to grant `offline_access` to the Web client and to accept
+ * its older sign-ins; enable it only after both. Tokens are stored encrypted.
+ */
+function persistentSignIn(): boolean {
+  const value = optional("IDENTITY_PERSISTENT_SIGN_IN") ?? "disabled";
+  if (value !== "disabled" && value !== "enabled")
+    throw new Error("central_identity_configuration_invalid");
+  if (value === "enabled" && !getTokenEncryptionStatus().configured)
+    throw new Error("central_identity_token_encryption_missing");
+  return value === "enabled";
 }
 
 function nonNegativeInteger(name: string, maximum: number): number {
@@ -147,6 +161,7 @@ export function createProductionCentralWebAuth(
     ...(gitlabBrokerHint === undefined ? {} : { gitlab: gitlabBrokerHint }),
   };
   const newAccounts = accountCreation();
+  const persistent = persistentSignIn();
   const prisma = getPrisma();
   const store = new PrismaCentralSessionStore(prisma, {
     consumerId: identity.consumerId,
@@ -160,6 +175,7 @@ export function createProductionCentralWebAuth(
         authSecret,
         brokerHints,
         newAccounts,
+        persistent,
         sessionCookie,
         sessionMaxAgeSeconds,
         signInIntentMaxAgeSeconds,
@@ -179,6 +195,7 @@ export function createProductionCentralWebAuth(
       secret: authSecret,
       sessionCookie,
       sessionMaxAgeSeconds,
+      persistentSignIn: persistent,
       intentMaxAgeSeconds: signInIntentMaxAgeSeconds,
       maximumIntents: 32,
       brokerHints,
@@ -186,7 +203,12 @@ export function createProductionCentralWebAuth(
     },
     authorityConfigurationIdentity,
     createAuthority: () => {
-      ownedAuthority = createIdentitySessionAuthority(identity);
+      ownedAuthority = createIdentitySessionAuthority(identity, {
+        // Also without renewal: sessions from before it was turned off still
+        // hold a token that sign-out must end at Identity.
+        client: { clientId: humanClientId, clientSecret: humanClientSecret },
+        ...(persistent ? { renewalStore: store } : {}),
+      });
       return ownedAuthority;
     },
     store,

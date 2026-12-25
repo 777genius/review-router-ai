@@ -3,7 +3,9 @@
  * proof for at most five minutes and a consumer may not renew it, so a browser
  * that signed in recently goes back through Identity with `prompt=none` while
  * its Identity SSO session lives, without a click. Neither cookie is secret or
- * grants access: every return is a complete PKCE/state/nonce sign-in.
+ * grants access: every return is a complete PKCE/state/nonce sign-in. With
+ * persistent sign-in the server renews the session itself and this return only
+ * serves sessions that started before it was enabled.
  */
 
 // Identity ends provider-session control eight hours after the interactive

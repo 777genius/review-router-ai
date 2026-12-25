@@ -1,5 +1,6 @@
 import type {
   CentralLoginTransactionPort,
+  CentralSessionRenewalStorePort,
   CentralSessionStorePort,
   CentralSessionTransactionPort,
 } from "../../application/ports/central-session-store-port";
@@ -15,6 +16,12 @@ import {
   proveNativeAdoption,
   readAdoption,
 } from "./central-adoption-records";
+import {
+  claimRenewal,
+  endRenewal,
+  extendSession,
+  releaseRenewal,
+} from "./central-session-renewal";
 import { PrismaCentralAdoptionTransaction } from "./prisma-central-adoption-transaction";
 import {
   CentralSessionFailure,
@@ -25,6 +32,7 @@ import {
   type CentralAdmissionFacts,
   type CentralClosureReference,
   type CentralLoginChoice,
+  type CentralSessionFacts,
 } from "../../domain/central-session";
 import {
   accountWhere,
@@ -51,7 +59,10 @@ class DeclinedTransaction extends Error {}
 
 /** Borrows Prisma from the outer owner; it owns no token, clock origin or network client. */
 export class PrismaCentralSessionStore
-  implements CentralSessionStorePort, CentralAdoptionStorePort
+  implements
+    CentralSessionStorePort,
+    CentralSessionRenewalStorePort,
+    CentralAdoptionStorePort
 {
   private readonly prisma: Pick<
     PrismaCentralSessionQueryClient,
@@ -123,6 +134,52 @@ export class PrismaCentralSessionStore
       async (transaction) =>
         new PrismaLocalSessionTransaction(transaction, this.consumerId),
       work,
+    );
+  }
+
+  claimRenewal(tokenDigest: string) {
+    return this.bounded((transaction) =>
+      claimRenewal(transaction, tokenDigest),
+    );
+  }
+
+  async releaseRenewal(tokenDigest: string, claimedUntil: Date): Promise<void> {
+    await this.bounded((transaction) =>
+      releaseRenewal(transaction, tokenDigest, claimedUntil),
+    );
+  }
+
+  saveRenewal(tokenDigest: string, claimedUntil: Date, refreshToken: string) {
+    return this.bounded((transaction) =>
+      releaseRenewal(transaction, tokenDigest, claimedUntil, refreshToken),
+    );
+  }
+
+  endRenewal(tokenDigest: string): Promise<void> {
+    return this.bounded((transaction) => endRenewal(transaction, tokenDigest));
+  }
+
+  renewSession(
+    tokenDigest: string,
+    input: CentralAdmissionFacts,
+  ): Promise<CentralSessionFacts | null> {
+    const admission = copyCentralAdmission(input);
+    return this.bounded(async (transaction) => {
+      await this.prepareLogin(transaction, admission, "existing-bound");
+      return extendSession(transaction, tokenDigest, admission);
+    });
+  }
+
+  private bounded<T>(
+    work: (transaction: PrismaCentralSessionTransaction) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(
+      async (transaction) => {
+        await transaction.$executeRaw`SET LOCAL statement_timeout = '5s'`;
+        await transaction.$executeRaw`SET LOCAL lock_timeout = '5s'`;
+        return work(transaction);
+      },
+      { maxWait: 5_000, timeout: 5_000, isolationLevel: "ReadCommitted" },
     );
   }
 

@@ -354,6 +354,9 @@ model AuthSession {
   createdAt                  DateTime  @db.Timestamptz(3)
   expiresAt                  DateTime  @db.Timestamptz(3)
   revokedAt                  DateTime? @db.Timestamptz(3)
+  // Encrypted one-time Identity token; the database erases it on revocation.
+  refreshTokenCiphertext     String?
+  refreshClaimedUntil        DateTime? @db.Timestamptz(3)
 
   binding CentralAccountBinding @relation(fields: [bindingId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
 
