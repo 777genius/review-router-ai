@@ -59,6 +59,13 @@ export function ExistingSignInRefresh({
       ) => Promise<void>)
     | undefined;
 }) {
+  if (accounts.length && (!begin || !submit))
+    return (
+      <p className="text-sm text-slate-400">
+        Connections are being updated. Refreshing a sign-in will be available in
+        a moment.
+      </p>
+    );
   if (!begin || !submit || !accounts.length)
     return (
       <p className="text-sm text-slate-400">

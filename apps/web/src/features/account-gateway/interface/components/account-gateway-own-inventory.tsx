@@ -138,7 +138,13 @@ export function AccountGatewayOwnInventory({
                 <WorkspaceUseLine use={bindingWorkspaceUse(account.binding)} />
               )}
             </div>
-            <AccountConnectionWarning account={account} listed={accounts} />
+            <AccountConnectionWarning
+              account={account}
+              listed={accounts}
+              unsettled={
+                pageFailed || lifecycleActivities.has(account.connectionId)
+              }
+            />
           </div>
           <div className="space-y-2">
             {!personal &&

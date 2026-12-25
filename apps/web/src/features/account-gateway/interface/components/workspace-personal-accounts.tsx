@@ -426,10 +426,11 @@ function WorkspacePersonalRows({
                 row.state === "tombstoned"
               }
             />
-            {neverConnected(row) &&
-            (failed || lifecycleActivities.has(row.connectionId)) ? null : (
-              <AccountConnectionWarning account={row} listed={accounts} />
-            )}
+            <AccountConnectionWarning
+              account={row}
+              listed={accounts}
+              unsettled={failed || lifecycleActivities.has(row.connectionId)}
+            />
           </div>
           <AccountOwner account={row} />
           <div className="text-sm text-slate-300">

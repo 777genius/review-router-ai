@@ -8,12 +8,16 @@ import type { AccountView } from "../../application/account-views";
 export function AccountConnectionWarning({
   account,
   listed,
+  unsettled = false,
 }: {
   account: AccountView | undefined;
   /** Connections shown with it, named as possible holders of the same login. */
   listed: readonly AccountView[];
+  /** The row may be out of date: a failed reread or a change in progress. */
+  unsettled?: boolean | undefined;
 }) {
   if (account?.state !== "quarantined") return null;
+  if (unsettled && neverConnected(account)) return null;
   return (
     <p className="mt-2 text-xs text-slate-400">
       {neverConnected(account)

@@ -405,6 +405,7 @@ export function PersonalAccountAccessView({
                   <AccountConnectionWarning
                     account={account}
                     listed={managementRows}
+                    unsettled={sources.isError || lifecycleActivities.has(id)}
                   />
                   {source?.state === "disabled" ||
                   account?.state === "tombstoned" ? (
