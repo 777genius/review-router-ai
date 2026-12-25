@@ -1,13 +1,17 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:https";
+import { createServer, get, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPublicAddressPolicy } from "./address-policy";
-import { createGuardedFetch, type ResolveAddresses } from "./guarded-fetch";
+import {
+  createGuardedFetch,
+  createGuardedHttpsAgent,
+  type ResolveAddresses,
+} from "./guarded-fetch";
 import { parsePublicHttpsUrl } from "./public-url";
 
 const publicAddress = createPublicAddressPolicy({
@@ -67,6 +71,20 @@ describe("public URL", () => {
     "https://gitlab.acme.com.",
   ])("refuses %s", (url) => {
     expect(() => parsePublicHttpsUrl(url)).toThrow("safe_outbound_url_invalid");
+  });
+});
+
+describe("guarded https agent", () => {
+  // The predicate allows everything: the refusal must not depend on it.
+  const agent = createGuardedHttpsAgent({ isAddressAllowed: () => true });
+
+  it.each([
+    "https://127.0.0.1/",
+    "https://169.254.169.254/",
+    "https://[::1]/",
+    "https://gitlab.example.test:8443/",
+  ])("refuses to connect to %s", (url) => {
+    expect(() => get(url, { agent })).toThrow("safe_outbound_url_invalid");
   });
 });
 

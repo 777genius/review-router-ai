@@ -127,9 +127,9 @@ export function createGuardedFetch(options: SafeOutboundOptions): typeof fetch {
 }
 
 /**
- * The same address rules for libraries that speak `node:https` (openid-client).
- * The caller parses the URL with `parsePublicHttpsUrl` first: an IP literal
- * never reaches the lookup.
+ * The same rules for libraries that speak `node:https` (openid-client). Node
+ * skips the lookup for IP literals, so the host and port are checked again
+ * before every connection.
  */
 export function createGuardedHttpsAgent(
   options: Pick<
@@ -146,6 +146,7 @@ export function createGuardedHttpsAgent(
   });
   const createConnection = agent.createConnection.bind(agent);
   agent.createConnection = (connectOptions, callback) => {
+    assertPublicTarget(connectOptions);
     const socket = createConnection(connectOptions, callback);
     if (!socket) throw new SafeOutboundError("connect_failed");
     const deadline = setTimeout(
@@ -163,6 +164,16 @@ export function createGuardedHttpsAgent(
     return socket;
   };
   return agent;
+}
+
+function assertPublicTarget(options: {
+  readonly host?: string | null | undefined;
+  readonly port?: number | string | null | undefined;
+  readonly path?: string | null | undefined;
+}): void {
+  // `path` here names a local socket, never the request path.
+  if (options.path) throw new SafeOutboundError("url_invalid");
+  parsePublicHttpsUrl(`https://${options.host ?? ""}:${options.port ?? ""}`);
 }
 
 function toConnectError(error: Error & { code?: string }): SafeOutboundError {
