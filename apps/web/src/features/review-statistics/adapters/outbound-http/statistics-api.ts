@@ -52,6 +52,8 @@ export class StatisticsRequestError extends Error {
 export const isStatisticsAccessFailure = (error: unknown): boolean =>
   error instanceof StatisticsRequestError &&
   [401, 403, 409].includes(error.status);
+export const isStatisticsSignedOut = (error: unknown): boolean =>
+  error instanceof StatisticsRequestError && error.status === 401;
 export const isStatisticsScopeMismatch = (error: unknown): boolean =>
   error instanceof StatisticsRequestError && error.status === 409;
 

@@ -34,6 +34,8 @@ export class ProviderUsageError extends Error {
 }
 export const isProviderUsageAccessFailure = (error: unknown): boolean =>
   error instanceof ProviderUsageError && [401, 403, 409].includes(error.status);
+export const isProviderUsageSignedOut = (error: unknown): boolean =>
+  error instanceof ProviderUsageError && error.status === 401;
 export const isProviderUsageScopeMismatch = (error: unknown): boolean =>
   error instanceof ProviderUsageError && error.status === 409;
 export async function fetchProviderUsage(

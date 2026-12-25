@@ -230,6 +230,14 @@
     },
     {
       "from": "dashboard-shell",
+      "to": "provider-catalog"
+    },
+    {
+      "from": "dashboard-shell",
+      "to": "repository"
+    },
+    {
+      "from": "dashboard-shell",
       "to": "site-chrome"
     },
     {
@@ -407,6 +415,10 @@
     {
       "from": "repository",
       "to": "workspace-access"
+    },
+    {
+      "from": "review-history",
+      "to": "auth"
     },
     {
       "from": "review-history",
