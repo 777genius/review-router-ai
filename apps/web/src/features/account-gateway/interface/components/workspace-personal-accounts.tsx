@@ -224,6 +224,7 @@ function WorkspacePersonalRows({
   const listed = accounts.filter(
     (row) => !(row.sourceId && ownConnectionIds?.has(row.sourceId)),
   );
+  const shown = denied ? [] : listed;
 
   async function submit(request: DetachRequest, readOnly = false) {
     if (!canDetach || busy.current) return;
@@ -361,7 +362,7 @@ function WorkspacePersonalRows({
           <span />
         </div>
       )}
-      {(denied ? [] : listed).map((row) => (
+      {shown.map((row) => (
         <article
           key={row.connectionId}
           aria-label={row.label}
@@ -473,7 +474,7 @@ function WorkspacePersonalRows({
       {managementRows
         .filter(
           (account) =>
-            !listed.some((row) => row.connectionId === account.connectionId),
+            !shown.some((row) => row.connectionId === account.connectionId),
         )
         .map((account) => (
           <Fragment key={account.connectionId}>
