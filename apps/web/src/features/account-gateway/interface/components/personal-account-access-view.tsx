@@ -29,9 +29,11 @@ import {
 } from "../../features/lifecycle/ui";
 import type { useAccountLifecycleActivities } from "../hooks/use-account-lifecycle-activities";
 import { AccountIdentity } from "./account-identity";
+import { AccountConnectionWarning } from "./account-connection-warning";
 import { accountsGridColumns } from "../../application/accounts-grid";
 import {
   accountsCopy,
+  neverConnected,
   connectionRowStatus,
 } from "../../application/accounts-copy";
 import type {
@@ -86,6 +88,7 @@ export function PersonalAccountAccessView({
   workspaceList,
   managementRows,
   managementActions,
+  managementStatus,
   lifecycleActivities,
   selected,
   setSelected,
@@ -115,6 +118,7 @@ export function PersonalAccountAccessView({
   readonly workspaceList: PersonalWorkspaceList | undefined;
   readonly managementRows: readonly AccountView[];
   readonly managementActions: ((account: AccountView) => ReactNode) | undefined;
+  readonly managementStatus: ((account: AccountView) => ReactNode) | undefined;
   readonly lifecycleActivities: ReturnType<
     typeof useAccountLifecycleActivities
   >;
@@ -311,6 +315,7 @@ export function PersonalAccountAccessView({
                   organization.workspaceId === currentWorkspaceId,
               ),
             );
+            const notConnected = Boolean(account && neverConnected(account));
             const usedRow = overview?.bySource.get(id);
             const addHere = Boolean(
               listing?.canAddHere && use === "not_added" && canAdd,
@@ -397,6 +402,10 @@ export function PersonalAccountAccessView({
                       account?.state === "tombstoned"
                     }
                   />
+                  <AccountConnectionWarning
+                    account={account}
+                    listed={managementRows}
+                  />
                   {source?.state === "disabled" ||
                   account?.state === "tombstoned" ? (
                     <p className="mt-2 text-xs text-slate-400">
@@ -430,8 +439,13 @@ export function PersonalAccountAccessView({
                 )}
                 <div className="text-sm text-slate-300">
                   <AccountStatusLine {...status} />
-                  {listing ? <WorkspaceUseLine use={use} /> : null}
-                  {listing && use === "not_added" && !listing.canAddHere ? (
+                  {listing && !notConnected ? (
+                    <WorkspaceUseLine use={use} />
+                  ) : null}
+                  {listing &&
+                  !notConnected &&
+                  use === "not_added" &&
+                  !listing.canAddHere ? (
                     <span className="mt-1 block text-xs text-slate-400">
                       {accountsCopy.addHereAdminsOnly}
                     </span>
@@ -483,6 +497,7 @@ export function PersonalAccountAccessView({
                     </AccountActionsMenu>
                   ) : null}
                 </div>
+                {account ? managementStatus?.(account) : null}
               </article>
             );
           })}

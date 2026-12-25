@@ -53,11 +53,8 @@ describe("RepositoryLiveSearch", () => {
       state: "ready" as const,
     };
     renderFixture({ searchIndex: [index[0]!, gitlab], selectedId: "repo_1" });
-    fireEvent.change(
-      screen.getByRole("combobox", { name: "Repository source" }),
-      { target: { value: "gitlab" } },
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Ready" }));
+    selectOption("Repository source", "GitLab");
+    selectOption("Repository filter", "Ready");
     search("project-2");
     expect(rowIds()).toEqual(["repo_2"]);
     expect(window.location.search).toContain("provider=gitlab");
@@ -72,12 +69,8 @@ describe("RepositoryLiveSearch", () => {
     });
     expect(rowIds()).toEqual(["repo_1"]);
     expect(
-      (
-        screen.getByRole("combobox", {
-          name: "Repository source",
-        }) as HTMLSelectElement
-      ).value,
-    ).toBe("github");
+      screen.getByRole("combobox", { name: "Repository source" }).textContent,
+    ).toContain("GitHub");
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(rowIds()).toEqual(["repo_1", "repo_2"]);
     expect(window.location.search).not.toContain("provider=");
@@ -90,9 +83,7 @@ describe("RepositoryLiveSearch", () => {
       state: "unverified" as const,
     };
     renderFixture({ searchIndex: [index[0]!, gitlab], richIds: ["repo_1"] });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Awaiting verification" }),
-    );
+    selectOption("Repository filter", "Awaiting verification");
     expect(rowIds()).toEqual(["repo_2"]);
     expect(window.location.search).toContain("setup=unverified");
   });
@@ -290,17 +281,15 @@ describe("RepositoryLiveSearch", () => {
       ).value,
     ).toBe("");
     expect(
-      screen
-        .getByRole("button", { name: "Public" })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
+      screen.getByRole("combobox", { name: "Repository filter" }).textContent,
+    ).toContain("Public");
     expect(rowIds()).toEqual(["repo_40"]);
   });
 
   it("opens a summary with preserved URL state and row-local pending", () => {
     renderFixture();
     search("project-40");
-    fireEvent.click(screen.getByRole("button", { name: "Public" }));
+    selectOption("Repository filter", "Public");
     const button = screen.getByRole("button", {
       name: /Open setup\/settings for personal\/project-40/,
     });
@@ -320,10 +309,7 @@ describe("RepositoryLiveSearch", () => {
     };
     const gitlab = { ...github, id: "gitlab_1", provider: "gitlab" as const };
     renderFixture({ searchIndex: [github, gitlab], richIds: [] });
-    fireEvent.change(
-      screen.getByRole("combobox", { name: "Repository source" }),
-      { target: { value: "gitlab" } },
-    );
+    selectOption("Repository source", "GitLab");
     fireEvent.click(
       screen.getByRole("button", {
         name: "Open setup/settings for team/shared",
@@ -470,4 +456,11 @@ function rowIds(): string[] {
         !row.closest<HTMLElement>("[data-repository-result-slot]")?.hidden,
     )
     .map((row) => row.dataset.repositoryRowId ?? "");
+}
+
+function selectOption(label: string, option: string) {
+  fireEvent.click(screen.getByRole("combobox", { name: label }));
+  const choice = screen.getByRole("option", { name: option });
+  fireEvent.mouseMove(choice);
+  fireEvent.click(choice);
 }

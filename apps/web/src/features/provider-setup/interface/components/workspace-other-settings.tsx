@@ -43,6 +43,7 @@ export function WorkspaceOtherSettings({
         </p>
       ) : null}
       <ReviewPauseControl
+        key={workspaceId}
         workspaceId={workspaceId}
         paused={reviewsPaused}
         canEdit={canEdit}

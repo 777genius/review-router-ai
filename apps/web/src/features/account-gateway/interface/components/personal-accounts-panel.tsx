@@ -65,7 +65,7 @@ export function PersonalAccountsPanel({
         connectEntry={connectEntry}
         api={managementApi}
         queryClient={client}
-        renderAccounts={(accounts, actions) => (
+        renderAccounts={(accounts, actions, operationStatus) => (
           <PersonalAccountControls
             bootstrap={bootstrap}
             api={readApi}
@@ -73,6 +73,7 @@ export function PersonalAccountsPanel({
             currentWorkspaceId={workspaceId}
             managementRows={accounts}
             managementActions={actions}
+            managementStatus={operationStatus}
             workspaceList={workspaceList}
           />
         )}

@@ -439,6 +439,7 @@ export function WorkspaceCard({
             <WorkspaceSourceConnectionPanel
               workspaceId={workspace.id}
               workspaceKey={workspaceKey}
+              appInstallUrl={appInstallUrl}
               installations={activeInstallations}
               gitLabInstallations={workspace.gitLabInstallations}
               gitLabAccountAvailable={isGitLabAccountConnectionConfigured()}

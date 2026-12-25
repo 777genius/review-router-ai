@@ -76,6 +76,7 @@ export function OperationReadback({
   managementScope,
   addToWorkspace,
   onConnected,
+  retainUnknown,
 }: {
   context: string;
   scope: string;
@@ -111,6 +112,7 @@ export function OperationReadback({
   addToWorkspace?: AddConnectionToWorkspace | undefined;
   /** Once the new connection is added to the workspace it was made from. */
   onConnected?: ((bindingId: string) => void) | undefined;
+  retainUnknown?: boolean;
 }) {
   const client = useQueryClient();
   const [pollUntil] = useState(
@@ -180,6 +182,7 @@ export function OperationReadback({
       : pollUntil,
     onState,
     dismiss,
+    retainUnknown,
   });
   const [showExisting, setShowExisting] = useState(false);
   useEffect(() => {

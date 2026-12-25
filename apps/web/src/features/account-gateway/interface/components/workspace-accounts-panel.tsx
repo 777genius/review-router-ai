@@ -19,13 +19,18 @@ export function WorkspaceAccountsPanel({
       hideToolbar
       bootstrap={bootstrap}
       {...(props.workspaceId ? { workspaceId: props.workspaceId } : {})}
-      renderAccounts={(accounts, actions) => (
-        <WorkspacePersonalAccounts
-          {...props}
-          managementRows={accounts}
-          managementActions={actions}
-        />
-      )}
+      {...(props.api && props.scope
+        ? {
+            renderAccounts: (accounts, actions, status) => (
+              <WorkspacePersonalAccounts
+                {...props}
+                managementRows={accounts}
+                managementActions={actions}
+                managementStatus={status}
+              />
+            ),
+          }
+        : {})}
     />
   );
 }

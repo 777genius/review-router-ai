@@ -58,3 +58,37 @@ export function savedStartTimes(
     }),
   );
 }
+
+/** Reconnect targets are non-secret row identifiers; only retained nonces apply. */
+export function savedReconnectTargets(
+  key: string,
+  nonces: readonly string[],
+): Record<string, string> {
+  const raw = sessionStorage.getItem(key) ?? "{}";
+  let saved: unknown;
+  try {
+    saved = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+  return Object.fromEntries(
+    nonces.flatMap((nonce) => {
+      const id = (saved as Record<string, unknown>)[nonce];
+      return typeof id === "string" && id.length > 0 && id.length <= 160
+        ? [[nonce, id] as const]
+        : [];
+    }),
+  );
+}
+
+export function savedStartTimesFor(
+  times: Record<string, number>,
+  nonces: readonly string[],
+): Record<string, number> {
+  return Object.fromEntries(
+    nonces.flatMap((nonce) =>
+      times[nonce] === undefined ? [] : [[nonce, times[nonce]] as const],
+    ),
+  );
+}

@@ -21,7 +21,7 @@ import {
 } from "../../features/lifecycle/ui";
 import { useAccountLifecycleActivities } from "../hooks/use-account-lifecycle-activities";
 
-import { useContext, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import {
   QueryClient,
   useInfiniteQuery,
@@ -30,6 +30,7 @@ import {
 } from "@tanstack/react-query";
 import { Button, Dialog } from "@reviewrouter/ui";
 import { AccountIdentity } from "./account-identity";
+import { AccountConnectionWarning } from "./account-connection-warning";
 import { AccountOwner } from "./account-owner";
 import { AccountUsageLine } from "../../../account-metadata/ui";
 import { readAccountResult } from "../../application/account-read-result";
@@ -38,7 +39,6 @@ import {
   accountsCopy,
   connectionRowStatus,
   neverConnected,
-  notConnectedText,
   removedFromWorkspaceText,
   removeFromWorkspaceCopy,
 } from "../../application/accounts-copy";
@@ -79,6 +79,7 @@ type Props = {
   initialPage?: AccountsResult<AccountsPage> | undefined;
   managementRows?: readonly AccountView[];
   managementActions?: ((account: AccountView) => React.ReactNode) | undefined;
+  managementStatus?: ((account: AccountView) => React.ReactNode) | undefined;
 };
 
 // Rendering is opt-in at trusted server composition; no endpoint discovery or gate activation.
@@ -107,6 +108,7 @@ function WorkspacePersonalRows({
   managementRows = [],
   initialPage,
   managementActions,
+  managementStatus,
   client,
 }: Props & { api: GatewayModelAccountsApi; client: QueryClient }) {
   const lifecycleActivities = useAccountLifecycleActivities(client);
@@ -223,6 +225,7 @@ function WorkspacePersonalRows({
   const listed = accounts.filter(
     (row) => !(row.sourceId && ownConnectionIds?.has(row.sourceId)),
   );
+  const shown = denied ? [] : listed;
 
   async function submit(request: DetachRequest, readOnly = false) {
     if (!canDetach || busy.current) return;
@@ -360,7 +363,7 @@ function WorkspacePersonalRows({
           <span />
         </div>
       )}
-      {(denied ? [] : listed).map((row) => (
+      {shown.map((row) => (
         <article
           key={row.connectionId}
           aria-label={row.label}
@@ -423,13 +426,10 @@ function WorkspacePersonalRows({
                 row.state === "tombstoned"
               }
             />
-            {!failed &&
-            neverConnected(row) &&
-            !lifecycleActivities.has(row.connectionId) ? (
-              <p className="mt-2 text-xs text-slate-400">
-                {notConnectedText(row, accounts)}
-              </p>
-            ) : null}
+            {neverConnected(row) &&
+            (failed || lifecycleActivities.has(row.connectionId)) ? null : (
+              <AccountConnectionWarning account={row} listed={accounts} />
+            )}
           </div>
           <AccountOwner account={row} />
           <div className="text-sm text-slate-300">
@@ -474,8 +474,19 @@ function WorkspacePersonalRows({
               />
             ) : null}
           </div>
+          {managementStatus?.(row)}
         </article>
       ))}
+      {managementRows
+        .filter(
+          (account) =>
+            !shown.some((row) => row.connectionId === account.connectionId),
+        )
+        .map((account) => (
+          <Fragment key={account.connectionId}>
+            {managementStatus?.(account)}
+          </Fragment>
+        ))}
       {/* In the combined list its toolbar refresh already rereads these rows;
           a separate button stays only to recover from a failed read. */}
       {!ownConnectionIds || failed || pages.hasNextPage ? (

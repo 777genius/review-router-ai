@@ -32,11 +32,14 @@ import {
   operationsChangedEvent,
   savedConnectWorkspaces,
   savedNonces,
-  savedStartTimes,
+  savedReconnectTargets,
+  savedStartTimesFor,
 } from "../state/account-gateway-operation-state";
 import type { AccountGatewayManagementApi } from "../state/account-gateway-management-api";
 import type { AccountGatewayInventory } from "./use-account-gateway-inventory";
 import { useAccountLifecycleActivities } from "./use-account-lifecycle-activities";
+import { useSignInRecovery } from "./use-signin-recovery";
+import { useOperationStates } from "./use-operation-states";
 
 /** Owns persisted operation identity, fresh credential handoffs and readback. */
 export function useAccountGatewayOperations({
@@ -60,6 +63,7 @@ export function useAccountGatewayOperations({
   const storageKey = `rr-c3-account-operations:${scope}`;
   const connectWorkspacesKey = `${storageKey}:connect-workspaces`;
   const startTimesKey = `${storageKey}:started`;
+  const reconnectTargetsKey = `${storageKey}:reconnect-targets`;
   const [nonces, setNonces] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
@@ -77,29 +81,24 @@ export function useAccountGatewayOperations({
   const [connectWorkspaces, setConnectWorkspaces] = useState<
     Record<string, string>
   >({});
+  const [reconnectTargets, setReconnectTargets] = useState<
+    Record<string, string>
+  >({});
   const [startTimes, setStartTimes] = useState<Record<string, number>>({});
+  const recovery = useSignInRecovery(scope, storageKey, {
+    setNonces,
+    setActiveNonce,
+    setWorkspaces: setConnectWorkspaces,
+    setTargets: setReconnectTargets,
+    setTimes: setStartTimes,
+    setMessage,
+  });
   // Requests started in this view. Only these hold the form while their first
   // result is read; a request restored from an earlier visit never does.
   const [startedHere, setStartedHere] = useState<readonly string[]>([]);
-  const [operationStates, setOperationStates] = useState<
-    Record<string, AccountOperationView["state"]>
-  >({});
-  const reportState = useCallback(
-    (nonce: string, state: AccountOperationView["state"]) =>
-      setOperationStates((previous) =>
-        previous[nonce] === state ? previous : { ...previous, [nonce]: state },
-      ),
-    [],
-  );
-  const readStartTimes = useCallback(
-    (saved: readonly string[]) => {
-      try {
-        setStartTimes(savedStartTimes(startTimesKey, saved));
-      } catch {
-        /* Without a start time a request only counts as old. */
-      }
-    },
-    [startTimesKey],
+  const { operationStates, reportState, readStartTimes } = useOperationStates(
+    startTimesKey,
+    setStartTimes,
   );
   const [deviceHandoffs, setDeviceHandoffs] = useState<
     Record<string, DeviceAuthorization>
@@ -133,6 +132,11 @@ export function useAccountGatewayOperations({
       } catch {
         /* An unreadable record only skips automatic workspace attach. */
       }
+      try {
+        setReconnectTargets(savedReconnectTargets(reconnectTargetsKey, saved));
+      } catch {
+        /* Keep status in the general list. */
+      }
       readStartTimes(saved);
       setReady(true);
     } catch {
@@ -143,6 +147,7 @@ export function useAccountGatewayOperations({
   }, [
     storageKey,
     connectWorkspacesKey,
+    reconnectTargetsKey,
     readStartTimes,
     embedded,
     setActiveNonce,
@@ -152,6 +157,7 @@ export function useAccountGatewayOperations({
     // owner. A connection saved or dismissed in one shows its status in both.
     const sync = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== storageKey) return;
+      recovery.readRecoveries();
       try {
         const saved = savedNonces(storageKey);
         setNonces(saved);
@@ -162,6 +168,7 @@ export function useAccountGatewayOperations({
         setConnectWorkspaces(
           savedConnectWorkspaces(connectWorkspacesKey, saved),
         );
+        setReconnectTargets(savedReconnectTargets(reconnectTargetsKey, saved));
         readStartTimes(saved);
       } catch {
         /* Keep the statuses already shown. */
@@ -169,7 +176,14 @@ export function useAccountGatewayOperations({
     };
     window.addEventListener(operationsChangedEvent, sync);
     return () => window.removeEventListener(operationsChangedEvent, sync);
-  }, [storageKey, connectWorkspacesKey, readStartTimes, setActiveNonce]);
+  }, [
+    storageKey,
+    connectWorkspacesKey,
+    reconnectTargetsKey,
+    readStartTimes,
+    recovery.readRecoveries,
+    setActiveNonce,
+  ]);
   const offerCompletionHandoff = useCallback((nonce: string) => {
     if (completionHandoffRef.current) return;
     completionHandoffRef.current = nonce;
@@ -180,7 +194,11 @@ export function useAccountGatewayOperations({
     completionHandoffRef.current = null;
     setCompletionHandoff((current) => (current === nonce ? null : current));
   }, []);
-  function reserveNonce(connectWorkspaceId?: string): string | null {
+  function reserveNonce(
+    connectWorkspaceId?: string,
+    reconnectConnectionId?: string,
+    recoverableSignIn = false,
+  ): string | null {
     if (!ready || nonces.length >= 8) {
       setMessage(
         ready && embedded
@@ -204,11 +222,24 @@ export function useAccountGatewayOperations({
         sessionStorage.setItem(connectWorkspacesKey, JSON.stringify(records));
         setConnectWorkspaces(records);
       }
+      if (reconnectConnectionId) {
+        const targets = savedReconnectTargets(reconnectTargetsKey, next);
+        targets[nonce] = reconnectConnectionId;
+        sessionStorage.setItem(reconnectTargetsKey, JSON.stringify(targets));
+        setReconnectTargets(targets);
+      }
       // Persist BEFORE request entry: a lost response/reload preserves the operation identity.
       sessionStorage.setItem(storageKey, JSON.stringify(next));
       setNonces(next);
       const started = { ...startTimes, [nonce]: Date.now() };
       setStartTimes(started);
+      if (recoverableSignIn)
+        recovery.remember(
+          nonce,
+          started[nonce]!,
+          connectWorkspaceId,
+          reconnectConnectionId,
+        );
       try {
         sessionStorage.setItem(
           startTimesKey,
@@ -234,6 +265,14 @@ export function useAccountGatewayOperations({
       const next = savedNonces(storageKey).filter((n) => n !== nonce);
       sessionStorage.setItem(storageKey, JSON.stringify(next));
       setNonces(next);
+      recovery.forget(nonce);
+      try {
+        const targets = savedReconnectTargets(reconnectTargetsKey, next);
+        sessionStorage.setItem(reconnectTargetsKey, JSON.stringify(targets));
+        setReconnectTargets(targets);
+      } catch {
+        /* A stale target cannot select a removed nonce. */
+      }
       try {
         sessionStorage.setItem(
           startTimesKey,
@@ -299,6 +338,8 @@ export function useAccountGatewayOperations({
           : null
         : reserveNonce(
             "connectionId" in intent ? undefined : attachWorkspaceId,
+            "connectionId" in intent ? intent.connectionId : undefined,
+            method === "browser" || method === "device_code",
           );
     } catch {
       tab?.close();
@@ -448,6 +489,7 @@ export function useAccountGatewayOperations({
     if (submitting.current) return;
     const nonce = reserveNonce(
       intent.kind === "connect" ? attachWorkspaceId : undefined,
+      intent.kind === "reconnect" ? intent.connectionId : undefined,
     );
     if (!nonce) return;
     submitting.current = true;
@@ -524,6 +566,9 @@ export function useAccountGatewayOperations({
     data?.status !== "ok";
   return {
     nonces,
+    recoveries: recovery.recoveries,
+    recoveredNonces: recovery.recoveredNonces,
+    recoverSignIn: recovery.recover,
     message,
     startTimes,
     startedHere,
@@ -534,6 +579,7 @@ export function useAccountGatewayOperations({
     embedded,
     followedNonce,
     connectWorkspaces,
+    reconnectTargets,
     deviceHandoffs,
     completionProviders,
     lifecycleActivities,
@@ -547,15 +593,4 @@ export function useAccountGatewayOperations({
     detachMutation,
     disabled,
   };
-}
-
-function savedStartTimesFor(
-  times: Record<string, number>,
-  nonces: readonly string[],
-): Record<string, number> {
-  return Object.fromEntries(
-    nonces.flatMap((nonce) =>
-      times[nonce] === undefined ? [] : [[nonce, times[nonce]] as const],
-    ),
-  );
 }
