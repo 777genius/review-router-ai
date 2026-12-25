@@ -70,3 +70,19 @@ it("never restores malformed, expired, future or conflicting locators", () => {
   );
   expect(readSignInRecoveries("alice")).toEqual([]);
 });
+
+it("degrades to the same-tab path when persistent storage is blocked", () => {
+  const blocked = () => {
+    throw new DOMException("blocked", "SecurityError");
+  };
+  vi.stubGlobal("localStorage", {
+    get length() {
+      return blocked();
+    },
+    setItem: blocked,
+    removeItem: blocked,
+  });
+  saveSignInRecovery("alice", { nonce: first, startedAt: Date.now() });
+  removeSignInRecovery("alice", first);
+  expect(readSignInRecoveries("alice")).toEqual([]);
+});

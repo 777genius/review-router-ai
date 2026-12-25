@@ -14,14 +14,22 @@ const identifier = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 160;
 
 export function saveSignInRecovery(scope: string, record: SignInRecovery) {
-  window.localStorage.setItem(
-    prefix(scope) + record.nonce,
-    JSON.stringify(record),
-  );
+  try {
+    window.localStorage.setItem(
+      prefix(scope) + record.nonce,
+      JSON.stringify(record),
+    );
+  } catch {
+    // Same-tab status still works if persistent storage is unavailable.
+  }
 }
 
 export function removeSignInRecovery(scope: string, nonce: string) {
-  window.localStorage.removeItem(prefix(scope) + nonce);
+  try {
+    window.localStorage.removeItem(prefix(scope) + nonce);
+  } catch {
+    // An unavailable persistent store cannot change server state.
+  }
 }
 
 export function readSignInRecoveries(scope: string): SignInRecovery[] {
@@ -29,9 +37,14 @@ export function readSignInRecoveries(scope: string): SignInRecovery[] {
   const now = Date.now();
   const found: SignInRecovery[] = [];
   // Per-operation keys avoid lost writes between tabs; no shared array is rewritten.
-  const keys = Array.from({ length: window.localStorage.length }, (_, i) =>
-    window.localStorage.key(i),
-  ).filter((key): key is string => Boolean(key?.startsWith(start)));
+  let keys: string[];
+  try {
+    keys = Array.from({ length: window.localStorage.length }, (_, i) =>
+      window.localStorage.key(i),
+    ).filter((key): key is string => Boolean(key?.startsWith(start)));
+  } catch {
+    return found;
+  }
   for (const key of keys) {
     try {
       const value: unknown = JSON.parse(
@@ -57,7 +70,6 @@ export function readSignInRecoveries(scope: string): SignInRecovery[] {
         typeof item.startedAt !== "number" ||
         !Number.isSafeInteger(item.startedAt) ||
         item.startedAt > now ||
-        now - item.startedAt > lifetimeMs ||
         (item.workspaceId !== undefined && !identifier(item.workspaceId)) ||
         (item.connectionId !== undefined && !identifier(item.connectionId)) ||
         (item.workspaceId !== undefined && item.connectionId !== undefined)

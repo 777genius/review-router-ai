@@ -46,13 +46,10 @@ export function useSignInRecovery(
   const recoveredKey = `${storageKey}:recovered`;
   const [recoveries, setRecoveries] = useState<SignInRecovery[]>([]);
   const [recoveredNonces, setRecoveredNonces] = useState<string[]>([]);
-  const readRecoveries = useCallback(() => {
-    try {
-      setRecoveries(readSignInRecoveries(scope));
-    } catch {
-      setRecoveries([]);
-    }
-  }, [scope]);
+  const readRecoveries = useCallback(
+    () => setRecoveries(readSignInRecoveries(scope)),
+    [scope],
+  );
   useEffect(() => {
     readRecoveries();
     window.addEventListener("storage", readRecoveries);
@@ -83,25 +80,17 @@ export function useSignInRecovery(
     workspaceId?: string,
     connectionId?: string,
   ) {
-    try {
-      saveSignInRecovery(scope, {
-        nonce,
-        startedAt,
-        ...(workspaceId ? { workspaceId } : {}),
-        ...(connectionId ? { connectionId } : {}),
-      });
-      readRecoveries();
-    } catch {
-      // Same-tab status still works if persistent storage is unavailable.
-    }
+    saveSignInRecovery(scope, {
+      nonce,
+      startedAt,
+      ...(workspaceId ? { workspaceId } : {}),
+      ...(connectionId ? { connectionId } : {}),
+    });
+    readRecoveries();
   }
   function forget(nonce: string) {
-    try {
-      removeSignInRecovery(scope, nonce);
-      readRecoveries();
-    } catch {
-      // An unavailable persistent store cannot change server state.
-    }
+    removeSignInRecovery(scope, nonce);
+    readRecoveries();
     try {
       const remaining = savedNonces(recoveredKey).filter((id) => id !== nonce);
       sessionStorage.setItem(recoveredKey, JSON.stringify(remaining));
