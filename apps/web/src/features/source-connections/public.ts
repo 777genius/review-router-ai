@@ -11,6 +11,7 @@ export {
   filterVisibleDashboardWorkspaces,
   latestInstallationPerAccount,
   selectDashboardWorkspace,
+  isGitLabOnlyWorkspace,
 } from "./application/dashboard-workspace-model";
 export type {
   DashboardWorkspace,

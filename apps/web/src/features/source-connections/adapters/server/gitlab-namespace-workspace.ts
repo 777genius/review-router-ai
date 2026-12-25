@@ -25,6 +25,10 @@ export type GitLabConnectionTarget = Readonly<{
   /** Owner or admin now, or the owner this connection will make. */
   canManage: boolean;
   connectedByOther: boolean;
+  /** Recorded in another workspace; it is named only for its own members. */
+  connectedElsewhere: null | Readonly<{
+    workspace: null | Readonly<{ id: string; name: string }>;
+  }>;
 }>;
 
 /** GitLab.com only, so the slug needs no host. */
@@ -55,10 +59,21 @@ export async function readGitLabConnectionTarget(
   });
   if (workspace && workspace.deletionState !== "active")
     throw new Error("gitlab_workspace_deleted");
-  const provisioning = workspace
-    ? await prisma.gitLabProjectProvisioning.findUnique({
-        where: { projectId: input.projectId },
-        select: { workspaceId: true, userId: true },
+  const { provisioning, repository } = await readProjectRecords(
+    prisma,
+    input.projectId,
+  );
+  const otherWorkspaceId = [provisioning, repository].find(
+    (record) => record && record.workspaceId !== workspace?.id,
+  )?.workspaceId;
+  const otherWorkspace = otherWorkspaceId
+    ? await prisma.workspace.findFirst({
+        where: {
+          id: otherWorkspaceId,
+          deletionState: "active",
+          members: { some: { userId: input.userId } },
+        },
+        select: { id: true, name: true },
       })
     : null;
   const canCreate =
@@ -75,9 +90,10 @@ export async function readGitLabConnectionTarget(
     canConnect: Boolean(workspace) || canCreate,
     canManage: canCreate || role === "owner" || role === "admin",
     connectedByOther:
-      provisioning?.workspaceId === workspace?.id &&
+      !otherWorkspaceId &&
       provisioning !== null &&
       provisioning.userId !== input.userId,
+    connectedElsewhere: otherWorkspaceId ? { workspace: otherWorkspace } : null,
   };
 }
 
@@ -129,20 +145,10 @@ async function assertProjectAvailable(
     readonly workspaceId: string | undefined;
   },
 ): Promise<void> {
-  const provisioning = await prisma.gitLabProjectProvisioning.findUnique({
-    where: { projectId: input.projectId },
-    select: { workspaceId: true, userId: true },
-  });
-  const repository = await prisma.repositoryConnection.findUnique({
-    where: {
-      provider_externalRepositoryId_sourceBaseUrl: {
-        provider: "gitlab",
-        externalRepositoryId: input.projectId,
-        sourceBaseUrl: "https://gitlab.com",
-      },
-    },
-    select: { workspaceId: true },
-  });
+  const { provisioning, repository } = await readProjectRecords(
+    prisma,
+    input.projectId,
+  );
   // The other workspace is never named: the caller may have no access to it.
   if (
     (provisioning && provisioning.workspaceId !== input.workspaceId) ||
@@ -151,6 +157,24 @@ async function assertProjectAvailable(
     throw new Error("gitlab_project_setup_repair_required");
   if (provisioning && provisioning.userId !== input.userId)
     throw new Error("gitlab_project_already_connected");
+}
+
+async function readProjectRecords(prisma: PrismaClient, projectId: string) {
+  const provisioning = await prisma.gitLabProjectProvisioning.findUnique({
+    where: { projectId },
+    select: { workspaceId: true, userId: true },
+  });
+  const repository = await prisma.repositoryConnection.findUnique({
+    where: {
+      provider_externalRepositoryId_sourceBaseUrl: {
+        provider: "gitlab",
+        externalRepositoryId: projectId,
+        sourceBaseUrl: "https://gitlab.com",
+      },
+    },
+    select: { workspaceId: true },
+  });
+  return { provisioning, repository };
 }
 
 async function recordNamespaceWorkspace(

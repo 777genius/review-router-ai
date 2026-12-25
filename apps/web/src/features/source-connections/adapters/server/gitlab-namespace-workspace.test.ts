@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { ensureGitLabNamespaceWorkspace } from "./gitlab-namespace-workspace";
+import {
+  ensureGitLabNamespaceWorkspace,
+  readGitLabConnectionTarget,
+} from "./gitlab-namespace-workspace";
 
 const lease = {
   userId: "user",
@@ -45,6 +48,40 @@ function harness(options: { exists: boolean; owner: boolean }) {
 }
 
 describe("GitLab namespace workspace", () => {
+  it("reports a project recorded elsewhere without naming a foreign workspace", async () => {
+    const prisma = {
+      workspace: {
+        findUnique: vi.fn(async () => null),
+        findFirst: vi.fn(async () => null),
+      },
+      gitLabProjectProvisioning: {
+        findUnique: vi.fn(async () => ({
+          workspaceId: "other",
+          userId: "someone",
+        })),
+      },
+      repositoryConnection: { findUnique: vi.fn(async () => null) },
+    };
+    const gateway = {
+      resolveProjectRootNamespace: vi.fn(async () => ({
+        id: "9",
+        name: "team",
+        kind: "group" as const,
+        ownerUserId: null,
+      })),
+      isRootNamespaceOwner: vi.fn(async () => true),
+    };
+    await expect(
+      readGitLabConnectionTarget(prisma as never, gateway, {
+        projectId: "42",
+        userId: "user",
+        externalUserId: "7",
+      }),
+    ).resolves.toMatchObject({
+      connectedByOther: false,
+      connectedElsewhere: { workspace: null },
+    });
+  });
   it("makes a proven namespace owner the workspace owner", async () => {
     const { run, tx } = harness({ exists: false, owner: true });
     await expect(run()).resolves.toEqual({ workspaceId: "w" });

@@ -299,6 +299,12 @@ export async function handleGitLabAccountInstallPost(
     ].includes(message)
       ? message
       : "gitlab_project_setup_unavailable";
+    // Only our own codes are logged: other messages may carry private values.
+    if (safe === "gitlab_project_setup_unavailable")
+      console.warn("gitlab_project_setup_failed", {
+        name: error instanceof Error ? error.name : typeof error,
+        reason: /^gitlab_[a-z0-9_]+$/u.test(message) ? message : "unclassified",
+      });
     const status =
       safe === "gitlab_connection_requires_sign_in"
         ? 401

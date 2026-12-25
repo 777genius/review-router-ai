@@ -37,6 +37,13 @@ export type DashboardWorkspaceSummary = {
   readonly hasWorkspaceWideAccess: boolean;
 };
 
+export function isGitLabOnlyWorkspace(workspace: DashboardWorkspace): boolean {
+  return (
+    workspace.installations.length === 0 &&
+    workspace.gitLabInstallations.length > 0
+  );
+}
+
 export function filterVisibleDashboardWorkspaces(
   workspaces: readonly DashboardWorkspaceSummary[],
 ): readonly DashboardWorkspaceSummary[] {

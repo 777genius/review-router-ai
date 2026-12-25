@@ -11,9 +11,11 @@ import { historyReaderContext, historyErrorStatus } from "../../server";
 
 export async function ReviewHistorySection({
   workspaceId,
+  gitLabOnly,
   params,
 }: {
   workspaceId: string;
+  gitLabOnly: boolean;
   params: Record<string, string | string[] | undefined>;
 }) {
   const search = new URLSearchParams();
@@ -66,6 +68,7 @@ export async function ReviewHistorySection({
     <HistoryView
       actorId={actorId}
       workspaceId={workspaceId}
+      gitLabOnly={gitLabOnly}
       seedId={randomUUID()}
       initialFilters={filters}
       initialPage={page}

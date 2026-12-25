@@ -21,6 +21,7 @@ const target = {
   canConnect: true,
   canManage: true,
   connectedByOther: false,
+  connectedElsewhere: null,
 };
 function setupFetch(post: Response) {
   return vi.fn(async (_url: string, init?: RequestInit) => {

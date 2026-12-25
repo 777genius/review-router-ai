@@ -31,6 +31,7 @@ import styles from "./history.module.css";
 export type HistoryViewProps = {
   actorId: string;
   workspaceId: string;
+  gitLabOnly?: boolean;
   seedId: string;
   initialFilters: HistoryFilters;
   initialPage: HistoryPullRequestPage | null;
@@ -74,7 +75,9 @@ function HistoryInstance({
   initialPage,
   initialRepositories,
   initialError,
+  gitLabOnly = false,
 }: HistoryViewProps) {
+  const changeRequest = gitLabOnly ? "merge request" : "pull request";
   const scope = useHistoryScope();
   const client = useQueryClient();
   const router = useRouter();
@@ -211,7 +214,7 @@ function HistoryInstance({
         <div>
           <h1 className={styles.title}>Reviews</h1>
           <p className={styles.subtitle}>
-            Find a pull request and see how its latest review is going.
+            Find a {changeRequest} and see how its latest review is going.
           </p>
         </div>
         <Button
@@ -238,7 +241,7 @@ function HistoryInstance({
           label="Search"
           type="search"
           name="review-search"
-          placeholder="PR title, #number, or repository"
+          placeholder={`${gitLabOnly ? "MR" : "PR"} title, #number, or repository`}
           value={search}
           disabled={scope.denied}
           onChange={(event) => setSearch(event.target.value)}
@@ -369,10 +372,13 @@ function HistoryInstance({
                 {historyDay(page.coverage.availableSince)}. Dates are UTC.
               </p>
               <h2 className={styles.srOnly} tabIndex={-1} ref={heading}>
-                Pull requests
+                {gitLabOnly ? "Merge requests" : "Pull requests"}
               </h2>
               {page.items.length ? (
-                <ul className={styles.rows} aria-label="Reviewed pull requests">
+                <ul
+                  className={styles.rows}
+                  aria-label={`Reviewed ${changeRequest}s`}
+                >
                   {page.items.map((row) => (
                     <HistoryRow
                       key={`${revision}-${row.id}`}
@@ -386,8 +392,10 @@ function HistoryInstance({
                   <p>{filtered ? "No matching reviews." : "No reviews yet."}</p>
                   <p>
                     {filtered
-                      ? "Try different filters to find a pull request."
-                      : "Supported GitHub reviews will appear here when ReviewRouter receives a review request."}
+                      ? `Try different filters to find a ${changeRequest}.`
+                      : gitLabOnly
+                        ? "GitLab reviews are not listed here yet. Find them in the comments on each merge request."
+                        : "Supported GitHub reviews will appear here when ReviewRouter receives a review request."}
                   </p>
                 </div>
               )}

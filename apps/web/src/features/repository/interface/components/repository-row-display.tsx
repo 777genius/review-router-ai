@@ -38,8 +38,8 @@ export function RepositoryNameLink({
 }
 
 export function repositoryDisplayName(fullName: string): string {
-  const [, repo] = fullName.split("/");
-  return repo || fullName;
+  // Everything below the namespace: GitLab projects can sit in subgroups.
+  return fullName.slice(fullName.indexOf("/") + 1) || fullName;
 }
 
 export function RepositoryStarsBadge({

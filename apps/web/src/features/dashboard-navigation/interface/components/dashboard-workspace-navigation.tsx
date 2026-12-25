@@ -3,6 +3,7 @@ import {
   type DashboardWorkspace,
   type DashboardWorkspaceSummary,
   type PendingOrganizationInstallRequest,
+  isGitLabOnlyWorkspace,
 } from "../../../source-connections/public";
 import { ConnectSourceDialog } from "../../../source-connections/ui";
 import {
@@ -109,9 +110,7 @@ export function WorkspaceSwitcher({
       label: workspace.workspace.name,
       avatarUrl: workspaceAvatarUrl(workspace.workspace, fallbackUser),
       repositoryCount: workspace.repositoryCount,
-      gitLabOnly:
-        workspace.workspace.installations.length === 0 &&
-        workspace.workspace.gitLabInstallations.length > 0,
+      gitLabOnly: isGitLabOnlyWorkspace(workspace.workspace),
       ...(workspace.hasWorkspaceWideAccess
         ? {}
         : { statusLabel: "Repo access" }),

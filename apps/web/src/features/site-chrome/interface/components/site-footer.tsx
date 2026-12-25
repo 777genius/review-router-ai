@@ -120,7 +120,7 @@ export function SiteFooter(): React.ReactElement {
                   <span className="font-medium text-cyan-50">
                     No code custody by default.
                   </span>{" "}
-                  Review execution remains in your GitHub Actions boundary.
+                  Review execution remains in your own CI boundary.
                 </p>
               </div>
             </div>
