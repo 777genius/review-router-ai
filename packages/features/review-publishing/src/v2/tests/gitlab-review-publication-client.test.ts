@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { GitLabReviewV2PublicationClient } from "../infrastructure/gitlab/gitlab-review-publication-client";
 import {
   canonicalReviewPublicationJson,
+  ReviewPublicationKind,
   ReviewV2PublicationPayloadKind,
   ReviewV2ScmMutationFailureOutcome,
   type ReviewPublicationOperation,
@@ -120,6 +121,50 @@ describe("GitLab V2 discussion publication", () => {
       ).toHaveLength(1);
     },
   );
+
+  it("reports a failure before any write as no effect, and a lost write as unknown", async () => {
+    let failRevision = true;
+    const client = new GitLabReviewV2PublicationClient({
+      projectId: "1",
+      botUserId: "42",
+      token: "bot-token",
+      permit,
+      payloads: {
+        async resolve() {
+          return { ...payload, kind: ReviewV2PublicationPayloadKind.Summary };
+        },
+      },
+      assertCurrent: async () => {},
+      assertRevision: async () => {
+        if (failRevision)
+          throw new Error("gitlab_publication_freshness_changed");
+      },
+      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+        if (init?.method === "POST") throw new Error("socket closed");
+        return response(String(url).endsWith("/user") ? { id: 42 } : []);
+      }) as typeof fetch,
+    });
+    const apply = () =>
+      client.applyOperation({ operation, capability: {} as never });
+    await expect(apply()).rejects.toMatchObject({
+      safeCode: "gitlab_publication_freshness_changed",
+      outcome: ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+      retryable: false,
+    });
+    await expect(
+      client.applyOperation({
+        operation: {
+          ...operation,
+          publicationKind: ReviewPublicationKind.ThreadLifecycle,
+        },
+        capability: {} as never,
+      }),
+    ).rejects.toMatchObject({ retryable: true });
+    failRevision = false;
+    await expect(apply()).rejects.toMatchObject({
+      outcome: ReviewV2ScmMutationFailureOutcome.EffectMayExist,
+    });
+  });
 
   it("does not treat a copied marker from a human as the bot's note", async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>
