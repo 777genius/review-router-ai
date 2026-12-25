@@ -6,6 +6,8 @@ export { handleGitLabInstallPost } from "./adapters/inbound-http/gitlab-install-
 export {
   handleGitLabAccountInstallPost,
   handleGitLabAccountSelectedProjectGet,
+  handleGitLabInstanceInstallPost,
+  handleGitLabInstanceSelectedProjectGet,
 } from "./adapters/inbound-http/gitlab-account-install-route";
 export { handleGitLabInstanceAppPost } from "./adapters/inbound-http/gitlab-instance-app-route";
 export {
@@ -36,6 +38,7 @@ export {
   handleGitLabConnectionCallbackGet,
   handleGitLabConnectionDisconnectPost,
   handleGitLabAccountProjectsGet,
+  handleGitLabInstanceProjectsGet,
 } from "./adapters/inbound-http/gitlab-account-connection-routes";
 export {
   isGitLabAccountConnectionConfigured,

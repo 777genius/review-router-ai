@@ -4,6 +4,7 @@ export type * from "./application/ports/gitlab-connection-oauth-port";
 export { OpenIdGitLabConnectionOAuth } from "./infrastructure/gitlab/openid-gitlab-connection-oauth";
 export {
   deriveGitLabWebhookSecret,
+  gitLabWebhookPath,
   gitLabWebhookConfigurationDigest,
   verifyGitLabWebhookSecret,
 } from "./infrastructure/gitlab/gitlab-webhook-secret";

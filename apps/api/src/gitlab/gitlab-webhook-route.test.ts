@@ -1,6 +1,10 @@
 import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
 import { deriveGitLabWebhookSecret } from "@reviewrouter/features-auth/gitlab-connection";
+import {
+  gitLabProjectAggregateId,
+  gitLabWebhookInstanceId,
+} from "@reviewrouter/features-gitlab-integration";
 import { registerGitLabWebhookRoute } from "./gitlab-webhook-route";
 
 const env = {
@@ -27,6 +31,7 @@ async function fixture() {
   const app = Fastify();
   const enqueue = vi.fn().mockResolvedValue(undefined);
   await registerGitLabWebhookRoute(app, {
+    instanceBaseUrls: async () => [],
     inbox: { enqueue },
     env,
     now: () => new Date("2026-01-01T00:00:00Z"),
@@ -34,6 +39,56 @@ async function fixture() {
   return { app, enqueue };
 }
 describe("GitLab project webhook", () => {
+  it("keeps equal project ids of two instances apart", async () => {
+    const urls = ["https://a.example.com", "https://b.example.com"];
+    const [a, b] = urls.map((url) => gitLabWebhookInstanceId(url)!);
+    const app = Fastify();
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    await registerGitLabWebhookRoute(app, {
+      instanceBaseUrls: async () => urls,
+      inbox: { enqueue },
+      env,
+      now: () => new Date("2026-01-01T00:00:00Z"),
+    });
+    const send = async (path: string, instanceId?: string) =>
+      (
+        await app.inject({
+          method: "POST",
+          url: path,
+          headers: {
+            ...headers,
+            "x-gitlab-token": deriveGitLabWebhookSecret("42", env, instanceId),
+          },
+          payload: body,
+        })
+      ).statusCode;
+    // A secret is good for its own instance route only.
+    expect(await send(`/webhooks/gitlab/i/${b}/42`, a)).toBe(401);
+    expect(await send(`/webhooks/gitlab/i/${b}/42`)).toBe(401);
+    expect(await send("/webhooks/gitlab/42", a)).toBe(401);
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(await send(`/webhooks/gitlab/i/${a}/42`, a)).toBe(202);
+    expect(await send(`/webhooks/gitlab/i/${b}/42`, b)).toBe(202);
+    expect(await send("/webhooks/gitlab/42")).toBe(202);
+    const calls = enqueue.mock.calls.map(([input]) => input);
+    expect(calls.map((input) => input.sourceBaseUrl)).toEqual([
+      ...urls,
+      "https://gitlab.com",
+    ]);
+    // Same delivery id and project id, three separate queue identities.
+    expect(
+      new Set(calls.map((input) => input.payload.deliveryIdentityHash)).size,
+    ).toBe(3);
+    expect(
+      new Set(
+        calls.map((input) =>
+          gitLabProjectAggregateId(input.sourceBaseUrl, input.projectId),
+        ),
+      ).size,
+    ).toBe(3);
+    await app.close();
+  });
+
   it("authenticates, scopes and normalizes a delivery before enqueueing", async () => {
     const { app, enqueue } = await fixture();
     const response = await app.inject({
@@ -45,6 +100,7 @@ describe("GitLab project webhook", () => {
     expect(response.statusCode).toBe(202);
     expect(enqueue).toHaveBeenCalledWith({
       projectId: "42",
+      sourceBaseUrl: "https://gitlab.com",
       occurredAt: new Date("2026-01-01T00:00:00Z"),
       payload: {
         protocolVersion: 1,

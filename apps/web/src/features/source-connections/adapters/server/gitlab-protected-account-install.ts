@@ -1,4 +1,3 @@
-import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import {
   buildGitLabReviewRouterVariables,
   prepareProtectedGitLabPublisher,
@@ -25,6 +24,7 @@ export async function installProtectedGitLabAccountProject(
   input: {
     readonly workspaceId: string;
     readonly projectId: string;
+    readonly sourceBaseUrl: string;
     readonly lease: GitLabConnectionLease;
     readonly runtimeImage: string;
     readonly trustedRuntimeImages?: readonly string[] | undefined;
@@ -92,7 +92,7 @@ export async function installProtectedGitLabAccountProject(
   const reusable = await dependencies.journal.findReusable(identity);
   await dependencies.inventory.assertProjectsNotOwned({
     workspaceId: input.workspaceId,
-    sourceBaseUrl: gitLabDotComBaseUrl,
+    sourceBaseUrl: input.sourceBaseUrl,
     namespacePath: selected.fullName,
     projects: [selected],
     ...(reusable?.recordedFullName
@@ -140,7 +140,7 @@ export async function installProtectedGitLabAccountProject(
     return dependencies.inventory.record({
       workspaceId: input.workspaceId,
       installedByUserId: lease.userId,
-      sourceBaseUrl: gitLabDotComBaseUrl,
+      sourceBaseUrl: input.sourceBaseUrl,
       namespacePath: selected.fullName,
       sourceKind: "project",
       requestStartedAt: requestedAt,
@@ -216,6 +216,7 @@ export async function installProtectedGitLabAccountProject(
     await ensureBranch();
     await dependencies.webhook.ensure({
       projectId: selected.projectId,
+      sourceBaseUrl: input.sourceBaseUrl,
       apiBaseUrl: input.apiBaseUrl,
       workspaceId: input.workspaceId,
       userId: lease.userId,
@@ -265,6 +266,7 @@ export async function installProtectedGitLabAccountProject(
     await ensureBranch();
     await dependencies.webhook.ensure({
       projectId: selected.projectId,
+      sourceBaseUrl: input.sourceBaseUrl,
       apiBaseUrl: input.apiBaseUrl,
       workspaceId: input.workspaceId,
       userId: lease.userId,

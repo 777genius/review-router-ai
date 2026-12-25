@@ -208,6 +208,7 @@ describe.skipIf(!enabled)("real GitLab ingress through durable worker", () => {
       );
       await admin.query("COMMIT");
       await registerGitLabWebhookRoute(app, {
+        instanceBaseUrls: async () => [],
         inbox: new PrismaGitLabWebhookInbox(apiPrisma),
         env: secretEnv,
         now: () => new Date(),

@@ -1,13 +1,15 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Badge } from "@reviewrouter/ui";
 import {
   getDashboardMutationStatus,
+  getDashboardSignedInActor,
   getDashboardWorkspaceScope,
 } from "../../../../../workspace-access/server";
 import { getPrisma } from "../../../../../../platform/database/prisma";
 import { LogoMark } from "../../../../../site-identity/ui";
 import { isManualGitLabSetupAvailable } from "../../../../application/manual-gitlab-setup";
 import { GitLabConnectWizard } from "./gitlab-connect-wizard";
+import { listGitLabInstanceConnections } from "../../../../server";
 import { GitLabAccountSetup } from "./gitlab-account-setup";
 
 type GitLabSetupPageProps = {
@@ -27,6 +29,7 @@ export async function GitLabSetupPage({
     workspaceId: requestedWorkspaceId,
     installationId: requestedInstallationId,
     projectId,
+    instanceId: readParam(params.instanceId),
   });
   const [mutationStatus, workspaceScope] = await Promise.all([
     getDashboardMutationStatus(),
@@ -45,7 +48,10 @@ export async function GitLabSetupPage({
       <main className="mx-auto w-full max-w-5xl px-4 py-8">
         <GitLabAccountSetup
           projectId={projectId}
-          manualSetupAvailable={isManualGitLabSetupAvailable()}
+          instance={await readInstance(readParam(params.instanceId))}
+          manualSetupAvailable={
+            !readParam(params.instanceId) && isManualGitLabSetupAvailable()
+          }
         />
       </main>
     );
@@ -159,11 +165,27 @@ function gitLabSetupCallbackUrl(input: {
   readonly workspaceId: string;
   readonly installationId: string;
   readonly projectId: string;
+  readonly instanceId: string;
 }): string {
   const query = new URLSearchParams();
   if (input.workspaceId) query.set("workspaceId", input.workspaceId);
   if (input.projectId) query.set("projectId", input.projectId);
   if (input.installationId) query.set("installationId", input.installationId);
+  if (input.instanceId) query.set("instanceId", input.instanceId);
   const suffix = query.toString();
   return suffix ? `/setup/gitlab?${suffix}` : "/setup/gitlab";
+}
+
+/** The instance of the user's own grant; an unknown id is not found. */
+async function readInstance(
+  instanceId: string,
+): Promise<{ id: string; baseUrl: string } | undefined> {
+  if (!instanceId) return undefined;
+  const actor = await getDashboardSignedInActor({ readOnly: true });
+  const connections = actor
+    ? await listGitLabInstanceConnections(actor.userId, null)
+    : [];
+  const match = connections.find((item) => item.instanceId === instanceId);
+  if (!match) notFound();
+  return { id: match.instanceId, baseUrl: match.baseUrl };
 }

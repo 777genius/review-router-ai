@@ -99,7 +99,10 @@ describe.skipIf(!adminUrl)(
           updatedAt: new Date(),
         },
       });
-      journal = new PrismaGitLabPublisherJournal(database.prisma);
+      journal = new PrismaGitLabPublisherJournal(
+        database.prisma,
+        "https://gitlab.com",
+      );
       input = {
         projectId: "123",
         workspaceId: workspace.id,
@@ -311,6 +314,7 @@ describe.skipIf(!adminUrl)(
       };
       const writer = new PrismaGitLabProtectedPublisherCredentialWriter(
         database.prisma,
+        "https://gitlab.com",
         env,
       );
       const replacement = {

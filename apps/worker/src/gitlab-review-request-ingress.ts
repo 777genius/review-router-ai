@@ -1,4 +1,7 @@
-import type { GitLabReviewRequestHint } from "@reviewrouter/features-gitlab-integration";
+import {
+  gitLabProjectAggregateId,
+  type GitLabReviewRequestHint,
+} from "@reviewrouter/features-gitlab-integration";
 import {
   ReviewRequestedRegisterStatus,
   ReviewRequestedTriggerKind,
@@ -23,6 +26,7 @@ export interface GitLabReviewIngressAuthority {
     scmRepositoryIdentityId: string,
   ): Promise<{
     projectId: string;
+    sourceBaseUrl: string;
     workspaceId: string;
     repositoryConnectionId: string;
     scmRepositoryIdentityId: string;
@@ -76,6 +80,8 @@ export class GitLabReviewRequestIngress {
     hint: GitLabReviewRequestHint;
     deliveryIdentityHash: string;
     occurredAt: Date;
+    /** Queue key of the delivery; it names the instance and project. */
+    aggregateId: string;
     expectedScope: {
       workspaceId: string;
       repositoryConnectionId: string;
@@ -94,6 +100,8 @@ export class GitLabReviewRequestIngress {
     );
     if (
       context.projectId !== input.hint.projectId ||
+      input.aggregateId !==
+        gitLabProjectAggregateId(context.sourceBaseUrl, context.projectId) ||
       context.workspaceId !== input.expectedScope.workspaceId ||
       context.repositoryConnectionId !==
         input.expectedScope.repositoryConnectionId ||

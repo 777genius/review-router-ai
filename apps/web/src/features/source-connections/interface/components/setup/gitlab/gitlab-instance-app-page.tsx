@@ -57,7 +57,14 @@ type Props = {
 
 export async function GitLabInstanceAppPage({
   searchParams,
-}: Props): Promise<React.ReactElement> {
+  renderCatalogue,
+}: Props & {
+  /** The project list, composed by the page to keep features apart. */
+  readonly renderCatalogue?: (instance: {
+    readonly id: string;
+    readonly baseUrl: string;
+  }) => React.ReactNode;
+}): Promise<React.ReactElement> {
   const actor = await getDashboardSignedInActor({ readOnly: true });
   if (actor === null)
     redirect("/auth/signin?callbackUrl=%2Fsetup%2Fgitlab%2Finstance");
@@ -150,10 +157,16 @@ export async function GitLabInstanceAppPage({
             review credentials.
           </p>
           {connections.map((connection) => (
-            <InstanceConnection
-              key={connection.instanceId}
-              connection={connection}
-            />
+            <div key={connection.instanceId} className="space-y-3">
+              <InstanceConnection connection={connection} />
+              {connection.status.state === "connected" &&
+              connection.status.scope === "api"
+                ? renderCatalogue?.({
+                    id: connection.instanceId,
+                    baseUrl: connection.baseUrl,
+                  })
+                : null}
+            </div>
           ))}
         </section>
       ) : null}

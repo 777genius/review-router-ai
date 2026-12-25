@@ -88,6 +88,7 @@ describe.skipIf(!databaseUrl)(
       const results = await Promise.all(
         leases.map((lease, index) =>
           ensureGitLabNamespaceWorkspace(prisma, gateway, {
+            sourceBaseUrl: "https://gitlab.com",
             projectId: String(index + 1),
             lease,
           }),

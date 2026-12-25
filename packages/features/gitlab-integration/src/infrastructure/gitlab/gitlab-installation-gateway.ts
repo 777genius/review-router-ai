@@ -36,10 +36,7 @@ import type {
   GitLabProjectInstallationSettings,
   GitLabSetupMergeRequestFile,
 } from "../../domain/gitlab-installation";
-import {
-  gitLabDotComBaseUrl,
-  type GitLabInstance,
-} from "@reviewrouter/shared/scm";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
 const maintainerAccessLevel = 40;
 const ownerAccessLevel = 50;
@@ -189,11 +186,6 @@ export class GitLabInstallationGateway
   }): Promise<ScmRepositoryCatalogPage> {
     if (this.tokenAuthMode !== "bearer") {
       throw new Error("gitlab_account_oauth_required");
-    }
-    // The initial product consent is registered with GitLab.com only.
-    // Never route that account credential to a caller-configured instance.
-    if (this.instance.baseUrl !== gitLabDotComBaseUrl) {
-      throw new Error("gitlab_account_oauth_origin_unsupported");
     }
     // GitLab's simple project representation omits fields required by the
     // catalogue (notably archived); request the full project representation.
@@ -1536,7 +1528,6 @@ export class GitLabInstallationGateway
   private assertProductOAuthProject(projectId: string): void {
     if (
       this.tokenAuthMode !== "bearer" ||
-      this.instance.baseUrl !== gitLabDotComBaseUrl ||
       !/^[1-9][0-9]{0,15}$/u.test(projectId) ||
       !Number.isSafeInteger(Number(projectId))
     ) {

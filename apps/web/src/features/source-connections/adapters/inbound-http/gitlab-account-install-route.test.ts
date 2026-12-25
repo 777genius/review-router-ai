@@ -33,6 +33,9 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
   GitLabManagedReviewBranchGateway: class {},
   GitLabProjectServiceAccounts: class {},
   GitLabProjectReviewWebhook: class {},
+  gitLabWebhookInstanceId: () => undefined,
+  gitLabInstanceId: () => "",
+  createUserGitLabFetch: () => fetch,
   parseGitLabRuntimeReleaseBindings: (raw: string) =>
     new Map(
       (JSON.parse(raw) as Array<{ image: string }>).map((row) => [
@@ -49,6 +52,12 @@ vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({
     gitLabProjectProvisioning: { findUnique: mocks.receipt },
   }),
+}));
+vi.mock("../server/gitlab-instance-connection", () => ({
+  createGitLabInstanceConnectionDependencies: vi.fn(),
+}));
+vi.mock("../server/gitlab-instance-registry", () => ({
+  gitLabInstancesConfiguration: () => null,
 }));
 vi.mock("../server/gitlab-account-connection", () => ({
   createGitLabAccountConnectionDependencies: mocks.deps,
@@ -249,6 +258,7 @@ describe("GitLab installation HTTP boundary", () => {
     expect(mocks.status).toHaveBeenCalledWith(expect.anything(), {
       workspaceId: "w",
       projectId: "42",
+      sourceBaseUrl: "https://gitlab.com",
       userId: "owner",
       authorizationId: "grant",
       webhookConfigDigest: "synthetic-digest",

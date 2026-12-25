@@ -1,4 +1,5 @@
 import { type GitLabInstance } from "@reviewrouter/shared/scm";
+import { gitLabWebhookInstanceId } from "../../domain/gitlab-instance-registry";
 /** Configure the project's ReviewRouter MR webhook using the existing OAuth grant. */
 export class GitLabProjectReviewWebhook {
   constructor(
@@ -31,7 +32,7 @@ export class GitLabProjectReviewWebhook {
       url.password ||
       url.search ||
       url.hash ||
-      url.pathname !== `/webhooks/gitlab/${input.projectId}`
+      url.pathname !== this.webhookPath(input.projectId)
     )
       throw new Error("gitlab_webhook_setup_invalid");
     const matches: number[] = [];
@@ -99,6 +100,13 @@ export class GitLabProjectReviewWebhook {
     )
       throw new Error("gitlab_webhook_setup_unavailable");
     await input.afterEnsure();
+  }
+
+  private webhookPath(projectId: string): string {
+    const instanceId = gitLabWebhookInstanceId(this.instance.baseUrl);
+    return instanceId
+      ? `/webhooks/gitlab/i/${instanceId}/${projectId}`
+      : `/webhooks/gitlab/${projectId}`;
   }
 
   private async request(

@@ -58,6 +58,7 @@ export class GitLabReviewIngressAuthorityAdapter implements GitLabReviewIngressA
     );
     return {
       projectId,
+      sourceBaseUrl,
       workspaceId: scope.workspaceId,
       repositoryConnectionId: scope.repositoryConnectionId,
       scmRepositoryIdentityId: scope.scmRepositoryIdentityId,

@@ -213,6 +213,7 @@ describe.skipIf(!databaseUrl)("GitLab activation on PostgreSQL", () => {
     });
     try {
       const statusScope = {
+        sourceBaseUrl: "https://gitlab.com",
         workspaceId: "scope-workspace",
         projectId: "7654321",
         userId: "scope-user",

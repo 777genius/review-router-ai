@@ -23,7 +23,9 @@ export function createGitLabReviewRequestIngressHandler(
         event.version !== gitLabReviewRequestIngressEventVersion ||
         !event.workspaceId ||
         !event.repositoryId ||
-        event.aggregateId !== `gitlab-project:${payload.hint.projectId}` ||
+        // The application compares the instance part with the live identity.
+        !event.aggregateId?.startsWith("gitlab-project:") ||
+        !event.aggregateId.endsWith(`:${payload.hint.projectId}`) ||
         event.idempotencyKey !==
           `gitlab-review-request:${payload.deliveryIdentityHash}`
       )
@@ -35,6 +37,7 @@ export function createGitLabReviewRequestIngressHandler(
       try {
         await application.execute({
           hint: payload.hint,
+          aggregateId: event.aggregateId,
           deliveryIdentityHash: payload.deliveryIdentityHash,
           occurredAt: event.occurredAt,
           expectedScope: {

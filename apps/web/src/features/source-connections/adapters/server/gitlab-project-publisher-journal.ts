@@ -1,4 +1,3 @@
-import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type {
@@ -89,7 +88,15 @@ export interface GitLabPublisherResumeJournal {
 export class PrismaGitLabPublisherJournal
   implements GitLabPublisherJournal, GitLabPublisherResumeJournal
 {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    /** Project ids repeat across instances: one journal serves one. */
+    private readonly sourceBaseUrl: string,
+  ) {}
+
+  private scoped<T>(input: T): T & { readonly sourceBaseUrl: string } {
+    return { ...input, sourceBaseUrl: this.sourceBaseUrl };
+  }
 
   /** Persist the random branch identity before any GitLab mutation. */
   async claimManagedBranch(
@@ -111,14 +118,18 @@ export class PrismaGitLabPublisherJournal
       throw new Error("gitlab_managed_branch_input_invalid");
     const name = `reviewrouter/managed-${attempt}`;
     await this.prisma.$transaction(async (tx) => {
-      await lockCurrentAuthorization(tx, input);
-      await assertSelectedInventory(tx, input, input.installationId);
+      await lockCurrentAuthorization(tx, this.scoped(input));
+      await assertSelectedInventory(
+        tx,
+        this.scoped(input),
+        input.installationId,
+      );
       const rows = await tx.$queryRaw<Array<{ id: string }>>`
         UPDATE "GitLabProjectProvisioning" SET "managedBranchName" = ${name},
           "managedBranchBaseSha" = ${input.baseSha}, "managedBranchRuntimeImage" = ${input.runtimeImage},
           "managedBranchBaseHasRootCi" = ${input.baseHasRootCi}, "managedBranchState" = 'create_pending',
           "updatedAt" = clock_timestamp()
-        WHERE "id" = ${input.attemptId}::uuid AND "projectId" = ${input.projectId}
+        WHERE "id" = ${input.attemptId}::uuid AND "projectId" = ${input.projectId} AND "sourceBaseUrl" = ${this.sourceBaseUrl}
           AND "workspaceId" = ${input.workspaceId} AND "userId" = ${input.userId}
           AND "authorizationId" = ${input.authorizationId} AND "authorizationRevision" = ${input.authorizationRevision}
           AND "phase" = 'completed' AND "accountId" = ${input.accountId} AND "tokenId" = ${input.tokenId}
@@ -143,8 +154,12 @@ export class PrismaGitLabPublisherJournal
     input: GitLabPublisherRotationIdentity,
   ): Promise<GitLabManagedBranchReceipt | null> {
     return this.prisma.$transaction(async (tx) => {
-      await lockCurrentAuthorization(tx, input);
-      await assertSelectedInventory(tx, input, input.installationId);
+      await lockCurrentAuthorization(tx, this.scoped(input));
+      await assertSelectedInventory(
+        tx,
+        this.scoped(input),
+        input.installationId,
+      );
       const rows = await tx.$queryRaw<
         Array<GitLabManagedBranchReceipt | { state: null }>
       >`
@@ -180,13 +195,17 @@ export class PrismaGitLabPublisherJournal
     )
       throw new Error("gitlab_managed_branch_input_invalid");
     await this.prisma.$transaction(async (tx) => {
-      await lockCurrentAuthorization(tx, input);
-      await assertSelectedInventory(tx, input, input.installationId);
+      await lockCurrentAuthorization(tx, this.scoped(input));
+      await assertSelectedInventory(
+        tx,
+        this.scoped(input),
+        input.installationId,
+      );
       const rows = await tx.$queryRaw<Array<{ id: string }>>`
         UPDATE "GitLabProjectProvisioning" SET "managedBranchCommitSha" = ${input.commitSha},
           "managedBranchState" = ${input.from === "create_pending" ? "protect_pending" : "ready"},
           "updatedAt" = clock_timestamp()
-        WHERE "id" = ${input.attemptId}::uuid AND "projectId" = ${input.projectId}
+        WHERE "id" = ${input.attemptId}::uuid AND "projectId" = ${input.projectId} AND "sourceBaseUrl" = ${this.sourceBaseUrl}
           AND "workspaceId" = ${input.workspaceId} AND "userId" = ${input.userId}
           AND "authorizationId" = ${input.authorizationId} AND "authorizationRevision" = ${input.authorizationRevision}
           AND "phase" = 'completed' AND "accountId" = ${input.accountId} AND "tokenId" = ${input.tokenId}
@@ -205,7 +224,7 @@ export class PrismaGitLabPublisherJournal
     const rows = await this.prisma.$queryRaw<PermissionReceipt[]>`
       SELECT "id"::text AS id, xmin::text AS version
       FROM "GitLabProjectProvisioning"
-      WHERE "sourceBaseUrl" = ${gitLabDotComBaseUrl} AND "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
+      WHERE "sourceBaseUrl" = ${this.sourceBaseUrl} AND "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
         AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId}
     `;
     return rows[0] ?? null;
@@ -218,11 +237,11 @@ export class PrismaGitLabPublisherJournal
     },
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      await lockCurrentAuthorization(tx, input);
+      await lockCurrentAuthorization(tx, this.scoped(input));
       if (!input.receipt) {
         const rows = await tx.gitLabProjectProvisioning.findMany({
           where: {
-            sourceBaseUrl: gitLabDotComBaseUrl,
+            sourceBaseUrl: this.sourceBaseUrl,
             projectId: input.projectId,
             workspaceId: input.workspaceId,
             userId: input.userId,
@@ -259,7 +278,7 @@ export class PrismaGitLabPublisherJournal
     const username = `reviewrouter_${attemptId.replaceAll("-", "")}`;
     try {
       await this.prisma.$transaction(async (tx) => {
-        await lockCurrentAuthorization(tx, input);
+        await lockCurrentAuthorization(tx, this.scoped(input));
         await tx.gitLabProjectProvisioning.create({
           data: {
             id: attemptId,
@@ -269,6 +288,7 @@ export class PrismaGitLabPublisherJournal
             authorizationId: input.authorizationId,
             authorizationRevision: input.authorizationRevision,
             projectId: input.projectId,
+            sourceBaseUrl: this.sourceBaseUrl,
             phase: "claimed",
           },
         });
@@ -323,7 +343,7 @@ export class PrismaGitLabPublisherJournal
     const row = await this.prisma.gitLabProjectProvisioning.findUnique({
       where: {
         sourceBaseUrl_projectId: {
-          sourceBaseUrl: gitLabDotComBaseUrl,
+          sourceBaseUrl: this.sourceBaseUrl,
           projectId: input.projectId,
         },
       },
@@ -343,7 +363,7 @@ export class PrismaGitLabPublisherJournal
         provider_externalRepositoryId_sourceBaseUrl: {
           provider: "gitlab",
           externalRepositoryId: input.projectId,
-          sourceBaseUrl: gitLabDotComBaseUrl,
+          sourceBaseUrl: this.sourceBaseUrl,
         },
       },
       select: {
@@ -358,7 +378,7 @@ export class PrismaGitLabPublisherJournal
     )
       throw new Error("gitlab_project_setup_repair_required");
     const installationId = await assertSelectedInventory(this.prisma, {
-      ...input,
+      ...this.scoped(input),
       fullName: stored.fullName,
     });
     return {
@@ -381,12 +401,17 @@ export class PrismaGitLabPublisherJournal
   ): Promise<void> {
     const apply = async (tx: Prisma.TransactionClient) => {
       // Serialize against disconnect and consent replacement before completing.
-      await lockCurrentAuthorization(tx, input);
-      await assertSelectedInventory(tx, input, input.receipt.installationId);
+      await lockCurrentAuthorization(tx, this.scoped(input));
+      await assertSelectedInventory(
+        tx,
+        this.scoped(input),
+        input.receipt.installationId,
+      );
       const changed = await tx.gitLabProjectProvisioning.updateMany({
         where: {
           id: input.receipt.attemptId,
           projectId: input.projectId,
+          sourceBaseUrl: this.sourceBaseUrl,
           workspaceId: input.workspaceId,
           userId: input.userId,
           authorizationId: input.authorizationId,
@@ -409,8 +434,8 @@ export class PrismaGitLabPublisherJournal
     input: GitLabPublisherResumeIdentity & { readonly attemptId: string },
     transaction: Prisma.TransactionClient,
   ): Promise<void> {
-    await lockCurrentAuthorization(transaction, input);
-    await assertSelectedInventory(transaction, input);
+    await lockCurrentAuthorization(transaction, this.scoped(input));
+    await assertSelectedInventory(transaction, this.scoped(input));
     const changed = await transaction.gitLabProjectProvisioning.updateMany({
       where: {
         id: input.attemptId,
@@ -447,12 +472,17 @@ export class PrismaGitLabPublisherJournal
   async beginRotation(input: GitLabPublisherRotationIdentity): Promise<string> {
     const rotationAttemptId = randomUUID();
     await this.prisma.$transaction(async (tx) => {
-      await lockCurrentAuthorization(tx, input);
-      await assertSelectedInventory(tx, input, input.installationId);
+      await lockCurrentAuthorization(tx, this.scoped(input));
+      await assertSelectedInventory(
+        tx,
+        this.scoped(input),
+        input.installationId,
+      );
       const changed = await tx.gitLabProjectProvisioning.updateMany({
         where: {
           id: input.attemptId,
           projectId: input.projectId,
+          sourceBaseUrl: this.sourceBaseUrl,
           workspaceId: input.workspaceId,
           userId: input.userId,
           authorizationId: input.authorizationId,
@@ -537,12 +567,17 @@ export class PrismaGitLabPublisherJournal
     } = {},
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      await lockCurrentAuthorization(tx, input);
-      await assertSelectedInventory(tx, input, input.installationId);
+      await lockCurrentAuthorization(tx, this.scoped(input));
+      await assertSelectedInventory(
+        tx,
+        this.scoped(input),
+        input.installationId,
+      );
       const changed = await tx.gitLabProjectProvisioning.updateMany({
         where: {
           id: input.attemptId,
           projectId: input.projectId,
+          sourceBaseUrl: this.sourceBaseUrl,
           workspaceId: input.workspaceId,
           userId: input.userId,
           authorizationId: input.authorizationId,

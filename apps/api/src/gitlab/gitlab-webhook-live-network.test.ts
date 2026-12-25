@@ -25,6 +25,7 @@ describe.skipIf(!enabled)("real GitLab webhook delivery", () => {
     const events: Array<Parameters<GitLabWebhookInbox["enqueue"]>[0]> = [];
     const app = Fastify();
     await registerGitLabWebhookRoute(app, {
+      instanceBaseUrls: async () => [],
       inbox: {
         enqueue: vi.fn(async (input) => {
           events.push(input);

@@ -29,6 +29,7 @@ const occurredAt = new Date("2026-01-01T00:00:00Z");
 function fixture() {
   const context = {
     projectId: "42",
+    sourceBaseUrl: "https://gitlab.com",
     workspaceId: "workspace",
     repositoryConnectionId: "repo",
     scmRepositoryIdentityId: "identity",
@@ -64,6 +65,7 @@ function fixture() {
       hint: value,
       deliveryIdentityHash: "d".repeat(64),
       occurredAt,
+      aggregateId: "gitlab-project:42",
       expectedScope: {
         workspaceId: "workspace",
         repositoryConnectionId: "repo",
@@ -106,6 +108,7 @@ describe("GitLab review request ingress", () => {
       },
       deliveryIdentityHash: "d".repeat(64),
       occurredAt,
+      aggregateId: "gitlab-project:42",
       expectedScope: {
         workspaceId: "workspace",
         repositoryConnectionId: "repo",
@@ -170,6 +173,7 @@ describe("GitLab review request ingress", () => {
         hint,
         deliveryIdentityHash: "d".repeat(64),
         occurredAt,
+        aggregateId: "gitlab-project:42",
         expectedScope: {
           workspaceId: "workspace",
           repositoryConnectionId: "other",

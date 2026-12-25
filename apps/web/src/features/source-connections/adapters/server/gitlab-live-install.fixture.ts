@@ -122,9 +122,10 @@ export async function qualifyLiveGitLabInstallation(input: {
         input.assertCurrent,
         gitLabDotCom(),
       ),
-      journal: new PrismaGitLabPublisherJournal(prisma),
+      journal: new PrismaGitLabPublisherJournal(prisma, "https://gitlab.com"),
       credentials: new PrismaGitLabProtectedPublisherCredentialWriter(
         prisma,
+        "https://gitlab.com",
         input.env,
       ),
       inventory: new PrismaGitLabInstallationInventory(prisma),
@@ -145,6 +146,7 @@ export async function qualifyLiveGitLabInstallation(input: {
       projectId,
       lease,
       runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
+      sourceBaseUrl: "https://gitlab.com",
       apiBaseUrl,
       audience: "reviewrouter",
     };

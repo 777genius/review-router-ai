@@ -1,4 +1,3 @@
-import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import {
   decryptGitLabPublisherCredential,
   encryptGitLabPublisherCredential,
@@ -11,6 +10,7 @@ import type { PrismaClient } from "@prisma/client";
 export class PrismaGitLabProtectedPublisherCredentialWriter {
   constructor(
     private readonly prisma: PrismaClient,
+    private readonly sourceBaseUrl: string,
     private readonly env: Readonly<
       Record<string, string | undefined>
     > = process.env,
@@ -44,7 +44,7 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
         AND p."workspaceId" = ${input.workspaceId} AND p."userId" = ${input.userId}
         AND p."authorizationId" = ${input.authorizationId} AND p."accountId" = ${input.accountId}
         AND p."tokenId" = ${input.tokenId} AND p."phase" IN ('completed', 'suspended')
-        AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = p."sourceBaseUrl" AND p."sourceBaseUrl" = ${gitLabDotComBaseUrl}
+        AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = p."sourceBaseUrl" AND p."sourceBaseUrl" = ${this.sourceBaseUrl}
         AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
     `;
     if (rows.length !== 1)
@@ -92,7 +92,7 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
           AND p."authorizationId" = ${input.authorizationId} AND p."authorizationRevision" = ${input.authorizationRevision}
           AND p."projectId" = ${input.projectId} AND p."accountId" = ${input.accountId}
           AND p."tokenId" = ${input.tokenId} AND p."phase" = 'installing'
-          AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = p."sourceBaseUrl" AND p."sourceBaseUrl" = ${gitLabDotComBaseUrl}
+          AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = p."sourceBaseUrl" AND p."sourceBaseUrl" = ${this.sourceBaseUrl}
           AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
           AND ${input.expiresAt}::timestamptz > clock_timestamp()
           AND ${input.expiresAt}::timestamptz <= clock_timestamp() + interval '31 days'
@@ -144,7 +144,7 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
           AND p."replacementTokenId" = ${input.tokenId}
           AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"
           AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
-          AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl} AND r."selected" AND NOT r."archived"
+          AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${this.sourceBaseUrl} AND r."selected" AND NOT r."archived"
           AND g."status"::text = 'active'
           AND ${input.expiresAt}::timestamptz > clock_timestamp()
           AND ${input.expiresAt}::timestamptz <= clock_timestamp() + interval '31 days'

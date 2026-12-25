@@ -601,6 +601,7 @@ describe.skipIf(!databaseUrl)(
       );
       const identity = {
         projectId: "123",
+        sourceBaseUrl: "https://gitlab.com",
         apiBaseUrl: "https://reviewrouter.example",
         workspaceId: "workspace",
         userId: "user",
@@ -627,6 +628,7 @@ describe.skipIf(!databaseUrl)(
       };
       const identity = {
         projectId: "123",
+        sourceBaseUrl: "https://gitlab.com",
         apiBaseUrl: "https://reviewrouter.example",
         workspaceId: "workspace",
         userId: "user",
@@ -665,6 +667,7 @@ describe.skipIf(!databaseUrl)(
       const inbox = new PrismaGitLabWebhookInbox(prisma);
       const input = {
         projectId: "123",
+        sourceBaseUrl: "https://gitlab.com",
         occurredAt: new Date(),
         payload: {
           protocolVersion: 1 as const,
@@ -751,6 +754,7 @@ describe.skipIf(!databaseUrl)(
           ),
         };
         await registerGitLabWebhookRoute(app, {
+          instanceBaseUrls: async () => [],
           inbox: new PrismaGitLabWebhookInbox(apiPrisma),
           env: secretEnv,
           now: () => new Date(),

@@ -15,7 +15,12 @@ import {
   readGitHubConnectionCallback,
   readGitHubConnectionMutation,
 } from "../server/github-connection-http";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import {
+  createGitLabInstanceProjectContext,
+  dotComProjectContext,
+  type GitLabInstanceRouteContext,
+  type GitLabProjectContext,
+} from "../server/gitlab-project-context";
 
 const privateHeaders = {
   "Cache-Control": "no-store",
@@ -168,20 +173,37 @@ function readCatalogQuery(request: Request) {
 }
 
 /** Read-only personal catalogue. No workspace enrollment or CI mutation. */
-export async function handleGitLabAccountProjectsGet(
+export function handleGitLabAccountProjectsGet(
   request: NextRequest,
+): Promise<Response> {
+  return accountProjectsGet(request, () => dotComProjectContext(request));
+}
+
+export function handleGitLabInstanceProjectsGet(
+  request: NextRequest,
+  context: GitLabInstanceRouteContext,
+): Promise<Response> {
+  return accountProjectsGet(request, () =>
+    createGitLabInstanceProjectContext(request, context),
+  );
+}
+
+async function accountProjectsGet(
+  request: NextRequest,
+  projectContext: () => Promise<GitLabProjectContext>,
 ): Promise<Response> {
   try {
     const query = readCatalogQuery(request);
+    const { connection, instance } = await projectContext();
     const result = await withGitLabConnection(
-      createGitLabAccountConnectionDependencies(request),
+      connection,
       async (lease, assertCurrent) => {
         await assertCurrent();
         return discoverGitLabAccountProjects(query, {
           accountProjects: new GitLabInstallationGateway({
             token: lease.accessToken,
             tokenAuthMode: "bearer",
-            instance: gitLabDotCom(),
+            instance,
           }),
         });
       },

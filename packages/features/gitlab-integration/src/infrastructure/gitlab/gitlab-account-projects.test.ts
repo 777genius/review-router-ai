@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { discoverGitLabAccountProjects } from "../../application/use-cases/discover-gitlab-account-projects";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
-import { gitLabDotCom, gitLabInstance } from "@reviewrouter/shared/scm";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const project = {
   id: 42,
@@ -117,15 +117,6 @@ describe("GitLab account repository catalogue", () => {
     await expect(
       discoverGitLabAccountProjects({}, { accountProjects: manual }),
     ).rejects.toThrow("gitlab_account_oauth_required");
-    expect(fetchImpl).not.toHaveBeenCalled();
-    const wrongOrigin = new GitLabInstallationGateway({
-      token: "fixture",
-      tokenAuthMode: "bearer",
-      instance: gitLabInstance("https://example.invalid/api/v4", fetchImpl),
-    });
-    await expect(
-      discoverGitLabAccountProjects({}, { accountProjects: wrongOrigin }),
-    ).rejects.toThrow("gitlab_account_oauth_origin_unsupported");
     expect(fetchImpl).not.toHaveBeenCalled();
     const oauth = new GitLabInstallationGateway({
       token: "fixture",

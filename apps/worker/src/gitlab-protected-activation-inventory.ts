@@ -27,6 +27,7 @@ export class GitLabProtectedActivationInventory {
     private readonly runtimeImages: GitLabRuntimeImages,
     private readonly webhookDigest?: (scope: {
       projectId: string;
+      sourceBaseUrl: string;
       workspaceId: string;
       userId: string;
       authorizationId: string;

@@ -731,7 +731,7 @@ locked() { worker "SELECT coalesce(string_agg(id, ','), '') FROM public.rr_gitla
 phases() { scalar "SELECT string_agg(\"sourceBaseUrl\" || '=' || phase, ',' ORDER BY \"sourceBaseUrl\") FROM public.\"GitLabProjectProvisioning\" WHERE \"projectId\"='7654321'"; }
 [ "$(database -U reviewrouter_api -qAt -c "SELECT repository_id FROM public.rr_gitlab_webhook_scope('7654321')")" = scope-repository ] &&
   [ "$(scalar "SELECT repository_id FROM public.rr_gitlab_webhook_scope('7654321','$a_url')")" = scope-repository ] &&
-  [ "$(scalar "SELECT repository_id FROM public.rr_gitlab_webhook_scope('7654321','$other')")" = b-repository ] &&
+  [ "$(database -U reviewrouter_api -qAt -c "SELECT repository_id FROM public.rr_gitlab_webhook_scope('7654321','$other')")" = b-repository ] &&
   [ "$(scalar "SELECT state FROM public.rr_gitlab_webhook_scope('7654321','https://gitlab.third.example')")" = absent ] ||
   fail "webhook scope crossed GitLab instances"
 [ "$(locked "$scope_a")" = scope-auth ] && [ "$(locked "$scope_b")" = b-auth ] ||

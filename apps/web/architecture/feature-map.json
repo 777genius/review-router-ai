@@ -380,6 +380,18 @@
       "kind": "route",
       "target": "app/api/connections/gitlab/instances/[instanceId]/begin/route.ts"
     },
+    "app/api/connections/gitlab/instances/[instanceId]/projects/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/instances/[instanceId]/projects/route.ts"
+    },
+    "app/api/connections/gitlab/instances/[instanceId]/install/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/instances/[instanceId]/install/route.ts"
+    },
     "app/api/connections/gitlab/instances/[instanceId]/setup-consent/route.ts": {
       "feature": "source-connections",
       "sub": null,
@@ -439,6 +451,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-instance-connection.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-project-context.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-context.ts"
     },
     "src/features/source-connections/adapters/server/gitlab-instance-registry.ts": {
       "feature": "source-connections",

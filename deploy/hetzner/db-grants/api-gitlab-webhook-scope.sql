@@ -110,23 +110,23 @@ BEGIN
     END IF;
   END LOOP;
   ALTER FUNCTION public.rr_gitlab_webhook_scope(text) OWNER TO reviewrouter;
-  -- Reached only through the routine above until instance webhook routes exist.
   ALTER FUNCTION public.rr_gitlab_webhook_scope(text,text) OWNER TO reviewrouter;
 END
 $handoff$;
-GRANT EXECUTE ON FUNCTION public.rr_gitlab_webhook_scope(text) TO reviewrouter_api;
+GRANT EXECUTE ON FUNCTION public.rr_gitlab_webhook_scope(text), public.rr_gitlab_webhook_scope(text,text)
+  TO reviewrouter_api;
 DO $check$
+DECLARE signature text;
 BEGIN
-  IF NOT pg_catalog.has_function_privilege('reviewrouter_api', 'public.rr_gitlab_webhook_scope(text)', 'EXECUTE')
-    OR pg_catalog.has_function_privilege('public', 'public.rr_gitlab_webhook_scope(text)', 'EXECUTE')
-    OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_web','reviewrouter_worker',
-      'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
-      WHERE pg_catalog.has_function_privilege(runtime.role_name, 'public.rr_gitlab_webhook_scope(text)', 'EXECUTE'))
-    OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['public','reviewrouter_api','reviewrouter_web','reviewrouter_worker',
-      'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
-      WHERE pg_catalog.has_function_privilege(runtime.role_name, 'public.rr_gitlab_webhook_scope(text,text)', 'EXECUTE')) THEN
-    RAISE EXCEPTION 'gitlab webhook scope ACL incompatible';
-  END IF;
+  FOREACH signature IN ARRAY ARRAY['public.rr_gitlab_webhook_scope(text)', 'public.rr_gitlab_webhook_scope(text,text)'] LOOP
+    IF NOT pg_catalog.has_function_privilege('reviewrouter_api', signature, 'EXECUTE')
+      OR pg_catalog.has_function_privilege('public', signature, 'EXECUTE')
+      OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_web','reviewrouter_worker',
+        'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
+        WHERE pg_catalog.has_function_privilege(runtime.role_name, signature, 'EXECUTE')) THEN
+      RAISE EXCEPTION 'gitlab webhook scope ACL incompatible';
+    END IF;
+  END LOOP;
 END
 $check$;
 COMMIT;

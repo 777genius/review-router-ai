@@ -2991,7 +2991,7 @@ BEGIN
          WHEN proname='rr_installation_inventory_advance' THEN role_kind='worker' AND argument_types='text, text, bigint'
          WHEN proname='rr_removed_installation_unselect_repositories' THEN role_kind='api' AND argument_types='text'
          WHEN proname='rr_gitlab_inventory_apply' THEN role_kind='web' AND argument_types='text, text, text, timestamp without time zone, jsonb, jsonb'
-         WHEN proname='rr_gitlab_webhook_scope' THEN role_kind='api' AND argument_types='text'
+         WHEN proname='rr_gitlab_webhook_scope' THEN role_kind='api' AND argument_types IN ('text','text, text')
          WHEN proname='rr_gitlab_automation_lock' THEN role_kind='worker' AND argument_types='jsonb'
          WHEN proname='rr_gitlab_automation_transition' THEN role_kind='worker' AND argument_types='jsonb, text, jsonb'
          WHEN proname='rr_gitlab_automation_fail' THEN role_kind='worker' AND argument_types='text, integer, text, uuid'

@@ -21,9 +21,16 @@ const errors: Record<string, string> = {
 
 export function GitLabRepositoryCatalogue({
   setupAllowed = false,
+  instance,
 }: {
   readonly setupAllowed?: boolean;
+  /** A self-managed instance; GitLab.com when absent. */
+  readonly instance?: { readonly id: string; readonly baseUrl: string };
 }): React.ReactElement {
+  const apiBase = instance
+    ? `/api/connections/gitlab/instances/${instance.id}`
+    : "/api/connections/gitlab";
+  const sourceBaseUrl = instance?.baseUrl ?? "https://gitlab.com";
   const [search, setSearch] = useState("");
   const [result, setResult] = useState<{
     query: string;
@@ -50,15 +57,12 @@ export function GitLabRepositoryCatalogue({
           perPage: "50",
         });
         if (query) params.set("search", query);
-        const response = await fetch(
-          `/api/connections/gitlab/projects?${params}`,
-          {
-            method: "GET",
-            credentials: "same-origin",
-            cache: "no-store",
-            signal: controller.signal,
-          },
-        );
+        const response = await fetch(`${apiBase}/projects?${params}`, {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (activeRequest.current !== controller || controller.signal.aborted)
           return;
         if (!response.ok) {
@@ -95,7 +99,7 @@ export function GitLabRepositoryCatalogue({
             (repository) =>
               !repository ||
               repository.provider !== "gitlab" ||
-              repository.sourceBaseUrl !== "https://gitlab.com" ||
+              repository.sourceBaseUrl !== sourceBaseUrl ||
               typeof repository.externalRepositoryId !== "string" ||
               typeof repository.fullName !== "string" ||
               !["public", "internal", "private"].includes(
@@ -116,7 +120,7 @@ export function GitLabRepositoryCatalogue({
         }
       }
     },
-    [],
+    [apiBase, sourceBaseUrl],
   );
 
   useEffect(() => {
@@ -194,7 +198,7 @@ export function GitLabRepositoryCatalogue({
                   ) : null}
                   {setupAllowed && repository.defaultBranch !== null ? (
                     <LinkButton
-                      href={`/setup/gitlab?projectId=${encodeURIComponent(repository.externalRepositoryId)}`}
+                      href={`/setup/gitlab?projectId=${encodeURIComponent(repository.externalRepositoryId)}${instance ? `&instanceId=${instance.id}` : ""}`}
                     >
                       Set up reviews
                     </LinkButton>

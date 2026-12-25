@@ -703,6 +703,7 @@ export async function createApiApp(
   ) {
     await registerGitLabWebhookRoute(app, {
       inbox: new PrismaGitLabWebhookInbox(prisma),
+      instanceBaseUrls: () => readGitLabApiBaseUrls(prisma, process.env),
       env: process.env,
       now: () => clock.now(),
     });
@@ -1648,7 +1649,7 @@ function createGitLabExchangeClients(input: {
   const instances = new GitLabApiInstances(env);
   return {
     verifier: new InstanceGitLabCiIdTokenVerifier(verifier, {
-      baseUrls: () => readGitLabApiBaseUrls(prisma, env),
+      baseUrls: () => readGitLabApiBaseUrls(prisma, process.env),
       fetch: createUserGitLabFetch({ deniedCidrs }),
     }),
     mergeRequests: new InstanceGitLabMergeRequestGateway({

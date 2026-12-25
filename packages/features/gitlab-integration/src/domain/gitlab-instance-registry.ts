@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import { createHash } from "node:crypto";
 import {
   parsePublicHttpsUrl,
@@ -59,6 +60,26 @@ export function gitLabInstanceId(baseUrl: string): string {
     .update(baseUrl, "utf8")
     .digest("hex")
     .slice(0, 32);
+}
+
+/**
+ * The instance id that webhook URLs, secrets and receipts carry. GitLab.com
+ * keeps its original formats, so it has none.
+ */
+export function gitLabWebhookInstanceId(baseUrl: string): string | undefined {
+  return baseUrl === gitLabDotComBaseUrl
+    ? undefined
+    : gitLabInstanceId(baseUrl);
+}
+
+/** Project ids repeat across instances, so queue keys name the instance. */
+export function gitLabProjectAggregateId(
+  baseUrl: string,
+  projectId: string,
+): string {
+  return baseUrl === gitLabDotComBaseUrl
+    ? `gitlab-project:${projectId}`
+    : `gitlab-project:${baseUrl}:${projectId}`;
 }
 
 /** Binds a secret ciphertext to its row, so it cannot be moved to another app. */

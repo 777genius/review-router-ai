@@ -106,7 +106,11 @@ describe.skipIf(!databaseUrl)(
           ON "GitLabUserAuthorization" TO reviewrouter_api;
       `);
       prisma = createPrismaClient({ databaseUrl: databaseUrl!, poolMax: 4 });
-      writer = new PrismaGitLabProtectedPublisherCredentialWriter(prisma, env);
+      writer = new PrismaGitLabProtectedPublisherCredentialWriter(
+        prisma,
+        "https://gitlab.com",
+        env,
+      );
       reader = new PrismaGitLabProtectedPublisherCredentialReader(prisma, env);
     }, 60_000);
     beforeEach(async () => {

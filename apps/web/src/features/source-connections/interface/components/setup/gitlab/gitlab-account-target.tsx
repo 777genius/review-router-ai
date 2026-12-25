@@ -18,7 +18,7 @@ export function parseTarget(value: unknown): Target {
     !target ||
     typeof target.workspaceName !== "string" ||
     typeof target.workspaceSlug !== "string" ||
-    !/^gl-[1-9][0-9]*$/u.test(target.workspaceSlug) ||
+    !/^gl-(?:[0-9a-f]{32}-)?[1-9][0-9]*$/u.test(target.workspaceSlug) ||
     typeof target.exists !== "boolean" ||
     typeof target.canConnect !== "boolean" ||
     typeof target.canManage !== "boolean" ||

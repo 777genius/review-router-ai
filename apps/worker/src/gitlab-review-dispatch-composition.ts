@@ -9,6 +9,7 @@ import {
 } from "@reviewrouter/features-auth/gitlab-connection";
 import {
   renderGitLabProtectedReviewCiConfig,
+  gitLabWebhookInstanceId,
   resolveGitLabRuntimeImages,
   type GitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
@@ -148,7 +149,11 @@ export function createGitLabReviewComponents(input: {
       runtimeImages,
       (scope) =>
         gitLabWebhookConfigurationDigest(
-          { ...scope, apiBaseUrl: resolveReviewRouterPublicApiUrl(env) },
+          {
+            ...scope,
+            instanceId: gitLabWebhookInstanceId(scope.sourceBaseUrl),
+            apiBaseUrl: resolveReviewRouterPublicApiUrl(env),
+          },
           env,
         ),
     ),

@@ -1,11 +1,11 @@
-import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import {
   ensureSourceWorkspace,
   ensureWorkspaceOwner,
 } from "@reviewrouter/features-auth";
-import type {
-  GitLabInstallationGateway,
-  GitLabRootNamespace,
+import {
+  gitLabWebhookInstanceId,
+  type GitLabInstallationGateway,
+  type GitLabRootNamespace,
 } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabConnectionLease } from "@reviewrouter/features-auth/gitlab-connection";
 import type { Prisma } from "@prisma/client";
@@ -32,9 +32,13 @@ export type GitLabConnectionTarget = Readonly<{
   }>;
 }>;
 
-/** GitLab.com only, so the slug needs no host. */
-export function gitLabNamespaceWorkspaceSlug(namespaceId: string): string {
-  return `gl-${namespaceId}`;
+/** Namespace ids repeat across instances; GitLab.com keeps its slug. */
+export function gitLabNamespaceWorkspaceSlug(
+  sourceBaseUrl: string,
+  namespaceId: string,
+): string {
+  const instanceId = gitLabWebhookInstanceId(sourceBaseUrl);
+  return instanceId ? `gl-${instanceId}-${namespaceId}` : `gl-${namespaceId}`;
 }
 
 /** Read-only: where connecting this project would put it. */
@@ -45,10 +49,11 @@ export async function readGitLabConnectionTarget(
     readonly projectId: string;
     readonly userId: string;
     readonly externalUserId: string;
+    readonly sourceBaseUrl: string;
   },
 ): Promise<GitLabConnectionTarget> {
   const namespace = await gateway.resolveProjectRootNamespace(input);
-  const slug = gitLabNamespaceWorkspaceSlug(namespace.id);
+  const slug = gitLabNamespaceWorkspaceSlug(input.sourceBaseUrl, namespace.id);
   const workspace = await prisma.workspace.findUnique({
     where: { slug },
     select: {
@@ -60,10 +65,7 @@ export async function readGitLabConnectionTarget(
   });
   if (workspace && workspace.deletionState !== "active")
     throw new Error("gitlab_workspace_deleted");
-  const { provisioning, repository } = await readProjectRecords(
-    prisma,
-    input.projectId,
-  );
+  const { provisioning, repository } = await readProjectRecords(prisma, input);
   const otherWorkspaceId = [provisioning, repository].find(
     (record) => record && record.workspaceId !== workspace?.id,
   )?.workspaceId;
@@ -108,17 +110,19 @@ export async function ensureGitLabNamespaceWorkspace(
   input: {
     readonly projectId: string;
     readonly lease: GitLabConnectionLease;
+    readonly sourceBaseUrl: string;
   },
 ): Promise<{ readonly workspaceId: string }> {
-  const { lease, projectId } = input;
+  const { lease, projectId, sourceBaseUrl } = input;
   const namespace = await gateway.resolveProjectRootNamespace({ projectId });
-  const slug = gitLabNamespaceWorkspaceSlug(namespace.id);
+  const slug = gitLabNamespaceWorkspaceSlug(input.sourceBaseUrl, namespace.id);
   const existing = await prisma.workspace.findUnique({
     where: { slug },
     select: { id: true },
   });
   await assertProjectAvailable(prisma, {
     projectId,
+    sourceBaseUrl,
     userId: lease.userId,
     workspaceId: existing?.id,
   });
@@ -135,6 +139,7 @@ export async function ensureGitLabNamespaceWorkspace(
     namespace,
     lease,
     provenOwner,
+    sourceBaseUrl,
   });
 }
 
@@ -142,14 +147,12 @@ async function assertProjectAvailable(
   prisma: PrismaClient,
   input: {
     readonly projectId: string;
+    readonly sourceBaseUrl: string;
     readonly userId: string;
     readonly workspaceId: string | undefined;
   },
 ): Promise<void> {
-  const { provisioning, repository } = await readProjectRecords(
-    prisma,
-    input.projectId,
-  );
+  const { provisioning, repository } = await readProjectRecords(prisma, input);
   // The other workspace is never named: the caller may have no access to it.
   if (
     (provisioning && provisioning.workspaceId !== input.workspaceId) ||
@@ -160,11 +163,17 @@ async function assertProjectAvailable(
     throw new Error("gitlab_project_already_connected");
 }
 
-async function readProjectRecords(prisma: PrismaClient, projectId: string) {
+async function readProjectRecords(
+  prisma: PrismaClient,
+  {
+    projectId,
+    sourceBaseUrl,
+  }: { readonly projectId: string; readonly sourceBaseUrl: string },
+) {
   const provisioning = await prisma.gitLabProjectProvisioning.findUnique({
     where: {
       sourceBaseUrl_projectId: {
-        sourceBaseUrl: gitLabDotComBaseUrl,
+        sourceBaseUrl,
         projectId,
       },
     },
@@ -175,7 +184,7 @@ async function readProjectRecords(prisma: PrismaClient, projectId: string) {
       provider_externalRepositoryId_sourceBaseUrl: {
         provider: "gitlab",
         externalRepositoryId: projectId,
-        sourceBaseUrl: gitLabDotComBaseUrl,
+        sourceBaseUrl,
       },
     },
     select: { workspaceId: true },
@@ -189,18 +198,20 @@ async function recordNamespaceWorkspace(
     readonly namespace: GitLabRootNamespace;
     readonly lease: GitLabConnectionLease;
     readonly provenOwner: boolean;
+    readonly sourceBaseUrl: string;
   },
 ): Promise<{ readonly workspaceId: string }> {
-  const { lease, namespace } = input;
+  const { lease, namespace, sourceBaseUrl } = input;
   return prisma.$transaction(
     async (tx) => {
       await lockCurrentAuthorization(tx, {
         authorizationId: lease.authorizationId,
         userId: lease.userId,
         authorizationRevision: lease.revision,
+        sourceBaseUrl,
       });
       const { workspaceId, created } = await ensureSourceWorkspace(tx, {
-        slug: gitLabNamespaceWorkspaceSlug(namespace.id),
+        slug: gitLabNamespaceWorkspaceSlug(sourceBaseUrl, namespace.id),
         name: namespace.name,
       });
       if (created) {
