@@ -12,7 +12,32 @@ import {
   type GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
 
-const retryDelayMs = 60_000;
+/** Longer than a GitLab request can run, so a refused retry also settles any
+ * earlier attempt with an unknown outcome. */
+const retryDelayMs = 120_000;
+/** After GitLab or the branch policy refused the update, reviews continue on
+ * the previous image and only an owner can change the outcome. */
+const refusedRetryDelayMs = 6 * 60 * 60_000;
+const providerBudgetMs = 60_000;
+
+/** Projects whose branches may start an update. Empty means none. */
+export type GitLabBranchUpdateProjects = "all" | readonly string[];
+
+export function parseGitLabBranchUpdateProjects(
+  raw: string | undefined,
+): GitLabBranchUpdateProjects {
+  const value = raw?.trim() ?? "";
+  if (value === "" || value === "all") return value === "all" ? "all" : [];
+  const projects = value.split(",").map((item) => item.trim());
+  if (projects.some((item) => !/^[1-9][0-9]{0,15}$/u.test(item)))
+    throw new Error("gitlab_branch_update_projects_invalid");
+  return projects;
+}
+
+const refusals = new Set([
+  GitLabManagedReviewBranchGateway.rejected,
+  "gitlab_protected_branch_push_denied",
+]);
 
 /** Move idle managed branches to the current runtime image. A claimed update
  * is resumed from the provider's branch state, never assumed to have failed. */
@@ -27,6 +52,7 @@ export class GitLabManagedBranchUpdateSweep {
       readonly release: Pick<GitLabActivationRelease, "inspect">;
       readonly clientId: string;
       readonly currentImage: string;
+      readonly projects: GitLabBranchUpdateProjects;
       readonly now: () => Date;
       readonly fetchImpl?: typeof fetch;
     },
@@ -37,6 +63,9 @@ export class GitLabManagedBranchUpdateSweep {
   ): Promise<{ scanned: number; updated: number; failed: number }> {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
       throw new Error("gitlab_managed_branch_batch_invalid");
+    const all = this.d.projects === "all";
+    const projects = this.d.projects === "all" ? [] : [...this.d.projects];
+    // A claimed update pauses the project, so it is finished in any case.
     const rows = await this.d.prisma.$queryRaw<
       Array<{ id: string; projectId: string }>
     >`
@@ -47,7 +76,8 @@ export class GitLabManagedBranchUpdateSweep {
       WHERE r."id" > ${this.after} AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
         AND r."selected" AND NOT r."archived" AND g."status"::text = 'active' AND p."phase" = 'completed'
         AND (p."managedBranchState" = 'update_pending'
-          OR (p."managedBranchState" = 'ready' AND p."managedBranchRuntimeImage" <> ${this.d.currentImage}))
+          OR (p."managedBranchState" = 'ready' AND p."managedBranchRuntimeImage" <> ${this.d.currentImage}
+            AND (${all}::boolean OR p."projectId" = ANY(${projects}::text[]))))
       ORDER BY r."id" ASC LIMIT ${limit}
     `;
     if (!rows.length) {
@@ -61,17 +91,20 @@ export class GitLabManagedBranchUpdateSweep {
     for (const row of rows) {
       if ((this.retryAfter.get(row.id) ?? 0) > now) continue;
       this.retryAfter.delete(row.id);
+      let delay = retryDelayMs;
       try {
         if (await this.update(row)) {
           updated++;
           continue;
         }
-      } catch {
+      } catch (error) {
         failed++;
+        if (error instanceof Error && refusals.has(error.message))
+          delay = refusedRetryDelayMs;
       }
       if (this.retryAfter.size >= 1000)
         this.retryAfter.delete(this.retryAfter.keys().next().value!);
-      this.retryAfter.set(row.id, now + retryDelayMs);
+      this.retryAfter.set(row.id, now + delay);
     }
     return { scanned: rows.length, updated, failed };
   }
@@ -82,6 +115,14 @@ export class GitLabManagedBranchUpdateSweep {
     readonly projectId: string;
   }): Promise<boolean> {
     const { d } = this;
+    const deadline = AbortSignal.timeout(providerBudgetMs);
+    const fetchImpl: typeof fetch = (url, init) =>
+      (d.fetchImpl ?? fetch)(url, {
+        ...init,
+        signal: init?.signal
+          ? AbortSignal.any([init.signal, deadline])
+          : deadline,
+      });
     const initial = await d.scopes.read(candidate.projectId, d.clientId);
     if (initial.repositoryConnectionId !== candidate.id)
       throw new Error("gitlab_managed_branch_scope_changed");
@@ -119,29 +160,41 @@ export class GitLabManagedBranchUpdateSweep {
       await lease.assertCurrent();
       await new GitLabProtectedBranchPolicyGateway(
         lease.accessToken,
-        d.fetchImpl,
+        fetchImpl,
       ).inspect({
         projectId,
         fullName,
         managedBranch: { name: branch, commitSha },
+        requirePush: true,
       });
+      deadline.throwIfAborted();
       if (!(await this.change(scope, "claim", receipt))) return false;
     }
     const updated = await new GitLabManagedReviewBranchGateway(
       lease.accessToken,
       lease.assertCurrent,
-      d.fetchImpl,
-    ).updateRuntimeImage({
-      projectId,
-      branch,
-      commitSha,
-      runtimeImage: targetImage,
-    });
+      fetchImpl,
+    )
+      .updateRuntimeImage({
+        projectId,
+        branch,
+        commitSha,
+        runtimeImage: targetImage,
+      })
+      .catch(async (error: unknown) => {
+        if (
+          error instanceof Error &&
+          error.message === GitLabManagedReviewBranchGateway.rejected &&
+          !(await this.change(scope, "release", receipt))
+        )
+          throw new Error("gitlab_managed_branch_scope_changed");
+        throw error;
+      });
     const setup = await new GitLabInstallationGateway({
       token: lease.accessToken,
       tokenAuthMode: "bearer",
       assertCurrent: lease.assertCurrent,
-      fetchImpl: d.fetchImpl,
+      fetchImpl,
     }).prepareProtectedReviewSetup({
       projectId,
       fullName,
@@ -162,7 +215,7 @@ export class GitLabManagedBranchUpdateSweep {
 
   private async change(
     scope: GitLabReviewIngressScope,
-    action: "claim" | "complete",
+    action: "claim" | "complete" | "release",
     data: object,
   ): Promise<boolean> {
     const target = JSON.stringify({

@@ -698,6 +698,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
           };
         })()
       : undefined;
+  let gitlabBranchUpdate: Promise<void> | undefined;
   const terminalRunRecovery = new ReviewV2TerminalRunRecovery(
     executions,
     requestedIntents,
@@ -1034,15 +1035,22 @@ export function createProductionReviewV2WorkerRuntime(input: {
           } catch {
             input.logger?.warn("GitLab review activation unavailable");
           }
-          try {
-            const update = await gitlabActivation.branchUpdate.run(1);
-            if (update.failed)
-              input.logger?.warn("GitLab managed branch update failed", {
-                count: update.failed,
-              });
-          } catch {
-            input.logger?.warn("GitLab managed branch update unavailable");
-          }
+          // Runs beside maintenance, one at a time, so that slow GitLab calls
+          // never hold back dispatch. A stopped update resumes from its receipt.
+          gitlabBranchUpdate ??= gitlabActivation.branchUpdate
+            .run(1)
+            .then((update) => {
+              if (update.failed)
+                input.logger?.warn("GitLab managed branch update failed", {
+                  count: update.failed,
+                });
+            })
+            .catch(() => {
+              input.logger?.warn("GitLab managed branch update unavailable");
+            })
+            .finally(() => {
+              gitlabBranchUpdate = undefined;
+            });
         }
         if (gitlabComponents) {
           try {

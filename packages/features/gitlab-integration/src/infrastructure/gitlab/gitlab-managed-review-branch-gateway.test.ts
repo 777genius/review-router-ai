@@ -14,6 +14,39 @@ const input = {
 };
 
 describe("managed GitLab review branch effects", () => {
+  it("reports a refusal only while the branch head is unchanged", async () => {
+    const commitSha = "b".repeat(40);
+    const update = (after: string, status: number) => {
+      let posted = false;
+      return new GitLabManagedReviewBranchGateway(
+        "oauth",
+        async () => {},
+        async (url, init) => {
+          if (init?.method === "POST") {
+            posted = true;
+            return new Response("{}", { status });
+          }
+          return Response.json(
+            String(url).includes("/branches/")
+              ? { commit: { id: posted ? after : commitSha } }
+              : { last_commit_id: commitSha },
+          );
+        },
+      ).updateRuntimeImage({
+        projectId: "42",
+        branch: `reviewrouter/managed-${"a".repeat(32)}`,
+        commitSha,
+        runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"c".repeat(64)}`,
+      });
+    };
+    const unknown = "gitlab_managed_branch_outcome_unknown";
+    await expect(update(commitSha, 403)).rejects.toThrow(
+      GitLabManagedReviewBranchGateway.rejected,
+    );
+    await expect(update("e".repeat(40), 400)).rejects.toThrow(unknown);
+    await expect(update(commitSha, 408)).rejects.toThrow(unknown);
+    await expect(update(commitSha, 502)).rejects.toThrow(unknown);
+  });
   it("never commits an image update over an unknown branch head", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async (url) =>
       Response.json(

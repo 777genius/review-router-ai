@@ -35,7 +35,7 @@ DECLARE a public."GitLabUserAuthorization"%ROWTYPE;
 DECLARE provision record;
 DECLARE utc_now timestamp := pg_catalog.clock_timestamp() AT TIME ZONE 'UTC';
 BEGIN
-  IF action IS NULL OR action NOT IN ('claim','complete')
+  IF action IS NULL OR action NOT IN ('claim','complete','release')
     OR p ->> 'purpose' IS DISTINCT FROM 'inventory'
     OR coalesce(p ->> 'authorizationRevision','') !~ '^[0-9]{1,10}$'
     OR (p ->> 'authorizationRevision')::numeric > 2147483647
@@ -46,6 +46,10 @@ BEGIN
     OR (action = 'complete' AND coalesce(d ->> 'updatedCommitSha','') !~ '^[a-f0-9]{40}$') THEN
     RAISE EXCEPTION 'gitlab_managed_branch_update_invalid' USING ERRCODE = '22023';
   END IF;
+  -- A config capture holds the shared side of this lock until it commits, so
+  -- a claim sees every captured config and no capture can use a claimed branch.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    'gitlab-managed-branch-v1:' || coalesce(p ->> 'projectId',''), 0));
   SELECT * INTO a FROM public.rr_gitlab_automation_lock(p);
   IF NOT FOUND OR a."status" <> 'active' OR a."revision" <> (p ->> 'authorizationRevision')::integer
     OR a."accessTokenExpiresAt" <= pg_catalog.clock_timestamp() THEN RETURN false; END IF;
@@ -66,6 +70,23 @@ BEGIN
       OR d ->> 'updatedCommitSha' = d ->> 'commitSha' THEN RETURN false; END IF;
     UPDATE public."GitLabProjectProvisioning" SET "managedBranchState" = 'ready',
       "managedBranchCommitSha" = d ->> 'updatedCommitSha', "managedBranchRuntimeImage" = provision.target,
+      "managedBranchTargetImage" = NULL, "updatedAt" = pg_catalog.clock_timestamp() WHERE "id" = provision."id";
+    -- A captured config is immutable and names the previous commit. Requests
+    -- that never started a submission must capture the new one on their retry.
+    PERFORM 1 FROM public."ReviewRequestedIntent" i
+      WHERE i."repositoryConnectionId" = p ->> 'repositoryConnectionId' AND i."workspaceId" = p ->> 'workspaceId'
+        AND i."state"::text = 'dispatching' AND i."submissionStartedAt" IS NULL
+      ORDER BY i."requestId" FOR UPDATE;
+    DELETE FROM public."GitLabProtectedReviewConfig" c USING public."ReviewRequestedIntent" i
+      WHERE c."requestId" = i."requestId" AND c."submittedPipelineId" IS NULL
+        AND i."repositoryConnectionId" = p ->> 'repositoryConnectionId' AND i."workspaceId" = p ->> 'workspaceId'
+        AND i."state"::text = 'dispatching' AND i."submissionStartedAt" IS NULL;
+    RETURN true;
+  END IF;
+  -- The caller proved that GitLab refused the commit and the branch is unchanged.
+  IF action = 'release' THEN
+    IF provision.state <> 'update_pending' OR provision.target <> d ->> 'targetImage' THEN RETURN false; END IF;
+    UPDATE public."GitLabProjectProvisioning" SET "managedBranchState" = 'ready',
       "managedBranchTargetImage" = NULL, "updatedAt" = pg_catalog.clock_timestamp() WHERE "id" = provision."id";
     RETURN true;
   END IF;

@@ -14,7 +14,11 @@ import {
 } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabActivationRelease } from "./gitlab-activation-release";
 import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
-import { GitLabManagedBranchUpdateSweep } from "./gitlab-managed-branch-update";
+import {
+  GitLabManagedBranchUpdateSweep,
+  parseGitLabBranchUpdateProjects,
+  type GitLabBranchUpdateProjects,
+} from "./gitlab-managed-branch-update";
 import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
 import { GitLabReviewDispatchAuthorityAdapter } from "./gitlab-review-dispatch-authority";
 import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
@@ -49,6 +53,7 @@ export function createGitLabReviewComponents(input: {
     throw new Error("gitlab_review_dispatch_config_invalid");
   let callbackUrl: string;
   let runtimeImages: GitLabRuntimeImages;
+  let branchUpdateProjects: GitLabBranchUpdateProjects;
   try {
     const url = new URL(webUrl);
     if (
@@ -65,6 +70,9 @@ export function createGitLabReviewComponents(input: {
       current: runtimeImage,
       rawBindings: env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
     });
+    branchUpdateProjects = parseGitLabBranchUpdateProjects(
+      env.REVIEW_ROUTER_GITLAB_BRANCH_UPDATE_PROJECTS,
+    );
   } catch {
     throw new Error("gitlab_review_dispatch_config_invalid");
   }
@@ -125,6 +133,7 @@ export function createGitLabReviewComponents(input: {
         release,
         clientId,
         currentImage: runtimeImages.current,
+        projects: branchUpdateProjects,
         now: () => new Date(),
       }),
     activationInventory: new GitLabProtectedActivationInventory(

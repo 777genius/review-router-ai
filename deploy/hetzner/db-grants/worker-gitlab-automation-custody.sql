@@ -71,7 +71,7 @@ BEGIN
     ('public.rr_gitlab_rotation_candidates(text,integer)', 'd1b948101f1f1569ecfb6c17b4901dbd8708e6b68002594035db8c483b941b1c'),
     ('public.rr_gitlab_rotation_read(jsonb)', 'd4a1b9b1b3874f15c40906afcf2cccb27902a93b787a55eeaef806083f7c8def'),
     ('public.rr_gitlab_rotation_change(jsonb,text,jsonb)', '8b2f4e0c53c0c70028e4b71c28bee1e1f9b35669992fbff9ab39433355d848b1'),
-    ('public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)', '1e97ac3588c6e1bfd383a34f544359875f035438b67f4ebd670d13f2a77f585e')
+    ('public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)', '00f1aa4c88a7db786663c59caaee0268ec074c6517cf10c6f49803326d9482e7')
   ) AS expected(signature, digest) LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
@@ -126,6 +126,8 @@ GRANT SELECT, INSERT, DELETE ON public."GitLabProjectPublisherCredential" TO rev
 -- fenced predicates; do not grant the worker direct access to these tables.
 GRANT SELECT ("requestId", "protectedBranch", "configSha", "runtimeImage", "configRefUri")
   ON public."GitLabProtectedReviewConfig" TO reviewrouter;
+-- A completed branch update deletes configs that were never submitted.
+GRANT SELECT ("submittedPipelineId"), DELETE ON public."GitLabProtectedReviewConfig" TO reviewrouter;
 GRANT SELECT ("workspaceId", "scopeKey", "repositoryConnectionId", "paused")
   ON public."ReviewSchedulingPause" TO reviewrouter;
 GRANT UPDATE ("namespacePath", "updatedAt") ON public."GitLabInstallation" TO reviewrouter;
@@ -164,6 +166,7 @@ BEGIN
     ('public."GitLabProtectedReviewConfig"', 'configSha'),
     ('public."GitLabProtectedReviewConfig"', 'runtimeImage'),
     ('public."GitLabProtectedReviewConfig"', 'configRefUri'),
+    ('public."GitLabProtectedReviewConfig"', 'submittedPipelineId'),
     ('public."ReviewSchedulingPause"', 'workspaceId'),
     ('public."ReviewSchedulingPause"', 'scopeKey'),
     ('public."ReviewSchedulingPause"', 'repositoryConnectionId'),

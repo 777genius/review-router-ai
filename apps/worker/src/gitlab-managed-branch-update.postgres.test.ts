@@ -5,7 +5,11 @@ import { PrismaGitLabAutomationStore } from "@reviewrouter/features-auth/gitlab-
 import { renderGitLabProtectedReviewCiConfig } from "@reviewrouter/features-gitlab-integration";
 import { createPrismaClient } from "@reviewrouter/platform-db";
 import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
-import { GitLabManagedBranchUpdateSweep } from "./gitlab-managed-branch-update";
+import {
+  GitLabManagedBranchUpdateSweep,
+  parseGitLabBranchUpdateProjects,
+} from "./gitlab-managed-branch-update";
+import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
 import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
 
 // Runs inside deploy/hetzner/db-grants/web-gitlab-inventory.test.sh, on every
@@ -39,7 +43,14 @@ const newSha = "c".repeat(40);
 
 /** A GitLab project whose first commit response is lost after it lands. */
 function provider(fullName: string) {
-  const state = { head: oldSha, posts: 0, loseResponse: true, offline: false };
+  const state = {
+    head: oldSha,
+    posts: 0,
+    loseResponse: true,
+    offline: false,
+    refuse: false,
+    pushLevel: 0,
+  };
   const contentAt = (ref: string) =>
     renderGitLabProtectedReviewCiConfig({
       runtimeImage: ref === oldSha ? oldImage : newImage,
@@ -69,12 +80,13 @@ function provider(fullName: string) {
         {
           name: branch,
           allow_force_push: false,
-          push_access_levels: [{ access_level: 40 }],
+          push_access_levels: [{ access_level: state.pushLevel }],
           merge_access_levels: [{ access_level: 40 }],
         },
       ]);
     if (path === "/repository/commits" && init?.method === "POST") {
       if (state.offline) throw new Error("connection refused");
+      if (state.refuse) return new Response("{}", { status: 403 });
       state.posts++;
       const body = JSON.parse(String(init.body));
       expect(body.actions[0]).toMatchObject({
@@ -136,7 +148,7 @@ describe.skipIf(!workerUrl || !adminUrl)(
       await admin.connect();
       await admin.query("SET timezone='UTC'");
       await admin.query(
-        `UPDATE "GitLabUserAuthorization" SET "encryptedAccessToken"=$1, "encryptedRefreshToken"=$2, "accessTokenExpiresAt"=clock_timestamp()+interval '1 hour' WHERE id='scope-auth'`,
+        `UPDATE "GitLabUserAuthorization" SET "encryptedAccessToken"=$1, "encryptedRefreshToken"=$2, "accessTokenExpiresAt"=clock_timestamp()+interval '3 days' WHERE id='scope-auth'`,
         [
           encryptServerToken("human-oauth", env),
           encryptServerToken("refresh-token", env),
@@ -149,7 +161,7 @@ describe.skipIf(!workerUrl || !adminUrl)(
     });
     afterAll(async () => {
       await admin.query(
-        `DELETE FROM "GitLabProtectedReviewConfig" WHERE "requestId"='update-request'`,
+        `DELETE FROM "GitLabProtectedReviewConfig" WHERE "requestId" LIKE 'update-%'`,
       );
       await asReplica(
         `DELETE FROM "ReviewPublicationOperationAttemptV2" WHERE "publicationAttemptId"='update-publication'`,
@@ -228,7 +240,7 @@ describe.skipIf(!workerUrl || !adminUrl)(
       const { state, fetchImpl } = provider(rows[0].fullName);
       let clock = Date.now();
       const release = { inspect: vi.fn().mockResolvedValue({}) };
-      const sweep = new GitLabManagedBranchUpdateSweep({
+      const dependencies = {
         prisma,
         scopes: new GitLabReviewIngressScopes(prisma),
         leases: new GitLabAutomationCredentialLeases(
@@ -245,11 +257,20 @@ describe.skipIf(!workerUrl || !adminUrl)(
         currentImage: newImage,
         now: () => new Date(clock),
         fetchImpl,
+      };
+      const off = new GitLabManagedBranchUpdateSweep({
+        ...dependencies,
+        projects: parseGitLabBranchUpdateProjects(undefined),
+      });
+      await expect(off.run(10)).resolves.toMatchObject({ scanned: 0 });
+      const sweep = new GitLabManagedBranchUpdateSweep({
+        ...dependencies,
+        projects: parseGitLabBranchUpdateProjects("7654321"),
       });
       const run = async () => {
         const result = await sweep.run(10);
         await sweep.run(10); // Reset the cursor; the retry delay skips the row.
-        clock += 61_000;
+        clock += 121_000;
         return result;
       };
       const ready = {
@@ -264,6 +285,16 @@ describe.skipIf(!workerUrl || !adminUrl)(
         repositoryConnectionId: "scope-repository",
         scmRepositoryIdentityId: "scope-identity",
       };
+      const refused = { scanned: 1, updated: 0, failed: 1 };
+      const sixHours = 6 * 60 * 60_000;
+      // Nobody may push: no claim, and no early retry.
+      await expect(run()).resolves.toEqual(refused);
+      await expect(receipt()).resolves.toEqual(ready);
+      state.pushLevel = 40;
+      await expect(run()).resolves.toEqual(busy);
+      expect(release.inspect).toHaveBeenCalledTimes(1);
+      clock += sixHours;
+
       await seed("ReviewRequestedIntent", {
         ...target,
         requestId: "update-request",
@@ -324,15 +355,79 @@ describe.skipIf(!workerUrl || !adminUrl)(
         state: "update_pending",
       });
       state.offline = false;
-      await admin.query(
-        `UPDATE "GitLabProjectProvisioning" SET "managedBranchState"='ready', "managedBranchTargetImage"=NULL WHERE "projectId"='7654321'`,
-      );
+      // GitLab refuses the retry: reviews continue on the previous image.
+      state.refuse = true;
+      await expect(run()).resolves.toEqual(refused);
+      await expect(receipt()).resolves.toEqual(ready);
+      state.refuse = false;
+      await expect(run()).resolves.toEqual(busy);
+      clock += sixHours;
       await setAuthorization("active");
 
       // The commit lands but its response is lost: keep the claim, not a guess.
       await asReplica(
         `UPDATE "ReviewPublicationAttemptV2" SET state='terminal', "terminalOutcome"='succeeded' WHERE "publicationAttemptId"='update-publication'`,
       );
+
+      // A capture that is still committing is seen by the claim.
+      const setClaim = (from: string, until: string) =>
+        asReplica(
+          `UPDATE "ReviewRequestedIntent" SET "claimedAt"='${from}', "claimUntil"='${until}' WHERE "requestId"='update-prepared'`,
+        );
+      await seed("ReviewRequestedIntent", {
+        ...target,
+        requestId: "update-prepared",
+        deliveryIdentityHash: "9".repeat(64),
+        pullRequestNumber: 2,
+        state: "dispatching",
+        version: 1,
+        claimId: "update-claim",
+        claimOwnerIdHash: "owner",
+        claimFencingToken: 1,
+        claimedAt: "2020-01-01",
+        claimUntil: "2099-01-01",
+        headSha: "1".repeat(40),
+        baseSha: "2".repeat(40),
+        mergeBaseSha: "3".repeat(40),
+      });
+      const capture = (configSha: string, runtimeImage: string) =>
+        new GitLabProtectedReviewConfigStore(prisma).capture({
+          requestId: "update-prepared",
+          expectedVersion: 1n,
+          claimId: "update-claim",
+          ownerIdHash: "owner",
+          fencingToken: 1n,
+          projectId: "7654321",
+          headSha: "1".repeat(40),
+          targetBranch: "main",
+          targetSha: "2".repeat(40),
+          mergeBaseSha: "3".repeat(40),
+          protectedBranch: branch,
+          configSha,
+          configRefUri: `gitlab.com/${rows[0].fullName}//.gitlab-ci.yml@refs/heads/${branch}`,
+          runtimeImage,
+        });
+      const waiting = (count: number) =>
+        vi.waitFor(async () => {
+          const locks = await admin.query(
+            `SELECT count(DISTINCT pid)::int AS count FROM pg_locks WHERE NOT granted`,
+          );
+          expect(locks.rows[0].count).toBe(count);
+        });
+      await admin.query("BEGIN");
+      await admin.query(
+        `SELECT 1 FROM "ReviewRequestedIntent" WHERE "requestId"='update-prepared' FOR UPDATE`,
+      );
+      const captured = capture(oldSha, oldImage);
+      await waiting(1);
+      const racing = run();
+      await waiting(2);
+      await admin.query("COMMIT");
+      await captured;
+      await expect(racing).resolves.toEqual(busy);
+      await expect(receipt()).resolves.toEqual(ready);
+      await setClaim("2020-01-01", "2020-01-02");
+
       await expect(run()).resolves.toEqual({
         scanned: 1,
         updated: 0,
@@ -356,6 +451,9 @@ describe.skipIf(!workerUrl || !adminUrl)(
         target: null,
       });
       expect(state.posts).toBe(1);
+      // The abandoned preparation can capture the new commit on its retry.
+      await setClaim("2020-01-01", "2099-01-01");
+      await expect(capture(newSha, newImage)).resolves.toBeUndefined();
       await expect(run()).resolves.toEqual({
         scanned: 0,
         updated: 0,

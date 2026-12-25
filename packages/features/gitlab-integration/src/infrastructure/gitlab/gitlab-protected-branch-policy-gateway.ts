@@ -15,6 +15,8 @@ export class GitLabProtectedBranchPolicyGateway {
     readonly managedBranch?:
       | Readonly<{ name: string; commitSha: string }>
       | undefined;
+    /** Also require that a maintainer may push to the branch. */
+    readonly requirePush?: boolean | undefined;
   }) {
     return this.inspectPolicy(input, false);
   }
@@ -34,6 +36,7 @@ export class GitLabProtectedBranchPolicyGateway {
       readonly managedBranch?:
         | Readonly<{ name: string; commitSha: string }>
         | undefined;
+      readonly requirePush?: boolean | undefined;
     },
     baseOnly: boolean,
   ) {
@@ -116,6 +119,13 @@ export class GitLabProtectedBranchPolicyGateway {
         !trustedLevels(exact[0]!.merge_access_levels))
     )
       throw new Error("gitlab_protected_branch_policy_invalid");
+    if (
+      input.requirePush &&
+      !(exact[0]!.push_access_levels as { access_level: number }[]).some(
+        (row) => row.access_level === 40,
+      )
+    )
+      throw new Error("gitlab_protected_branch_push_denied");
     return {
       projectId: input.projectId,
       fullName: input.fullName,

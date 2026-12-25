@@ -4,6 +4,9 @@ import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protect
  * before creation and each returned receipt before starting the next effect.
  * An uncertain outcome must be reconciled, never replayed blindly. */
 export class GitLabManagedReviewBranchGateway {
+  /** The provider refused the commit and the branch is still unchanged. */
+  static readonly rejected = "gitlab_managed_branch_rejected";
+
   constructor(
     private readonly oauthToken: string,
     private readonly assertCurrent: () => Promise<void>,
@@ -61,16 +64,17 @@ export class GitLabManagedReviewBranchGateway {
     validate({ projectId, branch, baseSha: commitSha });
     const content = renderGitLabProtectedReviewCiConfig({ runtimeImage });
     const root = `/projects/${projectId}/repository`;
-    let lastCommitId: unknown;
-    try {
+    const readHead = async () => {
       const current = await this.readJson(
         `${root}/branches/${encodeURIComponent(branch)}`,
       );
-      const head =
-        isRecord(current) && isRecord(current.commit)
-          ? current.commit.id
-          : null;
-      if (head === commitSha) {
+      return isRecord(current) && isRecord(current.commit)
+        ? current.commit.id
+        : null;
+    };
+    let lastCommitId: unknown;
+    try {
+      if ((await readHead()) === commitSha) {
         const file = await this.readJson(
           `${root}/files/${encodeURIComponent(".gitlab-ci.yml")}?ref=${commitSha}`,
         );
@@ -92,17 +96,29 @@ export class GitLabManagedReviewBranchGateway {
         baseHasRootCi: true,
         runtimeImage,
       });
-    const value = await this.mutate(`${root}/commits`, {
-      branch,
-      commit_message: "Update ReviewRouter managed review runtime",
-      actions: [
-        {
-          action: "update",
-          file_path: ".gitlab-ci.yml",
-          content,
-          last_commit_id: lastCommitId,
-        },
-      ],
+    let refused = false;
+    const value = await this.mutate(
+      `${root}/commits`,
+      {
+        branch,
+        commit_message: "Update ReviewRouter managed review runtime",
+        actions: [
+          {
+            action: "update",
+            file_path: ".gitlab-ci.yml",
+            content,
+            last_commit_id: lastCommitId,
+          },
+        ],
+      },
+      () => {
+        refused = true;
+      },
+    ).catch(async (error: unknown) => {
+      // A refusal may also mean that an earlier attempt already landed.
+      if (refused && (await readHead().catch(() => null)) === commitSha)
+        throw new Error(GitLabManagedReviewBranchGateway.rejected);
+      throw error;
     });
     return { commitSha: createdCommit(value, commitSha) };
   }
@@ -271,6 +287,7 @@ export class GitLabManagedReviewBranchGateway {
   private async mutate(
     path: string,
     body: unknown,
+    onRefused?: () => void,
   ): Promise<Record<string, unknown>> {
     await this.assertCurrent();
     try {
@@ -288,6 +305,13 @@ export class GitLabManagedReviewBranchGateway {
           body: JSON.stringify(body),
         },
       );
+      // A timeout status does not prove that the request had no effect.
+      if (
+        response.status >= 400 &&
+        response.status < 500 &&
+        response.status !== 408
+      )
+        onRefused?.();
       if (!response.ok) throw new Error();
       const text = await response.text();
       if (!text || Buffer.byteLength(text, "utf8") > 65_536) throw new Error();
