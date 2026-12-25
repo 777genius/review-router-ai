@@ -1,0 +1,15 @@
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+const root=process.cwd();
+const previous=resolve(root,'../../v98-memory/source/public/v98-audio/voiceover.wav');
+const memory=resolve(root,'../../v99-voice/memory-automatic.wav');
+const website=resolve(root,'../../v99-voice/website-fit.wav');
+const destination=resolve(root,'public/v99-audio');
+mkdirSync(destination,{recursive:true});
+const filters='[0:a]atrim=0:28.333333,asetpts=PTS-STARTPTS[a];[0:a]atrim=start=45.333333,asetpts=PTS-STARTPTS,adelay=41333.333|41333.333[b];[1:a]aformat=sample_rates=48000:channel_layouts=stereo,adelay=28833.333|28833.333[c];[2:a]aformat=sample_rates=48000:channel_layouts=stereo,adelay=56500|56500[d];[a][b][c][d]amix=inputs=4:normalize=0,apad,atrim=duration=58.666667[out]';
+const result=spawnSync(process.env.FFMPEG??'ffmpeg',['-hide_banner','-loglevel','error','-y','-i',previous,'-i',memory,'-i',website,'-filter_complex',filters,'-map','[out]','-c:a','pcm_s16le',resolve(destination,'voiceover.wav')],{stdio:'inherit'});
+if(result.status!==0)throw result.error??new Error(`ffmpeg exit ${result.status}`);
+const provenance=[previous,memory,website].map(path=>({path,sha256:createHash('sha256').update(readFileSync(path)).digest('hex')}));
+writeFileSync(resolve(destination,'receipt.json'),JSON.stringify({fps:30,totalFrames:1760,totalSeconds:1760/30,memoryStart:28.833333,websiteStart:56.5,websiteEnd:58.135057,filters,provenance},null,2)+'\n');
