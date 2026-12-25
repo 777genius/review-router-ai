@@ -4,7 +4,7 @@
 - Goal: reviews show findings grouped by severity with a fix-all prompt, and incomplete or unknown provider results are described accurately. GitLab findings stay on their lines, and a GitLab review whose publication stopped before the write is retried.
 - Affected targets: public Action, producer registry, API/worker/Web environment, GitLab runtime image, `workflow-v1`.
 - Implementation: public [#419](https://github.com/777genius/review-router/pull/419), [#420](https://github.com/777genius/review-router/pull/420), [#421](https://github.com/777genius/review-router/pull/421), [#423](https://github.com/777genius/review-router/pull/423), version bump [#424](https://github.com/777genius/review-router/pull/424); control plane [#1145](https://github.com/777genius/review-router-ai/pull/1145).
-- Implementation reference: public Action `0fd13aeef368fa553a6e41150424435e0d1a9500` (`v1.0.250`). It supersedes `v1.0.249`, which was published but not paired or activated.
+- Implementation reference: public Action `0fd13aeef368fa553a6e41150424435e0d1a9500` (`v1.0.250`). It supersedes `v1.0.249`, which was published and pinned in CI but never activated.
 - Dependencies: the [release process](../operations/07-environments-and-release-management.md) and other applicable [deployment tasks](README.md).
 - Last updated: `2026-12-25`.
 
