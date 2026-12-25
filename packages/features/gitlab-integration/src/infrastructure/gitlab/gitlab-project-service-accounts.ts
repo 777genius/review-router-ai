@@ -8,6 +8,8 @@ export class GitLabProjectServiceAccounts {
   constructor(
     private readonly oauthToken: string,
     private readonly instance: GitLabInstance,
+    private readonly sleep: (ms: number) => Promise<void> = (ms) =>
+      new Promise((resolve) => setTimeout(resolve, ms)),
   ) {
     if (!oauthToken.trim() || oauthToken !== oauthToken.trim()) {
       throw new Error("gitlab_service_account_token_required");
@@ -132,7 +134,18 @@ export class GitLabProjectServiceAccounts {
       throw new Error("gitlab_service_account_repair_required");
   }
 
+  /** GitLab refuses a rate-limited request before acting, so it may be sent again. */
   private async mutate(path: string, body: unknown): Promise<unknown> {
+    for (let attempt = 0; ; attempt += 1) {
+      const response = await this.send(path, body);
+      if (response.status !== 429 || attempt === rateLimitRetries)
+        return this.accepted(response);
+      await response.body?.cancel();
+      await this.sleep(retryDelayMs(response.headers.get("retry-after")));
+    }
+  }
+
+  private async send(path: string, body: unknown): Promise<Response> {
     let response: Response;
     try {
       response = await this.instance.fetch(`${this.instance.apiUrl}${path}`, {
@@ -149,6 +162,10 @@ export class GitLabProjectServiceAccounts {
     } catch {
       throw new Error("gitlab_service_account_repair_required");
     }
+    return response;
+  }
+
+  private async accepted(response: Response): Promise<unknown> {
     // Provider errors can contain sensitive details. A timeout, server error,
     // or unparseable successful response has an unknown external outcome.
     if (!response.ok) {
@@ -165,6 +182,17 @@ export class GitLabProjectServiceAccounts {
       throw new Error("gitlab_service_account_repair_required");
     }
   }
+}
+
+const rateLimitRetries = 2;
+const maximumRetryDelayMs = 10_000;
+
+/** GitLab limits service account creation per minute; a web request cannot wait longer. */
+function retryDelayMs(retryAfter: string | null): number {
+  const seconds = Number(retryAfter);
+  return Number.isFinite(seconds) && seconds > 0
+    ? Math.min(seconds * 1_000, maximumRetryDelayMs)
+    : maximumRetryDelayMs;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

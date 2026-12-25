@@ -19,6 +19,8 @@ export interface GitLabPublisherJournal {
     readonly tokenId?: string | undefined;
   }): Promise<void>;
   requireRepair(attemptId: string): Promise<void>;
+  /** Forgets an attempt whose account creation was refused before any effect. */
+  release(attemptId: string): Promise<void>;
 }
 
 export type GitLabPublisherPhase =
@@ -108,10 +110,21 @@ export async function prepareGitLabProjectPublisher(
   try {
     await transition("claimed", "account_pending");
     await assertCurrent();
-    const account = await provider.createAccount({
-      projectId: input.projectId,
-      username: attempt.username,
-    });
+    let account: { readonly accountId: string };
+    try {
+      account = await provider.createAccount({
+        projectId: input.projectId,
+        username: attempt.username,
+      });
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        error.message !== "gitlab_service_account_api_error_429"
+      )
+        throw error;
+      await journal.release(attempt.attemptId);
+      throw new Error("gitlab_service_account_rate_limited", { cause: error });
+    }
     await transition("account_pending", "account_created", {
       accountId: account.accountId,
     });
@@ -146,7 +159,12 @@ export async function prepareGitLabProjectPublisher(
       tokenId: token.tokenId,
       token: token.token,
     };
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "gitlab_service_account_rate_limited"
+    )
+      throw error;
     // The exact pending/created resource may require human reconciliation.
     // This handler must not delete or replay any provider mutation.
     try {
@@ -154,6 +172,6 @@ export async function prepareGitLabProjectPublisher(
     } catch {
       /* retain pending state */
     }
-    throw new Error("gitlab_project_setup_repair_required");
+    throw new Error("gitlab_project_setup_repair_required", { cause: error });
   }
 }

@@ -298,6 +298,7 @@ export async function handleGitLabAccountInstallPost(
       "gitlab_project_variable_conflict",
       "gitlab_project_setup_existing_or_repair_required",
       "gitlab_project_setup_repair_required",
+      "gitlab_service_account_rate_limited",
       "gitlab_connection_reconnect_required",
       "gitlab_connection_requires_sign_in",
       "gitlab_project_setup_changed",

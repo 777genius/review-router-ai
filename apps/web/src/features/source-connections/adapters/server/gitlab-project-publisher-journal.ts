@@ -426,6 +426,13 @@ export class PrismaGitLabPublisherJournal
     if (changed.count !== 1) throw new Error("gitlab_project_setup_changed");
   }
 
+  async release(attemptId: string): Promise<void> {
+    const result = await this.prisma.gitLabProjectProvisioning.deleteMany({
+      where: { id: attemptId, phase: "account_pending", accountId: null },
+    });
+    if (result.count !== 1) throw new Error("gitlab_project_setup_changed");
+  }
+
   async requireRepair(attemptId: string): Promise<void> {
     await this.prisma.gitLabProjectProvisioning.updateMany({
       where: {

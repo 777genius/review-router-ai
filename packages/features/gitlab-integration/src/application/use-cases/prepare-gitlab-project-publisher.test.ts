@@ -29,6 +29,9 @@ function fixture() {
     requireRepair: vi.fn(async () => {
       current = "repair_required";
     }),
+    release: vi.fn(async () => {
+      current = "released";
+    }),
   };
   const provider = {
     assertProjectReviewVariablesAbsent: vi.fn(async () => {}),
@@ -97,6 +100,18 @@ describe("prepare a GitLab project publisher", () => {
     expect(f.provider.createToken).toHaveBeenCalledOnce();
     expect(f.journal.requireRepair).toHaveBeenCalledWith(attemptId);
     expect(f.state()).toBe("repair_required");
+  });
+
+  it("releases the attempt when account creation is rate limited", async () => {
+    const f = fixture();
+    f.provider.createAccount.mockRejectedValueOnce(
+      new Error("gitlab_service_account_api_error_429"),
+    );
+    await expect(prepareGitLabProjectPublisher(input, f)).rejects.toThrow(
+      "gitlab_service_account_rate_limited",
+    );
+    expect(f.journal.release).toHaveBeenCalledWith(attemptId);
+    expect(f.journal.requireRepair).not.toHaveBeenCalled();
   });
 
   it("stops before the next provider write when the user's authorization changes", async () => {

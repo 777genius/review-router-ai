@@ -343,6 +343,8 @@ export function GitLabAccountSetup({
             "This project already has a setup or needs repair. No duplicate was created.",
           gitlab_project_setup_repair_required:
             "Setup needs repair before it can be retried. No automatic retry was attempted.",
+          gitlab_service_account_rate_limited:
+            "GitLab is limiting service account creation. Wait a minute and retry setup.",
           gitlab_webhook_setup_repair_required:
             "ReviewRouter could not confirm the GitLab webhook. Wait and retry setup; duplicate hooks will not be created.",
           gitlab_webhook_setup_busy:
