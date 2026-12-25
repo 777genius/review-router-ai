@@ -1332,9 +1332,15 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000195_gitlab_namespace_workspaces" &&
         name !== "000196_auth_session_renewal" &&
         name !== "000197_gitlab_managed_branch_update" &&
-        name !== "000198_gitlab_revoked_publication_reconcile",
+        name !== "000198_gitlab_revoked_publication_reconcile" &&
+        name !== "000199_gitlab_instance_scope" &&
+        name !== "000200_gitlab_instance_registry" &&
+        name !== "000201_gitlab_worker_instances" &&
+        name !== "000199_gitlab_instance_scope" &&
+        name !== "000200_gitlab_instance_registry" &&
+        name !== "000201_gitlab_worker_instances",
     );
-    expect(migrationNames).toHaveLength(208);
+    expect(migrationNames).toHaveLength(211);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1749,6 +1755,9 @@ describe("disposable dual-version rehearsal", () => {
       "000196_auth_session_renewal",
       "000197_gitlab_managed_branch_update",
       "000198_gitlab_revoked_publication_reconcile",
+      "000199_gitlab_instance_scope",
+      "000200_gitlab_instance_registry",
+      "000201_gitlab_worker_instances",
       "000150_skills_catalog_security",
       "000151_review_history",
       "000152_memory_automatic_source",
@@ -1912,6 +1921,9 @@ describe("disposable dual-version rehearsal", () => {
         "000196_auth_session_renewal",
         "000197_gitlab_managed_branch_update",
         "000198_gitlab_revoked_publication_reconcile",
+        "000199_gitlab_instance_scope",
+        "000200_gitlab_instance_registry",
+        "000201_gitlab_worker_instances",
       ].flatMap((migrationName) => [
         names.filter((name) => name !== migrationName),
         [...names, migrationName],
@@ -2120,6 +2132,9 @@ describe("disposable dual-version rehearsal", () => {
     "000196_auth_session_renewal",
     "000197_gitlab_managed_branch_update",
     "000198_gitlab_revoked_publication_reconcile",
+    "000199_gitlab_instance_scope",
+    "000200_gitlab_instance_registry",
+    "000201_gitlab_worker_instances",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
     (migration) => {
@@ -2244,6 +2259,9 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000196_auth_session_renewal" &&
                 name !== "000197_gitlab_managed_branch_update" &&
                 name !== "000198_gitlab_revoked_publication_reconcile" &&
+                name !== "000199_gitlab_instance_scope" &&
+                name !== "000200_gitlab_instance_registry" &&
+                name !== "000201_gitlab_worker_instances" &&
                 name !== "000155_usage_member_report_index" &&
                 name !== "000156_verified_thread_reply" &&
                 name !== "000154_unified_model_dispatch" &&

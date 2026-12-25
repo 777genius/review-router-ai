@@ -395,10 +395,25 @@ const runtimeAuthorityCheckoutExtension = Object.freeze([
   }),
 ]);
 
-// Application-only migrations 000179-000198 follow the same exact-byte
+// Application-only migrations 000179-000201 follow the same exact-byte
 // admission as 000175-000178: only the newest row may be peeled, and only when
 // the catalog length and checksum match, then the predecessor is revalidated.
 const gitLabApplicationExtensions = Object.freeze([
+  Object.freeze({
+    migrationName: "000201_gitlab_worker_instances",
+    checksum:
+      "687e1171974bea8de142cf65bcece16fec875d6a2237cc6a87cd335c7b34843a",
+  }),
+  Object.freeze({
+    migrationName: "000200_gitlab_instance_registry",
+    checksum:
+      "f6deba9f5c049cb9ae902a8c7ab1c84f2b00a5a59907ba3fa289a6d54339aa1f",
+  }),
+  Object.freeze({
+    migrationName: "000199_gitlab_instance_scope",
+    checksum:
+      "9b08ca26b37c83cb4bc4bcbcbbfb6291cb1f0d7bffe60fe7f423a682170d61f5",
+  }),
   Object.freeze({
     migrationName: "000198_gitlab_revoked_publication_reconcile",
     checksum:
