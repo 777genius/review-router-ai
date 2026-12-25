@@ -213,6 +213,23 @@ export type ReviewPublicationOperationCapabilityFacts = {
   readonly effectReportUntil: Date;
 };
 
+const unwrittenAttemptReasonPrefix = "released_before_write:";
+
+/** Durable evidence that an operation attempt ended before any write was sent,
+ * for a temporary reason. Unlike a provider rejection it permits a new attempt. */
+export function unwrittenAttemptReason(safeCode: string): string {
+  return `${unwrittenAttemptReasonPrefix}${safeCode}`;
+}
+
+export function isReleasedBeforeWrite(
+  attempt: Pick<ReviewPublicationOperationAttempt, "state" | "noEffectReason">,
+): boolean {
+  return (
+    attempt.state === ReviewPublicationOperationAttemptState.NoEffectProven &&
+    attempt.noEffectReason?.startsWith(unwrittenAttemptReasonPrefix) === true
+  );
+}
+
 export function canonicalReviewPublicationNoEffectProof(input: {
   readonly capability: ReviewPublicationOperationCapabilityFacts;
   readonly noEffectProofId: string;

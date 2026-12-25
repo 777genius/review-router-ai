@@ -244,8 +244,9 @@ completed SUCCESS on 2026-12-07 at 17:48:25 UTC on the same source:
 Quality Gates jobs in attempt 2. The original failed attempt remains evidence;
 the retry does not qualify either later helper correction.
 
-[Paired Action 249](2026-12-25-paired-action-249.md) tracks producer registration,
-the Action refs and the `workflow-v1` promotion; staging and production are `pending`.
+[Paired Action 250](2026-12-25-paired-action-250.md) tracks producer registration,
+the Action refs, the GitLab runtime image and the `workflow-v1` promotion; staging
+and production are `pending`.
 
 [Paired Action 247 rollout](2026-12-07-paired-action-247.md) records the merged
 CI pairing and published public Action. Production was deployed on 2026-12-10

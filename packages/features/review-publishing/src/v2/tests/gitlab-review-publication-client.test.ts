@@ -166,6 +166,121 @@ describe("GitLab V2 discussion publication", () => {
     });
   });
 
+  it.each([
+    [
+      "an interrupted response body",
+      {
+        fetchImpl: async () =>
+          new Response(
+            new ReadableStream({
+              pull: (controller) => controller.error(new Error("terminated")),
+            }),
+          ),
+      },
+    ],
+    [
+      "a database error in the custody check",
+      {
+        assertCurrent: async () => {
+          throw new Error("Can't reach database server");
+        },
+      },
+    ],
+  ])("retries later after %s before the write", async (_, broken) => {
+    const client = summaryClient(broken);
+    await expect(
+      client.applyOperation({ operation, capability: {} as never }),
+    ).rejects.toMatchObject({
+      safeCode: "gitlab_publication_prewrite_failed",
+      outcome: ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+      retryable: true,
+    });
+  });
+
+  it("stops waiting for throttled reads within its budget and never writes afterwards", async () => {
+    vi.useFakeTimers();
+    try {
+      const methods: string[] = [];
+      const client = summaryClient({
+        prewriteBudgetMs: 25_000,
+        // Every read is throttled twice before it succeeds: 16 s each.
+        fetchImpl: async (url, init) => {
+          methods.push(init?.method ?? "GET");
+          return methods.length % 3 === 0
+            ? response(String(url).endsWith("/user") ? { id: 42 } : [])
+            : new Response(null, {
+                status: 429,
+                headers: { "retry-after": "60" },
+              });
+        },
+      });
+      const started = Date.now();
+      let failedAt = 0;
+      let requestsAtFailure = 0;
+      const failure = client
+        .applyOperation({ operation, capability: {} as never })
+        .catch((error: unknown) => {
+          failedAt = Date.now();
+          requestsAtFailure = methods.length;
+          return error;
+        });
+      await vi.advanceTimersByTimeAsync(300_000);
+      await expect(failure).resolves.toMatchObject({
+        safeCode: "gitlab_publication_prewrite_timeout",
+        outcome: ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+        retryable: true,
+      });
+      expect(failedAt - started).toBe(25_000);
+      // The abandoned run must not keep spending the throttled request quota.
+      expect(methods).toHaveLength(requestsAtFailure);
+      expect(methods).not.toContain("POST");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    [403, "gitlab_publication_read_rejected", false],
+    [503, "gitlab_publication_read_unavailable", true],
+  ])(
+    "classifies a marker inventory read answered with %i",
+    async (status, safeCode, retryable) => {
+      const client = summaryClient({
+        fetchImpl: async (url) =>
+          String(url).endsWith("/user")
+            ? response({ id: 42 })
+            : new Response(null, { status }),
+      });
+      await expect(
+        client.findAllByMarker({ operation, cursor: null }),
+      ).rejects.toMatchObject({ safeCode, retryable });
+    },
+  );
+
+  it("does not cut off a write that already started", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = summaryClient({
+        prewriteBudgetMs: 1_000,
+        fetchImpl: async (url, init) => {
+          if (init?.method !== "POST")
+            return response(String(url).endsWith("/user") ? { id: 42 } : []);
+          await new Promise((resolve) => setTimeout(resolve, 5_000));
+          throw new Error("socket closed");
+        },
+      });
+      const failure = client
+        .applyOperation({ operation, capability: {} as never })
+        .catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(6_000);
+      await expect(failure).resolves.toMatchObject({
+        outcome: ReviewV2ScmMutationFailureOutcome.EffectMayExist,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not treat a copied marker from a human as the bot's note", async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>
       String(url).endsWith("/user")
@@ -420,7 +535,12 @@ describe("GitLab V2 discussion publication", () => {
   });
 
   it("refuses to publish after the scoped revision changes", async () => {
-    const fetchImpl = vi.fn(async () => response({ id: 42 }));
+    const fetchImpl = vi.fn(
+      async (url: string | URL | Request, init?: RequestInit) => {
+        expect(init?.method).toBe("GET");
+        return response(String(url).endsWith("/user") ? { id: 42 } : []);
+      },
+    );
     const client = new GitLabReviewV2PublicationClient({
       projectId: "1",
       botUserId: "42",
@@ -428,19 +548,18 @@ describe("GitLab V2 discussion publication", () => {
       permit,
       payloads: {
         async resolve() {
-          return payload;
+          return { ...payload, kind: ReviewV2PublicationPayloadKind.Summary };
         },
       },
       assertCurrent: async () => {},
       assertRevision: async () => {
-        throw new Error("revision_changed");
+        throw new Error("gitlab_publication_freshness_changed");
       },
       fetchImpl: fetchImpl as typeof fetch,
     });
     await expect(
       client.applyOperation({ operation, capability: {} as never }),
-    ).rejects.toThrow("revision_changed");
-    expect(fetchImpl.mock.calls).toHaveLength(1);
+    ).rejects.toThrow("gitlab_publication_freshness_changed");
   });
 
   it("reports a lost write response as ambiguous", async () => {
@@ -487,6 +606,56 @@ describe("GitLab V2 discussion publication", () => {
     ).rejects.toMatchObject({
       outcome: ReviewV2ScmMutationFailureOutcome.EffectMayExist,
     });
+  });
+
+  it("waits out a throttled read and never repeats a throttled write itself", async () => {
+    const summary = {
+      kind: ReviewV2PublicationPayloadKind.Summary as const,
+      marker: "summary",
+      markerHash: sha("summary"),
+      bodyHash: sha("summary"),
+      bodyByteCount: 7,
+      body: "summary",
+    };
+    const throttled = () => new Response(null, { status: 429 });
+    let userReads = 0;
+    let writes = 0;
+    const sleep = vi.fn(async () => {});
+    const client = new GitLabReviewV2PublicationClient({
+      projectId: "1",
+      botUserId: "42",
+      token: "bot-token",
+      permit,
+      payloads: { resolve: async () => summary },
+      assertCurrent: async () => {},
+      assertRevision: async () => {},
+      sleep,
+      fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          writes += 1;
+          return throttled();
+        }
+        if (!String(url).endsWith("/user")) return response([]);
+        userReads += 1;
+        return userReads === 1 ? throttled() : response({ id: 42 });
+      }) as typeof fetch,
+    });
+    await expect(
+      client.applyOperation({
+        operation: {
+          ...operation,
+          markerHash: summary.markerHash,
+          bodyHash: summary.bodyHash,
+        },
+        capability: {} as never,
+      }),
+    ).rejects.toMatchObject({
+      safeCode: "gitlab_publication_write_throttled",
+      outcome: ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+      retryable: true,
+    });
+    expect(sleep).toHaveBeenCalledOnce();
+    expect(writes).toBe(1);
   });
 
   it("treats a changed write response as an uncertain effect", async () => {
@@ -539,3 +708,24 @@ describe("GitLab V2 discussion publication", () => {
     });
   });
 });
+
+function summaryClient(
+  overrides: Partial<
+    ConstructorParameters<typeof GitLabReviewV2PublicationClient>[0]
+  >,
+) {
+  return new GitLabReviewV2PublicationClient({
+    projectId: "1",
+    botUserId: "42",
+    token: "bot-token",
+    permit,
+    payloads: {
+      async resolve() {
+        return { ...payload, kind: ReviewV2PublicationPayloadKind.Summary };
+      },
+    },
+    assertCurrent: async () => {},
+    assertRevision: async () => {},
+    ...overrides,
+  });
+}

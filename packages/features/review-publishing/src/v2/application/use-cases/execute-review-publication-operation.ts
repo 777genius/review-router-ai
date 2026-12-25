@@ -19,8 +19,14 @@ import {
   type ReviewPublicationOperationCapabilityFacts,
 } from "../../domain/review-publication-attempt";
 import {
+  GITLAB_DIFF_VERSION_CHANGED,
+  GITLAB_PUBLICATION_FRESHNESS_CHANGED,
   ReviewV2PublicationEffectGateDecision,
+  ReviewV2PublicationExecutionStatus,
   ReviewV2ScmCredentialPurpose,
+  ReviewV2ScmInventoryReadError,
+  ReviewV2ScmMutationError,
+  ReviewV2ScmMutationFailureOutcome,
   ReviewV2ScmProvider,
   type ReviewV2PublicationExecutionCommand,
   type ReviewV2PublicationExecutionResult,
@@ -67,6 +73,11 @@ export class ExecuteReviewV2PublicationOperation {
   private readonly settlement: PublicationOperationSettlement;
   private readonly authority: PublicationExecutionAuthority;
   private readonly reconciliation: ReconcileReviewPublicationOperation;
+  /** Last publication whose live facts were current when an operation settled. */
+  private lastSettled: {
+    readonly publicationAttemptId: string;
+    readonly checkedAt: number;
+  } | null = null;
 
   constructor(
     private readonly dependencies: ReviewV2PublicationExecutorDependencies,
@@ -152,7 +163,11 @@ export class ExecuteReviewV2PublicationOperation {
     );
     let operationSelectedForReconciliation: ReviewPublicationOperation | null =
       requestedOperationHasRisk ? requestedOperation : null;
-    if (!requestedOperationHasRisk && riskOperations.length > 0) {
+    if (
+      !requestedOperationHasRisk &&
+      riskOperations.length > 0 &&
+      !this.settledJustNow(requestedCommand)
+    ) {
       const routingFreshness = await this.authority.readFreshness(
         requestedCommand.provider,
         view.attempt.permit,
@@ -213,10 +228,9 @@ export class ExecuteReviewV2PublicationOperation {
       });
     }
 
-    const priorCapability = reconstructLatestOperationCapability(
-      view,
-      operation,
-    );
+    const priorCapability = mayHaveExternalEffect(view, operation)
+      ? reconstructLatestOperationCapability(view, operation)
+      : null;
     let resumedCapability: ReviewPublicationOperationCapabilityFacts | null =
       null;
     if (priorCapability) {
@@ -239,11 +253,19 @@ export class ExecuteReviewV2PublicationOperation {
       operation = requireOperation(view, command.publicationOperationId);
     }
 
-    const beforeBegin = await this.authority.readFreshness(
-      command.provider,
-      view.attempt.permit,
-    );
-    if (beforeBegin.status !== "current") {
+    // One live GitLab check costs several requests from a small per-minute
+    // allowance. The GitLab client repeats the full check right before every
+    // write, and the begin gate still runs, so the reads in between add nothing.
+    // A possible earlier write keeps every check.
+    const clientChecksBeforeWrite =
+      command.provider === ReviewV2ScmProvider.GitLab && !potentialEffect;
+    const beforeBegin = clientChecksBeforeWrite
+      ? null
+      : await this.authority.readFreshness(
+          command.provider,
+          view.attempt.permit,
+        );
+    if (beforeBegin && beforeBegin.status !== "current") {
       if (potentialEffect) {
         return this.settlement.terminalizeOrRetry({
           command,
@@ -288,6 +310,7 @@ export class ExecuteReviewV2PublicationOperation {
     const signingKeyId =
       await this.dependencies.capabilityIdentity.activeSigningKeyId();
     assertIdentifier(signingKeyId, "publication_capability_key_invalid");
+    let begunHere = false;
     let begun: {
       readonly attempt: ReviewPublicationAttemptView["attempt"];
       readonly operation: ReviewPublicationOperation;
@@ -344,6 +367,8 @@ export class ExecuteReviewV2PublicationOperation {
       ) {
         return mapBeginFailure(beginResult.status);
       }
+      begunHere =
+        beginResult.status === BeginReviewPublicationOperationStatus.Begun;
       begun = {
         attempt: beginResult.attempt,
         operation: beginResult.operation,
@@ -352,17 +377,35 @@ export class ExecuteReviewV2PublicationOperation {
     }
 
     const capability = begun.capability;
+    // GitLab discussions cannot be replayed after an uncertain write. An attempt
+    // begun here that stops before its write must say so durably, or the next run
+    // would treat it as a possible write and never publish.
+    const stopBeforeWrite = async (
+      result: ReviewV2PublicationExecutionResult,
+    ): Promise<ReviewV2PublicationExecutionResult> =>
+      begunHere &&
+      !potentialEffect &&
+      result.status === ReviewV2PublicationExecutionStatus.Retryable &&
+      isUnreplayableGitLabWrite(command.provider, begun.operation)
+        ? this.settlement.releaseBeforeWrite({
+            capability,
+            safeReason: result.safeReason,
+          })
+        : result;
     const credentialLease = await this.authority.renewForMutation(
       command,
       claim,
     );
-    if ("result" in credentialLease) return credentialLease.result;
+    if ("result" in credentialLease)
+      return stopBeforeWrite(credentialLease.result);
     claim = credentialLease.claim;
-    const credentialFreshness = await this.authority.readFreshness(
-      command.provider,
-      begun.attempt.permit,
-    );
-    if (credentialFreshness.status !== "current") {
+    const credentialFreshness = clientChecksBeforeWrite
+      ? null
+      : await this.authority.readFreshness(
+          command.provider,
+          begun.attempt.permit,
+        );
+    if (credentialFreshness && credentialFreshness.status !== "current") {
       if (potentialEffect) {
         return this.settlement.terminalizeKnownAmbiguity({
           command,
@@ -373,7 +416,7 @@ export class ExecuteReviewV2PublicationOperation {
         });
       }
       return credentialFreshness.status === "unavailable"
-        ? retryable(credentialFreshness.safeReason)
+        ? stopBeforeWrite(retryable(credentialFreshness.safeReason))
         : this.settlement.terminalizeKnownOutcome({
             command,
             operation: begun.operation,
@@ -392,7 +435,9 @@ export class ExecuteReviewV2PublicationOperation {
         claim,
       });
     } catch {
-      return retryable("publication_operation_capability_unavailable");
+      return stopBeforeWrite(
+        retryable("publication_operation_capability_unavailable"),
+      );
     }
     let mutationSession: ReviewV2ScmGatewaySession;
     try {
@@ -406,7 +451,9 @@ export class ExecuteReviewV2PublicationOperation {
         signedCapability,
       });
     } catch {
-      return retryable("publication_mutation_credential_unavailable");
+      return stopBeforeWrite(
+        retryable("publication_mutation_credential_unavailable"),
+      );
     }
     try {
       if (mutationSession.purpose !== ReviewV2ScmCredentialPurpose.Mutate) {
@@ -418,8 +465,16 @@ export class ExecuteReviewV2PublicationOperation {
           mutationSession.gateway,
           begun.operation,
         );
-      } catch {
-        return manual("publication_marker_inventory_invalid");
+      } catch (error) {
+        // A throttled or interrupted GitLab read is not a conflict. A refusal or
+        // an invalid inventory still needs a person.
+        return isUnreplayableGitLabWrite(command.provider, begun.operation) &&
+          error instanceof ReviewV2ScmInventoryReadError &&
+          error.retryable
+          ? stopBeforeWrite(
+              retryable("publication_marker_inventory_unavailable"),
+            )
+          : manual("publication_marker_inventory_invalid");
       }
       if (hasCurrentOperationObject(inventory, begun.operation)) {
         return this.reconciliation.settleInventory({
@@ -439,11 +494,7 @@ export class ExecuteReviewV2PublicationOperation {
           ReviewPublicationKind.PrDescription ||
           begun.operation.publicationKind ===
             ReviewPublicationKind.ThreadReply ||
-          (command.provider === ReviewV2ScmProvider.GitLab &&
-            (begun.operation.publicationKind ===
-              ReviewPublicationKind.Summary ||
-              begun.operation.publicationKind ===
-                ReviewPublicationKind.SubmittedReview)))
+          isUnreplayableGitLabWrite(command.provider, begun.operation))
       ) {
         const gitlabUnknown =
           command.provider === ReviewV2ScmProvider.GitLab &&
@@ -508,13 +559,19 @@ export class ExecuteReviewV2PublicationOperation {
         command,
         claim,
       );
-      if ("result" in mutationLease) return mutationLease.result;
+      if ("result" in mutationLease)
+        return stopBeforeWrite(mutationLease.result);
       claim = mutationLease.claim;
-      const immediatelyBeforeMutation = await this.authority.readFreshness(
-        command.provider,
-        begun.attempt.permit,
-      );
-      if (immediatelyBeforeMutation.status !== "current") {
+      const immediatelyBeforeMutation = clientChecksBeforeWrite
+        ? null
+        : await this.authority.readFreshness(
+            command.provider,
+            begun.attempt.permit,
+          );
+      if (
+        immediatelyBeforeMutation &&
+        immediatelyBeforeMutation.status !== "current"
+      ) {
         if (priorEffectMayExist) {
           return this.settlement.terminalizeKnownAmbiguity({
             command,
@@ -525,7 +582,7 @@ export class ExecuteReviewV2PublicationOperation {
           });
         }
         return immediatelyBeforeMutation.status === "unavailable"
-          ? retryable(immediatelyBeforeMutation.safeReason)
+          ? stopBeforeWrite(retryable(immediatelyBeforeMutation.safeReason))
           : this.settlement.terminalizeKnownOutcome({
               command,
               operation: begun.operation,
@@ -539,7 +596,8 @@ export class ExecuteReviewV2PublicationOperation {
         command,
         claim,
       );
-      if ("result" in finalMutationLease) return finalMutationLease.result;
+      if ("result" in finalMutationLease)
+        return stopBeforeWrite(finalMutationLease.result);
       claim = finalMutationLease.claim;
       const effectDecision = await this.authority.authorizeEffect(
         command.provider,
@@ -549,7 +607,9 @@ export class ExecuteReviewV2PublicationOperation {
       if (
         effectDecision === ReviewV2PublicationEffectGateDecision.Unavailable
       ) {
-        return retryable("publication_effect_gate_unavailable");
+        return stopBeforeWrite(
+          retryable("publication_effect_gate_unavailable"),
+        );
       }
       if (effectDecision === ReviewV2PublicationEffectGateDecision.Disabled) {
         if (priorEffectMayExist) {
@@ -577,6 +637,25 @@ export class ExecuteReviewV2PublicationOperation {
           capability,
         });
       } catch (error) {
+        if (
+          error instanceof ReviewV2ScmMutationError &&
+          error.outcome ===
+            ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect &&
+          !priorEffectMayExist
+        ) {
+          if (supersededBeforeWrite.has(error.safeCode))
+            return this.settlement.terminalizeKnownOutcome({
+              command,
+              operation: begun.operation,
+              claim,
+              finalOutcome: ReviewPublicationTerminalOutcome.SupersededNoEffect,
+              finalReason: "publication_live_facts_superseded",
+              lastErrorCode: error.safeCode,
+              noEffectCapability: capability,
+            });
+          if (error.retryable)
+            return stopBeforeWrite(retryable(error.safeCode));
+        }
         return this.reconciliation.reconcileAfterMutationFailure({
           command,
           operation: begun.operation,
@@ -605,10 +684,14 @@ export class ExecuteReviewV2PublicationOperation {
         });
       }
 
-      const afterMutation = await this.authority.readFreshness(
-        command.provider,
-        begun.attempt.permit,
-      );
+      // For GitLab the settlement below makes this check once, after the readback.
+      const afterMutation =
+        command.provider === ReviewV2ScmProvider.GitLab
+          ? null
+          : await this.authority.readFreshness(
+              command.provider,
+              begun.attempt.permit,
+            );
       let observed: readonly ReviewPublicationGatewayObject[];
       try {
         observed = await this.reconciliation.loadInventory(
@@ -625,7 +708,7 @@ export class ExecuteReviewV2PublicationOperation {
         });
       }
       const inventoryAfterMutation = mergeGatewayObjects(observed, [applied]);
-      if (afterMutation.status !== "current") {
+      if (afterMutation && afterMutation.status !== "current") {
         return this.reconciliation.handleStaleKnownEffect({
           command,
           operation: begun.operation,
@@ -637,7 +720,8 @@ export class ExecuteReviewV2PublicationOperation {
           lastErrorCode: "post_mutation_freshness_changed",
         });
       }
-      return this.reconciliation.settleInventory({
+      const checkedAt = this.dependencies.clock.now().getTime();
+      const settled = await this.reconciliation.settleInventory({
         command,
         operation: begun.operation,
         claim,
@@ -646,9 +730,29 @@ export class ExecuteReviewV2PublicationOperation {
         inventory: inventoryAfterMutation,
         effectKind: ReviewPublicationExternalEffectKind.MutationAcknowledged,
       });
+      if (settled.status === ReviewV2PublicationExecutionStatus.Completed)
+        this.lastSettled = {
+          publicationAttemptId: command.publicationAttemptId,
+          checkedAt,
+        };
+      return settled;
     } finally {
       await closePublicationGatewaySession(mutationSession);
     }
+  }
+
+  /**
+   * The previous operation of this GitLab publication ended with the same live
+   * check. It only picks which operation goes first; the begin gate and the
+   * check before the write still run.
+   */
+  private settledJustNow(command: ReviewV2PublicationExecutionCommand) {
+    return (
+      command.provider === ReviewV2ScmProvider.GitLab &&
+      this.lastSettled?.publicationAttemptId === command.publicationAttemptId &&
+      this.dependencies.clock.now().getTime() - this.lastSettled.checkedAt <=
+        SETTLED_CHECK_REUSE_MS
+    );
   }
 
   private async acquireClaim(input: {
@@ -724,4 +828,24 @@ export class ExecuteReviewV2PublicationOperation {
         return { result: manual("publication_claim_request_conflict") };
     }
   }
+}
+
+const SETTLED_CHECK_REUSE_MS = 10_000;
+
+/** The merge request moved on, so this review is outdated rather than failed. */
+const supersededBeforeWrite: ReadonlySet<string> = new Set([
+  GITLAB_PUBLICATION_FRESHNESS_CHANGED,
+  GITLAB_DIFF_VERSION_CHANGED,
+]);
+
+function isUnreplayableGitLabWrite(
+  provider: ReviewV2ScmProvider,
+  operation: ReviewPublicationOperation,
+): boolean {
+  return (
+    provider === ReviewV2ScmProvider.GitLab &&
+    (operation.publicationKind === ReviewPublicationKind.Summary ||
+      operation.publicationKind === ReviewPublicationKind.SubmittedReview ||
+      operation.publicationKind === ReviewPublicationKind.ThreadReply)
+  );
 }
