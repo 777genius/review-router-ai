@@ -351,6 +351,45 @@ describe("registerGitLabIntegrationRoutes", () => {
     expect(response.json().error.code).toBe("gitlab_review_size_exceeded");
     expect(response.json()).not.toHaveProperty("sessionToken");
   });
+  it.each([
+    ["gitlab_review_admission_changed", 503, true],
+    ["gitlab_api_error_502", 503, true],
+    ["gitlab_api_error_404", 400, false],
+    ["gitlab_merge_request_head_sha_mismatch", 403, false],
+  ])(
+    "reports %s as %i without issuing a session",
+    async (code, statusCode, retryable) => {
+      const onSessionExchangeRejected = vi.fn();
+      const app = await createApp({
+        protectedDispatches: { findActive: vi.fn() },
+        protectedReviewAdmission: {
+          evaluate: vi.fn().mockRejectedValue(new Error(`${code}: secret`)),
+        },
+        onSessionExchangeRejected,
+      });
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/gitlab/action/v1/session/exchange",
+        payload: {
+          idToken: "token",
+          jobToken: "job",
+          requestId: `review-request-${"d".repeat(64)}`,
+          mergeRequestIid: "5",
+          headSha,
+          targetBranch: "main",
+          targetSha: "c".repeat(40),
+          mergeBaseSha: "d".repeat(40),
+        },
+      });
+      expect(response.statusCode).toBe(statusCode);
+      expect(response.json()).toEqual({
+        error: { code, message: code.replaceAll("_", " "), retryable },
+      });
+      expect(onSessionExchangeRejected.mock.calls).toEqual([
+        [{ code, statusCode, errorName: "Error" }],
+      ]);
+    },
+  );
   it("rechecks protected admission and custody before releasing a bot token", async () => {
     const configSha = "b".repeat(40);
     const requestId = `review-request-${"d".repeat(64)}`;
@@ -839,6 +878,9 @@ async function createApp(
       typeof registerGitLabIntegrationRoutes
     >[1]["protectedReviewAdmission"];
     readonly omitProtectedReviewAdmission?: boolean;
+    readonly onSessionExchangeRejected?: Parameters<
+      typeof registerGitLabIntegrationRoutes
+    >[1]["onSessionExchangeRejected"];
     readonly defaultAudience?: string;
     readonly installerAdminToken?: string | undefined;
     readonly environmentStatus?:
@@ -870,6 +912,7 @@ async function createApp(
           ? { evaluate: vi.fn().mockResolvedValue({ status: "admitted" }) }
           : undefined)),
     protectedPublisherCredentials: input.protectedPublisherCredentials,
+    onSessionExchangeRejected: input.onSessionExchangeRejected,
     installation: input.installation,
     ...(input.environmentStatus
       ? { environmentStatus: input.environmentStatus }

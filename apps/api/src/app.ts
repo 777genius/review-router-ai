@@ -683,7 +683,11 @@ export async function createApiApp(
     });
 
   if (gitLabIntegrationDependencies) {
-    await registerGitLabIntegrationRoutes(app, gitLabIntegrationDependencies);
+    await registerGitLabIntegrationRoutes(app, {
+      onSessionExchangeRejected: (diagnostic) =>
+        logger.warn("GitLab session exchange rejected", diagnostic),
+      ...gitLabIntegrationDependencies,
+    });
   }
   if (
     prisma &&
