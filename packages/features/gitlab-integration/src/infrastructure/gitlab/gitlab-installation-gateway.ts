@@ -377,7 +377,7 @@ export class GitLabInstallationGateway
     if (
       !project.success ||
       String(project.data.id) !== input.projectId ||
-      !/^https:\/\/gitlab\.com\//u.test(project.data.web_url) ||
+      !project.data.web_url.startsWith(`${this.instance.baseUrl}/`) ||
       /[\p{Cc}]/u.test(project.data.path_with_namespace) ||
       project.data.path_with_namespace
         .split("/")
