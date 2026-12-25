@@ -37,6 +37,8 @@ import { accountsGridColumns } from "../../application/accounts-grid";
 import {
   accountsCopy,
   connectionRowStatus,
+  neverConnected,
+  notConnectedText,
   removedFromWorkspaceText,
   removeFromWorkspaceCopy,
 } from "../../application/accounts-copy";
@@ -421,6 +423,13 @@ function WorkspacePersonalRows({
                 row.state === "tombstoned"
               }
             />
+            {!failed &&
+            neverConnected(row) &&
+            !lifecycleActivities.has(row.connectionId) ? (
+              <p className="mt-2 text-xs text-slate-400">
+                {notConnectedText(row, accounts)}
+              </p>
+            ) : null}
           </div>
           <AccountOwner account={row} />
           <div className="text-sm text-slate-300">
@@ -431,7 +440,9 @@ function WorkspacePersonalRows({
                 localAction: lifecycleActivities.get(row.connectionId),
               })}
             />
-            {failed ? null : (
+            {/* It cannot be added before it is connected, so "not added"
+                would point to the wrong next step. */}
+            {failed || neverConnected(row) ? null : (
               <WorkspaceUseLine use={bindingWorkspaceUse(row.binding)} />
             )}
           </div>

@@ -468,7 +468,12 @@ test("the engine's own workspace list keeps one removal for a bound row", async 
 
 test("the engine's own list shows plain statuses, never internal states or fence wording", async () => {
   page.accounts = [
-    { ...row("quarantined"), connectionId: "quarantined", label: "Q" },
+    {
+      ...row("quarantined"),
+      connectionId: "quarantined",
+      label: "Q",
+      gatewayRevision: 2,
+    },
     {
       ...row("active"),
       connectionId: "fenced-use",
@@ -1869,7 +1874,15 @@ test("an expired device code stops being offered without starting another sign-i
 // unconfirmed forever (the Gateway binds one provider identity to one
 // connection). Check status cannot change that; point to the existing one.
 test("an unconfirmed new sign-in offers to refresh the existing connection instead of waiting", async () => {
-  page.accounts = [{ ...row("active"), label: "main Codex" }];
+  page.accounts = [
+    { ...row("active"), label: "main Codex" },
+    // Left by the failed sign-in itself: refreshing it can never succeed.
+    {
+      ...row("quarantined"),
+      connectionId: "never-connected",
+      label: "failed Codex",
+    },
+  ];
   page.profiles.find((p) => p.id === oauthProfileId)!.canReconnect = true;
   const api = {
     ...personalApi(),
@@ -1940,6 +1953,7 @@ test("an unconfirmed new sign-in offers to refresh the existing connection inste
     }),
   );
   expect(screen.getByText("main Codex")).toBeTruthy();
+  expect(screen.queryByText("failed Codex")).toBeNull();
   fireEvent.click(
     screen.getByRole("button", { name: "Refresh Codex sign-in" }),
   );

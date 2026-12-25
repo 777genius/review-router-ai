@@ -15,6 +15,8 @@ import {
 import {
   accountsCopy,
   connectionRowStatus,
+  neverConnected,
+  notConnectedText,
 } from "../../application/accounts-copy";
 import type {
   AccountView,
@@ -129,14 +131,15 @@ export function AccountGatewayOwnInventory({
                   pendingChange: account.binding?.fencePending,
                 })}
               />
-              {personal ? null : (
+              {personal || neverConnected(account) ? null : (
                 <WorkspaceUseLine use={bindingWorkspaceUse(account.binding)} />
               )}
             </div>
             {account.state === "quarantined" ? (
               <p className="mt-1 text-xs text-slate-400">
-                Connection could not be confirmed. Use a supported reconnect
-                action if available, or check the original request below.
+                {neverConnected(account)
+                  ? notConnectedText(account, accounts)
+                  : "Connection could not be confirmed. Use a supported reconnect action if available, or check the original request below."}
               </p>
             ) : null}
           </div>

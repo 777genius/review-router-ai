@@ -90,9 +90,52 @@ const pendingStatusCopy = {
   refreshFailed: "Details could not be refreshed",
 } as const;
 
-function accountStatusInfo(
-  account: Pick<AccountView, "state" | "readiness" | "lifecycle">,
-): AccountStatusInfo {
+type StatusAccount = Pick<AccountView, "state" | "readiness" | "lifecycle"> &
+  Partial<Pick<AccountView, "gatewayRevision">>;
+
+/**
+ * A connection whose first sign-in or key was never accepted. The Gateway
+ * creates an account at revision 1 and raises it with every activation, so a
+ * quarantined account still at revision 1 has never held a credential.
+ */
+export function neverConnected(
+  account: Pick<StatusAccount, "state" | "gatewayRevision">,
+): boolean {
+  return account.state === "quarantined" && account.gatewayRevision === 1;
+}
+
+/**
+ * Why a never connected row stays that way and what to do instead. The Gateway
+ * does not report the reason, so the text names the usual one, not a fact.
+ */
+export function notConnectedText(
+  account: Pick<AccountView, "connectionId" | "authKind" | "profileId">,
+  listed: readonly AccountView[],
+): string {
+  if (account.authKind !== "oauth")
+    return "This connection was never completed. Reconnect it, or remove it and connect again.";
+  const existing = [
+    ...new Set(
+      listed
+        .filter(
+          (row) =>
+            row.connectionId !== account.connectionId &&
+            row.profileId === account.profileId &&
+            row.state === "active",
+        )
+        .map((row) => `"${row.label}"`),
+    ),
+  ];
+  return [
+    "Sign-in was never completed. Usually this login is already connected: each login can be connected only once, so signing in with it again does not help.",
+    existing.length
+      ? `Check whether it is ${existing.join(" or ")} and use that connection.`
+      : "Use the connection that already has this login; it may belong to you or to another organization.",
+    "Otherwise sign in again with a different login, or remove this connection.",
+  ].join(" ");
+}
+
+function accountStatusInfo(account: StatusAccount): AccountStatusInfo {
   if (
     account.lifecycle?.status === "pending" &&
     account.lifecycle.action === "delete"
@@ -106,6 +149,8 @@ function accountStatusInfo(
     return { kind: "retired", text: "Retired" };
   if (account.state === "suspended")
     return { kind: "disabled", text: "Disabled" };
+  if (neverConnected(account))
+    return { kind: "attention", text: "Not connected" };
   if (account.state === "quarantined")
     return { kind: "attention", text: "Needs attention" };
   if (account.state === "staging")
@@ -127,9 +172,7 @@ export function connectionRowStatus({
   localAction,
   pendingChange = false,
 }: {
-  readonly account?:
-    | Pick<AccountView, "state" | "readiness" | "lifecycle">
-    | undefined;
+  readonly account?: StatusAccount | undefined;
   readonly refreshFailed?: boolean | undefined;
   /** A lifecycle action this page started and has not settled yet. */
   readonly localAction?:
