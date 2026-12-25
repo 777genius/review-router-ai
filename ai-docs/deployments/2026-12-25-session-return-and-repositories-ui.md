@@ -3,16 +3,16 @@
 - Task ID: `2026-12-25-session-return-and-repositories-ui`.
 - Goal: a page left open past the five-minute Identity session returns by itself instead of showing the sign-in form or "access is no longer available". The Repositories page has an aligned toolbar and quiet status counts, and its sources live in the Add workspace dialog.
 - Affected target: Web. A separate Identity realm setting is an owner decision (below).
-- Implementation reference: branch `fix/web-session-return-and-toolbar`; not proof of merge or release.
+- Implementation: [#1147](https://github.com/777genius/review-router-ai/pull/1147), merged as `f8b25265`.
 - Dependencies: none.
 - Last updated: `2026-12-25`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                  |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------- |
-| Staging / Web        | `pending` | Not verified                    | Not verified        | Ship with the next Web release batch. |
-| Production / Web     | `pending` | Not verified                    | Not verified        | Ship with the next Web release batch. |
+| Environment / target | Status      | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                         |
+| -------------------- | ----------- | ------------------------------- | ------------------- | -------------------------------------------------------------------------------------------- |
+| Staging / Web        | `pending`   | Not verified                    | Not verified        | Ship with the next Web release batch.                                                        |
+| Production / Web     | `installed` | RR `f8b25265`                   | 2026-12-25          | See the [batch record](2026-12-25-batch-f8b25265.md). The checks below are not recorded yet. |
 
 ## Applicability and prerequisites
 
@@ -41,6 +41,6 @@ Web-only; roll back by redeploying the previous Web image. No data is written by
 
 ## Execution log
 
-| Time (UTC)   | Environment          | Operator   | Actual version / image | Step and observed result | Next action       |
-| ------------ | -------------------- | ---------- | ---------------------- | ------------------------ | ----------------- |
-| Not executed | staging / production | Unassigned | Not verified           | Not deployed.            | Merge and release |
+| Time (UTC)       | Environment | Operator | Actual version / image | Step and observed result | Next action           |
+| ---------------- | ----------- | -------- | ---------------------- | ------------------------ | --------------------- |
+| 2026-12-25 12:16 | production  | Operator | RR `f8b25265`          | Installed, `ready=200`.  | Run the verification. |

@@ -177,6 +177,46 @@ Fallback credential:
   with `Contents: write` on `777genius/review-router` and permission to push
   `main`.
 
+### Fast path: verify locally, do not wait for CI
+
+Owner decision of 2026-12-25: do not wait for CI before a merge or a deploy.
+Verify the exact commit locally instead. This changes how an approved merge or
+deploy is done; it does not grant the approval.
+
+1. **Verify the exact commit locally, in parallel.** Bring the branch up to date
+   with `main` first. Web change: `pnpm typecheck` in `apps/web`, `npx vitest run
+<changed feature dirs>`, `npx eslint <changed paths>` and `pnpm
+architecture:web`. Package change: its `typecheck` and tests. SQL, grants or
+   Prisma queries: the matching PostgreSQL contract tests on a real PG17.
+   `pnpm check:changed` covers the rest. Fix what they report before going on.
+2. **Merge without waiting.** `main` requires `Quality Gates` and `Dedicated
+Release Authority PG17 contract`. While they are still running, an approved PR
+   is merged with `gh pr merge --squash --admin`. Do not use this for a check
+   that has already failed: find the cause first.
+3. **Ship from the verified commit.** `deploy/hetzner/release.sh all <full-sha>
+--apply` builds the image on the host from `git archive <sha>` and needs no CI
+   and no registry. Prefer the merged `main` commit. Do not ship a commit with
+   unrelated work or a dirty tree.
+4. **Read CI afterwards.** Check the `main` run when it finishes and fix a real
+   failure at once, or roll back if production is affected.
+5. **Verify on production** (pages, endpoints, `ready=200`, no restarts) as soon
+   as the swap finishes, then update the registry entry: status, version,
+   evidence. A merge or green CI alone is not `deployed`.
+
+The fast path does not replace gates that a tool enforces or whose artifact is
+shipped: the public Action release workflow, the attested GitLab runtime image,
+the `workflow-v1` promotion, and the exact-`main` evidence required by the
+Release Authority migration. Take a backup before any migration, and use the
+rollback section for steps that cannot be undone.
+
+Known CI noise (check, do not assume): the `actual-host` job of
+`Identity R0 compatibility E2E` is not a required check. It pins the exact list
+of cases of `prisma-central-lifecycle-store.postgres.test.ts` in
+`scripts/identity-r0-e2e/actual-host-ci.ts`; adding or renaming a test in that
+file without updating the list fails the job with a bare `AssertionError` and a
+file listing as the only output. Download the `rr-identity-actual-host-*`
+artifact (`native-results.json`, `native-phases.json`) for the real cause.
+
 ## Release Order
 
 For a new public/stable runtime release:

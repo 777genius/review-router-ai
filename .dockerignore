@@ -40,3 +40,6 @@ test-results
 .tmp-*
 goal-*.js
 .serena
+
+# Landing video source, never needed in an image
+video

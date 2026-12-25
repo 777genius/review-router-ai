@@ -10,10 +10,10 @@
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                       |
-| -------------------- | --------- | ------------------------------- | ------------------- | ------------------------------------------ |
-| Staging / Web        | `pending` | Not verified                    | Not verified        | Merge, then include in the next Web batch. |
-| Production / Web     | `pending` | Not verified                    | Not verified        | Merge, then include in the next Web batch. |
+| Environment / target | Status      | Actual deployed version / image             | Last verified (UTC) | Evidence / next step                                                                                                                                                                            |
+| -------------------- | ----------- | ------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Staging / Web        | `pending`   | Not verified                                | Not verified        | Merge, then include in the next Web batch.                                                                                                                                                      |
+| Production / Web     | `installed` | RR `2372422a` (image `sha256:8eaf609a61d6`) | 2026-12-20 08:42    | API/worker/web/scan on revision 2372422a, no restarts, ready=200, runtime ACL pass. No migration. Later releases up to `f8b25265` (2026-12-25) contain it. Feature acceptance not yet verified. |
 
 ## Applicability and prerequisites
 
@@ -37,6 +37,6 @@ The change is stateless. Roll back by releasing the previous Web image.
 
 ## Execution log
 
-| Time (UTC)   | Environment          | Operator   | Actual version / image | Step and observed result | Next action       |
-| ------------ | -------------------- | ---------- | ---------------------- | ------------------------ | ----------------- |
-| Not executed | staging / production | Unassigned | Not verified           | Not deployed.            | Merge and release |
+| Time (UTC)       | Environment | Operator | Actual version / image | Step and observed result | Next action         |
+| ---------------- | ----------- | -------- | ---------------------- | ------------------------ | ------------------- |
+| 2026-12-20 08:42 | production  | Operator | RR `2372422a`          | Installed, `ready=200`.  | Verify the feature. |

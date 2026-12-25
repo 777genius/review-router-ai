@@ -30,3 +30,8 @@ packages/features/hosted-account-pool/src/**/*.js
 # Identity R0 native compiler outputs; the fixture lock stays tracked.
 /scripts/identity-r0-e2e/next-env.d.ts
 /scripts/identity-r0-e2e/tsconfig.tsbuildinfo
+
+# Landing hero video source
+/video/landing-hero/node_modules/
+/video/landing-hero/out/
+/video/landing-hero/**/*.mp4

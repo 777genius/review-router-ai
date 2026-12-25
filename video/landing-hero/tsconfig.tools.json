@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "scripts/stills-v104.ts",
+    "scripts/audio-v104.ts",
+    "scripts/render-v104.ts"
+  ]
+}

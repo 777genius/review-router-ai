@@ -1,0 +1,2 @@
+/* V8.8: commit counters are visible from the start and keep their width while digits change. */
+.v88-root .v88-counter{font-variant-numeric:tabular-nums}
