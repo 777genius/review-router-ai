@@ -86,6 +86,14 @@ describe("dashboard workspace read model visibility", () => {
               OR: [{ workspaceId: { in: [] } }, { id: { in: ["repo_1"] } }],
             },
           }),
+          gitLabInstallations: expect.objectContaining({
+            where: {
+              OR: [
+                { workspaceId: { in: [] } },
+                { repositories: { some: { id: { in: ["repo_1"] } } } },
+              ],
+            },
+          }),
         }),
       }),
     );
@@ -94,7 +102,6 @@ describe("dashboard workspace read model visibility", () => {
     expect(
       result[0]?.workspace.installations.map((value) => value.accountLogin),
     ).toEqual(["acme"]);
-    expect(result[0]?.workspace.gitLabInstallations).toEqual([]);
     expect(result[0]?.workspace.installations[0]?.githubInstallationId).toBe(
       "100",
     );
@@ -160,8 +167,8 @@ describe("dashboard workspace read model visibility", () => {
     expect(result[0]?.repositoryCount).toBe(0);
   });
 
-  it("resolves an explicit eleventh workspace independently of the limited switcher", async () => {
-    const all = Array.from({ length: 11 }, (_, index) => ({
+  it("resolves an explicit workspace beyond the limit independently of the limited switcher", async () => {
+    const all = Array.from({ length: 41 }, (_, index) => ({
       ...mainWorkspace,
       id: `ws_${index}`,
       slug: `workspace-${index}`,
@@ -172,23 +179,23 @@ describe("dashboard workspace read model visibility", () => {
     };
     const h = harness();
     h.findMany
-      .mockResolvedValueOnce(all.slice(0, 10))
-      .mockResolvedValueOnce([all[10]]);
+      .mockResolvedValueOnce(all.slice(0, 40))
+      .mockResolvedValueOnce([all[40]]);
     const recent = await h.load(scope, baseAccess);
     const requested = await h.load(scope, baseAccess, {
-      workspaceKey: "ws_10",
+      workspaceKey: "ws_40",
     });
-    expect(recent).toHaveLength(10);
+    expect(recent).toHaveLength(40);
     expect(
-      selectDashboardWorkspace([...recent, ...requested], "ws_10")?.workspace
+      selectDashboardWorkspace([...recent, ...requested], "ws_40")?.workspace
         .id,
-    ).toBe("ws_10");
+    ).toBe("ws_40");
     expect(h.findMany.mock.calls[1]?.[0]).toMatchObject({
       take: 2,
       where: {
         AND: [
           { id: { in: scope.workspaceIds } },
-          { id: { equals: "ws_10", mode: "insensitive" } },
+          { id: { equals: "ws_40", mode: "insensitive" } },
         ],
       },
     });

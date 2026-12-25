@@ -35,3 +35,4 @@ export type {
   GitHubUserRepositoryAccessScope,
   GitHubUserRepositoryAccessStatus,
 } from "./adapters/server/github-user-repository-access";
+export { repositoryAccessCacheTtlMs } from "./adapters/server/github-repository-permission-cache";

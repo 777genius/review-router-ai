@@ -59,8 +59,8 @@ function fixture() {
       ),
     },
     workspace: {
-      update: guarded("workspace-update", {}),
-      upsert: guarded("workspace-upsert", { id: "destination" }),
+      update: guarded("workspace-update", { id: "destination" }),
+      createMany: guarded("workspace-create", { count: 1 }),
     },
     repositoryPermissionCache: {
       deleteMany: guarded("cache-delete", { count: 2 }),
@@ -160,7 +160,8 @@ describe("actual installation/inventory current-scope writers", () => {
       "begin",
       "guard",
       "installation-read",
-      "workspace-upsert",
+      "workspace-create",
+      "workspace-update",
       "installation-upsert",
       "cache-delete",
       "commit",

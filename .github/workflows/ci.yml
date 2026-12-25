@@ -390,7 +390,9 @@ jobs:
           done
           pnpm --dir packages/platform/db db:migrate:deploy
           REVIEW_ROUTER_TEST_DATABASE_URL="$DATABASE_URL" pnpm exec vitest run \
-            apps/web/src/features/source-connections/adapters/server/gitlab-connect.postgres.test.ts
+            apps/web/src/features/source-connections/adapters/server/gitlab-connect.postgres.test.ts \
+            apps/web/src/features/source-connections/adapters/server/gitlab-namespace-workspace.postgres.test.ts \
+            apps/web/src/features/dashboard-workspace/adapters/server/dashboard-workspace-summaries.postgres.test.ts
       - name: Run digest-pinned activation adversarial proof
         if: ${{ github.event_name != 'pull_request' }}
         env:

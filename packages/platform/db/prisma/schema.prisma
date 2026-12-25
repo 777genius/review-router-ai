@@ -762,7 +762,7 @@ model RepositoryPermissionCache {
   id                    String   @id @default(cuid())
   userId                String
   repositoryId          String
-  githubInstallationId  BigInt
+  githubInstallationId  BigInt?
   authorizationAppSlug  String?
   authorizationRevision Int?
   permission            String?

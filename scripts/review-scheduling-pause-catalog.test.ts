@@ -27,7 +27,7 @@ const gitLabRotationChecksum =
 describe("application migration classification including GitLab account consent", () => {
   it("admits exact application-only SQL while retaining predecessor and frozen execution catalogs", () => {
     const full = readRenderManagedCheckoutInventory();
-    expect(full).toHaveLength(205);
+    expect(full).toHaveLength(206);
     const current = full.filter(
       (row) => row.migrationName.slice(0, 6) <= gitLabRotationName.slice(0, 6),
     );

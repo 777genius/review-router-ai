@@ -12,7 +12,7 @@ import {
   parseGitLabRuntimeReleaseBindings,
   resolveGitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
-import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../workspace-access/server";
+import { assertDashboardSignedInMutationActor } from "../../../workspace-access/server";
 import {
   resolveReviewRouterPublicWebUrl,
   resolveWorkflowPublicApiUrl,
@@ -20,7 +20,11 @@ import {
 import { getPrisma } from "../../../../platform/database/prisma";
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 import { createGitLabAccountConnectionDependencies } from "../server/gitlab-account-connection";
-import { checkGitLabAccountProjectAccess } from "../server/gitlab-account-install";
+import { checkGitLabAccountProjectAccess } from "../server/gitlab-project-access";
+import {
+  ensureGitLabNamespaceWorkspace,
+  readGitLabConnectionTarget,
+} from "../server/gitlab-namespace-workspace";
 import { installProtectedGitLabAccountProject } from "../server/gitlab-protected-account-install";
 import { PrismaGitLabProtectedPublisherCredentialWriter } from "../server/gitlab-protected-publisher-credential";
 import { PrismaGitLabInstallationInventory } from "../server/gitlab-installation-inventory";
@@ -30,7 +34,6 @@ import { readGitLabReviewSetupStatus } from "../server/gitlab-review-setup-statu
 
 const bodySchema = z
   .object({
-    workspaceId: z.string().min(1).max(256),
     projectId: z.string().regex(/^[1-9][0-9]{0,15}$/u),
     operation: z.enum(["check_access", "check_status"]).optional(),
   })
@@ -76,7 +79,16 @@ export async function handleGitLabAccountSelectedProjectGet(
           projectId,
           externalUserId: lease.externalUserId,
         });
-        return { projectId: selected.projectId, fullName: selected.fullName };
+        const target = await readGitLabConnectionTarget(getPrisma(), gateway, {
+          projectId,
+          userId: lease.userId,
+          externalUserId: lease.externalUserId,
+        });
+        return {
+          projectId: selected.projectId,
+          fullName: selected.fullName,
+          target,
+        };
       },
     );
     return Response.json(project, { headers });
@@ -95,7 +107,11 @@ export async function handleGitLabAccountSelectedProjectGet(
               ? "permission-required"
               : message === "gitlab_setup_consent_required"
                 ? "consent-required"
-                : "unavailable";
+                : message === "gitlab_project_namespace_unavailable"
+                  ? "namespace-unavailable"
+                  : message === "gitlab_workspace_deleted"
+                    ? "workspace-deleted"
+                    : "unavailable";
     return Response.json(
       { error: { code } },
       {
@@ -127,9 +143,7 @@ export async function handleGitLabAccountInstallPost(
       throw new Error("gitlab_project_setup_invalid");
     }
     const body = bodySchema.parse(await readBoundedRequestJson(request, 4096));
-    const actor = await assertDashboardWorkspaceAdminMutationAllowed(
-      body.workspaceId,
-    );
+    const actor = await assertDashboardSignedInMutationActor();
     const connection = createGitLabAccountConnectionDependencies(request);
     const result = await withGitLabConnection(
       connection,
@@ -138,27 +152,40 @@ export async function handleGitLabAccountInstallPost(
           throw new Error("gitlab_connection_requires_sign_in");
         const assertCurrent = async () => {
           await assertLease();
-          const current = await assertDashboardWorkspaceAdminMutationAllowed(
-            body.workspaceId,
-          );
+          const current = await assertDashboardSignedInMutationActor();
           if (current.userId !== lease.userId)
             throw new Error("gitlab_connection_requires_sign_in");
           await assertLease();
         };
         const prisma = getPrisma();
+        // Only the caller's own receipt names a workspace here, so status and
+        // access checks work after access is lost and reveal nothing else.
+        const receipt = await prisma.gitLabProjectProvisioning.findUnique({
+          where: { projectId: body.projectId },
+          select: { workspaceId: true, userId: true },
+        });
+        const ownWorkspaceId =
+          receipt?.userId === lease.userId ? receipt.workspaceId : undefined;
         if (body.operation === "check_status") {
           await assertCurrent();
+          if (ownWorkspaceId === undefined)
+            return {
+              result: {
+                mode: "review_status" as const,
+                status: "needs_attention" as const,
+              },
+            };
           const currentImage =
             process.env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE?.trim();
           const status = await readGitLabReviewSetupStatus(prisma, {
             projectId: body.projectId,
-            workspaceId: body.workspaceId,
+            workspaceId: ownWorkspaceId,
             userId: lease.userId,
             authorizationId: lease.authorizationId,
             webhookConfigDigest: gitLabWebhookConfigurationDigest({
               projectId: body.projectId,
               apiBaseUrl: resolveWorkflowPublicApiUrl(),
-              workspaceId: body.workspaceId,
+              workspaceId: ownWorkspaceId,
               userId: lease.userId,
               authorizationId: lease.authorizationId,
             }),
@@ -180,13 +207,14 @@ export async function handleGitLabAccountInstallPost(
           assertCurrent,
         });
         const journal = new PrismaGitLabPublisherJournal(prisma);
-        if (body.operation === "check_access") {
-          await checkGitLabAccountProjectAccess(
-            { projectId: body.projectId, workspaceId: body.workspaceId, lease },
-            { gateway, journal, assertCurrent },
-          );
+        // Maintainer access on the live project comes before any lookup of the
+        // project in our data beyond the caller's own receipt.
+        await checkGitLabAccountProjectAccess(
+          { projectId: body.projectId, workspaceId: ownWorkspaceId, lease },
+          { gateway, journal, assertCurrent },
+        );
+        if (body.operation === "check_access")
           return { result: { mode: "access_available" as const } };
-        }
         const runtimeImage =
           process.env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE?.trim();
         if (!runtimeImage)
@@ -198,10 +226,20 @@ export async function handleGitLabAccountInstallPost(
         const trustedRuntimeImages = bindings
           ? [...parseGitLabRuntimeReleaseBindings(bindings).keys()]
           : undefined;
+        const credentials = new PrismaGitLabProtectedPublisherCredentialWriter(
+          prisma,
+        );
+        // Do not create a workspace for a setup that cannot start.
+        credentials.assertConfigured();
+        const { workspaceId } = await ensureGitLabNamespaceWorkspace(
+          prisma,
+          gateway,
+          { projectId: body.projectId, lease },
+        );
         return installProtectedGitLabAccountProject(
           {
             projectId: body.projectId,
-            workspaceId: body.workspaceId,
+            workspaceId,
             lease,
             runtimeImage,
             ...(trustedRuntimeImages ? { trustedRuntimeImages } : {}),
@@ -217,9 +255,7 @@ export async function handleGitLabAccountInstallPost(
               assertCurrent,
             ),
             journal,
-            credentials: new PrismaGitLabProtectedPublisherCredentialWriter(
-              prisma,
-            ),
+            credentials,
             inventory: new PrismaGitLabInstallationInventory(prisma),
             webhook: new PrismaGitLabProjectWebhookProvisioner(
               prisma,
@@ -235,40 +271,39 @@ export async function handleGitLabAccountInstallPost(
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     const safe = [
-      "workspace_admin_forbidden:insufficient_role",
-      "workspace_admin_forbidden:missing_role",
+      "gitlab_namespace_owner_required",
+      "gitlab_project_namespace_unavailable",
+      "gitlab_project_already_connected",
+      "gitlab_workspace_deleted",
+      "gitlab_setup_consent_required",
+      "gitlab_project_selection_unavailable",
+      "gitlab_project_permission_required",
+      "gitlab_project_archived",
+      "gitlab_project_variable_conflict",
+      "gitlab_project_setup_existing_or_repair_required",
+      "gitlab_project_setup_repair_required",
+      "gitlab_connection_reconnect_required",
+      "gitlab_connection_requires_sign_in",
+      "gitlab_project_setup_changed",
+      "gitlab_protected_runtime_unavailable",
+      "gitlab_publisher_custody_unavailable",
+      "gitlab_protected_branch_policy_invalid",
+      "gitlab_protected_ci_attestation_invalid",
+      "gitlab_protected_ci_lint_invalid",
+      "gitlab_protected_ci_merge_conflict",
+      "gitlab_protected_ci_changed",
+      "gitlab_managed_branch_repair_required",
+      "gitlab_managed_branch_update_required",
+      "gitlab_webhook_setup_repair_required",
+      "gitlab_webhook_setup_busy",
     ].includes(message)
-      ? "gitlab_workspace_admin_required"
-      : [
-            "gitlab_setup_consent_required",
-            "gitlab_project_selection_unavailable",
-            "gitlab_project_permission_required",
-            "gitlab_project_archived",
-            "gitlab_project_variable_conflict",
-            "gitlab_project_setup_existing_or_repair_required",
-            "gitlab_project_setup_repair_required",
-            "gitlab_connection_reconnect_required",
-            "gitlab_connection_requires_sign_in",
-            "gitlab_project_setup_changed",
-            "gitlab_protected_runtime_unavailable",
-            "gitlab_publisher_custody_unavailable",
-            "gitlab_protected_branch_policy_invalid",
-            "gitlab_protected_ci_attestation_invalid",
-            "gitlab_protected_ci_lint_invalid",
-            "gitlab_protected_ci_merge_conflict",
-            "gitlab_protected_ci_changed",
-            "gitlab_managed_branch_repair_required",
-            "gitlab_managed_branch_update_required",
-            "gitlab_webhook_setup_repair_required",
-            "gitlab_webhook_setup_busy",
-          ].includes(message)
-        ? message
-        : "gitlab_project_setup_unavailable";
+      ? message
+      : "gitlab_project_setup_unavailable";
     const status =
       safe === "gitlab_connection_requires_sign_in"
         ? 401
         : safe === "gitlab_project_permission_required" ||
-            safe === "gitlab_workspace_admin_required"
+            safe === "gitlab_namespace_owner_required"
           ? 403
           : [
                 "gitlab_project_setup_unavailable",

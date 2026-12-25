@@ -24,6 +24,10 @@ import { POST } from "./route";
 
 describe("GitLab install route", () => {
   beforeEach(() => {
+    vi.stubEnv(
+      "REVIEW_ROUTER_GITLAB_API_BASE_URL",
+      "https://gitlab.example.com/api/v4",
+    );
     vi.clearAllMocks();
     mocks.assertDashboardWorkspaceAdminMutationAllowed.mockResolvedValue({
       userId: "user_1",
@@ -33,7 +37,7 @@ describe("GitLab install route", () => {
       source: {
         inputPath: "acme/platform",
         resolvedKind: "group",
-        baseUrl: "https://gitlab.com",
+        baseUrl: "https://gitlab.example.com",
         parentGroupPath: null,
       },
       namespacePath: "acme/platform",
@@ -52,7 +56,7 @@ describe("GitLab install route", () => {
     const response = await POST(
       jsonRequest({
         workspaceId: "workspace_1",
-        sourceUrl: "https://gitlab.com/acme/platform",
+        sourceUrl: "https://gitlab.example.com/acme/platform",
         token: "glpat-secret-token",
         reviewToken: "project-review-token",
         selectedProjectIds: ["101"],
@@ -73,7 +77,7 @@ describe("GitLab install route", () => {
     const response = await POST(
       jsonRequest({
         workspaceId: "workspace_1",
-        sourceUrl: "https://gitlab.com/acme/platform",
+        sourceUrl: "https://gitlab.example.com/acme/platform",
         token: "glpat-secret-token",
         reviewToken: "project-review-token",
         selectedProjectIds: ["101"],
@@ -84,7 +88,7 @@ describe("GitLab install route", () => {
     expect(response.status).toBe(200);
     expect(mocks.installGitLabConnectProjects).toHaveBeenCalledWith({
       workspaceId: "workspace_1",
-      sourceUrl: "https://gitlab.com/acme/platform",
+      sourceUrl: "https://gitlab.example.com/acme/platform",
       token: "glpat-secret-token",
       reviewToken: "project-review-token",
       selectedProjectIds: ["101"],
@@ -100,7 +104,7 @@ describe("GitLab install route", () => {
       const response = await POST(
         jsonRequest({
           workspaceId: "workspace_1",
-          sourceUrl: "https://gitlab.com/acme/platform",
+          sourceUrl: "https://gitlab.example.com/acme/platform",
           token: "glpat-secret-token",
           reviewToken,
           selectedProjectIds: ["101"],
@@ -131,7 +135,7 @@ describe("GitLab install route", () => {
     const response = await POST(
       jsonRequest({
         workspaceId: "workspace_1",
-        sourceUrl: "https://gitlab.com/acme/platform",
+        sourceUrl: "https://gitlab.example.com/acme/platform",
         token: "glpat-secret-token",
         reviewToken: "project-review-token",
         selectedProjectIds: ["101"],
@@ -151,7 +155,7 @@ describe("GitLab install route", () => {
     const response = await POST(
       jsonRequest({
         workspaceId: "workspace_1",
-        sourceUrl: "https://gitlab.com/acme/platform",
+        sourceUrl: "https://gitlab.example.com/acme/platform",
         token: "glpat-secret-token",
         reviewToken: "project-review-token",
         selectedProjectIds: ["101"],

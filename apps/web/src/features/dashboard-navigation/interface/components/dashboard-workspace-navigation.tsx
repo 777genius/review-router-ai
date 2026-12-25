@@ -109,6 +109,9 @@ export function WorkspaceSwitcher({
       label: workspace.workspace.name,
       avatarUrl: workspaceAvatarUrl(workspace.workspace, fallbackUser),
       repositoryCount: workspace.repositoryCount,
+      gitLabOnly:
+        workspace.workspace.installations.length === 0 &&
+        workspace.workspace.gitLabInstallations.length > 0,
       ...(workspace.hasWorkspaceWideAccess
         ? {}
         : { statusLabel: "Repo access" }),

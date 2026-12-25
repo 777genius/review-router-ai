@@ -616,10 +616,10 @@ rotation_replacement='{"rotationAttemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f77
   fail "worker could not claim publisher rotation"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'check','$rotation_claim'::jsonb)")" = t ] ||
   fail "worker could not validate its rotation claim"
-database -c "UPDATE public.\"WorkspaceMember\" SET role='member' WHERE id='scope-member'" > /dev/null
-[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'check','$rotation_claim'::jsonb)")" = f ] ||
-  fail "rotation claim survived loss of workspace administration"
-database -c "UPDATE public.\"WorkspaceMember\" SET role='admin' WHERE id='scope-member'" > /dev/null
+# A project Maintainer may connect a project without any workspace role.
+database -c "DELETE FROM public.\"WorkspaceMember\" WHERE id='scope-member'" > /dev/null
+[ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'check','$rotation_claim'::jsonb)")" = t ] ||
+  fail "rotation claim depended on a workspace role"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_rotation_change('$rotation_scope'::jsonb,'token','$rotation_replacement'::jsonb)")" = t ] ||
   fail "worker could not journal the replacement token"
 rotation_cipher='{"rotationAttemptId":"147f7ae7-4166-4244-9dcc-3306d1e77f77","replacementTokenId":"89","ciphertext":"synthetic-replacement-ciphertext","expiresAt":"2099-01-01T00:00:00Z"}'
@@ -683,17 +683,17 @@ database -c "UPDATE public.\"GitLabUserAuthorization\" SET \"accessTokenExpiresA
 database -c "UPDATE public.\"GitLabUserAuthorization\" SET \"accessTokenExpiresAt\"=clock_timestamp() WHERE id='scope-auth'" > /dev/null
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_automation_transition('$automation_scope'::jsonb,'begin','{\"revision\":2,\"attemptId\":\"22222222-2222-4222-8222-222222222222\"}'::jsonb)")" = t ] ||
   fail "worker could not claim the next scoped GitLab refresh"
-database -c "UPDATE public.\"WorkspaceMember\" SET role = 'member' WHERE id = 'scope-member'" > /dev/null
+database -c "UPDATE public.\"RepositoryConnection\" SET selected = false WHERE id = 'scope-repository'" > /dev/null
 [ "$(database -U reviewrouter_api -qAt -c "SELECT state FROM public.rr_gitlab_webhook_scope('7654321')")" = inactive ] ||
-  fail "GitLab webhook scope did not detect lost workspace authority"
+  fail "GitLab webhook scope did not detect a deselected project"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT count(*) FROM public.rr_gitlab_automation_lock('{\"purpose\":\"ingress\",\"projectId\":\"7654321\",\"workspaceId\":\"scope-workspace\",\"repositoryConnectionId\":\"scope-repository\",\"scmRepositoryIdentityId\":\"scope-identity\",\"authorizationId\":\"scope-auth\",\"userId\":\"scope-user\",\"externalUserId\":\"987654\",\"clientId\":\"client\"}'::jsonb)")" = 0 ] ||
-  fail "worker obtained GitLab grant after owner authority was revoked"
+  fail "worker obtained GitLab grant for a deselected project"
 [ "$(database -U reviewrouter_worker -qAt -c "SELECT public.rr_gitlab_automation_fail('scope-auth',2,'987654','22222222-2222-4222-8222-222222222222'::uuid)")" = t ] ||
   fail "worker could not invalidate an uncertain refresh after revocation"
 [ "$(scalar "SELECT u.status || '|' || p.phase FROM public.\"GitLabUserAuthorization\" u JOIN public.\"GitLabProjectProvisioning\" p ON p.\"authorizationId\"=u.id WHERE u.id='scope-auth'")" = 'reconnect-required|suspended' ] ||
   fail "uncertain refresh did not suspend the managed GitLab project"
 database > /dev/null <<'SQL'
-UPDATE public."WorkspaceMember" SET role='admin' WHERE id='scope-member';
+UPDATE public."RepositoryConnection" SET selected=true WHERE id='scope-repository';
 UPDATE public."GitLabUserAuthorization" SET status='active', "encryptedAccessToken"='fixture', "encryptedRefreshToken"='fixture',
   "accessTokenExpiresAt"=clock_timestamp()+interval '1 hour' WHERE id='scope-auth';
 UPDATE public."GitLabProjectProvisioning" SET phase='completed' WHERE "authorizationId"='scope-auth';

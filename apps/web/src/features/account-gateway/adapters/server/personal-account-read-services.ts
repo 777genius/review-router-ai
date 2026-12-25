@@ -16,6 +16,7 @@ import {
   createAccountMetadataService,
 } from "../../../account-metadata/server";
 import { getDashboardWorkspaceScope } from "../../../workspace-access/server";
+import { freshGitLabPermissionWhere } from "../../../source-connections/server";
 import type { getPrisma } from "../../../../platform/database/prisma";
 import {
   accountGatewayUserOwnerRef,
@@ -186,15 +187,30 @@ export function createPersonalAccountReadServices({
     )
       return null;
     try {
+      const now = new Date();
+      const gitLab = await freshGitLabPermissionWhere(prisma, userId, now);
       const rows = await prisma.repositoryPermissionCache.findMany({
         where: {
           userId,
           canManage: true,
-          expiresAt: { gt: new Date() },
+          OR: [
+            {
+              githubInstallationId: { not: null },
+              expiresAt: { gt: now },
+              repository: { installation: { status: "active" } },
+            },
+            ...(gitLab
+              ? [
+                  {
+                    ...gitLab,
+                    repository: { gitlabInstallation: { status: "active" } },
+                  } as const,
+                ]
+              : []),
+          ],
           repository: {
             selected: true,
             archived: false,
-            installation: { status: "active" },
             ...(scope.kind === "workspace_ids" && scope.workspaceIds.length > 0
               ? { workspaceId: { notIn: [...scope.workspaceIds] } }
               : {}),

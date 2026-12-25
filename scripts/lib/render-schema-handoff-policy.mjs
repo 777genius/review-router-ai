@@ -405,6 +405,11 @@ const gitLabApplicationExtensions = Object.freeze([
       "52d501db066edaced9a63b5486dc8e43ee7917afefd419d99108031b705aac7b",
   }),
   Object.freeze({
+    migrationName: "000195_gitlab_namespace_workspaces",
+    checksum:
+      "66f291bf1566798c48fc58e8ab88272d4fda6d3b4c931da1fedd4aec1096cf7c",
+  }),
+  Object.freeze({
     migrationName: "000194_gitlab_publication_managed_branch",
     checksum:
       "7759512836f91c34ca84c278bf8a67273d0484f01f9de22520576ca03bea46c2",

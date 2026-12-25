@@ -6,6 +6,7 @@ import {
 } from "../../../../../workspace-access/server";
 import { getPrisma } from "../../../../../../platform/database/prisma";
 import { LogoMark } from "../../../../../site-identity/ui";
+import { isManualGitLabSetupAvailable } from "../../../../application/manual-gitlab-setup";
 import { GitLabConnectWizard } from "./gitlab-connect-wizard";
 import { GitLabAccountSetup } from "./gitlab-account-setup";
 
@@ -40,36 +41,16 @@ export async function GitLabSetupPage({
   }
 
   if (/^[1-9]\d*$/.test(projectId)) {
-    const where =
-      workspaceScope.kind === "all"
-        ? {}
-        : {
-            id: {
-              in:
-                workspaceScope.kind === "workspace_ids"
-                  ? [...workspaceScope.workspaceIds]
-                  : [],
-            },
-          };
-    const workspaces = await getPrisma().workspace.findMany({
-      where,
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    });
     return (
       <main className="mx-auto w-full max-w-5xl px-4 py-8">
         <GitLabAccountSetup
           projectId={projectId}
-          workspaces={workspaces}
-          initialWorkspaceId={
-            workspaces.some((w) => w.id === requestedWorkspaceId)
-              ? requestedWorkspaceId
-              : ""
-          }
+          manualSetupAvailable={isManualGitLabSetupAvailable()}
         />
       </main>
     );
   }
+  if (!isManualGitLabSetupAvailable()) redirect("/account/repositories");
 
   const workspaceId = await resolveWorkspaceId({
     requestedWorkspaceId,

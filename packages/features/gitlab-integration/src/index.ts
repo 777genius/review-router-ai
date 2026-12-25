@@ -38,3 +38,4 @@ export * from "./infrastructure/session/jose-gitlab-action-session-token-service
 export * from "./interface/http/register-gitlab-integration-routes";
 export * from "./application/ports/gitlab-account-projects-port";
 export * from "./application/use-cases/discover-gitlab-account-projects";
+export * from "./infrastructure/gitlab/gitlab-account-project-roles";

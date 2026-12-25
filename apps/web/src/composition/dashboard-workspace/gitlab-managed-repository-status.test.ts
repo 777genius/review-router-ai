@@ -62,6 +62,7 @@ describe("GitLab managed publisher status", () => {
         phase: true,
         managedBranchState: true,
         managedBranchRuntimeImage: true,
+        userId: true,
       },
     });
     expect(result.map((item) => item.setupStatus)).toEqual([

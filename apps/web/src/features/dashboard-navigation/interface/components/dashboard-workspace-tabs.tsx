@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Tabs } from "@base-ui/react/tabs";
 import {
   GitHubAccountAvatar,
   useNavigationFeedback,
 } from "../../../site-chrome/ui";
+import { SourceProviderLogo } from "../../../provider-catalog/ui";
 import { dashboardClientNavigationHref } from "../../application/dashboard-section";
 
 export type DashboardWorkspaceTabItem = {
@@ -16,6 +17,8 @@ export type DashboardWorkspaceTabItem = {
   readonly avatarUrl?: string | null;
   readonly repositoryCount?: number;
   readonly statusLabel?: string;
+  /** Set for workspaces whose only sources are on GitLab. */
+  readonly gitLabOnly?: boolean;
   readonly href: string;
 };
 
@@ -55,6 +58,15 @@ export function DashboardWorkspaceTabs({
       ? [...items, pendingInstallRequest]
       : items;
 
+  // The row scrolls with a hidden scrollbar: keep the selected tab visible.
+  const selectedTab = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    selectedTab.current?.scrollIntoView?.({
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [selectedWorkspaceId]);
+
   useEffect(() => {
     if (!pendingInstallRequest) return;
     if (!isLikelyGitHubRedirect()) return;
@@ -90,6 +102,9 @@ export function DashboardWorkspaceTabs({
               nativeButton={false}
               render={
                 <Link
+                  ref={
+                    selectedWorkspaceId === item.id ? selectedTab : undefined
+                  }
                   href={href}
                   scroll={false}
                   data-navigation-feedback="ignore"
@@ -108,12 +123,16 @@ export function DashboardWorkspaceTabs({
                 ].join(" ")
               }
             >
-              <GitHubAccountAvatar
-                avatarUrl={item.avatarUrl}
-                login={item.label}
-                size="sm"
-                className="-my-1"
-              />
+              {"gitLabOnly" in item && item.gitLabOnly ? (
+                <SourceProviderLogo provider="gitlab" />
+              ) : (
+                <GitHubAccountAvatar
+                  avatarUrl={item.avatarUrl}
+                  login={item.label}
+                  size="sm"
+                  className="-my-1"
+                />
+              )}
               <span>{item.label}</span>
               <span
                 className={[

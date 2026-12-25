@@ -246,7 +246,7 @@ describe("trusted historical96 checkout reader", () => {
   });
 
   it("validates current186 account consent and immutable predecessor bytes before returning historical96", () => {
-    expect(gitLabApplicationFull).toHaveLength(205);
+    expect(gitLabApplicationFull).toHaveLength(206);
     expect(gitLabRotationFull).toHaveLength(188);
     expect(gitLabSetupFull).toHaveLength(187);
     expect(gitLabAccountFull).toHaveLength(186);
