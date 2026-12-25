@@ -45,15 +45,11 @@ export function DashboardShell({
   children,
   workspaces: initialWorkspaces,
   appInstallUrl,
-  actorId = null,
-  mutationsEnabled = false,
   fallbackUser,
 }: {
   readonly children: ReactNode;
   readonly workspaces: readonly DashboardWorkspaceSummary[];
   readonly appInstallUrl: string | null;
-  readonly actorId?: string | null;
-  readonly mutationsEnabled?: boolean;
   readonly fallbackUser: {
     readonly githubLogin: string | null;
     readonly githubAvatarUrl: string | null;
@@ -104,11 +100,7 @@ export function DashboardShell({
     ? pendingWorkspace
     : currentWorkspace;
   const connectedSources = selectedWorkspace ? (
-    <ConnectedSources
-      summary={selectedWorkspace}
-      actorId={actorId}
-      mutationsEnabled={mutationsEnabled}
-    />
+    <ConnectedSources summary={selectedWorkspace} />
   ) : null;
 
   return (

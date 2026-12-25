@@ -5,18 +5,26 @@ import { useRouter } from "next/navigation";
 import { Button, LinkButton } from "@reviewrouter/ui";
 import type { DashboardRepositoryAccessScope } from "../../features/repository/server";
 
+/** Rechecks the signed-in user's GitLab project roles; rejects on failure. */
+export async function requestGitLabAccessCheck(): Promise<void> {
+  const response = await fetch("/api/connections/gitlab/access", {
+    method: "POST",
+    credentials: "same-origin",
+  });
+  if (!response.ok) throw new Error("gitlab_access_check_failed");
+}
+
 /**
  * GitLab roles are checked from the browser, never while a page renders.
  * `full` runs the check once each time nothing fresh is cached and offers the
- * button; `auto` runs the same check and shows only a failure; `action` is the
- * on-demand toolbar control of a GitLab workspace and never checks by itself.
+ * button; `auto` runs the same check and shows only a failure.
  */
 export function GitLabAccessCheck({
   state,
   mode = "full",
 }: {
   readonly state: DashboardRepositoryAccessScope["gitLab"];
-  readonly mode?: "full" | "auto" | "action";
+  readonly mode?: "full" | "auto";
 }): React.ReactElement | null {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -27,11 +35,7 @@ export function GitLabAccessCheck({
     setPending(true);
     setFailed(false);
     try {
-      const response = await fetch("/api/connections/gitlab/access", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      if (!response.ok) throw new Error("gitlab_access_check_failed");
+      await requestGitLabAccessCheck();
       router.refresh();
     } catch {
       setFailed(true);
@@ -41,7 +45,7 @@ export function GitLabAccessCheck({
   }
 
   useEffect(() => {
-    if (state !== "check_needed" || mode === "action") {
+    if (state !== "check_needed") {
       started.current = false;
       return;
     }
@@ -61,10 +65,9 @@ export function GitLabAccessCheck({
         .
       </p>
     ) : null;
-  const variant = mode === "action" ? "ghost" : "outline";
   if (state === "not_connected")
     return (
-      <LinkButton href="/account/repositories" variant={variant} size="sm">
+      <LinkButton href="/account/repositories" variant="outline" size="sm">
         Connect GitLab
       </LinkButton>
     );
@@ -72,7 +75,7 @@ export function GitLabAccessCheck({
     <div className="flex flex-wrap items-center gap-2">
       <Button
         type="button"
-        variant={variant}
+        variant="outline"
         size="sm"
         disabled={pending}
         onClick={() => void check()}

@@ -1,27 +1,18 @@
 import { LinkButton } from "@reviewrouter/ui";
 import { SourceProviderLogo } from "../../../provider-catalog/ui";
 import {
-  RepositoryScanRequestForm,
-  repositoryScanKey,
-} from "../../../repository/ui";
-import {
   formatAccountTypeLabel,
   latestInstallationPerAccount,
   type DashboardWorkspaceSummary,
 } from "../../../source-connections/public";
 
-/** The selected workspace's sources inside the connect dialog, one action each. */
+/** The selected workspace's sources inside the connect dialog. */
 export function ConnectedSources({
   summary,
-  actorId,
-  mutationsEnabled,
 }: {
   readonly summary: DashboardWorkspaceSummary;
-  /** Owner of the Repositories list's scan query, refetched after a refresh. */
-  readonly actorId: string | null;
-  readonly mutationsEnabled: boolean;
 }): React.ReactElement | null {
-  const { workspace, hasWorkspaceWideAccess } = summary;
+  const { workspace } = summary;
   const installations = latestInstallationPerAccount(
     workspace.installations.filter(
       (installation) => installation.status === "active",
@@ -47,20 +38,7 @@ export function ConnectedSources({
             provider="github"
             name={installation.accountLogin}
             detail={`${formatAccountTypeLabel(installation.accountType)} · ${installation.repositorySelection} repositories`}
-          >
-            {hasWorkspaceWideAccess ? (
-              <RepositoryScanRequestForm
-                workspaceId={workspace.id}
-                githubInstallationId={installation.githubInstallationId}
-                scanQueryKey={
-                  actorId ? repositoryScanKey(actorId, workspace.id) : null
-                }
-                disabled={!mutationsEnabled}
-                idleLabel="Refresh repositories"
-                pendingLabel="Refreshing..."
-              />
-            ) : null}
-          </SourceRow>
+          />
         ))}
         {workspace.gitLabInstallations.map((installation) => (
           <SourceRow
@@ -98,7 +76,7 @@ function SourceRow({
   readonly provider: "github" | "gitlab";
   readonly name: string;
   readonly detail: string;
-  readonly children: React.ReactNode;
+  readonly children?: React.ReactNode;
 }): React.ReactElement {
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">

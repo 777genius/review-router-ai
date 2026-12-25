@@ -1,7 +1,7 @@
 import { isGatewayReviewV2RepositoryReady } from "../../features/account-gateway/server";
 import { RepositorySkillsDialog } from "../../features/review-skills/ui";
 import { ReviewPauseControl } from "../../features/provider-setup/ui";
-import { Badge } from "@reviewrouter/ui";
+import { Badge, LinkButton } from "@reviewrouter/ui";
 import {
   RepositoryNameLink,
   RepositoryStarsBadge,
@@ -41,7 +41,7 @@ import { repositorySettingsOverrides } from "./dashboard-workspace-data";
 import { repositoryProviderContext } from "./workspace-provider-summaries";
 import { RepositorySetupProgressPanel } from "./repository-setup-progress";
 import type { RepositoryTableProps } from "./repository-table-props";
-import { GitLabAccessCheck } from "./gitlab-access-check";
+import { RefreshRepositories } from "./refresh-repositories";
 import { RepositoryListEmptyState } from "./repository-list-empty-state";
 import {
   GitLabRepositoryDetails,
@@ -100,13 +100,24 @@ export function RepositoryTable({
       searchProvider,
       selectedRepositoryId,
     });
+  // A scan snapshot is read only for a viewer with workspace-wide access.
+  const refreshInstallationIds =
+    repositoryScan && mutationsEnabled
+      ? latestInstallationPerAccount(activeInstallations).map(
+          (installation) => installation.githubInstallationId,
+        )
+      : [];
+  const refreshGitLab = Boolean(
+    gitLabAccess && gitLabAccess !== "not_connected",
+  );
+  const canRefresh = refreshInstallationIds.length > 0 || refreshGitLab;
   const emptyState =
     repositories.length === 0 ? (
       <RepositoryListEmptyState
         installation={
           latestInstallationPerAccount(activeInstallations)[0] ?? null
         }
-        canRequestScan={Boolean(repositoryScan)}
+        canRequestScan={refreshInstallationIds.length > 0}
       />
     ) : null;
   return (
@@ -151,13 +162,30 @@ export function RepositoryTable({
         ) : (
           emptyState
         )}
-        {repositories.length === 0 && !gitLabAccess ? null : (
+        {repositories.length === 0 && !gitLabAccess && !canRefresh ? null : (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-200/10 px-4 py-3 lg:px-6">
             <p className="text-sm font-semibold text-cyan-100">
               Repository providers
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              <GitLabAccessCheck state={gitLabAccess} mode="action" />
+              {gitLabAccess === "not_connected" ? (
+                <LinkButton
+                  href="/account/repositories"
+                  variant="ghost"
+                  size="sm"
+                >
+                  Connect GitLab
+                </LinkButton>
+              ) : null}
+              {canRefresh ? (
+                <RefreshRepositories
+                  key={workspace.id}
+                  workspaceId={workspace.id}
+                  actorId={repositoryScan?.actorId ?? null}
+                  githubInstallationIds={refreshInstallationIds}
+                  gitLab={refreshGitLab}
+                />
+              ) : null}
               {repositories.length === 0 ? null : (
                 <>
                   <RepositorySkillsDialog workspaceId={workspace.id} />

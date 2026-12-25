@@ -636,7 +636,7 @@ describe("dashboard server loading boundaries", () => {
     );
   });
 
-  it("offers the GitLab check in the toolbar of a GitLab workspace only", async () => {
+  it("offers one repository refresh in the toolbar when there is a source to check", async () => {
     spies.repositories.mockResolvedValueOnce([]);
     const data = await loadDashboardSectionData(
       workspace,
@@ -664,10 +664,11 @@ describe("dashboard server loading boundaries", () => {
           />
         </QueryClientProvider>,
       );
-    expect(render([])).not.toContain("Refresh GitLab access");
+    // No sources of either kind here: nothing to refresh.
+    expect(render([])).not.toContain("Refresh repositories");
     expect(
       render([{ id: "gl_1", namespacePath: "acme", status: "active" }]),
-    ).toContain("Refresh GitLab access");
+    ).toContain("Refresh repositories");
   });
 
   it("hydrates the complete saved workspace and repository reviewer roster once after loading account metadata", async () => {
