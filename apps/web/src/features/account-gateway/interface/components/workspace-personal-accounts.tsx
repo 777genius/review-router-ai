@@ -21,7 +21,7 @@ import {
 } from "../../features/lifecycle/ui";
 import { useAccountLifecycleActivities } from "../hooks/use-account-lifecycle-activities";
 
-import { useContext, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import {
   QueryClient,
   useInfiniteQuery,
@@ -476,7 +476,9 @@ function WorkspacePersonalRows({
             !listed.some((row) => row.connectionId === account.connectionId),
         )
         .map((account) => (
-          <div key={account.connectionId}>{managementStatus?.(account)}</div>
+          <Fragment key={account.connectionId}>
+            {managementStatus?.(account)}
+          </Fragment>
         ))}
       {/* In the combined list its toolbar refresh already rereads these rows;
           a separate button stays only to recover from a failed read. */}

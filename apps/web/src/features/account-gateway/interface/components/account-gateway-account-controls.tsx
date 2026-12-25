@@ -361,11 +361,10 @@ function Controls({
       ? data.value.accounts.map((account) => account.connectionId)
       : [],
   );
+  const shownInRow = (connectionId = "") =>
+    !connectOnly && availableAccountIds.has(connectionId);
   const generalNonces = shownNonces.filter(
-    (nonce) =>
-      connectOnly ||
-      !reconnectTargets[nonce] ||
-      !availableAccountIds.has(reconnectTargets[nonce]!),
+    (nonce) => !shownInRow(reconnectTargets[nonce]),
   );
   const renderOperation = (nonce: string) => (
     <OperationReadback
@@ -436,6 +435,7 @@ function Controls({
     />
   );
   const renderAccountStatus = (account: AccountView) => {
+    if (!shownInRow(account.connectionId)) return null;
     const matching = shownNonces.filter(
       (nonce) => reconnectTargets[nonce] === account.connectionId,
     );

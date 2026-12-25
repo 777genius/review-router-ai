@@ -23,6 +23,8 @@ export function ReviewPauseControl({
   const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
   const desired = useRef(paused);
   const saved = useRef(paused);
+  // A server value that arrived while a local choice was still settling.
+  const refreshed = useRef<boolean | null>(null);
   const inFlight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
@@ -40,18 +42,25 @@ export function ReviewPauseControl({
   }, []);
 
   useEffect(() => {
-    if (!inFlight.current && !timer.current) {
-      desired.current = paused;
-      saved.current = paused;
-      setChecked(paused);
-    }
+    if (inFlight.current || timer.current) refreshed.current = paused;
+    else accept(paused);
   }, [paused, workspaceId, repositoryId]);
+
+  function accept(value: boolean) {
+    desired.current = value;
+    saved.current = value;
+    refreshed.current = null;
+    if (mounted.current) setChecked(value);
+  }
 
   async function flush() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (inFlight.current || desired.current === saved.current) {
-      if (!inFlight.current && mounted.current) setStatus("idle");
+      if (!inFlight.current) {
+        if (refreshed.current !== null) accept(refreshed.current);
+        if (mounted.current) setStatus("idle");
+      }
       return;
     }
     const value = desired.current;
@@ -71,6 +80,7 @@ export function ReviewPauseControl({
     inFlight.current = false;
     if (success) {
       saved.current = value;
+      refreshed.current = null;
       if (desired.current !== value) {
         void flush();
       } else {

@@ -51,9 +51,13 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-test.each([true, false])(
-  "shows reconnect status when the workspace overview row is loaded: %s",
-  async (overviewIncludesAccount) => {
+test.each([
+  [true, true],
+  [false, true],
+  [true, false],
+])(
+  "shows reconnect status once (overview row: %s, own row: %s)",
+  async (overviewIncludesAccount, ownIncludesAccount) => {
     const nonce = "9874b2bc-e987-4456-9212-7f94f58932da";
     const key = "rr-c3-account-operations:workspace-user";
     sessionStorage.setItem(key, JSON.stringify([nonce]));
@@ -61,7 +65,14 @@ test.each([true, false])(
       `${key}:reconnect-targets`,
       JSON.stringify({ [nonce]: "connection-org" }),
     );
-    vi.mocked(listGatewayAccounts).mockResolvedValue(page(orgRow(bound)));
+    const loaded = page(orgRow(bound));
+    if (loaded.status !== "ok") throw new Error("fixture");
+    const empty: AccountsResult<AccountsPage> = {
+      status: "ok",
+      value: { ...loaded.value, accounts: [] },
+    };
+    const ownPage = ownIncludesAccount ? loaded : empty;
+    vi.mocked(listGatewayAccounts).mockResolvedValue(ownPage);
     vi.mocked(readGatewayOperation).mockResolvedValue({
       status: "ok",
       value: {
@@ -71,11 +82,7 @@ test.each([true, false])(
         oauthMethod: "browser",
       },
     });
-    const loaded = page(orgRow(bound));
-    const overviewPage: AccountsResult<AccountsPage> =
-      !overviewIncludesAccount && loaded.status === "ok"
-        ? { status: "ok", value: { ...loaded.value, accounts: [] } }
-        : loaded;
+    const overviewPage = overviewIncludesAccount ? loaded : empty;
     const overview: GatewayModelAccountsApi = {
       list: vi.fn().mockResolvedValue(overviewPage),
       get: vi.fn(),
@@ -88,7 +95,7 @@ test.each([true, false])(
         <WorkspaceAccountsPanel
           bootstrap={{
             context: "workspace-user.signature",
-            page: page(orgRow(bound)),
+            page: ownPage,
           }}
           scope="viewer:workspace:workspace-x"
           workspaceId="workspace-x"
@@ -104,7 +111,7 @@ test.each([true, false])(
       "workspace-user.signature",
       nonce,
     );
-    if (overviewIncludesAccount)
+    if (overviewIncludesAccount && ownIncludesAccount)
       expect(
         within(screen.getByRole("article", { name: "Org MiMo" })).getByText(
           "Waiting for completion",
