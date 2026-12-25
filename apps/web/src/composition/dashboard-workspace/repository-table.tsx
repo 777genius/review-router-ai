@@ -41,6 +41,7 @@ import { repositorySettingsOverrides } from "./dashboard-workspace-data";
 import { repositoryProviderContext } from "./workspace-provider-summaries";
 import { RepositorySetupProgressPanel } from "./repository-setup-progress";
 import type { RepositoryTableProps } from "./repository-table-props";
+import { GitLabAccessCheck } from "./gitlab-access-check";
 import { RepositoryListEmptyState } from "./repository-list-empty-state";
 import {
   GitLabRepositoryDetails,
@@ -77,6 +78,7 @@ export function RepositoryTable({
   repositoryScan,
   expectRepositoryScan,
   activeInstallations,
+  gitLabAccess,
 }: RepositoryTableProps): React.ReactElement {
   const repositoryConfigById = new Map(
     repositoryConfigs.map((item) => [item.repositoryId, item] as const),
@@ -149,28 +151,35 @@ export function RepositoryTable({
         ) : (
           emptyState
         )}
+        {repositories.length === 0 && !gitLabAccess ? null : (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-200/10 px-4 py-3 lg:px-6">
+            <p className="text-sm font-semibold text-cyan-100">
+              Repository providers
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <GitLabAccessCheck state={gitLabAccess} mode="action" />
+              {repositories.length === 0 ? null : (
+                <>
+                  <RepositorySkillsDialog workspaceId={workspace.id} />
+                  <BulkProviderSetupAction
+                    {...providerDialog}
+                    limit={PROVIDER_SETUP_MAX_REPOSITORIES}
+                    editableRepositoryIds={repositories
+                      .filter(
+                        (repository) =>
+                          mutationsEnabled &&
+                          isRepositoryAvailableForSetup(repository) &&
+                          canEditSettings(repository.id),
+                      )
+                      .map((repository) => repository.id)}
+                  />
+                </>
+              )}
+            </div>
+          </div>
+        )}
         {repositories.length === 0 ? null : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-200/10 px-4 py-3 lg:px-6">
-              <p className="text-sm font-semibold text-cyan-100">
-                Repository providers
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <RepositorySkillsDialog workspaceId={workspace.id} />
-                <BulkProviderSetupAction
-                  {...providerDialog}
-                  limit={PROVIDER_SETUP_MAX_REPOSITORIES}
-                  editableRepositoryIds={repositories
-                    .filter(
-                      (repository) =>
-                        mutationsEnabled &&
-                        isRepositoryAvailableForSetup(repository) &&
-                        canEditSettings(repository.id),
-                    )
-                    .map((repository) => repository.id)}
-                />
-              </div>
-            </div>
             <RepositoryLiveSearch
               key={workspaceKey}
               workspaceKey={workspaceKey}
