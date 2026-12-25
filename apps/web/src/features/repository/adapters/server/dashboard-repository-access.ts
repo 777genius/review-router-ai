@@ -8,6 +8,10 @@ import {
   type GitHubUserRepositoryAccessStatus,
 } from "../../../workspace-access/server";
 import type { getDashboardWorkspaceScope } from "../../../workspace-access/server";
+import {
+  readGitLabRepositoryAccess,
+  type GitLabRepositoryAccessState,
+} from "../../../source-connections/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 
 /**
@@ -17,11 +21,15 @@ import { getPrisma } from "../../../../platform/database/prisma";
  * are intentionally preserved. Having a requested full name does not imply
  * repository access or workspace configuration permission.
  */
-export type DashboardRepositoryAccessScope = GitHubUserRepositoryAccessScope;
+export type DashboardRepositoryAccessScope = GitHubUserRepositoryAccessScope & {
+  /** Absent when GitLab connections are not configured. */
+  readonly gitLab?: GitLabRepositoryAccessState;
+};
 
 export function createDashboardRepositoryAccessLoader(dependencies: {
   readonly getPrisma: typeof getPrisma;
   readonly listAccess: typeof listGitHubUserRepositoryAccess;
+  readonly readGitLabAccess: typeof readGitLabRepositoryAccess;
   readonly canMutate: typeof canDashboardActorMutateRepository;
   readonly canConfigure: typeof canDashboardActorConfigureRepository;
 }) {
@@ -38,26 +46,36 @@ export function createDashboardRepositoryAccessLoader(dependencies: {
       return emptyDashboardRepositoryAccess();
     }
     const githubActor = asDashboardGitHubActor(actor);
-    if (!githubActor) {
-      return emptyDashboardRepositoryAccess();
-    }
 
     const fullAccessWorkspaceIds =
       input.workspaceScope.kind === "workspace_ids"
         ? input.workspaceScope.workspaceIds
         : [];
     const prisma = dependencies.getPrisma();
-    const discovered =
+    const discovered: DashboardRepositoryAccessScope =
       input.baseAccess ??
-      (await dependencies.listAccess({
-        prisma,
-        actor: githubActor,
-        excludedWorkspaceIds: fullAccessWorkspaceIds,
-      }));
+      withGitLabAccess(
+        githubActor
+          ? await dependencies.listAccess({
+              prisma,
+              actor: githubActor,
+              excludedWorkspaceIds: fullAccessWorkspaceIds,
+            })
+          : emptyDashboardRepositoryAccess(),
+        await dependencies.readGitLabAccess({
+          prisma,
+          userId: actor.userId,
+          excludedWorkspaceIds: fullAccessWorkspaceIds,
+        }),
+      );
     const requestedRepositoryFullName = normalizeRequestedRepositoryFullName(
       input.requestedRepositoryFullName,
     );
-    if (discovered.status !== "ready" || !requestedRepositoryFullName) {
+    if (
+      !githubActor ||
+      discovered.status !== "ready" ||
+      !requestedRepositoryFullName
+    ) {
       return discovered;
     }
 
@@ -143,6 +161,7 @@ export function createDashboardRepositoryAccessLoader(dependencies: {
       repositoryIds,
       directConfigRepositoryIds,
       checkedAt: discovered.checkedAt,
+      ...(discovered.gitLab ? { gitLab: discovered.gitLab } : {}),
       ...(discovered.errorCode ? { errorCode: discovered.errorCode } : {}),
     };
   };
@@ -152,9 +171,28 @@ export const listDashboardRepositoryAccess =
   createDashboardRepositoryAccessLoader({
     getPrisma,
     listAccess: listGitHubUserRepositoryAccess,
+    readGitLabAccess: readGitLabRepositoryAccess,
     canMutate: canDashboardActorMutateRepository,
     canConfigure: canDashboardActorConfigureRepository,
   });
+
+function withGitLabAccess(
+  github: GitHubUserRepositoryAccessScope,
+  gitLab: Awaited<ReturnType<typeof readGitLabRepositoryAccess>>,
+): DashboardRepositoryAccessScope {
+  return {
+    ...github,
+    ...(gitLab.state ? { gitLab: gitLab.state } : {}),
+    workspaceIds: [
+      ...new Set([...github.workspaceIds, ...gitLab.workspaceIds]),
+    ],
+    repositoryIds: new Set([...github.repositoryIds, ...gitLab.repositoryIds]),
+    directConfigRepositoryIds: new Set([
+      ...github.directConfigRepositoryIds,
+      ...gitLab.directConfigRepositoryIds,
+    ]),
+  };
+}
 
 function dedupeRepositoryAccessCandidates<T extends { readonly id: string }>(
   repositories: readonly T[],

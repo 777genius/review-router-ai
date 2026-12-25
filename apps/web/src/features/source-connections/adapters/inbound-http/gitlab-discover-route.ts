@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertDashboardWorkspaceAdminAllowed } from "../../../workspace-access/server";
 import { discoverGitLabConnectProjects } from "../server/gitlab-connect";
+import { assertManualGitLabSetupAvailable } from "../../application/manual-gitlab-setup";
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 
 const bodySchema = z
@@ -19,6 +20,7 @@ export async function handleGitLabDiscoverPost(
     const body = bodySchema.parse(
       await readBoundedRequestJson(request, 65_536),
     );
+    assertManualGitLabSetupAvailable(body.sourceUrl);
     await assertDashboardWorkspaceAdminAllowed(body.workspaceId);
     const result = await discoverGitLabConnectProjects(body);
     return NextResponse.json(result);

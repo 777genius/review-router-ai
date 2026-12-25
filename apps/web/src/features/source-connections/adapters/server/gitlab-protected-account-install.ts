@@ -8,7 +8,8 @@ import {
   type GitLabPublisherJournal,
 } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabConnectionLease } from "@reviewrouter/features-auth/gitlab-connection";
-import { checkGitLabAccountProjectAccess } from "./gitlab-account-install";
+import { checkGitLabAccountProjectAccess } from "./gitlab-project-access";
+import { assertGitLabWorkspaceActive } from "./gitlab-namespace-workspace";
 import type { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 import type {
   GitLabPublisherResumeJournal,
@@ -148,7 +149,11 @@ export async function installProtectedGitLabAccountProject(
           { projectId: selected.projectId, status: "fulfilled", result },
         ],
       },
-      finalize,
+      finalize: async (tx, installationId) => {
+        // A deletion may have started while GitLab was being configured.
+        await assertGitLabWorkspaceActive(tx, input.workspaceId);
+        await finalize(tx, installationId);
+      },
     });
   };
   if (reusable) {

@@ -39,6 +39,7 @@ import type {
 
 const defaultGitLabApiBaseUrl = "https://gitlab.com/api/v4";
 const maintainerAccessLevel = 40;
+const ownerAccessLevel = 50;
 const developerAccessLevel = 30;
 const productReviewVariableKeys = [
   "REVIEWROUTER_API_URL",
@@ -59,6 +60,35 @@ const selectedMemberSchema = z.object({
   id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   access_level: z.number().int().min(0).max(50),
 });
+
+const groupSchema = z.object({
+  id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  name: z.string().min(1).max(255),
+  full_path: z.string().min(1).max(1024),
+  parent_id: z.number().int().positive().nullable(),
+});
+// Only the connection flow needs these; other readers of a project ignore them.
+const projectNamespaceSchema = z.object({
+  id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  namespace: z.object({
+    id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    kind: z.enum(["user", "group"]),
+    name: z.string().min(1).max(255),
+    full_path: z.string().min(1).max(1024),
+    parent_id: z.number().int().positive().nullable(),
+  }),
+  owner: z
+    .object({ id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) })
+    .optional(),
+});
+
+export type GitLabRootNamespace = Readonly<{
+  id: string;
+  name: string;
+  kind: "user" | "group";
+  /** Only for personal namespaces. */
+  ownerUserId: string | null;
+}>;
 
 type GitLabTokenAuthMode = "private-token" | "bearer";
 
@@ -392,6 +422,82 @@ export class GitLabInstallationGateway
       visibility: project.data.visibility,
       archived: false,
     };
+  }
+
+  /** The top-level namespace (account or root group) a project belongs to. */
+  async resolveProjectRootNamespace(input: {
+    readonly projectId: string;
+  }): Promise<GitLabRootNamespace> {
+    this.assertProductOAuthProject(input.projectId);
+    const project = projectNamespaceSchema.safeParse(
+      await this.requestJson({
+        method: "GET",
+        path: `/projects/${input.projectId}`,
+      }),
+    );
+    if (!project.success || String(project.data.id) !== input.projectId)
+      throw new Error("gitlab_project_namespace_unavailable");
+    const { namespace, owner } = project.data;
+    const rootPath = namespace.full_path.split("/")[0]!;
+    if (namespace.kind === "user") {
+      if (namespace.parent_id !== null || namespace.full_path !== rootPath)
+        throw new Error("gitlab_project_namespace_unavailable");
+      return {
+        id: String(namespace.id),
+        name: namespace.name,
+        kind: "user",
+        ownerUserId: owner ? String(owner.id) : null,
+      };
+    }
+    if (namespace.parent_id === null && namespace.full_path === rootPath)
+      return {
+        id: String(namespace.id),
+        name: namespace.name,
+        kind: "group",
+        ownerUserId: null,
+      };
+    const response = await this.request({
+      method: "GET",
+      path: `/groups/${encodeURIComponent(rootPath)}?with_projects=false`,
+    });
+    if (response.status === 403 || response.status === 404)
+      throw new Error("gitlab_project_namespace_unavailable");
+    await ensureOk(response);
+    const group = groupSchema.safeParse(await response.json());
+    if (
+      !group.success ||
+      group.data.parent_id !== null ||
+      group.data.full_path !== rootPath
+    )
+      throw new Error("gitlab_project_namespace_unavailable");
+    return {
+      id: String(group.data.id),
+      name: group.data.name,
+      kind: "group",
+      ownerUserId: null,
+    };
+  }
+
+  /** Proof of control: own personal namespace, or Owner of the root group. */
+  async isRootNamespaceOwner(input: {
+    readonly namespace: GitLabRootNamespace;
+    readonly externalUserId: string;
+  }): Promise<boolean> {
+    if (input.namespace.kind === "user")
+      return input.namespace.ownerUserId === input.externalUserId;
+    if (!/^[1-9][0-9]{0,15}$/u.test(input.externalUserId)) return false;
+    const response = await this.request({
+      method: "GET",
+      path: `/groups/${input.namespace.id}/members/all/${input.externalUserId}`,
+    });
+    if (response.status === 403 || response.status === 404) return false;
+    await ensureOk(response);
+    const member = selectedMemberSchema.safeParse(await response.json());
+    return (
+      member.success &&
+      String(member.data.id) === input.externalUserId &&
+      member.data.access_level === ownerAccessLevel
+    );
   }
 
   async listGroupProjects(input: {

@@ -1,6 +1,7 @@
 import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
 import {
   assertGitHubIdentityOwner,
+  ensureWorkspaceOwner,
   lockExternalIdentityOwner,
 } from "@reviewrouter/features-auth";
 import type { Prisma, PrismaClient } from "@prisma/client";
@@ -91,13 +92,10 @@ export class PrismaInstallationWorkspaceOwnerGrant implements InstallationWorksp
       throw new Error("installation_owner_grant_identity_ambiguous");
     }
 
-    await tx.workspaceMember.create({
-      data: {
-        workspaceId: installation.workspaceId,
-        userId: user.id,
-        githubLogin: snapshot.githubLogin,
-        role: "owner",
-      },
+    await ensureWorkspaceOwner(tx, {
+      workspaceId: installation.workspaceId,
+      userId: user.id,
+      githubLogin: snapshot.githubLogin,
     });
   }
 }

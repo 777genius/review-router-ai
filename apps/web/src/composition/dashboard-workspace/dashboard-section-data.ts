@@ -168,6 +168,7 @@ export async function loadDashboardSectionData(
         prisma,
         workspace.id,
         allowedRepositories,
+        signedInActor?.userId ?? null,
       )
     : allowedRepositories;
   const visibleRepositoryIds = new Set(

@@ -13,18 +13,23 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-const props = {
-  projectId: "42",
-  initialWorkspaceId: "",
-  workspaces: [
-    { id: "w1", name: "One" },
-    { id: "w2", name: "Two" },
-  ],
+const props = { projectId: "42", manualSetupAvailable: false };
+const target = {
+  workspaceName: "team",
+  workspaceSlug: "gl-9",
+  exists: true,
+  canConnect: true,
+  canManage: true,
+  connectedByOther: false,
 };
 function setupFetch(post: Response) {
   return vi.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method === "GET")
-      return Response.json({ projectId: "42", fullName: "team/project" });
+      return Response.json({
+        projectId: "42",
+        fullName: "team/project",
+        target,
+      });
     if (
       typeof init?.body === "string" &&
       JSON.parse(init.body).operation === "check_status"
@@ -35,45 +40,31 @@ function setupFetch(post: Response) {
     return post;
   });
 }
-async function chooseWorkspace() {
+async function projectReady() {
   await screen.findByText("team/project");
-  fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
-    target: { value: "w2" },
-  });
 }
 describe("selected GitLab project setup", () => {
-  it("explains how to proceed when no workspace is available", async () => {
-    vi.stubGlobal("fetch", setupFetch(Response.json({})));
-    render(<GitLabAccountSetup {...props} workspaces={[]} />);
-    expect(screen.getByText(/No workspaces are available/)).toBeTruthy();
-    expect(
-      screen.getByText(/requests to your configured AI provider may pass/i),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Set up reviews" }),
-    ).toHaveProperty("disabled", true);
-    await screen.findByText("team/project");
-  });
-  it("explains which workspace role setup requires", async () => {
+  it.each([
+    [{ ...target, canConnect: false, exists: false }, /needs to connect/],
+    [{ ...target, connectedByOther: true }, /Another person connected/],
+  ])("blocks a connection that cannot succeed", async (blocked, message) => {
     vi.stubGlobal(
       "fetch",
-      setupFetch(
-        Response.json(
-          { error: { code: "gitlab_workspace_admin_required" } },
-          { status: 403 },
-        ),
+      vi.fn(async () =>
+        Response.json({
+          projectId: "42",
+          fullName: "team/project",
+          target: blocked,
+        }),
       ),
     );
     render(<GitLabAccountSetup {...props} />);
-    await chooseWorkspace();
-    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    expect(await screen.findByText(message)).toBeTruthy();
     expect(
-      await screen.findByText(
-        "Choose a workspace where you are an owner or administrator.",
-      ),
-    ).toBeTruthy();
+      screen.getByRole("button", { name: "Set up reviews" }),
+    ).toHaveProperty("disabled", true);
   });
-  it("requires an explicit workspace and sends only the selected project and workspace", async () => {
+  it("sends only the selected project", async () => {
     const fetch = setupFetch(
       Response.json({
         installationId: "install",
@@ -82,10 +73,7 @@ describe("selected GitLab project setup", () => {
     );
     vi.stubGlobal("fetch", fetch);
     render(<GitLabAccountSetup {...props} />);
-    expect(
-      screen.getByRole("button", { name: "Set up reviews" }),
-    ).toHaveProperty("disabled", true);
-    await chooseWorkspace();
+    await projectReady();
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
     expect((await screen.findByRole("status")).textContent).toContain(
       "The GitLab CI job also needs access to AI model credentials",
@@ -94,7 +82,7 @@ describe("selected GitLab project setup", () => {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ projectId: "42", workspaceId: "w2" }),
+      body: JSON.stringify({ projectId: "42" }),
     });
   });
   it("offers a valid GitLab setup merge request without claiming installation is complete", async () => {
@@ -112,7 +100,7 @@ describe("selected GitLab project setup", () => {
       ),
     );
     render(<GitLabAccountSetup {...props} />);
-    await chooseWorkspace();
+    await projectReady();
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
     expect(
       (
@@ -137,7 +125,7 @@ describe("selected GitLab project setup", () => {
       ),
     );
     render(<GitLabAccountSetup {...props} />);
-    await chooseWorkspace();
+    await projectReady();
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
     expect((await screen.findByRole("status")).textContent).toContain(
       "ReviewRouter enables automatic reviews",
@@ -152,7 +140,11 @@ describe("selected GitLab project setup", () => {
       "fetch",
       vi.fn(async (_url: string, init?: RequestInit) => {
         if (init?.method === "GET")
-          return Response.json({ projectId: "42", fullName: "team/project" });
+          return Response.json({
+            projectId: "42",
+            fullName: "team/project",
+            target,
+          });
         if (
           typeof init?.body === "string" &&
           JSON.parse(init.body).operation === "check_status"
@@ -165,18 +157,18 @@ describe("selected GitLab project setup", () => {
       }),
     );
     render(<GitLabAccountSetup {...props} />);
-    await chooseWorkspace();
+    await projectReady();
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
     expect(await screen.findByText(message, { exact: false })).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
-      target: { value: "w1" },
-    });
-    expect(screen.queryByText(message, { exact: false })).toBeNull();
   });
   it("offers a scoped setup recheck when review readiness needs attention", async () => {
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === "GET")
-        return Response.json({ projectId: "42", fullName: "team/project" });
+        return Response.json({
+          projectId: "42",
+          fullName: "team/project",
+          target,
+        });
       if (
         typeof init?.body === "string" &&
         JSON.parse(init.body).operation === "check_status"
@@ -191,7 +183,7 @@ describe("selected GitLab project setup", () => {
     });
     vi.stubGlobal("fetch", fetch);
     render(<GitLabAccountSetup {...props} />);
-    await chooseWorkspace();
+    await projectReady();
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
     fireEvent.click(
       await screen.findByRole("button", { name: "Recheck review setup" }),
@@ -200,15 +192,19 @@ describe("selected GitLab project setup", () => {
       fetch.mock.calls.filter(
         ([, init]) =>
           typeof init?.body === "string" &&
-          init.body === JSON.stringify({ projectId: "42", workspaceId: "w2" }),
+          init.body === JSON.stringify({ projectId: "42" }),
       ),
     ).toHaveLength(2);
   });
-  it("finishes setup after the merge and does not show its result in another workspace", async () => {
+  it("finishes setup after the merge", async () => {
     let postCount = 0;
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === "GET")
-        return Response.json({ projectId: "42", fullName: "team/project" });
+        return Response.json({
+          projectId: "42",
+          fullName: "team/project",
+          target,
+        });
       postCount += 1;
       return Response.json({
         installationId: "install",
@@ -224,7 +220,7 @@ describe("selected GitLab project setup", () => {
     });
     vi.stubGlobal("fetch", fetch);
     render(<GitLabAccountSetup {...props} />);
-    await chooseWorkspace();
+    await projectReady();
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
     fireEvent.click(
       await screen.findByRole("button", {
@@ -235,10 +231,6 @@ describe("selected GitLab project setup", () => {
       "Project CI configuration is ready",
     );
     expect(postCount).toBe(2);
-    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
-      target: { value: "w1" },
-    });
-    expect(screen.queryByRole("status")).toBeNull();
   });
   it.each([
     {
@@ -271,7 +263,7 @@ describe("selected GitLab project setup", () => {
     async (payload) => {
       vi.stubGlobal("fetch", setupFetch(Response.json(payload)));
       render(<GitLabAccountSetup {...props} />);
-      await chooseWorkspace();
+      await projectReady();
       fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
       expect((await screen.findByRole("alert")).textContent).toContain(
         "Check its status before retrying",
@@ -296,11 +288,12 @@ describe("selected GitLab project setup", () => {
       return Response.json({
         projectId,
         fullName: projectId === "42" ? "team/project" : "team/second",
+        target,
       });
     });
     vi.stubGlobal("fetch", fetch);
     const view = render(<GitLabAccountSetup {...props} />);
-    await chooseWorkspace();
+    await projectReady();
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
     view.rerender(<GitLabAccountSetup {...props} projectId="43" />);
     expect(await screen.findByText("team/second")).toBeTruthy();
@@ -323,9 +316,6 @@ describe("selected GitLab project setup", () => {
       );
     vi.stubGlobal("fetch", fetch);
     render(<GitLabAccountSetup {...props} />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
-      target: { value: "w2" },
-    });
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Could not confirm this GitLab project",
     );
@@ -334,7 +324,7 @@ describe("selected GitLab project setup", () => {
     ).toHaveProperty("disabled", true);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
-  it("lets the workspace admin recheck lost access and pause managed reviews", async () => {
+  it("lets the user recheck lost access and pause managed reviews", async () => {
     const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === "POST"
         ? Response.json(
@@ -349,14 +339,11 @@ describe("selected GitLab project setup", () => {
     vi.stubGlobal("fetch", fetch);
     render(<GitLabAccountSetup {...props} />);
     expect(await screen.findByText(/Maintainer or Owner/)).toBeTruthy();
-    const button = screen.getByRole("button", {
-      name: "Recheck access and pause unavailable reviews",
-    });
-    expect(button).toHaveProperty("disabled", true);
-    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
-      target: { value: "w2" },
-    });
-    fireEvent.click(button);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Recheck access and pause unavailable reviews",
+      }),
+    );
     expect(await screen.findByText(/paused managed reviews/)).toBeTruthy();
     expect(fetch).toHaveBeenLastCalledWith(
       "/api/connections/gitlab/install",
@@ -364,7 +351,6 @@ describe("selected GitLab project setup", () => {
         method: "POST",
         body: JSON.stringify({
           projectId: "42",
-          workspaceId: "w2",
           operation: "check_access",
         }),
       }),
@@ -382,9 +368,6 @@ describe("selected GitLab project setup", () => {
     vi.stubGlobal("fetch", fetch);
     render(<GitLabAccountSetup {...props} />);
     expect(await screen.findByText(/project is archived/)).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
-      target: { value: "w2" },
-    });
     fireEvent.click(
       screen.getByRole("button", {
         name: "Recheck access and pause unavailable reviews",
@@ -397,7 +380,6 @@ describe("selected GitLab project setup", () => {
         method: "POST",
         body: JSON.stringify({
           projectId: "42",
-          workspaceId: "w2",
           operation: "check_access",
         }),
       }),
@@ -413,14 +395,11 @@ describe("selected GitLab project setup", () => {
             { error: { code: "permission-required" } },
             { status: 403 },
           )
-        : Response.json({ projectId: "42", fullName: "team/project" });
+        : Response.json({ projectId: "42", fullName: "team/project", target });
     });
     vi.stubGlobal("fetch", fetch);
     render(<GitLabAccountSetup {...props} />);
     await screen.findByText(/Maintainer or Owner/);
-    fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
-      target: { value: "w2" },
-    });
     fireEvent.click(
       screen.getByRole("button", {
         name: "Recheck access and pause unavailable reviews",
@@ -467,7 +446,7 @@ describe("selected GitLab project setup", () => {
       ),
     );
     render(<GitLabAccountSetup {...props} />);
-    await chooseWorkspace();
+    await projectReady();
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
     expect((await screen.findByRole("status")).textContent).toContain(
       "Setup was not applied",

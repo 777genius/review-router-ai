@@ -24,3 +24,10 @@ export {
   isGitLabAccountConnectionConfigured,
   readGitLabAccountConnection,
 } from "./adapters/server/gitlab-account-connection";
+export { isManualGitLabSetupAvailable } from "./application/manual-gitlab-setup";
+export {
+  freshGitLabPermissionWhere,
+  readGitLabRepositoryAccess,
+  type GitLabRepositoryAccessState,
+} from "./adapters/server/gitlab-repository-access";
+export { handleGitLabRepositoryAccessPost } from "./adapters/inbound-http/gitlab-repository-access-route";

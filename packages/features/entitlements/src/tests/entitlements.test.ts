@@ -39,7 +39,6 @@ describe("entitlements", () => {
   it("uses one explicit free beta limit policy", () => {
     expect(freeBetaEntitlement("workspace_1").limits).toEqual({
       maxRepositories: freeBetaLimits.maxRepositories,
-      maxWorkspacesPerUser: freeBetaLimits.maxWorkspacesPerUser,
       maxActiveMemoryItemsPerWorkspace:
         freeBetaLimits.maxActiveMemoryItemsPerWorkspace,
       maxPendingMemorySuggestionsPerWorkspace:

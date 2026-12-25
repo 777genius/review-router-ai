@@ -60,7 +60,7 @@ export const loadDashboardShellData = cache(
           repositoryAccess,
         )
       : base.workspaces;
-    // Resolve explicit links independently of the switcher's ten recent entries.
+    // Resolve explicit links independently of the switcher's recent entries.
     const requested =
       workspaceKey || installationId
         ? await loadDashboardWorkspaceSummaries(

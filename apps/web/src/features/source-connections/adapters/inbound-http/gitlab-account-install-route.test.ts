@@ -9,9 +9,12 @@ const mocks = vi.hoisted(() => ({
   deps: vi.fn(),
   selected: vi.fn(),
   status: vi.fn(),
+  workspace: vi.fn(),
+  target: vi.fn(),
+  receipt: vi.fn(),
 }));
 vi.mock("../../../workspace-access/server", () => ({
-  assertDashboardWorkspaceAdminMutationAllowed: mocks.admin,
+  assertDashboardSignedInMutationActor: mocks.admin,
 }));
 vi.mock("../../../workflow-provisioning/server", () => ({
   resolveReviewRouterPublicWebUrl: () => "https://rr.example",
@@ -39,12 +42,18 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
     ),
 }));
 vi.mock("../../../../platform/database/prisma", () => ({
-  getPrisma: () => ({}),
+  getPrisma: () => ({
+    gitLabProjectProvisioning: { findUnique: mocks.receipt },
+  }),
 }));
 vi.mock("../server/gitlab-account-connection", () => ({
   createGitLabAccountConnectionDependencies: mocks.deps,
 }));
-vi.mock("../server/gitlab-account-install", () => ({
+vi.mock("../server/gitlab-namespace-workspace", () => ({
+  ensureGitLabNamespaceWorkspace: mocks.workspace,
+  readGitLabConnectionTarget: mocks.target,
+}));
+vi.mock("../server/gitlab-project-access", () => ({
   checkGitLabAccountProjectAccess: mocks.check,
 }));
 vi.mock("../server/gitlab-review-setup-status", () => ({
@@ -54,7 +63,9 @@ vi.mock("../server/gitlab-protected-account-install", () => ({
   installProtectedGitLabAccountProject: mocks.install,
 }));
 vi.mock("../server/gitlab-protected-publisher-credential", () => ({
-  PrismaGitLabProtectedPublisherCredentialWriter: class {},
+  PrismaGitLabProtectedPublisherCredentialWriter: class {
+    assertConfigured() {}
+  },
 }));
 vi.mock("../server/gitlab-installation-inventory", () => ({
   PrismaGitLabInstallationInventory: class {},
@@ -106,6 +117,9 @@ beforeEach(() => {
   });
   mocks.check.mockResolvedValue({ projectId: "42", fullName: "team/project" });
   mocks.status.mockResolvedValue("active");
+  mocks.workspace.mockResolvedValue({ workspaceId: "w" });
+  mocks.target.mockResolvedValue({ workspaceName: "team" });
+  mocks.receipt.mockResolvedValue({ workspaceId: "w", userId: "owner" });
 });
 afterEach(() => vi.unstubAllEnvs());
 describe("GitLab installation HTTP boundary", () => {
@@ -144,6 +158,7 @@ describe("GitLab installation HTTP boundary", () => {
     expect(await response.json()).toEqual({
       projectId: "42",
       fullName: "team/project",
+      target: { workspaceName: "team" },
     });
     expect(mocks.selected).toHaveBeenCalledWith({
       projectId: "42",
@@ -162,10 +177,10 @@ describe("GitLab installation HTTP boundary", () => {
       "PRIVATE_TOKEN",
     );
   });
-  it("requires same-origin intent with only a project and workspace", async () => {
+  it("requires same-origin intent and never accepts a client workspace", async () => {
     for (const invalid of [
-      request({ workspaceId: "w", projectId: "42" }, "https://evil.example"),
-      request({ workspaceId: "w", projectId: "42", token: "attacker" }),
+      request({ projectId: "42" }, "https://evil.example"),
+      request({ projectId: "42", workspaceId: "attacker" }),
     ]) {
       expect((await handleGitLabAccountInstallPost(invalid)).status).not.toBe(
         200,
@@ -177,31 +192,38 @@ describe("GitLab installation HTTP boundary", () => {
   it("rejects a connection belonging to a different user", async () => {
     mocks.admin.mockResolvedValue({ userId: "another" });
     const response = await handleGitLabAccountInstallPost(
-      request({ workspaceId: "w", projectId: "42" }),
+      request({ projectId: "42" }),
     );
     expect(response.status).toBe(401);
     expect(mocks.install).not.toHaveBeenCalled();
   });
-  it.each(["insufficient_role", "missing_role"])(
-    "explains a workspace admin refusal (%s) without starting setup",
-    async (reason) => {
-      mocks.admin.mockRejectedValueOnce(
-        new Error(`workspace_admin_forbidden:${reason}`),
-      );
-      const response = await handleGitLabAccountInstallPost(
-        request({ workspaceId: "w", projectId: "42" }),
-      );
-      expect(response.status).toBe(403);
-      expect(await response.json()).toEqual({
-        error: { code: "gitlab_workspace_admin_required" },
-      });
-      expect(mocks.connection).not.toHaveBeenCalled();
-      expect(mocks.install).not.toHaveBeenCalled();
-    },
-  );
+  it("creates nothing when Maintainer access is refused", async () => {
+    mocks.check.mockRejectedValueOnce(
+      new Error("gitlab_project_permission_required"),
+    );
+    const response = await handleGitLabAccountInstallPost(
+      request({ projectId: "42" }),
+    );
+    expect(response.status).toBe(403);
+    expect(mocks.workspace).not.toHaveBeenCalled();
+    expect(mocks.install).not.toHaveBeenCalled();
+  });
+  it("never uses another user's receipt to name a workspace", async () => {
+    mocks.receipt.mockResolvedValue({
+      workspaceId: "other",
+      userId: "someone",
+    });
+    const response = await handleGitLabAccountInstallPost(
+      request({ projectId: "42", operation: "check_status" }),
+    );
+    expect(await response.json()).toEqual({
+      result: { mode: "review_status", status: "needs_attention" },
+    });
+    expect(mocks.status).not.toHaveBeenCalled();
+  });
   it("rechecks access without provisioning or altering unrelated projects", async () => {
     const response = await handleGitLabAccountInstallPost(
-      request({ workspaceId: "w", projectId: "42", operation: "check_access" }),
+      request({ projectId: "42", operation: "check_access" }),
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
@@ -215,7 +237,7 @@ describe("GitLab installation HTTP boundary", () => {
   });
   it("checks only the authenticated owner's workspace status without provisioning", async () => {
     const response = await handleGitLabAccountInstallPost(
-      request({ workspaceId: "w", projectId: "42", operation: "check_status" }),
+      request({ projectId: "42", operation: "check_status" }),
     );
     expect(await response.json()).toEqual({
       result: { mode: "review_status", status: "active" },
@@ -231,7 +253,7 @@ describe("GitLab installation HTTP boundary", () => {
   });
   it("uses the configured immutable runtime for protected setup", async () => {
     const response = await handleGitLabAccountInstallPost(
-      request({ workspaceId: "w", projectId: "42" }),
+      request({ projectId: "42" }),
     );
     expect(response.status).toBe(200);
     expect(mocks.install).toHaveBeenCalledWith(
@@ -247,7 +269,7 @@ describe("GitLab installation HTTP boundary", () => {
   ])("returns an actionable CI conflict (%s)", async (code) => {
     mocks.install.mockRejectedValueOnce(new Error(code));
     const response = await handleGitLabAccountInstallPost(
-      request({ workspaceId: "w", projectId: "42" }),
+      request({ projectId: "42" }),
     );
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: { code } });
@@ -262,7 +284,7 @@ describe("GitLab installation HTTP boundary", () => {
       JSON.stringify(images.map((image) => ({ image }))),
     );
     const response = await handleGitLabAccountInstallPost(
-      request({ workspaceId: "w", projectId: "42" }),
+      request({ projectId: "42" }),
     );
     expect(response.status).toBe(200);
     expect(mocks.install).toHaveBeenCalledWith(
@@ -273,7 +295,7 @@ describe("GitLab installation HTTP boundary", () => {
   it("does not fall back to the legacy installer without a protected runtime", async () => {
     vi.stubEnv("REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE", "");
     const response = await handleGitLabAccountInstallPost(
-      request({ workspaceId: "w", projectId: "42" }),
+      request({ projectId: "42" }),
     );
     expect(response.status).toBe(503);
     expect(mocks.install).not.toHaveBeenCalled();
@@ -281,7 +303,7 @@ describe("GitLab installation HTTP boundary", () => {
   it("does not disclose unexpected provider failures", async () => {
     mocks.install.mockRejectedValue(new Error("PRIVATE_TOKEN"));
     const response = await handleGitLabAccountInstallPost(
-      request({ workspaceId: "w", projectId: "42" }),
+      request({ projectId: "42" }),
     );
     expect(response.status).toBe(503);
     expect(JSON.stringify(await response.json())).not.toContain(

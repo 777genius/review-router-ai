@@ -12,7 +12,7 @@ describe.skipIf(!databaseUrl)(
   "explicit workspace selection on PostgreSQL",
   () => {
     const prefix = `workspace-selection-${randomUUID()}`;
-    const ids = Array.from({ length: 11 }, (_, index) => `${prefix}-${index}`);
+    const ids = Array.from({ length: 41 }, (_, index) => `${prefix}-${index}`);
     const scope = { kind: "workspace_ids" as const, workspaceIds: ids };
     const access = {
       status: "ready" as const,
@@ -50,7 +50,7 @@ describe.skipIf(!databaseUrl)(
 
     it("opens the authorized old workspace beyond ten summaries and denies an existing foreign ID", async () => {
       const recent = await load(scope, access);
-      expect(recent).toHaveLength(10);
+      expect(recent).toHaveLength(40);
       expect(recent.some((item) => item.workspace.id === ids[0])).toBe(false);
       const requested = await load(scope, access, { workspaceKey: ids[0]! });
       expect(
@@ -68,6 +68,51 @@ describe.skipIf(!databaseUrl)(
         ),
       ).toBeNull();
       expect(selectDashboardWorkspace(recent, "")).not.toBeNull();
+    });
+
+    it("hides sibling GitLab projects from a repository-only viewer", async () => {
+      for (const name of ["visible", "sibling"]) {
+        await prisma.gitLabInstallation.create({
+          data: {
+            id: `${prefix}-${name}`,
+            workspaceId: ids[0]!,
+            namespacePath: `${prefix}/${name}`,
+            sourceKind: "project",
+          },
+        });
+        await prisma.repositoryConnection.create({
+          data: {
+            id: `${prefix}-${name}`,
+            workspaceId: ids[0]!,
+            gitlabInstallationId: `${prefix}-${name}`,
+            provider: "gitlab",
+            externalRepositoryId: `${prefix}-${name}`,
+            owner: prefix,
+            name,
+            fullName: `${prefix}/${name}`,
+            visibility: "private",
+            defaultBranch: "main",
+          },
+        });
+      }
+      const paths = async (workspaceIds: string[]) =>
+        (
+          await load(
+            { kind: "workspace_ids", workspaceIds },
+            {
+              ...access,
+              workspaceIds: [ids[0]!],
+              repositoryIds: new Set([`${prefix}-visible`]),
+            },
+          )
+        )[0]?.workspace.gitLabInstallations
+          .map((installation) => installation.namespacePath)
+          .sort();
+      await expect(paths([])).resolves.toEqual([`${prefix}/visible`]);
+      await expect(paths([ids[0]!])).resolves.toEqual([
+        `${prefix}/sibling`,
+        `${prefix}/visible`,
+      ]);
     });
 
     it("resolves an old installation URL while keeping installation projection bounded", async () => {

@@ -15,6 +15,8 @@ type ProjectError =
   | "reconnect-required"
   | "consent-required"
   | "sign-in"
+  | "namespace-unavailable"
+  | "workspace-deleted"
   | "unavailable";
 
 const projectErrors: Record<ProjectError, string> = {
@@ -24,9 +26,38 @@ const projectErrors: Record<ProjectError, string> = {
   "reconnect-required": "Reconnect your GitLab account to check this project.",
   "consent-required": "Authorize GitLab setup on the repositories page first.",
   "sign-in": "Sign in again to check this project.",
+  "namespace-unavailable":
+    "GitLab did not show the top-level group of this project. Ask an Owner of that group to connect ReviewRouter first.",
+  "workspace-deleted":
+    "The workspace for this GitLab namespace was deleted. Contact support to connect it again.",
   unavailable:
     "Could not confirm this GitLab project. Check your connection and project permissions.",
 };
+
+type Target = Readonly<{
+  workspaceName: string;
+  workspaceSlug: string;
+  exists: boolean;
+  canConnect: boolean;
+  canManage: boolean;
+  connectedByOther: boolean;
+}>;
+
+function parseTarget(value: unknown): Target {
+  const target = value as Partial<Target> | null;
+  if (
+    !target ||
+    typeof target.workspaceName !== "string" ||
+    typeof target.workspaceSlug !== "string" ||
+    !/^gl-[1-9][0-9]*$/u.test(target.workspaceSlug) ||
+    typeof target.exists !== "boolean" ||
+    typeof target.canConnect !== "boolean" ||
+    typeof target.canManage !== "boolean" ||
+    typeof target.connectedByOther !== "boolean"
+  )
+    throw new Error("project_unavailable");
+  return target as Target;
+}
 
 function parseOutcome(payload: unknown, fullName: string): Outcome {
   if (
@@ -88,19 +119,14 @@ function parseOutcome(payload: unknown, fullName: string): Outcome {
 
 export function GitLabAccountSetup({
   projectId,
-  workspaces,
-  initialWorkspaceId,
+  manualSetupAvailable,
 }: {
   readonly projectId: string;
-  readonly workspaces: readonly {
-    readonly id: string;
-    readonly name: string;
-  }[];
-  readonly initialWorkspaceId: string;
+  readonly manualSetupAvailable: boolean;
 }): React.ReactElement {
   const [project, setProject] = useState<
     | { kind: "loading" }
-    | { kind: "ready"; projectId: string; fullName: string }
+    | { kind: "ready"; projectId: string; fullName: string; target: Target }
     | { kind: "error"; code: ProjectError }
   >({ kind: "loading" });
   const [projectAttempt, setProjectAttempt] = useState(0);
@@ -149,7 +175,12 @@ export function GitLabAccountSetup({
         )
           throw new Error("project_unavailable");
         if (!controller.signal.aborted)
-          setProject({ kind: "ready", projectId, fullName: value.fullName });
+          setProject({
+            kind: "ready",
+            projectId,
+            fullName: value.fullName,
+            target: parseTarget("target" in value ? value.target : null),
+          });
       } catch {
         if (!controller.signal.aborted)
           setProject({ kind: "error", code: "unavailable" });
@@ -157,36 +188,31 @@ export function GitLabAccountSetup({
     })();
     return () => controller.abort();
   }, [projectId, projectAttempt]);
-  const [workspaceId, setWorkspaceId] = useState(initialWorkspaceId);
+  const target =
+    project.kind === "ready" && project.projectId === projectId
+      ? project.target
+      : null;
+  const blocked = !target || !target.canConnect || target.connectedByOther;
   const [pending, setPending] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [error, setError] = useState<{
     projectId: string;
-    workspaceId: string;
     message: string;
   } | null>(null);
   const [outcome, setOutcome] = useState<{
     projectId: string;
-    workspaceId: string;
     value: Outcome;
   } | null>(null);
-  const currentError =
-    error?.projectId === projectId && error.workspaceId === workspaceId
-      ? error.message
-      : null;
+  const currentError = error?.projectId === projectId ? error.message : null;
   const currentOutcome =
-    outcome?.projectId === projectId && outcome.workspaceId === workspaceId
-      ? outcome.value
-      : null;
+    outcome?.projectId === projectId ? outcome.value : null;
   const [reviewStatus, setReviewStatus] = useState<{
     projectId: string;
-    workspaceId: string;
     status: "active" | "pending" | "paused" | "needs_attention" | "unavailable";
   } | null>(null);
   const [statusAttempt, setStatusAttempt] = useState(0);
   useEffect(() => {
-    if (currentOutcome?.mode !== "protected_setup_ready" || !workspaceId)
-      return;
+    if (currentOutcome?.mode !== "protected_setup_ready") return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const check = async () => {
@@ -195,11 +221,7 @@ export function GitLabAccountSetup({
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            projectId,
-            workspaceId,
-            operation: "check_status",
-          }),
+          body: JSON.stringify({ projectId, operation: "check_status" }),
           signal: controller.signal,
         });
         const payload: unknown = await response.json();
@@ -224,11 +246,11 @@ export function GitLabAccountSetup({
           | "pending"
           | "paused"
           | "needs_attention";
-        setReviewStatus({ projectId, workspaceId, status });
+        setReviewStatus({ projectId, status });
         if (status === "pending") timer = setTimeout(() => void check(), 5000);
       } catch {
         if (!controller.signal.aborted)
-          setReviewStatus({ projectId, workspaceId, status: "unavailable" });
+          setReviewStatus({ projectId, status: "unavailable" });
       }
     };
     void check();
@@ -236,15 +258,11 @@ export function GitLabAccountSetup({
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [currentOutcome?.mode, projectId, workspaceId, statusAttempt]);
+  }, [currentOutcome?.mode, projectId, statusAttempt]);
   const currentReviewStatus =
-    reviewStatus?.projectId === projectId &&
-    reviewStatus.workspaceId === workspaceId
-      ? reviewStatus.status
-      : "pending";
+    reviewStatus?.projectId === projectId ? reviewStatus.status : "pending";
   async function checkAccess(): Promise<void> {
     if (
-      !workspaceId ||
       pending ||
       checkingAccess ||
       project.kind !== "error" ||
@@ -258,11 +276,7 @@ export function GitLabAccountSetup({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId,
-          workspaceId,
-          operation: "check_access",
-        }),
+        body: JSON.stringify({ projectId, operation: "check_access" }),
       });
       if (response.ok) {
         setProjectAttempt((value) => value + 1);
@@ -279,28 +293,16 @@ export function GitLabAccountSetup({
             "gitlab_project_permission_required",
             "gitlab_project_archived",
           ].includes(String(payload.error.code));
-        const workspaceDenied =
-          payload &&
-          typeof payload === "object" &&
-          "error" in payload &&
-          payload.error &&
-          typeof payload.error === "object" &&
-          "code" in payload.error &&
-          payload.error.code === "gitlab_workspace_admin_required";
         setError({
           projectId,
-          workspaceId,
-          message: workspaceDenied
-            ? "Choose a workspace where you are an owner or administrator."
-            : denied
-              ? "Access is unavailable. ReviewRouter paused managed reviews for this project if this account set them up."
-              : "Could not recheck access. Try again or reconnect GitLab.",
+          message: denied
+            ? "Access is unavailable. ReviewRouter paused managed reviews for this project if this account set them up."
+            : "Could not recheck access. Try again or reconnect GitLab.",
         });
       }
     } catch {
       setError({
         projectId,
-        workspaceId,
         message: "Could not recheck access. Try again or reconnect GitLab.",
       });
     } finally {
@@ -309,13 +311,7 @@ export function GitLabAccountSetup({
   }
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (
-      pending ||
-      checkingAccess ||
-      !workspaceId ||
-      project.kind !== "ready" ||
-      project.projectId !== projectId
-    )
+    if (pending || checkingAccess || blocked || project.kind !== "ready")
       return;
     setPending(true);
     setError(null);
@@ -326,7 +322,7 @@ export function GitLabAccountSetup({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId, workspaceId }),
+        body: JSON.stringify({ projectId }),
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
@@ -343,8 +339,14 @@ export function GitLabAccountSetup({
         const messages: Record<string, string> = {
           gitlab_setup_consent_required:
             "Authorize GitLab setup on the repositories page first.",
-          gitlab_workspace_admin_required:
-            "Choose a workspace where you are an owner or administrator.",
+          gitlab_namespace_owner_required:
+            "An Owner of the top-level group needs to connect ReviewRouter first. After that you can connect this project yourself.",
+          gitlab_project_namespace_unavailable:
+            "GitLab did not show the top-level group of this project. Ask an Owner of that group to connect ReviewRouter first.",
+          gitlab_project_already_connected:
+            "Another person already connected this project. Only that person can continue its setup.",
+          gitlab_workspace_deleted:
+            "The workspace for this GitLab namespace was deleted. Contact support to connect it again.",
           gitlab_project_permission_required:
             "GitLab requires Maintainer or Owner access to this project.",
           gitlab_project_archived:
@@ -385,22 +387,19 @@ export function GitLabAccountSetup({
         };
         setError({
           projectId,
-          workspaceId,
           message:
             (Object.hasOwn(messages, code) ? messages[code] : undefined) ??
-            "Could not set up this project. Check your workspace and GitLab permissions.",
+            "Could not set up this project. Check your GitLab permissions.",
         });
         return;
       }
       setOutcome({
         projectId,
-        workspaceId,
         value: parseOutcome(payload, project.fullName),
       });
     } catch {
       setError({
         projectId,
-        workspaceId,
         message:
           "Could not set up this project. Check its status before retrying.",
       });
@@ -418,20 +417,13 @@ export function GitLabAccountSetup({
           Set up selected GitLab project
         </h2>
         <p className="text-sm text-slate-300">
-          Choose a workspace you administer. ReviewRouter will configure only
-          this project.
+          ReviewRouter will configure only this project.
         </p>
         <p className="text-sm text-slate-300">
           For managed reviews, requests to your configured AI provider may pass
           through ReviewRouter and include repository content. ReviewRouter
           stores review findings and uses them to publish comments to GitLab.
         </p>
-        {workspaces.length === 0 ? (
-          <p role="status" className="text-sm text-amber-100">
-            No workspaces are available. Ask a workspace owner to add you as an
-            administrator, then return to this page.
-          </p>
-        ) : null}
       </div>
       {project.kind === "loading" ? (
         <p role="status">Checking the selected GitLab project…</p>
@@ -441,6 +433,35 @@ export function GitLabAccountSetup({
           GitLab project:{" "}
           <strong className="text-cyan-50">{project.fullName}</strong>
         </p>
+      ) : null}
+      {target ? (
+        <div className="space-y-1 text-sm text-slate-300 [overflow-wrap:anywhere]">
+          {!target.canConnect ? (
+            <p role="status" className="text-amber-100">
+              An Owner of the {target.workspaceName} group needs to connect
+              ReviewRouter first. After that you can connect this project
+              yourself.
+            </p>
+          ) : (
+            <p>
+              Will be added to{" "}
+              <strong className="text-cyan-50">{target.workspaceName}</strong>
+              {target.exists ? "" : " (new workspace)"}
+            </p>
+          )}
+          {target.canConnect && !target.canManage ? (
+            <p>
+              Reviews will use the AI provider of the {target.workspaceName}{" "}
+              workspace, managed by its admins.
+            </p>
+          ) : null}
+          {target.connectedByOther ? (
+            <p role="status" className="text-amber-100">
+              Another person connected this project. Only that person can
+              continue its setup.
+            </p>
+          ) : null}
+        </div>
       ) : null}
       {project.kind === "error" ? (
         <div className="space-y-2">
@@ -463,36 +484,7 @@ export function GitLabAccountSetup({
         </div>
       ) : null}
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        <label className="grid w-full min-w-0 gap-1 text-sm text-slate-300 sm:w-auto sm:flex-1">
-          Workspace
-          <select
-            required
-            value={workspaceId}
-            title={
-              workspaces.find((workspace) => workspace.id === workspaceId)?.name
-            }
-            onChange={(event) => setWorkspaceId(event.target.value)}
-            disabled={pending || checkingAccess}
-            className="min-h-10 w-full max-w-full rounded-xl border border-cyan-200/15 bg-slate-950 px-3 text-cyan-50"
-          >
-            <option value="">Choose workspace</option>
-            {workspaces.map((workspace) => (
-              <option key={workspace.id} value={workspace.id}>
-                {workspace.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button
-          type="submit"
-          disabled={
-            pending ||
-            checkingAccess ||
-            !workspaceId ||
-            project.kind !== "ready" ||
-            project.projectId !== projectId
-          }
-        >
+        <Button type="submit" disabled={pending || checkingAccess || blocked}>
           {pending
             ? "Checking setup…"
             : currentOutcome?.mode === "setup_merge_request"
@@ -507,7 +499,7 @@ export function GitLabAccountSetup({
           <Button
             type="button"
             variant="outline"
-            disabled={!workspaceId || pending || checkingAccess}
+            disabled={pending || checkingAccess}
             onClick={() => void checkAccess()}
           >
             {checkingAccess
@@ -536,6 +528,21 @@ export function GitLabAccountSetup({
       ) : null}
       {currentOutcome?.mode === "protected_setup_ready" ? (
         <div>
+          {target?.canManage ? (
+            <>
+              <p>Reviews need an AI provider in this workspace.</p>
+              <LinkButton
+                href={`/dashboard?workspace=${target.workspaceSlug}&section=providers`}
+              >
+                Set up an AI provider
+              </LinkButton>
+            </>
+          ) : (
+            <p>
+              Reviews need an AI provider in this workspace. Ask a workspace
+              admin to add one.
+            </p>
+          )}
           <p>Automatic reviews currently require a GitLab-hosted runner.</p>
           <p role="status">
             {currentReviewStatus === "active"
@@ -570,9 +577,11 @@ export function GitLabAccountSetup({
           </LinkButton>
         </>
       ) : null}
-      <LinkButton href="/setup/gitlab" variant="outline">
-        Use advanced manual setup
-      </LinkButton>
+      {manualSetupAvailable ? (
+        <LinkButton href="/setup/gitlab" variant="outline">
+          Use advanced manual setup
+        </LinkButton>
+      ) : null}
     </section>
   );
 }

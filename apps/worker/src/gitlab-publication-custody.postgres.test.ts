@@ -56,6 +56,14 @@ describe.skipIf(!url)(
             "utf8",
           ),
         );
+      const latest = readFileSync(
+        "packages/platform/db/prisma/migrations/000195_gitlab_namespace_workspaces/migration.sql",
+        "utf8",
+      ).match(
+        /CREATE OR REPLACE FUNCTION public\.rr_gitlab_publication_credential\([\s\S]*?\$gitlab_publication_credential\$;/u,
+      )?.[0];
+      if (!latest) throw new Error("gitlab_publication_migration_invalid");
+      await db.query(latest);
       // Production's function owner is not the migration/table owner. Exercise
       // the actual release grants rather than allowing a superuser-owned test
       // function to mask missing privileges on its dependencies.
@@ -161,7 +169,6 @@ describe.skipIf(!url)(
       `UPDATE "ReviewPublicationClaimTermV2" SET "expiresAt"=clock_timestamp()-interval '1 second'`,
       `UPDATE "ReviewRequestedIntent" SET "supersededByRequestId"='new'`,
       `UPDATE "RepositoryConnection" SET "selected"=false`,
-      `UPDATE "WorkspaceMember" SET "role"='member'`,
       `UPDATE "GitLabProjectPublisherCredential" SET "tokenId"='99'`,
       `UPDATE "ReviewRunAuthorization" SET "state"='revoked'`,
       `UPDATE "ReviewMutationAuthority" SET "epoch"=8`,
@@ -169,6 +176,10 @@ describe.skipIf(!url)(
     ])("denies custody after authority changes: %s", async (mutation) => {
       await db.query(mutation);
       expect((await query()).rowCount).toBe(0);
+    });
+    it("releases the credential of a connecting Maintainer without a workspace role", async () => {
+      await db.query(`DELETE FROM "WorkspaceMember"`);
+      expect((await query()).rowCount).toBe(1);
     });
     // Production regression: the protected configuration lives on the ready
     // managed review branch, not on the repository default branch.
