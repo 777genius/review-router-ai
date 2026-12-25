@@ -14,17 +14,17 @@ Replaces the "choose an existing workspace" rule in [GitLab MVP completion](2026
 
 ## 2. What the code does today
 
-| Topic | Fact | Source |
-| --- | --- | --- |
-| GitHub workspace | Upsert by slug `gh-<type>-<login>`. A known installation keeps its workspace; its name is refreshed. | `prisma-github-installation-repository.ts` |
-| GitHub first owner | Only the `installation` event with `created`, `unsuspend` or `new_permissions_accepted` makes its sender an owner. `installation_repositories` grants nothing. | `handle-github-installation-webhook.ts`, `github-installation.ts` |
-| GitHub existing member | An existing membership is never widened. An ambiguous legacy login row is an error. | `prisma-installation-workspace-owner-grant.ts` |
-| GitHub non-members | No membership row. They see only their repositories ("Repo access"), checked live on GitHub. | `dashboard-mutations.ts`, `dashboard-workspace-summaries.ts` |
-| GitLab workspace | The user picks one they administer; the client sends `workspaceId`. | `gitlab-account-setup.tsx`, `gitlab-account-install-route.ts` |
-| GitLab installation | One `GitLabInstallation` row per project; `namespacePath` is the full project path. `namespaceId` exists but nothing writes it. | `gitlab-installation-inventory.ts` |
-| GitLab project identity | Unique in `RepositoryConnection` (provider, external id, source URL) and in `GitLabProjectProvisioning.projectId`. | `schema.prisma` |
-| GitLab reviews | Ingress, dispatch, runtime config and publishing all require the installing user to be owner or admin of the workspace. | `gitlab-review-ingress-scope.ts`, `gitlab-review-dispatch-scope.ts`, `gitlab-runtime-config-target.ts` |
-| Workspace limit | `maxWorkspacesPerUser: 3` is parsed and shown on the fair-use page. No code enforces it. | `entitlement.ts`, `fair-use-page.tsx` |
+| Topic                   | Fact                                                                                                                                                           | Source                                                                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| GitHub workspace        | Upsert by slug `gh-<type>-<login>`. A known installation keeps its workspace; its name is refreshed.                                                           | `prisma-github-installation-repository.ts`                                                             |
+| GitHub first owner      | Only the `installation` event with `created`, `unsuspend` or `new_permissions_accepted` makes its sender an owner. `installation_repositories` grants nothing. | `handle-github-installation-webhook.ts`, `github-installation.ts`                                      |
+| GitHub existing member  | An existing membership is never widened. An ambiguous legacy login row is an error.                                                                            | `prisma-installation-workspace-owner-grant.ts`                                                         |
+| GitHub non-members      | No membership row. They see only their repositories ("Repo access"), checked live on GitHub.                                                                   | `dashboard-mutations.ts`, `dashboard-workspace-summaries.ts`                                           |
+| GitLab workspace        | The user picks one they administer; the client sends `workspaceId`.                                                                                            | `gitlab-account-setup.tsx`, `gitlab-account-install-route.ts`                                          |
+| GitLab installation     | One `GitLabInstallation` row per project; `namespacePath` is the full project path. `namespaceId` exists but nothing writes it.                                | `gitlab-installation-inventory.ts`                                                                     |
+| GitLab project identity | Unique in `RepositoryConnection` (provider, external id, source URL) and in `GitLabProjectProvisioning.projectId`.                                             | `schema.prisma`                                                                                        |
+| GitLab reviews          | Ingress, dispatch, runtime config and publishing all require the installing user to be owner or admin of the workspace.                                        | `gitlab-review-ingress-scope.ts`, `gitlab-review-dispatch-scope.ts`, `gitlab-runtime-config-target.ts` |
+| Workspace limit         | `maxWorkspacesPerUser: 3` is parsed and shown on the fair-use page. No code enforces it.                                                                       | `entitlement.ts`, `fair-use-page.tsx`                                                                  |
 
 GitHub itself limits who can do the first install. Our standard App profile requests organization permissions (secrets and plan, read), and [GitHub lets repository admins install only apps that request none](https://docs.github.com/en/apps/using-github-apps/installing-a-github-app-from-a-third-party). So the first install on an organization needs an organization owner. Repository admins can add their repositories to an existing installation, and get no workspace role for it.
 
@@ -32,15 +32,15 @@ GitHub itself limits who can do the first install. Our standard App profile requ
 
 "Workspace" means the namespace workspace; "Owner" is GitLab access level 50 on the root group, direct or inherited through an invited group.
 
-| Who connects a new project | GitHub equivalent | Result |
-| --- | --- | --- |
-| Root group Owner, first connection | Organization owner installs the App | Workspace created, user becomes `owner` |
-| Another root group Owner, no membership yet | Another organization owner sends an active `installation` event | Becomes `owner` |
-| Owner of their own personal namespace | User installs on their own account | Workspace created, user becomes `owner` |
-| Existing workspace `owner` or `admin`, any root group role | Workspace admin | Allowed, role unchanged |
-| Existing workspace `member`, even if a root group Owner | Existing membership is never widened | Refused, role unchanged |
-| Project or subgroup Maintainer/Owner, no workspace role | Repository admin | Refused, no membership, no workspace |
-| Collaborator in someone else's personal project | Collaborator on a user repository | Refused |
+| Who connects a new project                                 | GitHub equivalent                                               | Result                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------- |
+| Root group Owner, first connection                         | Organization owner installs the App                             | Workspace created, user becomes `owner` |
+| Another root group Owner, no membership yet                | Another organization owner sends an active `installation` event | Becomes `owner`                         |
+| Owner of their own personal namespace                      | User installs on their own account                              | Workspace created, user becomes `owner` |
+| Existing workspace `owner` or `admin`, any root group role | Workspace admin                                                 | Allowed, role unchanged                 |
+| Existing workspace `member`, even if a root group Owner    | Existing membership is never widened                            | Refused, role unchanged                 |
+| Project or subgroup Maintainer/Owner, no workspace role    | Repository admin                                                | Refused, no membership, no workspace    |
+| Collaborator in someone else's personal project            | Collaborator on a user repository                               | Refused                                 |
 
 Maintainer access to the selected project is still required in every row.
 
@@ -105,16 +105,16 @@ New error: `gitlab_namespace_owner_required`.
 
 ### 4.4 Edge cases
 
-| Case | Behavior |
-| --- | --- |
-| Reconnect or repair of an existing project | Step 1: same workspace, even if it is not the namespace workspace. |
-| Unfinished setup from before the release | Found through provisioning, continues where it started. |
-| Project moved to another GitLab group | Stays where it is. |
-| Group renamed | Same id, same slug, same workspace. Name updates on the next connection. |
-| Old path reused by another group | Different id, so a different workspace. |
-| Two people or tabs connect at once | The unique slug gives one workspace. The upsert locks its row, so the second transaction sees the first membership. No new advisory lock. |
-| Setup fails after the workspace is created | The empty workspace stays and a retry reuses it. The switcher hides empty workspaces when the user has others. |
-| Workspace was deleted | The row and slug remain, and the database refuses new members. Return a clear error; do not revive it. GitHub has the same limit today. |
+| Case                                       | Behavior                                                                                                                                  |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Reconnect or repair of an existing project | Step 1: same workspace, even if it is not the namespace workspace.                                                                        |
+| Unfinished setup from before the release   | Found through provisioning, continues where it started.                                                                                   |
+| Project moved to another GitLab group      | Stays where it is.                                                                                                                        |
+| Group renamed                              | Same id, same slug, same workspace. Name updates on the next connection.                                                                  |
+| Old path reused by another group           | Different id, so a different workspace.                                                                                                   |
+| Two people or tabs connect at once         | The unique slug gives one workspace. The upsert locks its row, so the second transaction sees the first membership. No new advisory lock. |
+| Setup fails after the workspace is created | The empty workspace stays and a retry reuses it. The switcher hides empty workspaces when the user has others.                            |
+| Workspace was deleted                      | The row and slug remain, and the database refuses new members. Return a clear error; do not revive it. GitHub has the same limit today.   |
 
 ### 4.5 Limits
 
@@ -153,13 +153,13 @@ Rollback is a normal image rollback. Created workspaces are ordinary ones with a
 
 ## 6. Phases
 
-| Phase | Content | Lines |
-| --- | --- | --- |
-| 0 | Check the GitLab responses in section 7 with real accounts | 0 |
-| 1 | Shared port, GitHub moved onto it, no behavior change | ~120-180 |
-| 2 | Name matching fix, switcher 40, remove the unused limit | ~100-160 |
-| 3 | GitLab root namespace, proof, workspace choice, routes, setup UI, provider link | ~500-700 |
-| 4 | Live check and docs | ~40-80 |
+| Phase | Content                                                                         | Lines    |
+| ----- | ------------------------------------------------------------------------------- | -------- |
+| 0     | Check the GitLab responses in section 7 with real accounts                      | 0        |
+| 1     | Shared port, GitHub moved onto it, no behavior change                           | ~120-180 |
+| 2     | Name matching fix, switcher 40, remove the unused limit                         | ~100-160 |
+| 3     | GitLab root namespace, proof, workspace choice, routes, setup UI, provider link | ~500-700 |
+| 4     | Live check and docs                                                             | ~40-80   |
 
 Total: ~760-1120 changed lines, about a third of them tests. Phases 1 and 2 can ship on their own. Phase 2 must ship no later than phase 3. Release them together, not as separate small rollouts.
 
