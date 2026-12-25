@@ -48,7 +48,7 @@ Existing sessions have no refresh token. Each browser gets one at its next sign-
 1. Unset `IDENTITY_PERSISTENT_SIGN_IN` and keep the current Web image. Sessions are short again, with the silent return; current ones end within five minutes. Sign-out and a new sign-in still revoke stored tokens in Keycloak.
 2. A session that merely expired keeps its token and its Keycloak offline session. For a lasting rollback end both. This signs everyone out:
    - in the database: `UPDATE "AuthSession" SET "revokedAt" = clock_timestamp() WHERE "revokedAt" IS NULL AND "refreshTokenCiphertext" IS NOT NULL;` (the trigger erases the tokens);
-   - in Keycloak: list `GET /admin/realms/identity/clients/{id}/offline-sessions` of `reviewrouter-prod-bff` page by page and delete each with `DELETE /admin/realms/identity/sessions/{session}?isOffline=true`. Unused ones otherwise end after 30 days.
+   - in Keycloak: list `GET /admin/realms/identity/clients/{id}/offline-sessions` of `reviewrouter-prod-bff` page by page, collect the distinct `userId` values first, then call `DELETE /admin/realms/identity/users/{user-id}/consents/reviewrouter-prod-bff` for each. It ends the offline sign-ins of this client only; `404` means there is nothing left for that user. Do not delete the sessions themselves (`DELETE /admin/realms/identity/sessions/{session}`): that also ends the shared sign-in of GetTok. Unused ones otherwise end after 30 days.
 3. Only then, if needed, go back to an older Web image. The migration is additive and stays, but an older image cannot revoke anything in Keycloak.
 4. Remove the client scope last, never while the setting is enabled.
 
