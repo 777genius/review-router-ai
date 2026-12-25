@@ -395,10 +395,15 @@ const runtimeAuthorityCheckoutExtension = Object.freeze([
   }),
 ]);
 
-// Application-only migrations 000179-000196 follow the same exact-byte
+// Application-only migrations 000179-000198 follow the same exact-byte
 // admission as 000175-000178: only the newest row may be peeled, and only when
 // the catalog length and checksum match, then the predecessor is revalidated.
 const gitLabApplicationExtensions = Object.freeze([
+  Object.freeze({
+    migrationName: "000198_gitlab_revoked_publication_reconcile",
+    checksum:
+      "8c6486d09c3782d7df910649b68119e9f5e478834571738aa07ec46ca78fc629",
+  }),
   Object.freeze({
     migrationName: "000196_auth_session_renewal",
     checksum:
@@ -509,9 +514,12 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
       extension.migrationName === gitLabApplicationTail?.migrationName,
   );
   if (gitLabApplicationExtension) {
-    // 188 rows end at 000178; each later migration adds exactly one row.
+    // 188 rows end at 000178; each later listed migration adds exactly one row.
+    // Count listed rows, not numbers: a number may be reserved by an open PR.
     const expectedLength =
-      188 + Number(gitLabApplicationExtension.migrationName.slice(0, 6)) - 178;
+      188 +
+      gitLabApplicationExtensions.length -
+      gitLabApplicationExtensions.indexOf(gitLabApplicationExtension);
     if (
       catalog.length !== expectedLength ||
       gitLabApplicationTail.checksum !== gitLabApplicationExtension.checksum

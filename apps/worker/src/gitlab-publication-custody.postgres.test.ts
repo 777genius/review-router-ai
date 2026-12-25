@@ -64,6 +64,12 @@ describe.skipIf(!url)(
       )?.[0];
       if (!latest) throw new Error("gitlab_publication_migration_invalid");
       await db.query(latest);
+      await db.query(
+        readFileSync(
+          "packages/platform/db/prisma/migrations/000198_gitlab_revoked_publication_reconcile/migration.sql",
+          "utf8",
+        ),
+      );
       // Production's function owner is not the migration/table owner. Exercise
       // the actual release grants rather than allowing a superuser-owned test
       // function to mask missing privileges on its dependencies.
@@ -271,6 +277,70 @@ describe.skipIf(!url)(
         `UPDATE "ReviewRunAuthorization" SET "expiresAt"=clock_timestamp()+interval '1 hour', "authorizationId"='other'`,
       );
       expect((await query()).rowCount).toBe(0);
+    });
+    describe("after the review run authorization was revoked", () => {
+      const asWorker = async (purpose: string) => {
+        await db.query("SET ROLE gitlab_publication_test_worker");
+        try {
+          return (await query(purpose)).rowCount;
+        } finally {
+          await db.query("RESET ROLE");
+        }
+      };
+      // The run token is no longer renewed, so both of its deadlines pass too.
+      beforeEach(async () => {
+        await db.query(
+          `UPDATE "ReviewRunAuthorization" SET "state"='revoked', "expiresAt"=clock_timestamp()-interval '1 hour', "maxExpiresAt"=clock_timestamp()-interval '1 second'`,
+        );
+      });
+      it.each([
+        ["in_flight", "active"],
+        ["effect_observed", "effect_observed"],
+        ["reconciling", "stale"],
+      ])(
+        "opens a %s operation for reading and never for writing",
+        async (operation, attempt) => {
+          await db.query(
+            `UPDATE "ReviewPublicationOperationV2" SET "state"='${operation}'; UPDATE "ReviewPublicationOperationAttemptV2" SET "state"='${attempt}'`,
+          );
+          expect(await asWorker("reconcile_only")).toBe(1);
+          expect(await asWorker("mutate")).toBe(0);
+          expect(await asWorker("other")).toBe(0);
+        },
+      );
+      it.each([
+        // The reconciliation window and the fenced operation.
+        `UPDATE "ReviewPublicationOperationAttemptV2" SET "effectReportUntil"=clock_timestamp()-interval '1 second'`,
+        `UPDATE "ReviewPublicationOperationV2" SET "state"='planned'`,
+        `UPDATE "ReviewPublicationOperationAttemptV2" SET "state"='no_effect_proven'`,
+        `UPDATE "ReviewPublicationAttemptV2" SET "state"='terminal'`,
+        `UPDATE "ReviewPublicationClaimTermV2" SET "expiresAt"=clock_timestamp()-interval '1 second'`,
+        `UPDATE "ReviewPublicationClaimTermV2" SET "fencingToken"=10`,
+        `UPDATE "ReviewRequestedIntent" SET "supersededByRequestId"='new'`,
+        // Another run, or one that expired instead of being revoked.
+        `UPDATE "ReviewRunAuthorization" SET "state"='expired'`,
+        `UPDATE "ReviewRunAuthorization" SET "state"='active'`,
+        `UPDATE "ReviewRunAuthorization" SET "authorizationId"='other'`,
+        `UPDATE "ReviewRunAuthorization" SET "headSha"='other'`,
+        `UPDATE "ReviewMutationAuthority" SET "epoch"=8`,
+        // A disabled, disconnected or removed project.
+        `UPDATE "RepositoryConnection" SET "selected"=false`,
+        `UPDATE "RepositoryConnection" SET "archived"=true`,
+        `DELETE FROM "RepositoryConnection"`,
+        `UPDATE "GitLabInstallation" SET "status"='suspended'`,
+        `UPDATE "ScmRepositoryIdentity" SET "unboundAt"=clock_timestamp()`,
+        `UPDATE "ScmRepositoryIdentity" SET "currentWorkspaceId"='other'`,
+        `UPDATE "GitLabProjectProvisioning" SET "phase"='suspended'`,
+        `UPDATE "GitLabUserAuthorization" SET "status"='reconnect-required'`,
+        `UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt"=clock_timestamp()-interval '1 second'`,
+        `UPDATE "GitLabProjectPublisherCredential" SET "tokenId"='99'`,
+        `UPDATE "GitLabProjectPublisherCredential" SET "expiresAt"=clock_timestamp()-interval '1 second'`,
+      ])("still denies reading: %s", async (mutation) => {
+        expect(await asWorker("reconcile_only")).toBe(1);
+        await db.query(mutation);
+        expect(await asWorker("reconcile_only")).toBe(0);
+        expect(await asWorker("mutate")).toBe(0);
+      });
     });
     it("allows only reconciliation after a possible effect when scheduling is paused", async () => {
       await db.query(

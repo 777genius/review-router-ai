@@ -27,6 +27,7 @@ const gitLabApplicationTail = Object.freeze({
   204: "000194_gitlab_publication_managed_branch",
   205: "000195_gitlab_namespace_workspaces",
   206: "000196_auth_session_renewal",
+  207: "000198_gitlab_revoked_publication_reconcile",
 });
 const checkoutOnlyMigrations = Object.freeze([
   "000098_certified_fork_effect_archive",
@@ -139,6 +140,7 @@ const checkoutOnlyMigrations = Object.freeze([
   "000194_gitlab_publication_managed_branch",
   "000195_gitlab_namespace_workspaces",
   "000196_auth_session_renewal",
+  "000198_gitlab_revoked_publication_reconcile",
 ]);
 
 /** @returns {ReadonlyArray<Readonly<{migrationName: string, checksum: string}>>} */
