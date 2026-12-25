@@ -441,6 +441,8 @@ model GitLabInstanceApp {
   updatedAt             DateTime       @updatedAt @db.Timestamptz(3)
   instance              GitLabInstance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   owner                 User           @relation(fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  authorizations        GitLabUserAuthorization[]
+  intents               GitLabConnectionIntent[]
 
   @@unique([instanceId, ownerUserId])
   @@index([ownerUserId])
@@ -450,6 +452,7 @@ model GitLabUserAuthorization {
   id                    String    @id @default(cuid())
   userId                String
   sourceBaseUrl         String    @db.VarChar(2048)
+  instanceAppId         String?
   clientId              String    @db.VarChar(256)
   externalUserId        String    @db.VarChar(32)
   login                 String    @db.VarChar(256)
@@ -464,6 +467,7 @@ model GitLabUserAuthorization {
   createdAt             DateTime  @db.Timestamptz(3)
   updatedAt             DateTime  @db.Timestamptz(3)
   user                  User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  instanceApp           GitLabInstanceApp? @relation(fields: [instanceAppId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   projectProvisioning   GitLabProjectProvisioning[]
 
   @@unique([id, userId])
@@ -526,6 +530,7 @@ model GitLabConnectionIntent {
   userId            String
   sessionDigest     String    @db.Char(64)
   sourceBaseUrl     String    @db.VarChar(2048)
+  instanceAppId     String?
   clientId          String    @db.VarChar(256)
   callbackUrl       String    @db.VarChar(2048)
   requestedScope    String    @default("read_api") @db.VarChar(16)
@@ -537,6 +542,7 @@ model GitLabConnectionIntent {
   claimedAt         DateTime? @db.Timestamptz(3)
   completedAt       DateTime? @db.Timestamptz(3)
   user              User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  instanceApp       GitLabInstanceApp? @relation(fields: [instanceAppId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([userId, sourceBaseUrl, expiresAt])
   @@index([sessionDigest, status])

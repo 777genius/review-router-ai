@@ -8,7 +8,21 @@ export {
   handleGitLabAccountSelectedProjectGet,
 } from "./adapters/inbound-http/gitlab-account-install-route";
 export { handleGitLabInstanceAppPost } from "./adapters/inbound-http/gitlab-instance-app-route";
-export { gitLabInstancesConfiguration } from "./adapters/server/gitlab-instance-registry";
+export {
+  handleGitLabInstanceBeginPost,
+  handleGitLabInstanceSetupConsentPost,
+  handleGitLabInstanceCallbackGet,
+  handleGitLabInstanceDisconnectPost,
+} from "./adapters/inbound-http/gitlab-instance-connection-routes";
+export {
+  gitLabInstanceCallbackUrl,
+  gitLabInstancesConfiguration,
+  listGitLabInstanceApps,
+} from "./adapters/server/gitlab-instance-registry";
+export {
+  listGitLabInstanceConnections,
+  type GitLabInstanceConnection,
+} from "./adapters/server/gitlab-instance-connection";
 export { GitLabInstanceAppPage } from "./interface/components/setup/gitlab/gitlab-instance-app-page";
 export { loadAccountSourceFacts } from "./adapters/server/account-source-facts";
 export { countConnectedGitHubInstallations } from "./adapters/server/connected-installations";

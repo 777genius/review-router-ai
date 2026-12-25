@@ -14,6 +14,7 @@ export {
   disconnectGitLabConnection,
   withGitLabConnection,
 } from "./application/use-cases/gitlab-connection-consent";
+export { readGitLabConsentIntent } from "./infrastructure/prisma/gitlab-connection-records";
 export { PrismaGitLabConnectionStore } from "./infrastructure/prisma/prisma-gitlab-connection-store";
 export {
   PrismaGitLabAutomationStore,

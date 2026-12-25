@@ -189,7 +189,7 @@ export async function AccountRepositoriesPage({
                         : "Connect GitLab"}
                   </LinkButton>
                 ) : null}
-                {gitLabInstancesConfiguration() ? (
+                {gitLabInstancesConfiguration(actor.userId) ? (
                   <LinkButton
                     href="/setup/gitlab/instance"
                     variant="outline"

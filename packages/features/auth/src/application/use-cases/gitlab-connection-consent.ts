@@ -89,7 +89,7 @@ export async function completeGitLabConnection(
 
 export async function disconnectGitLabConnection(
   expectedRevision: number | null,
-  dependencies: GitLabConnectionDependencies,
+  dependencies: Omit<GitLabConnectionDependencies, "oauth">,
 ): Promise<void> {
   validateRevision(expectedRevision);
   const actor = await readActor(dependencies);
@@ -164,7 +164,7 @@ export async function withGitLabConnection<Value>(
 }
 
 async function readActor(
-  dependencies: GitLabConnectionDependencies,
+  dependencies: Pick<GitLabConnectionDependencies, "principals">,
 ): Promise<ScmConsentActor> {
   const actor = await dependencies.principals.read();
   if (
@@ -181,7 +181,7 @@ async function readActor(
 
 async function recheckActor(
   expected: ScmConsentActor,
-  dependencies: GitLabConnectionDependencies,
+  dependencies: Pick<GitLabConnectionDependencies, "principals">,
 ): Promise<void> {
   const current = await readActor(dependencies);
   if (

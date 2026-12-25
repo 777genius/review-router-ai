@@ -1,5 +1,6 @@
 import {
   createGuardedFetch,
+  createGuardedHttpsAgent,
   createPublicAddressPolicy,
   findSafeOutboundError,
 } from "@reviewrouter/platform-safe-outbound";
@@ -17,6 +18,15 @@ export function createUserGitLabFetch(input: {
   readonly deniedCidrs: readonly string[];
 }): typeof fetch {
   return createGuardedFetch({
+    isAddressAllowed: createPublicAddressPolicy(input),
+  });
+}
+
+/** The same rules for the OAuth client, which speaks `node:https`. */
+export function createUserGitLabAgent(input: {
+  readonly deniedCidrs: readonly string[];
+}): ReturnType<typeof createGuardedHttpsAgent> {
+  return createGuardedHttpsAgent({
     isAddressAllowed: createPublicAddressPolicy(input),
   });
 }

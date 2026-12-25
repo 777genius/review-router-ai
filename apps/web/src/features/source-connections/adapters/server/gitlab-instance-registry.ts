@@ -1,4 +1,5 @@
 import {
+  decryptServerToken,
   encryptServerToken,
   getTokenEncryptionStatus,
 } from "@reviewrouter/features-auth";
@@ -6,6 +7,7 @@ import {
   createUserGitLabFetch,
   GitLabInstanceError,
   gitLabInstanceCallbackPath,
+  selectGitLabInstanceApp,
   type GitLabInstanceAppRegistration,
   type GitLabInstanceRegistryPort,
 } from "@reviewrouter/features-gitlab-integration";
@@ -15,22 +17,31 @@ import { resolveReviewRouterPublicWebUrl } from "../../../workflow-provisioning/
 const maxInstancesPerUser = 3;
 
 /**
- * Off by default. The deny list holds our own public addresses, which pass a
- * "public address" check, so without it the feature stays off.
+ * Off by default, and then only for the listed user ids (`all` for everyone).
+ * The deny list holds our own public addresses, which pass a "public address"
+ * check, so without it the feature stays off.
  */
-export function gitLabInstancesConfiguration(): {
+export function gitLabInstancesConfiguration(userId: string): {
   readonly deniedCidrs: readonly string[];
 } | null {
   if (process.env.REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED !== "1") return null;
-  const deniedCidrs = (
-    process.env.REVIEW_ROUTER_GITLAB_INSTANCES_DENIED_CIDRS ?? ""
-  )
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
+  const allowed = list(
+    process.env.REVIEW_ROUTER_GITLAB_INSTANCES_ALLOWED_USERS,
+  );
+  if (!allowed.includes("all") && !allowed.includes(userId)) return null;
+  const deniedCidrs = list(
+    process.env.REVIEW_ROUTER_GITLAB_INSTANCES_DENIED_CIDRS,
+  );
   if (deniedCidrs.length === 0 || !getTokenEncryptionStatus().configured)
     return null;
   return { deniedCidrs };
+}
+
+function list(value: string | undefined): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 export function createGitLabInstanceFetch(configuration: {
@@ -81,6 +92,11 @@ export class PrismaGitLabInstanceRegistry implements GitLabInstanceRegistryPort 
       });
       if (instance.disabledAt !== null)
         throw new GitLabInstanceError("gitlab_instance_disabled");
+      // A new application id has not been consented by an administrator yet.
+      await tx.gitLabInstanceApp.updateMany({
+        where: { instanceId, ownerUserId, clientId: { not: clientId } },
+        data: { isInstanceDefault: false },
+      });
       await tx.gitLabInstanceApp.upsert({
         where: { instanceId_ownerUserId: { instanceId, ownerUserId } },
         create: { instanceId, ownerUserId, clientId, encryptedClientSecret },
@@ -104,4 +120,54 @@ export async function listGitLabInstanceApps(
     baseUrl: app.instance.baseUrl,
     clientId: app.clientId,
   }));
+}
+
+/**
+ * The app this user may consent with on the instance. `appId` pins it to the
+ * one an intent or grant was created with.
+ */
+export async function findGitLabInstanceApp(
+  prisma: PrismaClient,
+  input: {
+    readonly instanceId: string;
+    readonly userId: string;
+    readonly appId?: string | null;
+  },
+): Promise<{
+  readonly appId: string;
+  readonly baseUrl: string;
+  readonly clientId: string;
+  readonly clientSecret: string;
+} | null> {
+  const apps = await prisma.gitLabInstanceApp.findMany({
+    where: {
+      instanceId: input.instanceId,
+      instance: { disabledAt: null },
+      ...(input.appId ? { id: input.appId } : {}),
+      OR: [{ ownerUserId: input.userId }, { isInstanceDefault: true }],
+    },
+    select: {
+      id: true,
+      ownerUserId: true,
+      isInstanceDefault: true,
+      clientId: true,
+      encryptedClientSecret: true,
+      instance: { select: { baseUrl: true } },
+    },
+  });
+  const app = selectGitLabInstanceApp(apps, input.userId);
+  if (app === null) return null;
+  return {
+    appId: app.id,
+    baseUrl: app.instance.baseUrl,
+    clientId: app.clientId,
+    clientSecret: decryptServerToken(
+      app.encryptedClientSecret,
+      process.env,
+      gitLabInstanceAppSecretBinding({
+        instanceId: input.instanceId,
+        ownerUserId: app.ownerUserId,
+      }),
+    ),
+  };
 }

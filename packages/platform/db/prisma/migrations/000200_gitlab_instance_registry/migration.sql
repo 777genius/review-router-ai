@@ -12,8 +12,8 @@ CREATE TABLE public."GitLabInstance" (
   CONSTRAINT "GitLabInstance_pkey" PRIMARY KEY ("id"),
   -- GitLab.com is built in; a row for it would take over the product app.
   CONSTRAINT gitlab_instance_origin CHECK (
-    "baseUrl" ~ '^https://[a-z0-9_.-]+$'
-    AND "baseUrl" !~ '^https://([a-z0-9_.-]+\.)?gitlab\.com$'
+    "baseUrl" ~ '^https://[a-z0-9.-]+$'
+    AND "baseUrl" !~ '^https://([a-z0-9.-]+\.)?gitlab\.com$'
   ),
   CONSTRAINT "GitLabInstance_createdByUserId_fkey" FOREIGN KEY ("createdByUserId")
     REFERENCES public."User"("id") ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -41,5 +41,19 @@ CREATE INDEX "GitLabInstanceApp_ownerUserId_idx"
   ON public."GitLabInstanceApp" ("ownerUserId");
 CREATE UNIQUE INDEX "GitLabInstanceApp_one_default_per_instance"
   ON public."GitLabInstanceApp" ("instanceId") WHERE "isInstanceDefault";
+
+-- The app a consent and its grant belong to. NULL is the GitLab.com product app.
+ALTER TABLE public."GitLabUserAuthorization"
+  ADD COLUMN "instanceAppId" TEXT,
+  ADD CONSTRAINT "GitLabUserAuthorization_instanceAppId_fkey" FOREIGN KEY ("instanceAppId")
+    REFERENCES public."GitLabInstanceApp"("id") ON DELETE RESTRICT ON UPDATE RESTRICT,
+  ADD CONSTRAINT gitlab_account_instance_app CHECK (
+    "instanceAppId" IS NULL OR "sourceBaseUrl" <> 'https://gitlab.com');
+ALTER TABLE public."GitLabConnectionIntent"
+  ADD COLUMN "instanceAppId" TEXT,
+  ADD CONSTRAINT "GitLabConnectionIntent_instanceAppId_fkey" FOREIGN KEY ("instanceAppId")
+    REFERENCES public."GitLabInstanceApp"("id") ON DELETE RESTRICT ON UPDATE RESTRICT,
+  ADD CONSTRAINT gitlab_consent_instance_app CHECK (
+    "instanceAppId" IS NULL OR "sourceBaseUrl" <> 'https://gitlab.com');
 
 COMMIT;

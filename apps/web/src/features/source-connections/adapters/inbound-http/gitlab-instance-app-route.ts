@@ -58,13 +58,15 @@ async function readForm(request: Request): Promise<URLSearchParams> {
 export async function handleGitLabInstanceAppPost(
   request: Request,
 ): Promise<Response> {
-  const configuration = gitLabInstancesConfiguration();
-  if (configuration === null) return new Response(null, { status: 404 });
+  if (process.env.REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED !== "1")
+    return new Response(null, { status: 404 });
   let url = "";
   try {
     const form = await readForm(request);
     url = form.get("url")!.slice(0, 2_048);
     const actor = await assertDashboardSignedInMutationActor();
+    const configuration = gitLabInstancesConfiguration(actor.userId);
+    if (configuration === null) return new Response(null, { status: 404 });
     const prisma = getPrisma();
     const fetchImpl = createGitLabInstanceFetch(configuration);
     const saved = await registerGitLabInstanceApp(

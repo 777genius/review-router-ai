@@ -1,5 +1,12 @@
-import type { GitLabConnectionIntent, Prisma } from "@prisma/client";
-import type { GitLabConnectionConfiguration } from "../../domain/gitlab-connection";
+import type {
+  GitLabConnectionIntent,
+  Prisma,
+  PrismaClient,
+} from "@prisma/client";
+import {
+  isGitLabConnectionTarget,
+  type GitLabConnectionConfiguration,
+} from "../../domain/gitlab-connection";
 import {
   isNativeConsentSessionId,
   type ScmConsentActor,
@@ -76,14 +83,13 @@ export function validateGitLabConfiguration(
 ): void {
   const callback = new URL(configuration.callbackUrl);
   if (
-    configuration.sourceBaseUrl !== "https://gitlab.com" ||
+    !isGitLabConnectionTarget(configuration) ||
     !/^[^\s]{1,256}$/u.test(configuration.clientId) ||
     configuration.callbackUrl.length > 2048 ||
     callback.username ||
     callback.password ||
     callback.search ||
     callback.hash ||
-    callback.pathname !== "/api/connections/gitlab/callback" ||
     (callback.protocol !== "https:" &&
       !(
         callback.protocol === "http:" &&
@@ -144,6 +150,7 @@ export function intentMatches(
     intent.sessionDigest === consentDigest(actor.sessionId) &&
     intent.sourceBaseUrl === configuration.sourceBaseUrl &&
     intent.clientId === configuration.clientId &&
+    intent.instanceAppId === (configuration.instanceAppId ?? null) &&
     intent.callbackUrl === configuration.callbackUrl &&
     intent.expiresAt > now
   );
@@ -161,5 +168,23 @@ export async function cancelGitLabIntents(
       encryptedVerifier: null,
       completedAt: now,
     },
+  });
+}
+
+/**
+ * Which app this user's consent was started with, so the callback can build the
+ * matching client. It grants nothing: the store's claim re-checks every field.
+ */
+export async function readGitLabConsentIntent(
+  prisma: PrismaClient,
+  input: { readonly state: string; readonly userId: string },
+): Promise<{
+  readonly sourceBaseUrl: string;
+  readonly instanceAppId: string | null;
+} | null> {
+  validateGitLabState(input.state);
+  return prisma.gitLabConnectionIntent.findFirst({
+    where: { stateDigest: consentDigest(input.state), userId: input.userId },
+    select: { sourceBaseUrl: true, instanceAppId: true },
   });
 }

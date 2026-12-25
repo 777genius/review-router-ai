@@ -91,12 +91,14 @@ describe("GitLab read-only product OAuth transport", () => {
         const oauth = new OpenIdGitLabConnectionOAuth(
           configuration,
           "TEST_secret",
-          new Issuer({
-            issuer: origin,
-            authorization_endpoint: origin + "/oauth/authorize",
-            token_endpoint: origin + "/oauth/token",
-          }),
-          origin,
+          {
+            resourceOrigin: origin,
+            issuer: new Issuer({
+              issuer: origin,
+              authorization_endpoint: origin + "/oauth/authorize",
+              token_endpoint: origin + "/oauth/token",
+            }),
+          },
         );
         const requestedScope =
           scenario === "valid-api" || scenario === "api-downgrade"

@@ -4,17 +4,29 @@ import {
   parseUserGitLabBaseUrl,
 } from "@reviewrouter/features-gitlab-integration";
 import { Button, CodeBlock, TextField } from "@reviewrouter/ui";
-import { getDashboardSignedInActor } from "../../../../../workspace-access/server";
-import { getPrisma } from "../../../../../../platform/database/prisma";
+import { FormSubmitButton } from "../../../../../dashboard-mutations/ui";
 import {
   gitLabInstanceCallbackUrl,
   gitLabInstancesConfiguration,
   listGitLabInstanceApps,
-} from "../../../../adapters/server/gitlab-instance-registry";
+  listGitLabInstanceConnections,
+  type GitLabInstanceConnection,
+} from "../../../../server";
+import { getDashboardSignedInActor } from "../../../../../workspace-access/server";
+import { getPrisma } from "../../../../../../platform/database/prisma";
 
 const notices: Readonly<Record<string, string>> = {
-  saved:
-    "Application saved. Authorizing with it is not available yet; you do not need to do anything else for now.",
+  saved: "Application saved. Now authorize it below.",
+  connected: "GitLab account connected.",
+  declined: "GitLab consent was cancelled. Nothing changed.",
+  disconnected: "Account access to this GitLab is disconnected.",
+  "sign-in": "Sign in again before changing your GitLab connection.",
+  conflict: "The GitLab account conflicts with an existing owner.",
+  expired: "This connection request expired or was replaced. Start again.",
+  "reconnect-required": "Authorize again to renew access.",
+  busy: "GitLab access is being renewed. Try again.",
+  gitlab_instance_version_unsupported:
+    "This GitLab is older than 19.0, so it cannot be connected.",
   gitlab_instance_url_invalid:
     "Enter the https address of your GitLab, without a path or port, for example https://gitlab.example.com.",
   gitlab_instance_is_gitlab_com:
@@ -33,7 +45,8 @@ const notices: Readonly<Record<string, string>> = {
   gitlab_instance_disabled: "This GitLab instance is disabled.",
   gitlab_instance_limit: "You can register up to 3 GitLab instances.",
   rate_limited: "Too many attempts. Wait 15 minutes and try again.",
-  unavailable: "The application was not saved. Try again.",
+  unavailable:
+    "That did not work. Check the Application ID, Secret, scopes and redirect URI, then try again.",
 };
 
 type Props = {
@@ -45,10 +58,10 @@ type Props = {
 export async function GitLabInstanceAppPage({
   searchParams,
 }: Props): Promise<React.ReactElement> {
-  if (gitLabInstancesConfiguration() === null) notFound();
   const actor = await getDashboardSignedInActor({ readOnly: true });
   if (actor === null)
     redirect("/auth/signin?callbackUrl=%2Fsetup%2Fgitlab%2Finstance");
+  if (gitLabInstancesConfiguration(actor.userId) === null) notFound();
   const params = (await searchParams) ?? {};
   const url = typeof params.url === "string" ? params.url : "";
   let result = typeof params.result === "string" ? params.result : "";
@@ -61,7 +74,10 @@ export async function GitLabInstanceAppPage({
       result = error.code;
     }
   }
-  const apps = await listGitLabInstanceApps(getPrisma(), actor.userId);
+  const [apps, connections] = await Promise.all([
+    listGitLabInstanceApps(getPrisma(), actor.userId),
+    listGitLabInstanceConnections(actor.userId, baseUrl),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-2xl space-y-8 px-4 py-8">
@@ -126,6 +142,21 @@ export async function GitLabInstanceAppPage({
           </form>
         </section>
       ) : null}
+      {connections.length > 0 ? (
+        <section className="space-y-4 border-t border-cyan-200/10 pt-6">
+          <h2 className="text-lg font-semibold text-cyan-50">Authorization</h2>
+          <p className="text-sm leading-6 text-slate-300">
+            Reviews run on your runners. Their administrators can access the
+            review credentials.
+          </p>
+          {connections.map((connection) => (
+            <InstanceConnection
+              key={connection.instanceId}
+              connection={connection}
+            />
+          ))}
+        </section>
+      ) : null}
       {apps.length > 0 ? (
         <section className="space-y-2 border-t border-cyan-200/10 pt-6">
           <h2 className="text-lg font-semibold text-cyan-50">
@@ -141,5 +172,52 @@ export async function GitLabInstanceAppPage({
         </section>
       ) : null}
     </main>
+  );
+}
+
+function InstanceConnection({
+  connection: { instanceId, baseUrl, authorizable, status },
+}: {
+  readonly connection: GitLabInstanceConnection;
+}): React.ReactElement {
+  const connected = status.state === "connected";
+  const revision = status.revision ?? "absent";
+  const action = `/api/connections/gitlab/instances/${instanceId}`;
+  const forms = [
+    ...(authorizable && !(connected && status.scope === "api")
+      ? [
+          {
+            path: "begin",
+            label: "Authorize read access",
+            show: !connected,
+          },
+          { path: "setup-consent", label: "Authorize setup", show: true },
+        ]
+      : []),
+    { path: "disconnect", label: "Disconnect", show: status.revision !== null },
+  ].filter((form) => form.show);
+  return (
+    <div className="space-y-2">
+      <p className="text-sm leading-6 text-slate-300 [overflow-wrap:anywhere]">
+        {baseUrl}:{" "}
+        {connected
+          ? `connected as ${status.login}, ${status.scope === "api" ? "setup access" : "read access"}.`
+          : status.state === "missing"
+            ? "not authorized yet."
+            : "authorization needs to be renewed."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {forms.map((form) => (
+          <form key={form.path} action={`${action}/${form.path}`} method="post">
+            <input type="hidden" name="revision" value={revision} />
+            <FormSubmitButton
+              variant={form.path === "disconnect" ? "outline" : "solid"}
+              pendingLabel="Working…"
+              idleLabel={form.label}
+            />
+          </form>
+        ))}
+      </div>
+    </div>
   );
 }

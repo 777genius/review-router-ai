@@ -5,24 +5,30 @@ import {
   type BaseClient,
   type TokenSet,
 } from "openid-client";
+import type { Agent } from "node:http";
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import { z } from "zod";
 import type { GitLabConnectionOAuthPort } from "../../application/ports/gitlab-connection-oauth-port";
-import type {
-  GitLabConnectionConfiguration,
+import {
+  isGitLabConnectionTarget,
+  type GitLabConnectionConfiguration,
   GitLabConsentStart,
   GitLabDiscoveryConsentClaim,
   GitLabDiscoveryGrant,
   GitLabRefreshClaim,
-  GitLabConnectionScope,
+  type GitLabConnectionScope,
 } from "../../domain/gitlab-connection";
 import { requestDeadlineAgent } from "../oauth/request-deadline-agent";
 
 const timeoutMs = 5_000;
-const providerOrigin = "https://gitlab.com";
+/** First version with project service accounts on every edition. */
+const minimumInstanceMajorVersion = 19;
 const profileSchema = z.object({
   id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   username: z.string().min(1).max(255),
+  is_admin: z.boolean().optional(),
 });
+const metadataSchema = z.object({ version: z.string().max(64) });
 const tokenInfoSchema = z.object({
   resource_owner_id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   scope: z.tuple([z.enum(["read_api", "api"])]),
@@ -34,24 +40,27 @@ const tokenInfoSchema = z.object({
 export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
   private readonly client: BaseClient;
   private readonly configuration: GitLabConnectionConfiguration;
+  private readonly resourceOrigin: string;
 
   constructor(
     configuration: GitLabConnectionConfiguration,
     clientSecret: string,
-    // The fixture supplies a real loopback OAuth peer, not production inputs.
-    issuer = new Issuer({
-      issuer: providerOrigin,
-      authorization_endpoint: providerOrigin + "/oauth/authorize",
-      token_endpoint: providerOrigin + "/oauth/token",
-    }),
-    private readonly resourceOrigin = providerOrigin,
+    options: {
+      // The fixture supplies a real loopback OAuth peer, not production inputs.
+      readonly issuer?: Issuer;
+      readonly resourceOrigin?: string;
+      /** Guarded connections, required for an instance chosen by a user. */
+      readonly agent?: (url: URL) => Agent;
+    } = {},
   ) {
+    const origin = configuration.sourceBaseUrl;
     const callback = new URL(configuration.callbackUrl);
     const loopback =
       callback.protocol === "http:" &&
       ["localhost", "127.0.0.1", "[::1]"].includes(callback.hostname);
     if (
-      configuration.sourceBaseUrl !== providerOrigin ||
+      !isGitLabConnectionTarget(configuration) ||
+      (origin !== gitLabDotComBaseUrl && !options.agent) ||
       !configuration.clientId.trim() ||
       configuration.clientId !== configuration.clientId.trim() ||
       !clientSecret.trim() ||
@@ -59,11 +68,18 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
       callback.password ||
       callback.search ||
       callback.hash ||
-      callback.pathname !== "/api/connections/gitlab/callback" ||
       (callback.protocol !== "https:" && !loopback)
     ) {
       throw new Error("gitlab_connection_unavailable");
     }
+    const issuer =
+      options.issuer ??
+      new Issuer({
+        issuer: origin,
+        authorization_endpoint: origin + "/oauth/authorize",
+        token_endpoint: origin + "/oauth/token",
+      });
+    this.resourceOrigin = options.resourceOrigin ?? origin;
     this.configuration = Object.freeze({ ...configuration });
     this.client = new issuer.Client({
       client_id: configuration.clientId,
@@ -74,7 +90,7 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
     });
     this.client[custom.http_options] = (url) => ({
       timeout: timeoutMs,
-      agent: requestDeadlineAgent(url, timeoutMs),
+      agent: options.agent?.(url) ?? requestDeadlineAgent(url, timeoutMs),
     });
   }
 
@@ -121,11 +137,18 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
           response_type: "code",
         },
       );
-      return await this.observeGrant(tokens, input.claim.scope);
+      const grant = await this.observeGrant(tokens, input.claim.scope);
+      // Checked at consent only: failing a refresh would drop a good grant.
+      if (
+        configuration.sourceBaseUrl === gitLabDotComBaseUrl ||
+        (await this.isSupportedVersion(tokens))
+      )
+        return grant;
     } catch {
       // Never return provider response bodies, authorization codes or secrets.
       throw new Error("gitlab_connection_provider_unavailable");
     }
+    throw new Error("gitlab_instance_version_unsupported");
   }
 
   async refresh(claim: GitLabRefreshClaim): Promise<GitLabDiscoveryGrant> {
@@ -193,7 +216,17 @@ export class OpenIdGitLabConnectionOAuth implements GitLabConnectionOAuthPort {
       refreshToken: tokens.refresh_token,
       accessTokenExpiresAt: expiresAt,
       scope: expectedScope,
+      ...(configuration.sourceBaseUrl !== gitLabDotComBaseUrl
+        ? { instanceAdmin: profile.is_admin === true }
+        : {}),
     };
+  }
+
+  private async isSupportedVersion(tokens: TokenSet): Promise<boolean> {
+    const { version } = metadataSchema.parse(
+      await this.readJson(this.resourceOrigin + "/api/v4/metadata", tokens),
+    );
+    return Number.parseInt(version, 10) >= minimumInstanceMajorVersion;
   }
 
   private async readJson(url: string, tokens: TokenSet): Promise<unknown> {

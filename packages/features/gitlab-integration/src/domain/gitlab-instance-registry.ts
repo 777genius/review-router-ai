@@ -45,6 +45,9 @@ export function parseUserGitLabBaseUrl(input: string): string {
   }
   if (url.pathname !== "/" || url.search !== "" || url.hash !== "")
     throw new GitLabInstanceError("gitlab_instance_url_invalid");
+  // Stored origins are constrained to DNS names.
+  if (!/^[a-z0-9.-]+$/u.test(url.hostname))
+    throw new GitLabInstanceError("gitlab_instance_url_invalid");
   if (url.hostname === "gitlab.com" || url.hostname.endsWith(".gitlab.com"))
     throw new GitLabInstanceError("gitlab_instance_is_gitlab_com");
   return url.origin;
@@ -61,4 +64,21 @@ export function gitLabInstanceId(baseUrl: string): string {
 /** One redirect URI per instance, against OAuth mix-up (RFC 9700 4.4). */
 export function gitLabInstanceCallbackPath(baseUrl: string): string {
   return `/api/connections/gitlab/callback/i/${gitLabInstanceId(baseUrl)}`;
+}
+
+/**
+ * The app a user may consent with: their own, else the instance default that an
+ * administrator registered. Never another user's app otherwise.
+ */
+export function selectGitLabInstanceApp<
+  App extends {
+    readonly ownerUserId: string;
+    readonly isInstanceDefault: boolean;
+  },
+>(apps: readonly App[], userId: string): App | null {
+  return (
+    apps.find((app) => app.ownerUserId === userId) ??
+    apps.find((app) => app.isInstanceDefault) ??
+    null
+  );
 }

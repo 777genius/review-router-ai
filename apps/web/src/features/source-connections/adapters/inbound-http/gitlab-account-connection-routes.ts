@@ -38,7 +38,7 @@ function outcome(result: string): Response {
   return redirect(url.href);
 }
 
-function errorCode(error: unknown): string {
+export function gitLabConnectionErrorCode(error: unknown): string {
   // Explicit public allowlist: never serialize provider, DB or crypto errors.
   const message = error instanceof Error ? error.message : "";
   switch (message) {
@@ -56,6 +56,8 @@ function errorCode(error: unknown): string {
       return "reconnect-required";
     case "gitlab_connection_busy":
       return "busy";
+    case "gitlab_instance_version_unsupported":
+      return message;
     case "gitlab_account_projects_query_invalid":
     case "gitlab_account_projects_search_required":
       return "invalid-query";
@@ -76,7 +78,7 @@ export async function handleGitLabConnectionBeginPost(
     );
     return redirect(url);
   } catch (error) {
-    return outcome(errorCode(error));
+    return outcome(gitLabConnectionErrorCode(error));
   }
 }
 
@@ -93,7 +95,7 @@ export async function handleGitLabSetupConsentBeginPost(
     );
     return redirect(url);
   } catch (error) {
-    return outcome(errorCode(error));
+    return outcome(gitLabConnectionErrorCode(error));
   }
 }
 
@@ -112,7 +114,7 @@ export async function handleGitLabConnectionCallbackGet(
     );
     return outcome(result.outcome);
   } catch (error) {
-    return outcome(errorCode(error));
+    return outcome(gitLabConnectionErrorCode(error));
   }
 }
 
@@ -127,7 +129,7 @@ export async function handleGitLabConnectionDisconnectPost(
     );
     return outcome("disconnected");
   } catch (error) {
-    return outcome(errorCode(error));
+    return outcome(gitLabConnectionErrorCode(error));
   }
 }
 
@@ -186,7 +188,7 @@ export async function handleGitLabAccountProjectsGet(
     );
     return Response.json(result, { headers: privateHeaders });
   } catch (error) {
-    const code = errorCode(error);
+    const code = gitLabConnectionErrorCode(error);
     const status =
       code === "sign-in"
         ? 401

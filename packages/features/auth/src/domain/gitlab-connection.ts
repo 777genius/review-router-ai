@@ -1,11 +1,40 @@
 import type { ScmConsentActor } from "./scm-consent-actor";
 
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
+
 /** Product repository consent; never use a sign-in or job token here. */
 export type GitLabConnectionConfiguration = {
-  readonly sourceBaseUrl: "https://gitlab.com";
+  /** The instance key. */
+  readonly sourceBaseUrl: string;
   readonly clientId: string;
   readonly callbackUrl: string;
+  /** The registered app of a self-managed instance; absent for GitLab.com. */
+  readonly instanceAppId?: string;
 };
+
+export const gitLabDotComCallbackPath = "/api/connections/gitlab/callback";
+const instanceCallbackPath =
+  /^\/api\/connections\/gitlab\/callback\/i\/[0-9a-f]{32}$/u;
+
+/**
+ * GitLab.com uses the product app and its own path. Every other instance needs
+ * a registered app and its own redirect URI (RFC 9700 4.4).
+ */
+export function isGitLabConnectionTarget(
+  configuration: GitLabConnectionConfiguration,
+): boolean {
+  const { pathname } = new URL(configuration.callbackUrl);
+  if (configuration.sourceBaseUrl === gitLabDotComBaseUrl)
+    return (
+      configuration.instanceAppId === undefined &&
+      pathname === gitLabDotComCallbackPath
+    );
+  return (
+    Boolean(configuration.instanceAppId) &&
+    /^https:\/\/[a-z0-9.-]+$/u.test(configuration.sourceBaseUrl) &&
+    instanceCallbackPath.test(pathname)
+  );
+}
 
 export type GitLabConsentStart = {
   readonly scope: GitLabConnectionScope;
@@ -32,7 +61,9 @@ export function isGitLabConnectionScope(
 }
 
 export type GitLabDiscoveryGrant = {
-  readonly sourceBaseUrl: "https://gitlab.com";
+  readonly sourceBaseUrl: string;
+  /** Administrator of a self-managed instance, as observed at consent. */
+  readonly instanceAdmin?: boolean;
   readonly externalUserId: string;
   readonly login: string;
   readonly accessToken: string;

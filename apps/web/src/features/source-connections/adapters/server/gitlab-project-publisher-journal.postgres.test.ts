@@ -46,7 +46,11 @@ describe.skipIf(!adminUrl)(
         "000193_gitlab_managed_review_branch",
         "000197_gitlab_managed_branch_update",
         "000184_gitlab_webhook_scope",
+        "000185_gitlab_automation_custody",
+        "000189_gitlab_publication_custody",
+        "000191_gitlab_publisher_rotation_worker",
         "000199_gitlab_instance_scope",
+        "000200_gitlab_instance_registry",
       ]) {
         await database.sql.query(
           await readFile(
