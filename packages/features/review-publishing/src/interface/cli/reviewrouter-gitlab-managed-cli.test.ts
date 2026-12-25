@@ -57,6 +57,27 @@ describe("protected GitLab managed review CLI", () => {
     ).rejects.toThrow("gitlab_review_hosted_runner_required");
     expect(runManaged).not.toHaveBeenCalled();
   });
+  it("refuses a self-managed runner when the session is for GitLab.com", async () => {
+    const runManaged = vi.fn();
+    await expect(
+      runGitLabReviewCli({
+        env,
+        fetchImpl: vi.fn().mockResolvedValue(
+          Response.json({
+            protocolVersion: 1,
+            sessionToken: "session",
+            expiresAt: "2099-01-01T00:00:00Z",
+            repository: "group/project",
+            sourceBaseUrl: "https://gitlab.com",
+            runnerEnvironment: "self-hosted",
+          }),
+        ),
+        runManaged,
+        stdout: { write: () => undefined },
+      }),
+    ).rejects.toThrow("gitlab_control_plane_session_exchange_invalid");
+    expect(runManaged).not.toHaveBeenCalled();
+  });
   it("uses the admitted account gateway and does not ask users for model or GitLab tokens", async () => {
     vi.mocked(authorizeGitLabReviewRun).mockResolvedValueOnce({
       status: "authorized",

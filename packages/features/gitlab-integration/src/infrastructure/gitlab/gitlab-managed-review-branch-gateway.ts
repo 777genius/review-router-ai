@@ -1,4 +1,5 @@
 import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protected-review-config";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
 /** Single external effects only. The caller must persist a unique branch claim
  * before creation and each returned receipt before starting the next effect.
@@ -10,7 +11,7 @@ export class GitLabManagedReviewBranchGateway {
   constructor(
     private readonly oauthToken: string,
     private readonly assertCurrent: () => Promise<void>,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly instance: GitLabInstance,
   ) {
     if (!oauthToken || oauthToken !== oauthToken.trim())
       throw new Error("gitlab_managed_branch_credential_invalid");
@@ -268,15 +269,18 @@ export class GitLabManagedReviewBranchGateway {
 
   private async read(path: string): Promise<string> {
     await this.assertCurrent();
-    const response = await this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
-      method: "GET",
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-      headers: {
-        Authorization: `Bearer ${this.oauthToken}`,
-        Accept: "application/json",
+    const response = await this.instance.fetch(
+      `${this.instance.apiUrl}${path}`,
+      {
+        method: "GET",
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          Authorization: `Bearer ${this.oauthToken}`,
+          Accept: "application/json",
+        },
       },
-    });
+    );
     if (!response.ok) throw new Error();
     const text = await response.text();
     if (Buffer.byteLength(text, "utf8") > 1_048_576) throw new Error();
@@ -291,8 +295,8 @@ export class GitLabManagedReviewBranchGateway {
   ): Promise<Record<string, unknown>> {
     await this.assertCurrent();
     try {
-      const response = await this.fetchImpl(
-        `https://gitlab.com/api/v4${path}`,
+      const response = await this.instance.fetch(
+        `${this.instance.apiUrl}${path}`,
         {
           method: "POST",
           redirect: "error",

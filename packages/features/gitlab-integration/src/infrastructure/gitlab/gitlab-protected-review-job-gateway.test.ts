@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabProtectedReviewJobGateway } from "./gitlab-protected-review-job-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const input = { projectId: "42", pipelineId: "100", jobId: "200" };
 const job = {
@@ -11,7 +12,10 @@ const job = {
   runner: null,
 };
 const gateway = (fetchImpl: typeof fetch) =>
-  new GitLabProtectedReviewJobGateway("fixture-secret", fetchImpl);
+  new GitLabProtectedReviewJobGateway(
+    "fixture-secret",
+    gitLabDotCom(fetchImpl),
+  );
 describe("protected GitLab job", () => {
   it.skipIf(process.env.RUN_GITLAB_JOB_INSPECTION_INTEGRATION !== "1")(
     "inspects the real running job with a disposable project credential",
@@ -30,7 +34,10 @@ describe("protected GitLab job", () => {
       )
         throw new Error("gitlab_job_fixture_missing");
       await expect(
-        new GitLabProtectedReviewJobGateway(RR_REVISION_TEST_TOKEN).inspect({
+        new GitLabProtectedReviewJobGateway(
+          RR_REVISION_TEST_TOKEN,
+          gitLabDotCom(),
+        ).inspect({
           projectId: CI_PROJECT_ID,
           pipelineId: CI_PIPELINE_ID,
           jobId: CI_JOB_ID,

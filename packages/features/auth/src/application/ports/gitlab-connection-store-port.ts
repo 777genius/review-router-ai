@@ -56,6 +56,8 @@ export interface GitLabConnectionStorePort {
     grant: GitLabDiscoveryGrant,
   ): Promise<void>;
   failRefresh(claim: GitLabRefreshClaim): Promise<void>;
+  /** Hand the grant back: the refresh token was never sent. */
+  releaseRefresh(claim: GitLabRefreshClaim): Promise<void>;
   assertLease(
     actor: ScmConsentActor,
     configuration: GitLabConnectionConfiguration,

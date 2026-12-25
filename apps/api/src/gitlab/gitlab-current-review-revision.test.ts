@@ -18,6 +18,7 @@ function bound(headSha: string, authorizationId = "auth-1") {
       requestId: "request",
       accountId: "57",
       authorizationId,
+      sourceBaseUrl: "https://gitlab.com",
       reviewRevisionHash: `hash-${headSha.slice(0, 4)}`,
     },
     dispatch: {

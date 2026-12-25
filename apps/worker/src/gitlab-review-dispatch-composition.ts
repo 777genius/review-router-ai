@@ -9,10 +9,13 @@ import {
 } from "@reviewrouter/features-auth/gitlab-connection";
 import {
   renderGitLabProtectedReviewCiConfig,
+  gitLabWebhookInstanceId,
   resolveGitLabRuntimeImages,
   type GitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 import type { GitLabActivationRelease } from "./gitlab-activation-release";
+import { PrismaGitLabWorkerInstances } from "./gitlab-worker-instances";
 import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
 import {
   GitLabManagedBranchUpdateSweep,
@@ -77,24 +80,29 @@ export function createGitLabReviewComponents(input: {
     throw new Error("gitlab_review_dispatch_config_invalid");
   }
   const configuration: GitLabConnectionConfiguration = {
-    sourceBaseUrl: "https://gitlab.com",
+    sourceBaseUrl: gitLabDotCom().baseUrl,
     clientId,
     callbackUrl,
   };
-  const oauth = new OpenIdGitLabConnectionOAuth(configuration, clientSecret);
-  const scopes = new GitLabReviewDispatchScope(input.prisma);
+  const instances = new PrismaGitLabWorkerInstances(
+    input.prisma,
+    env,
+    {
+      instance: gitLabDotCom(),
+      configuration,
+      oauth: new OpenIdGitLabConnectionOAuth(configuration, clientSecret),
+    },
+    webUrl,
+  );
+  const scopes = new GitLabReviewDispatchScope(input.prisma, clientId);
   const leases = new GitLabAutomationCredentialLeases(
     new PrismaGitLabAutomationStore(input.prisma, env),
-    oauth,
-    configuration,
+    instances,
   );
-  const authority = new GitLabReviewDispatchAuthorityAdapter(
-    scopes,
-    leases,
-    clientId,
-  );
-  const ingressScopes = new GitLabReviewIngressScopes(input.prisma);
+  const authority = new GitLabReviewDispatchAuthorityAdapter(scopes, leases);
+  const ingressScopes = new GitLabReviewIngressScopes(input.prisma, clientId);
   return {
+    instances,
     dispatch: new GitLabReviewRequestedDispatchGateway(
       authority,
       new GitLabProtectedReviewConfigStore(input.prisma),
@@ -103,23 +111,21 @@ export function createGitLabReviewComponents(input: {
     ingressAuthority: new GitLabReviewIngressAuthorityAdapter(
       ingressScopes,
       leases,
-      clientId,
     ),
     metadataSync: new GitLabRepositoryMetadataSynchronizer(
       input.prisma,
       ingressScopes,
       leases,
-      clientId,
+      instances,
     ),
     publisherRotation: new GitLabPublisherRotationSweep({
       store: new PrismaGitLabPublisherRotationStore(
         input.prisma,
-        clientId,
+        instances,
         env,
       ),
       scopes: ingressScopes,
       leases,
-      clientId,
       apiBaseUrl: resolveReviewRouterPublicApiUrl(env),
       audience: env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter",
       env,
@@ -131,8 +137,9 @@ export function createGitLabReviewComponents(input: {
         scopes: ingressScopes,
         leases,
         release,
-        clientId,
+        instances,
         currentImage: runtimeImages.current,
+        selfManagedImages: runtimeImages.selfManaged,
         projects: branchUpdateProjects,
         now: () => new Date(),
       }),
@@ -140,12 +147,14 @@ export function createGitLabReviewComponents(input: {
       input.prisma,
       ingressScopes,
       leases,
-      clientId,
       runtimeImages,
-      fetch,
       (scope) =>
         gitLabWebhookConfigurationDigest(
-          { ...scope, apiBaseUrl: resolveReviewRouterPublicApiUrl(env) },
+          {
+            ...scope,
+            instanceId: gitLabWebhookInstanceId(scope.sourceBaseUrl),
+            apiBaseUrl: resolveReviewRouterPublicApiUrl(env),
+          },
           env,
         ),
     ),
@@ -153,7 +162,6 @@ export function createGitLabReviewComponents(input: {
       input.prisma,
       ingressScopes,
       leases,
-      clientId,
     ),
   };
 }

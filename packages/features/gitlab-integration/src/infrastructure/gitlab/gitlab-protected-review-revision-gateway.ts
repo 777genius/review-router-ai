@@ -2,12 +2,13 @@ import {
   fetchGitLabReadThroughThrottle,
   type GitLabThrottleSleep,
 } from "@reviewrouter/shared/scm";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
 /** Resolve the provider facts needed to bind a protected review dispatch. */
 export class GitLabProtectedReviewRevisionGateway {
   constructor(
     private readonly oauthToken: string,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly instance: GitLabInstance,
     private readonly sleep?: GitLabThrottleSleep,
   ) {
     if (!oauthToken || oauthToken !== oauthToken.trim())
@@ -133,7 +134,7 @@ export class GitLabProtectedReviewRevisionGateway {
     try {
       response = await fetchGitLabReadThroughThrottle(
         () =>
-          this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+          this.instance.fetch(`${this.instance.apiUrl}${path}`, {
             redirect: "error",
             signal: AbortSignal.timeout(10_000),
             headers: {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabManagedReviewBranchGateway } from "./gitlab-managed-review-branch-gateway";
 import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protected-review-config";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const branch = `reviewrouter/managed-${"a".repeat(32)}`;
 const baseSha = "b".repeat(40);
@@ -21,7 +22,7 @@ describe("managed GitLab review branch effects", () => {
       return new GitLabManagedReviewBranchGateway(
         "oauth",
         async () => {},
-        async (url, init) => {
+        gitLabDotCom(async (url, init) => {
           if (init?.method === "POST") {
             posted = true;
             return new Response("{}", { status });
@@ -31,7 +32,7 @@ describe("managed GitLab review branch effects", () => {
               ? { commit: { id: posted ? after : commitSha } }
               : { last_commit_id: commitSha },
           );
-        },
+        }),
       ).updateRuntimeImage({
         projectId: "42",
         branch: `reviewrouter/managed-${"a".repeat(32)}`,
@@ -59,7 +60,7 @@ describe("managed GitLab review branch effects", () => {
       new GitLabManagedReviewBranchGateway(
         "oauth",
         async () => {},
-        fetchImpl,
+        gitLabDotCom(fetchImpl),
       ).updateRuntimeImage({
         projectId: "42",
         branch: `reviewrouter/managed-${"a".repeat(32)}`,
@@ -81,7 +82,7 @@ describe("managed GitLab review branch effects", () => {
     const gateway = new GitLabManagedReviewBranchGateway(
       "fixture",
       assertCurrent,
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     await expect(gateway.create(input)).resolves.toEqual({ commitSha });
     const [url, init] = fetchImpl.mock.calls[0]!;
@@ -106,7 +107,7 @@ describe("managed GitLab review branch effects", () => {
     const gateway = new GitLabManagedReviewBranchGateway(
       "fixture",
       async () => {},
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     await expect(gateway.create({ ...input, branch: "main" })).rejects.toThrow(
       "gitlab_managed_branch_input_invalid",
@@ -126,7 +127,7 @@ describe("managed GitLab review branch effects", () => {
     const gateway = new GitLabManagedReviewBranchGateway(
       "fixture",
       async () => {},
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     await expect(gateway.create(input)).rejects.toThrow(
       "gitlab_managed_branch_outcome_unknown",
@@ -143,7 +144,7 @@ describe("managed GitLab review branch effects", () => {
     const gateway = new GitLabManagedReviewBranchGateway(
       "fixture",
       async () => {},
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     await gateway.protect(input);
     const [url, init] = fetchImpl.mock.calls[0]!;
@@ -198,7 +199,7 @@ describe("managed GitLab review branch effects", () => {
     const gateway = new GitLabManagedReviewBranchGateway(
       "fixture",
       async () => {},
-      fetchImpl,
+      gitLabDotCom(fetchImpl),
     );
     await expect(gateway.reconcileCreate(input)).resolves.toEqual({
       commitSha,

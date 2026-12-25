@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 
 /**
@@ -89,9 +90,20 @@ export class GitLabProtectedReviewConfigStore {
       throw new Error("gitlab_protected_config_invalid");
 
     await this.prisma.$transaction(async (tx) => {
+      const repository = await tx.$queryRaw<Array<{ sourceBaseUrl: string }>>`
+        SELECT r."sourceBaseUrl" FROM "ReviewRequestedIntent" i
+        JOIN "RepositoryConnection" r ON r."id" = i."repositoryConnectionId" AND r."workspaceId" = i."workspaceId"
+        WHERE i."requestId" = ${input.requestId} AND r."provider" = 'gitlab'
+      `;
+      const sourceBaseUrl = repository[0]?.sourceBaseUrl;
+      if (!sourceBaseUrl)
+        throw new Error("gitlab_protected_config_claim_stale");
+      // Same key as the routine: project ids repeat across instances.
+      const lockScope =
+        sourceBaseUrl === gitLabDotComBaseUrl ? "" : `${sourceBaseUrl}:`;
       // Serializes with rr_gitlab_managed_branch_update. A separate statement
       // so the checks below see a branch claim that committed first.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended('gitlab-managed-branch-v1:' || ${input.projectId}::text, 0))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended('gitlab-managed-branch-v1:' || ${lockScope + input.projectId}::text, 0))`;
       const rows = await tx.$queryRaw<Array<{ fullName: string }>>`
         SELECT r."fullName"
         FROM "ReviewRequestedIntent" i
@@ -101,7 +113,7 @@ export class GitLabProtectedReviewConfigStore {
         JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId"
           AND g."workspaceId" = r."workspaceId"
         JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId"
-          AND p."workspaceId" = r."workspaceId"
+          AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
         JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId"
           AND u."userId" = p."userId"
         WHERE i."requestId" = ${input.requestId} AND i."version" = ${input.expectedVersion}
@@ -110,7 +122,7 @@ export class GitLabProtectedReviewConfigStore {
           AND i."claimFencingToken" = ${input.fencingToken} AND i."claimUntil" > clock_timestamp()
           AND i."headSha" = ${input.headSha} AND i."baseSha" = ${input.targetSha}
           AND i."mergeBaseSha" = ${input.mergeBaseSha} AND i."supersededByRequestId" IS NULL
-          AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
+          AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${sourceBaseUrl}
           AND r."externalRepositoryId" = ${input.projectId}
           AND ((p."managedBranchState" IS NULL AND r."defaultBranch" = ${input.protectedBranch})
             OR (p."managedBranchState" = 'ready' AND p."managedBranchName" = ${input.protectedBranch}
@@ -124,7 +136,7 @@ export class GitLabProtectedReviewConfigStore {
       if (
         !row ||
         input.configRefUri !==
-          `gitlab.com/${row.fullName}//.gitlab-ci.yml@refs/heads/${input.protectedBranch}`
+          `${new URL(sourceBaseUrl).host}/${row.fullName}//.gitlab-ci.yml@refs/heads/${input.protectedBranch}`
       )
         throw new Error("gitlab_protected_config_claim_stale");
       await tx.$executeRaw`

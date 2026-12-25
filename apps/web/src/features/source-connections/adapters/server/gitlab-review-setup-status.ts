@@ -6,6 +6,7 @@ export async function readGitLabReviewSetupStatus(
   scope: {
     readonly workspaceId: string;
     readonly projectId: string;
+    readonly sourceBaseUrl: string;
     readonly userId: string;
     readonly authorizationId: string;
     readonly webhookConfigDigest: string;
@@ -41,9 +42,9 @@ export async function readGitLabReviewSetupStatus(
         AND a."laneKind"::text = 'hosted_reviewrouter_app') AS mode
     FROM "RepositoryConnection" r
     JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
-    JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
+    JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
     WHERE r."workspaceId" = ${scope.workspaceId} AND r."provider"::text = 'gitlab'
-      AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."externalRepositoryId" = ${scope.projectId}
+      AND r."sourceBaseUrl" = ${scope.sourceBaseUrl} AND r."externalRepositoryId" = ${scope.projectId}
       AND p."userId" = ${scope.userId} AND p."authorizationId" = ${scope.authorizationId}
   `;
   if (rows.length !== 1) return "needs_attention";

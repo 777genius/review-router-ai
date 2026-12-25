@@ -5,12 +5,14 @@ import {
   GitLabProtectedBranchPolicyGateway,
 } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabActivationRelease } from "./gitlab-activation-release";
+import type { GitLabWorkerInstances } from "./gitlab-worker-instances";
 import type { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
 import {
   sameGitLabReviewIngressScope,
   type GitLabReviewIngressScope,
   type GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
 /** Longer than a GitLab request can run, so a refused retry also settles any
  * earlier attempt with an unknown outcome. */
@@ -20,7 +22,8 @@ const retryDelayMs = 120_000;
 const refusedRetryDelayMs = 6 * 60 * 60_000;
 const providerBudgetMs = 60_000;
 
-/** Projects whose branches may start an update. Empty means none. */
+/** `baseUrl/projectId` of projects whose branches may start an update. Empty
+ * means none. */
 export type GitLabBranchUpdateProjects = "all" | readonly string[];
 
 export function parseGitLabBranchUpdateProjects(
@@ -29,9 +32,13 @@ export function parseGitLabBranchUpdateProjects(
   const value = raw?.trim() ?? "";
   if (value === "" || value === "all") return value === "all" ? "all" : [];
   const projects = value.split(",").map((item) => item.trim());
-  if (projects.some((item) => !/^[1-9][0-9]{0,15}$/u.test(item)))
-    throw new Error("gitlab_branch_update_projects_invalid");
-  return projects;
+  return projects.map((item) => {
+    // `host/projectId`; a bare id means GitLab.com.
+    const match = /^(?:([a-z0-9.-]+)\/)?([1-9][0-9]{0,15})$/u.exec(item);
+    if (!match) throw new Error("gitlab_branch_update_projects_invalid");
+    const base = match[1] ? `https://${match[1]}` : gitLabDotComBaseUrl;
+    return `${base}/${match[2]}`;
+  });
 }
 
 const refusals = new Set([
@@ -50,11 +57,12 @@ export class GitLabManagedBranchUpdateSweep {
       readonly scopes: Pick<GitLabReviewIngressScopes, "read">;
       readonly leases: Pick<GitLabAutomationCredentialLeases, "acquireProject">;
       readonly release: Pick<GitLabActivationRelease, "inspect">;
-      readonly clientId: string;
+      readonly instances: Pick<GitLabWorkerInstances, "baseUrls">;
       readonly currentImage: string;
+      /** Images whose job supports a self-managed instance. */
+      readonly selfManagedImages: ReadonlySet<string>;
       readonly projects: GitLabBranchUpdateProjects;
       readonly now: () => Date;
-      readonly fetchImpl?: typeof fetch;
     },
   ) {}
 
@@ -65,19 +73,20 @@ export class GitLabManagedBranchUpdateSweep {
       throw new Error("gitlab_managed_branch_batch_invalid");
     const all = this.d.projects === "all";
     const projects = this.d.projects === "all" ? [] : [...this.d.projects];
+    const baseUrls = await this.d.instances.baseUrls();
     // A claimed update pauses the project, so it is finished in any case.
     const rows = await this.d.prisma.$queryRaw<
-      Array<{ id: string; projectId: string }>
+      Array<{ id: string; projectId: string; sourceBaseUrl: string }>
     >`
-      SELECT r."id", r."externalRepositoryId" AS "projectId"
+      SELECT r."id", r."externalRepositoryId" AS "projectId", r."sourceBaseUrl"
       FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
-      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
-      WHERE r."id" > ${this.after} AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
+      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
+      WHERE r."id" > ${this.after} AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ANY(${baseUrls}::text[])
         AND r."selected" AND NOT r."archived" AND g."status"::text = 'active' AND p."phase" = 'completed'
         AND (p."managedBranchState" = 'update_pending'
           OR (p."managedBranchState" = 'ready' AND p."managedBranchRuntimeImage" <> ${this.d.currentImage}
-            AND (${all}::boolean OR p."projectId" = ANY(${projects}::text[]))))
+            AND (${all}::boolean OR p."sourceBaseUrl" || '/' || p."projectId" = ANY(${projects}::text[]))))
       ORDER BY r."id" ASC LIMIT ${limit}
     `;
     if (!rows.length) {
@@ -113,17 +122,14 @@ export class GitLabManagedBranchUpdateSweep {
   private async update(candidate: {
     readonly id: string;
     readonly projectId: string;
+    readonly sourceBaseUrl: string;
   }): Promise<boolean> {
     const { d } = this;
     const deadline = AbortSignal.timeout(providerBudgetMs);
-    const fetchImpl: typeof fetch = (url, init) =>
-      (d.fetchImpl ?? fetch)(url, {
-        ...init,
-        signal: init?.signal
-          ? AbortSignal.any([init.signal, deadline])
-          : deadline,
-      });
-    const initial = await d.scopes.read(candidate.projectId, d.clientId);
+    const initial = await d.scopes.read(
+      candidate.projectId,
+      candidate.sourceBaseUrl,
+    );
     if (initial.repositoryConnectionId !== candidate.id)
       throw new Error("gitlab_managed_branch_scope_changed");
     const lease = await d.leases.acquireProject({
@@ -135,8 +141,22 @@ export class GitLabManagedBranchUpdateSweep {
       userId: initial.userId,
       authorizationId: initial.authorizationId,
       externalUserId: initial.externalUserId,
+      sourceBaseUrl: initial.sourceBaseUrl,
     });
-    const scope = await d.scopes.read(candidate.projectId, d.clientId);
+    const instance = {
+      ...lease.instance,
+      fetch: ((url, init) =>
+        lease.instance.fetch(url, {
+          ...init,
+          signal: init?.signal
+            ? AbortSignal.any([init.signal, deadline])
+            : deadline,
+        })) satisfies typeof fetch,
+    };
+    const scope = await d.scopes.read(
+      candidate.projectId,
+      candidate.sourceBaseUrl,
+    );
     if (
       !sameGitLabReviewIngressScope(initial, scope) ||
       lease.userId !== scope.userId ||
@@ -152,6 +172,12 @@ export class GitLabManagedBranchUpdateSweep {
     const targetImage = scope.managedBranchTargetImage ?? d.currentImage;
     if (!branch || !commitSha)
       throw new Error("gitlab_managed_branch_scope_changed");
+    // An image without self-managed support must not reach such a branch.
+    if (
+      candidate.sourceBaseUrl !== gitLabDotComBaseUrl &&
+      !d.selfManagedImages.has(targetImage)
+    )
+      return false;
     const { projectId, fullName } = scope;
     const receipt = { branch, commitSha, targetImage };
     if (scope.managedBranchState === "ready") {
@@ -160,7 +186,7 @@ export class GitLabManagedBranchUpdateSweep {
       await lease.assertCurrent();
       await new GitLabProtectedBranchPolicyGateway(
         lease.accessToken,
-        fetchImpl,
+        instance,
       ).inspect({
         projectId,
         fullName,
@@ -173,7 +199,7 @@ export class GitLabManagedBranchUpdateSweep {
     const updated = await new GitLabManagedReviewBranchGateway(
       lease.accessToken,
       lease.assertCurrent,
-      fetchImpl,
+      instance,
     )
       .updateRuntimeImage({
         projectId,
@@ -194,7 +220,7 @@ export class GitLabManagedBranchUpdateSweep {
       token: lease.accessToken,
       tokenAuthMode: "bearer",
       assertCurrent: lease.assertCurrent,
-      fetchImpl,
+      instance: instance,
     }).prepareProtectedReviewSetup({
       projectId,
       fullName,
@@ -221,7 +247,6 @@ export class GitLabManagedBranchUpdateSweep {
     const target = JSON.stringify({
       ...scope,
       purpose: "inventory",
-      clientId: this.d.clientId,
     });
     const payload = JSON.stringify(data);
     const rows = await this.d.prisma.$queryRaw<Array<{ changed: boolean }>>`

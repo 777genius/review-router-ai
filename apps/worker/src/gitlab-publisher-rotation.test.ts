@@ -1,3 +1,4 @@
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 import { encryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -142,16 +143,15 @@ function fixture() {
       return new Response(null, { status: 204 });
     throw new Error("unexpected provider request");
   });
+  Object.assign(lease, { instance: gitLabDotCom(fetchImpl) });
   const sweep = new GitLabPublisherRotationSweep({
     store: store as unknown as GitLabPublisherRotationStore,
     scopes,
     leases: { acquireProject: vi.fn().mockResolvedValue(lease) },
-    clientId: "client",
     apiBaseUrl: "https://api.example",
     audience: "reviewrouter",
     env,
     now: () => now,
-    fetchImpl,
   });
   return { sweep, store, scoped, scopes, lease, fetchImpl };
 }

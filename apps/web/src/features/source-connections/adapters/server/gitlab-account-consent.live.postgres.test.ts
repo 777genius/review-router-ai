@@ -17,6 +17,7 @@ import { createConnectionTestDatabase } from "../../../../../../../packages/feat
 import { connectionTestEnvironment } from "../../../../../../../packages/features/auth/src/tests/github-connection-oauth-fixture";
 import { qualifyLiveGitLabRepositorySync } from "./gitlab-live-sync.fixture";
 import { qualifyLiveGitLabInstallation } from "./gitlab-live-install.fixture";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const enabled = process.env.GITLAB_PRODUCT_CONSENT_LIVE === "1";
 const adminUrl = process.env.AUTH_TEST_POSTGRES_ADMIN_URL;
@@ -154,6 +155,7 @@ describe.skipIf(!enabled)(
             const gateway = new GitLabInstallationGateway({
               token: lease.accessToken,
               tokenAuthMode: "bearer",
+              instance: gitLabDotCom(),
             });
             const catalogue = await discoverGitLabAccountProjects(
               { search: "rr-custody-ci-1797247056162" },

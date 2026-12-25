@@ -3,6 +3,7 @@ import { GitLabReviewPublicationLifecycleAdapter } from "../infrastructure/gitla
 import { reviewLifecycleThreadStateHash } from "../infrastructure/review-lifecycle-thread-state-witness";
 import { verifiedFixThreadReply } from "../domain/canonical-review-publication-renderer";
 import { gitLabVerifiedFixThreadReply } from "../domain/gitlab-review-publication-renderer";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const scope = {
   workspaceId: "workspace",
@@ -61,7 +62,7 @@ function fixture(
       expect(reads).toBeGreaterThan(0);
       return options.head ?? head;
     },
-    fetchImpl: fetchImpl as typeof fetch,
+    instance: gitLabDotCom(fetchImpl as typeof fetch),
   });
   return { adapter, fetchImpl };
 }
@@ -88,7 +89,7 @@ describe("GitLab publication lifecycle inventory", () => {
         assertCurrent,
       }),
       resolveCurrentHead: async () => head,
-      fetchImpl: fetchImpl as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
     });
     const result = await adapter.resolve(scope);
     expect(result.status).toBe("available");
@@ -103,6 +104,7 @@ describe("GitLab publication lifecycle inventory", () => {
     const adapter = new GitLabReviewPublicationLifecycleAdapter({
       resolveTarget: async () => null,
       resolveCurrentHead: async () => head,
+      instance: gitLabDotCom(),
     });
     await expect(adapter.resolve(scope)).resolves.toEqual({
       status: "unavailable",

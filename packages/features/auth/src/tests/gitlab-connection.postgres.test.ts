@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { Agent, createServer } from "node:http";
 import { Issuer } from "openid-client";
 import {
   afterAll,
@@ -18,6 +18,7 @@ import {
   OpenIdGitLabConnectionOAuth,
   PrismaGitLabConnectionStore,
   withGitLabConnection,
+  type GitLabConnectionConfiguration,
   type GitLabConnectionDependencies,
   type ScmConsentActor,
 } from "../gitlab-connection";
@@ -36,7 +37,10 @@ const configuration = {
   callbackUrl: "https://reviewrouter.example/api/connections/gitlab/callback",
 };
 
-async function createProvider() {
+async function createProvider(
+  target: GitLabConnectionConfiguration = configuration,
+  instance: { version?: string; isAdmin?: boolean } = {},
+) {
   let challenge = "";
   let generation = 0;
   let refreshCalls = 0;
@@ -55,7 +59,7 @@ async function createProvider() {
         for await (const chunk of request) body += String(chunk);
         const form = new URLSearchParams(body);
         if (
-          form.get("client_id") !== configuration.clientId ||
+          form.get("client_id") !== target.clientId ||
           form.get("client_secret") !== "TEST_secret"
         ) {
           return send({ error: "invalid_client" }, 401);
@@ -101,14 +105,18 @@ async function createProvider() {
           resource_owner_id: ownerId,
           expires_in: 7200,
           scope: [authorizedScope],
-          application: { uid: configuration.clientId },
+          application: { uid: target.clientId },
         });
       }
       if (request.url === "/api/v4/user") {
         return send({
           id: ownerId,
           username: ownerId === 42 ? "test-user" : "user-" + ownerId,
+          ...(instance.isAdmin ? { is_admin: true } : {}),
         });
+      }
+      if (request.url === "/api/v4/metadata") {
+        return send({ version: instance.version ?? "19.7.0-ee" });
       }
       return send({}, 404);
     })().catch(() => response.destroy());
@@ -121,16 +129,15 @@ async function createProvider() {
   if (!address || typeof address === "string") throw new Error("fixture");
   const origin = `http://127.0.0.1:${address.port}`;
   return {
-    oauth: new OpenIdGitLabConnectionOAuth(
-      configuration,
-      "TEST_secret",
-      new Issuer({
+    oauth: new OpenIdGitLabConnectionOAuth(target, "TEST_secret", {
+      agent: () => new Agent(),
+      resourceOrigin: origin,
+      issuer: new Issuer({
         issuer: origin,
         authorization_endpoint: origin + "/oauth/authorize",
         token_endpoint: origin + "/oauth/token",
       }),
-      origin,
-    ),
+    }),
     authorize(url: string, scope = "read_api") {
       const params = new URL(url).searchParams;
       challenge = params.get("code_challenge") ?? "";
@@ -197,6 +204,13 @@ describe.skipIf(!adminUrl)(
         "000192_gitlab_webhook_readiness",
         "000193_gitlab_managed_review_branch",
         "000197_gitlab_managed_branch_update",
+        "000184_gitlab_webhook_scope",
+        "000185_gitlab_automation_custody",
+        "000180_gitlab_publisher_custody",
+        "000189_gitlab_publication_custody",
+        "000191_gitlab_publisher_rotation_worker",
+        "000199_gitlab_instance_scope",
+        "000200_gitlab_instance_registry",
       ]) {
         await database.sql.query(
           await readFile(
@@ -569,6 +583,125 @@ describe.skipIf(!adminUrl)(
         status: "revoked",
         encryptedAccessToken: null,
         encryptedRefreshToken: null,
+      });
+    });
+
+    describe("self-managed instance", () => {
+      const instanceTarget = async (name: string, ownerUserId: string) => {
+        const baseUrl = `https://${name}.example.test`;
+        const id = createHash("sha256")
+          .update(baseUrl)
+          .digest("hex")
+          .slice(0, 32);
+        await database.prisma.gitLabInstance.create({
+          data: { id, baseUrl, createdByUserId: ownerUserId },
+        });
+        const app = await database.prisma.gitLabInstanceApp.create({
+          data: {
+            instanceId: id,
+            ownerUserId,
+            clientId: `TEST_${name}`,
+            encryptedClientSecret: "unused",
+          },
+        });
+        return {
+          sourceBaseUrl: baseUrl,
+          clientId: app.clientId,
+          callbackUrl: `https://reviewrouter.example/api/connections/gitlab/callback/i/${id}`,
+          instanceAppId: app.id,
+        };
+      };
+      const consent = async (
+        target: GitLabConnectionConfiguration,
+        instance: Parameters<typeof createProvider>[1] = {},
+      ) => {
+        await provider.close();
+        provider = await createProvider(target, instance);
+        const own: GitLabConnectionDependencies = {
+          ...dependencies,
+          configuration: target,
+          oauth: provider.oauth,
+        };
+        const callback = provider.authorize(
+          await beginGitLabConnection(null, own),
+        );
+        return { own, callback };
+      };
+      const isDefault = async (target: { instanceAppId: string }) =>
+        (
+          await database.prisma.gitLabInstanceApp.findUniqueOrThrow({
+            where: { id: target.instanceAppId },
+          })
+        ).isInstanceDefault;
+
+      it("refuses an intent of one instance on any other callback", async () => {
+        const first = await instanceTarget("alpha", actor.userId);
+        const second = await instanceTarget("beta", actor.userId);
+        const { callback } = await consent(first);
+        for (const other of [second, configuration]) {
+          await expect(
+            completeGitLabConnection(callback, {
+              ...dependencies,
+              configuration: other,
+            }),
+          ).rejects.toThrow("gitlab_connection_intent_unavailable");
+        }
+        expect(provider.calls().exchangeCalls).toBe(0);
+      });
+
+      it("never matches or changes a sign-in identity by the instance user id", async () => {
+        const stranger = await database.owner();
+        await database.prisma.userExternalIdentity.create({
+          data: {
+            userId: stranger.userId,
+            provider: "gitlab",
+            externalUserId: "42",
+            login: "TEST_stranger",
+          },
+        });
+        const identities = () =>
+          database.prisma.userExternalIdentity.findMany({
+            orderBy: { id: "asc" },
+          });
+        const before = await identities();
+        const { own, callback } = await consent(
+          await instanceTarget("alpha", actor.userId),
+        );
+        await expect(completeGitLabConnection(callback, own)).resolves.toEqual({
+          outcome: "connected",
+        });
+        expect(await identities()).toEqual(before);
+      });
+
+      it("shares an app only after its owner consents as instance admin", async () => {
+        const target = await instanceTarget("alpha", actor.userId);
+        const first = await consent(target);
+        await completeGitLabConnection(first.callback, first.own);
+        expect(await isDefault(target)).toBe(false);
+
+        const owner = actor;
+        actor = await database.owner();
+        const stranger = await consent(target);
+        await expect(
+          completeGitLabConnection(stranger.callback, stranger.own),
+        ).rejects.toThrow("gitlab_connection_intent_unavailable");
+
+        actor = owner;
+        await database.prisma.gitLabUserAuthorization.deleteMany();
+        const admin = await consent(target, { isAdmin: true });
+        await completeGitLabConnection(admin.callback, admin.own);
+        expect(await isDefault(target)).toBe(true);
+      });
+
+      it("refuses an instance older than 19.0", async () => {
+        const { own, callback } = await consent(
+          await instanceTarget("alpha", actor.userId),
+          { version: "18.11.2-ee" },
+        );
+        await expect(completeGitLabConnection(callback, own)).rejects.toThrow(
+          "gitlab_instance_version_unsupported",
+        );
+        expect(await database.prisma.gitLabUserAuthorization.count()).toBe(0);
       });
     });
   },

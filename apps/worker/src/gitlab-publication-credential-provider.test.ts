@@ -1,3 +1,4 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { describe, expect, it, vi } from "vitest";
 import { encryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 import {
@@ -46,6 +47,7 @@ const input = {
 describe("GitLab publication credential provider", () => {
   it("opens the scoped bot client without exposing credentials to its caller", async () => {
     const row = {
+      sourceBaseUrl: "https://gitlab.com",
       ...identity,
       ciphertext: encryptGitLabPublisherCredential(
         identity,
@@ -70,12 +72,14 @@ describe("GitLab publication credential provider", () => {
         },
       },
       env,
+      dotComInstances(),
     );
     const session = await provider.acquireClient(input);
     expect(provider.provider).toBe(ReviewV2ScmProvider.GitLab);
     expect(Object.keys(session).sort()).toEqual(["client", "close"]);
     expect(query).toHaveBeenCalledTimes(2);
     expect(query.mock.calls[0]?.slice(1)).toEqual([
+      ["https://gitlab.com"],
       "attempt",
       "operation",
       "operation-attempt",
@@ -87,6 +91,7 @@ describe("GitLab publication credential provider", () => {
   });
   it("fails before opening a client if authority disappears or bot custody changes", async () => {
     const row = {
+      sourceBaseUrl: "https://gitlab.com",
       ...identity,
       ciphertext: encryptGitLabPublisherCredential(
         identity,
@@ -116,6 +121,7 @@ describe("GitLab publication credential provider", () => {
           },
         },
         env,
+        dotComInstances(),
       );
     await expect(make(changed).acquireClient(input)).rejects.toThrow(
       "gitlab_publication_credential_changed",
@@ -126,6 +132,7 @@ describe("GitLab publication credential provider", () => {
   });
   it("blocks a write if fresh publication safety or lifecycle facts are unavailable", async () => {
     const row = {
+      sourceBaseUrl: "https://gitlab.com",
       ...identity,
       ciphertext: encryptGitLabPublisherCredential(
         identity,
@@ -164,7 +171,7 @@ describe("GitLab publication credential provider", () => {
         },
       },
       env,
-      fetchImpl as typeof fetch,
+      dotComInstances({ fetch: fetchImpl as typeof fetch }),
     );
     const session = await provider.acquireClient(input);
     await expect(
@@ -181,6 +188,7 @@ describe("GitLab publication credential provider", () => {
   });
   it("never sends a write from a reconciliation client, even with current facts", async () => {
     const row = {
+      sourceBaseUrl: "https://gitlab.com",
       ...identity,
       ciphertext: encryptGitLabPublisherCredential(
         identity,
@@ -220,10 +228,12 @@ describe("GitLab publication credential provider", () => {
         },
       },
       env,
-      (async (url: string | URL | Request, init?: RequestInit) => {
-        methods.push(init?.method);
-        return Response.json(String(url).endsWith("/user") ? { id: 57 } : []);
-      }) as typeof fetch,
+      dotComInstances({
+        fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+          methods.push(init?.method);
+          return Response.json(String(url).endsWith("/user") ? { id: 57 } : []);
+        }) as typeof fetch,
+      }),
     );
     const session = await provider.acquireClient({
       ...input,

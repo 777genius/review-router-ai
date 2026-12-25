@@ -12,6 +12,8 @@ type GitLabRepository = {
     | "needs_attention";
   /** Only the person who connected a project can continue its setup. */
   readonly gitLabConnectedByViewer?: boolean;
+  /** Set for a self-managed project with a managed setup. */
+  readonly gitLabInstanceId?: string;
 };
 
 export function gitLabRepositoryStatus(repository: GitLabRepository): string {
@@ -39,7 +41,8 @@ export function GitLabRepositoryDetails({
 }): React.ReactElement {
   const managedSetup =
     mutationsEnabled &&
-    repository.sourceBaseUrl === "https://gitlab.com" &&
+    (repository.sourceBaseUrl === "https://gitlab.com" ||
+      repository.gitLabInstanceId !== undefined) &&
     repository.selected &&
     !repository.archived &&
     /^[1-9][0-9]{0,15}$/u.test(repository.externalRepositoryId);
@@ -53,7 +56,7 @@ export function GitLabRepositoryDetails({
       </p>
       {canRecheck ? (
         <LinkButton
-          href={`/setup/gitlab?projectId=${encodeURIComponent(repository.externalRepositoryId)}&workspaceId=${encodeURIComponent(workspaceId)}`}
+          href={`/setup/gitlab?projectId=${encodeURIComponent(repository.externalRepositoryId)}&workspaceId=${encodeURIComponent(workspaceId)}${repository.gitLabInstanceId ? `&instanceId=${repository.gitLabInstanceId}` : ""}`}
           size="sm"
           variant="outline"
         >

@@ -39,7 +39,11 @@ const projectErrors: Record<ProjectError, string> = {
     "Could not confirm this GitLab project. Check your connection and project permissions.",
 };
 
-function parseOutcome(payload: unknown, fullName: string): Outcome {
+function parseOutcome(
+  payload: unknown,
+  fullName: string,
+  origin: string,
+): Outcome {
   if (
     !payload ||
     typeof payload !== "object" ||
@@ -79,7 +83,7 @@ function parseOutcome(payload: unknown, fullName: string): Outcome {
     throw new Error("invalid_result");
   const url = new URL(result.mergeRequestUrl);
   if (
-    url.origin !== "https://gitlab.com" ||
+    url.origin !== origin ||
     url.username ||
     url.password ||
     url.search ||
@@ -99,11 +103,17 @@ function parseOutcome(payload: unknown, fullName: string): Outcome {
 
 export function GitLabAccountSetup({
   projectId,
-  manualSetupAvailable,
+  instance,
 }: {
   readonly projectId: string;
-  readonly manualSetupAvailable: boolean;
+  /** A self-managed instance; GitLab.com when absent. */
+  readonly instance?:
+    | { readonly id: string; readonly baseUrl: string }
+    | undefined;
 }): React.ReactElement {
+  const installUrl = instance
+    ? `/api/connections/gitlab/instances/${instance.id}/install`
+    : "/api/connections/gitlab/install";
   const [project, setProject] = useState<
     | { kind: "loading" }
     | { kind: "ready"; projectId: string; fullName: string; target: Target }
@@ -116,15 +126,12 @@ export function GitLabAccountSetup({
     void (async () => {
       try {
         const params = new URLSearchParams({ projectId });
-        const response = await fetch(
-          `/api/connections/gitlab/install?${params}`,
-          {
-            method: "GET",
-            credentials: "same-origin",
-            cache: "no-store",
-            signal: controller.signal,
-          },
-        );
+        const response = await fetch(`${installUrl}?${params}`, {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!response.ok) {
           const payload: unknown = await response.json();
           const code =
@@ -167,7 +174,7 @@ export function GitLabAccountSetup({
       }
     })();
     return () => controller.abort();
-  }, [projectId, projectAttempt]);
+  }, [installUrl, projectId, projectAttempt]);
   const target =
     project.kind === "ready" && project.projectId === projectId
       ? project.target
@@ -201,7 +208,7 @@ export function GitLabAccountSetup({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const check = async () => {
       try {
-        const response = await fetch("/api/connections/gitlab/install", {
+        const response = await fetch(installUrl, {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
@@ -242,7 +249,7 @@ export function GitLabAccountSetup({
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [currentOutcome?.mode, projectId, statusAttempt]);
+  }, [currentOutcome?.mode, installUrl, projectId, statusAttempt]);
   const currentReviewStatus =
     reviewStatus?.projectId === projectId ? reviewStatus.status : "pending";
   async function checkAccess(): Promise<void> {
@@ -256,7 +263,7 @@ export function GitLabAccountSetup({
     setCheckingAccess(true);
     setError(null);
     try {
-      const response = await fetch("/api/connections/gitlab/install", {
+      const response = await fetch(installUrl, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -302,7 +309,7 @@ export function GitLabAccountSetup({
     setOutcome(null);
     setReviewStatus(null);
     try {
-      const response = await fetch("/api/connections/gitlab/install", {
+      const response = await fetch(installUrl, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -343,6 +350,8 @@ export function GitLabAccountSetup({
             "This project already has a setup or needs repair. No duplicate was created.",
           gitlab_project_setup_repair_required:
             "Setup needs repair before it can be retried. No automatic retry was attempted.",
+          gitlab_service_account_rate_limited:
+            "GitLab is limiting service account creation. Wait a minute and retry setup.",
           gitlab_webhook_setup_repair_required:
             "ReviewRouter could not confirm the GitLab webhook. Wait and retry setup; duplicate hooks will not be created.",
           gitlab_webhook_setup_busy:
@@ -379,7 +388,11 @@ export function GitLabAccountSetup({
       }
       setOutcome({
         projectId,
-        value: parseOutcome(payload, project.fullName),
+        value: parseOutcome(
+          payload,
+          project.fullName,
+          instance?.baseUrl ?? "https://gitlab.com",
+        ),
       });
     } catch {
       setError({
@@ -499,7 +512,11 @@ export function GitLabAccountSetup({
               admin to add one.
             </p>
           )}
-          <p>Automatic reviews currently require a GitLab-hosted runner.</p>
+          <p>
+            {instance
+              ? "Reviews run on your runners. Their administrators can access the review credentials."
+              : "Automatic reviews currently require a GitLab-hosted runner."}
+          </p>
           <p role="status">
             {currentReviewStatus === "active"
               ? "GitLab review setup is active."
@@ -532,11 +549,6 @@ export function GitLabAccountSetup({
             Open setup merge request
           </LinkButton>
         </>
-      ) : null}
-      {manualSetupAvailable ? (
-        <LinkButton href="/setup/gitlab" variant="outline">
-          Use advanced manual setup
-        </LinkButton>
       ) : null}
     </section>
   );

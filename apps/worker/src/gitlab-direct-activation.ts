@@ -66,6 +66,7 @@ export class GitLabDirectActivation {
 
   async activate(input: {
     readonly projectId: string;
+    readonly sourceBaseUrl: string;
     readonly scmRepositoryIdentityId: string;
   }): Promise<"created" | "existing" | "blocked"> {
     const d = this.d;

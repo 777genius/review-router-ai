@@ -121,6 +121,21 @@ describe("protected GitLab review session admission", () => {
       );
     },
   );
+  it("accepts a self-managed runner on a user instance only", async () => {
+    const f = fixture();
+    const iss = "https://gitlab.example.test";
+    f.verifier.verify.mockResolvedValue({
+      ...claims,
+      iss,
+      runner_environment: "self-hosted",
+    });
+    await expect(
+      exchangeProtectedGitLabCiIdToken(input, f),
+    ).resolves.toMatchObject({
+      sourceBaseUrl: iss,
+      runnerEnvironment: "self-hosted",
+    });
+  });
   it("rejects an MR that changes during protected admission", async () => {
     const f = fixture();
     const current = await f.mergeRequests.getMergeRequest();
@@ -213,6 +228,7 @@ describe("protected GitLab review session admission", () => {
       publisherAccountId: "57",
     });
     expect(f.mergeRequests.getMergeRequest).toHaveBeenCalledWith({
+      sourceBaseUrl: "https://gitlab.com",
       projectId: "123",
       mergeRequestIid: "5",
       jobToken: "job",

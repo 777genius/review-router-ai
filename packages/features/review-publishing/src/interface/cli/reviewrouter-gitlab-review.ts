@@ -30,6 +30,13 @@ import {
   fetchGitLabReviewRuntimeConfig,
 } from "./gitlab-review-run-authorization";
 import { runGitLabManagedReviewProcess } from "./gitlab-managed-review-process";
+import {
+  gitLabDotCom,
+  gitLabDotComBaseUrl,
+  gitLabInstance,
+  gitLabInstanceFromOperatorApiUrl,
+  type GitLabInstance,
+} from "@reviewrouter/shared/scm";
 
 type FetchLike = typeof fetch;
 
@@ -86,6 +93,8 @@ type GitLabControlPlaneSessionMetadata = {
   readonly expiresAt: string;
   readonly publisherAccountId?: string | undefined;
   readonly runnerEnvironment?: string | undefined;
+  /** Instance the server verified; GitLab.com when an older server omits it. */
+  readonly sourceBaseUrl?: string | undefined;
 };
 
 const defaultCodexModel = "gpt-5.5";
@@ -146,7 +155,13 @@ export async function runGitLabReviewCli(
     readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID") &&
     !options.modelOutputFile
   ) {
-    if (controlPlaneSession.runnerEnvironment !== "gitlab-hosted")
+    if (
+      controlPlaneSession.runnerEnvironment !== "gitlab-hosted" &&
+      !(
+        controlPlaneSession.runnerEnvironment === "self-hosted" &&
+        isSelfManaged(controlPlaneSession.sourceBaseUrl)
+      )
+    )
       throw new Error("gitlab_review_hosted_runner_required");
     if (options.diffFile)
       throw new Error("gitlab_review_managed_diff_override_invalid");
@@ -282,6 +297,7 @@ export async function runGitLabReviewCli(
       !currentSession ||
       "skipped" in currentSession ||
       currentSession.repository !== controlPlaneSession.repository ||
+      currentSession.sourceBaseUrl !== controlPlaneSession.sourceBaseUrl ||
       currentSession.publisherAccountId !==
         controlPlaneSession.publisherAccountId
     ) {
@@ -291,6 +307,11 @@ export async function runGitLabReviewCli(
   }
 
   const target = buildGitLabTargetFromEnv(env);
+  const instance = resolveJobGitLabInstance(
+    env,
+    controlPlaneSession,
+    input.fetchImpl ?? fetch,
+  );
   const encryptionKey = env.REVIEWROUTER_GITLAB_CREDENTIAL_KEY;
   const publisherToken = readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID")
     ? await readProtectedGitLabPublisherCredential({
@@ -303,7 +324,7 @@ export async function runGitLabReviewCli(
           accountId: controlPlaneSession?.publisherAccountId ?? "",
           jobToken: readRequiredEnv(env, "CI_JOB_TOKEN"),
           key: encryptionKey,
-          fetchImpl: input.fetchImpl ?? fetch,
+          instance,
           now: input.now ?? new Date(),
         })
       : readRequiredEnv(env, "REVIEWROUTER_GITLAB_TOKEN");
@@ -320,14 +341,7 @@ export async function runGitLabReviewCli(
     {
       publisher: new GitLabReviewPublisher({
         token: publisherToken,
-        ...(readOptionalEnv(env, "REVIEWROUTER_GITLAB_API_BASE_URL")
-          ? {
-              apiBaseUrl: readOptionalEnv(
-                env,
-                "REVIEWROUTER_GITLAB_API_BASE_URL",
-              ),
-            }
-          : {}),
+        apiBaseUrl: instance.apiUrl,
         fetchImpl: input.fetchImpl ?? fetch,
       }),
     },
@@ -352,6 +366,32 @@ export async function runGitLabReviewCli(
       2,
     )}\n`,
   );
+}
+
+function isSelfManaged(sourceBaseUrl: string | undefined): boolean {
+  return !!sourceBaseUrl && sourceBaseUrl !== gitLabDotComBaseUrl;
+}
+
+/**
+ * Where the job's GitLab credentials may go. A protected review uses only the
+ * server-verified instance, so CI variables cannot redirect its tokens. Manual
+ * jobs use the runner's own API URL and never fall back to another host.
+ */
+function resolveJobGitLabInstance(
+  env: Readonly<Record<string, string | undefined>>,
+  session: GitLabControlPlaneSessionMetadata | null,
+  fetchImpl: FetchLike,
+): GitLabInstance {
+  if (readOptionalEnv(env, "REVIEWROUTER_REQUEST_ID"))
+    return session?.sourceBaseUrl
+      ? gitLabInstance(session.sourceBaseUrl, fetchImpl)
+      : gitLabDotCom(fetchImpl);
+  const apiUrl =
+    readOptionalEnv(env, "REVIEWROUTER_GITLAB_API_BASE_URL") ??
+    readOptionalEnv(env, "CI_API_V4_URL");
+  return apiUrl
+    ? gitLabInstanceFromOperatorApiUrl(apiUrl, fetchImpl)
+    : gitLabDotCom(fetchImpl);
 }
 
 /** Release the bot credential only after analysis and fresh protected admission. */
@@ -1036,6 +1076,7 @@ async function maybeExchangeGitLabControlPlaneSession(input: {
     ...(body.runnerEnvironment
       ? { runnerEnvironment: body.runnerEnvironment }
       : {}),
+    ...(body.sourceBaseUrl ? { sourceBaseUrl: body.sourceBaseUrl } : {}),
     ...(body.publisherAccountId
       ? { publisherAccountId: body.publisherAccountId }
       : {}),
@@ -1233,6 +1274,7 @@ function isControlPlaneSessionExchangeResponse(value: unknown): value is {
   readonly repository: string;
   readonly publisherAccountId?: string | undefined;
   readonly runnerEnvironment?: string | undefined;
+  readonly sourceBaseUrl?: string | undefined;
 } {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -1246,8 +1288,13 @@ function isControlPlaneSessionExchangeResponse(value: unknown): value is {
     record.expiresAt.length > 0 &&
     typeof record.repository === "string" &&
     record.repository.length > 0 &&
+    (record.sourceBaseUrl === undefined ||
+      (typeof record.sourceBaseUrl === "string" &&
+        /^https:\/\/[a-z0-9.-]+$/u.test(record.sourceBaseUrl))) &&
     (record.runnerEnvironment === undefined ||
-      record.runnerEnvironment === "gitlab-hosted") &&
+      record.runnerEnvironment === "gitlab-hosted" ||
+      (record.runnerEnvironment === "self-hosted" &&
+        isSelfManaged(record.sourceBaseUrl as string | undefined))) &&
     (record.publisherAccountId === undefined ||
       (typeof record.publisherAccountId === "string" &&
         /^[1-9][0-9]{0,15}$/u.test(record.publisherAccountId) &&

@@ -9,9 +9,11 @@ import {
   GitLabManagedReviewBranchGateway,
   GitLabProjectServiceAccounts,
   GitLabProjectReviewWebhook,
-  parseGitLabRuntimeReleaseBindings,
+  gitLabWebhookInstanceId,
   resolveGitLabRuntimeImages,
+  type GitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import { assertDashboardSignedInMutationActor } from "../../../workspace-access/server";
 import {
   resolveReviewRouterPublicWebUrl,
@@ -19,7 +21,12 @@ import {
 } from "../../../workflow-provisioning/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
-import { createGitLabAccountConnectionDependencies } from "../server/gitlab-account-connection";
+import {
+  createGitLabInstanceProjectContext,
+  dotComProjectContext,
+  type GitLabInstanceRouteContext,
+  type GitLabProjectContext,
+} from "../server/gitlab-project-context";
 import { checkGitLabAccountProjectAccess } from "../server/gitlab-project-access";
 import {
   ensureGitLabNamespaceWorkspace,
@@ -31,6 +38,18 @@ import { PrismaGitLabInstallationInventory } from "../server/gitlab-installation
 import { PrismaGitLabPublisherJournal } from "../server/gitlab-project-publisher-journal";
 import { PrismaGitLabProjectWebhookProvisioner } from "../server/gitlab-project-webhook-provisioner";
 import { readGitLabReviewSetupStatus } from "../server/gitlab-review-setup-status";
+
+/** A self-managed project is installed or rechecked only with images whose job
+ * supports it. */
+export function trustedGitLabRuntimeImages(
+  images: GitLabRuntimeImages,
+  sourceBaseUrl: string,
+): readonly string[] {
+  if (sourceBaseUrl === gitLabDotComBaseUrl) return [...images.supported];
+  if (!images.selfManaged.has(images.current))
+    throw new Error("gitlab_protected_runtime_unavailable");
+  return [...images.selfManaged];
+}
 
 const bodySchema = z
   .object({
@@ -44,8 +63,24 @@ const headers = {
 };
 
 /** Resolve the selected project name from the current GitLab grant for confirmation. */
-export async function handleGitLabAccountSelectedProjectGet(
+export function handleGitLabAccountSelectedProjectGet(
   request: NextRequest,
+): Promise<Response> {
+  return selectedProjectGet(request, () => dotComProjectContext(request));
+}
+
+export function handleGitLabInstanceSelectedProjectGet(
+  request: NextRequest,
+  context: GitLabInstanceRouteContext,
+): Promise<Response> {
+  return selectedProjectGet(request, () =>
+    createGitLabInstanceProjectContext(request, context),
+  );
+}
+
+async function selectedProjectGet(
+  request: NextRequest,
+  projectContext: () => Promise<GitLabProjectContext>,
 ): Promise<Response> {
   try {
     const params = [...request.nextUrl.searchParams.entries()];
@@ -64,7 +99,7 @@ export async function handleGitLabAccountSelectedProjectGet(
         { status: 400, headers },
       );
     const projectId = parsed.data;
-    const connection = createGitLabAccountConnectionDependencies(request);
+    const { connection, instance } = await projectContext();
     const project = await withGitLabConnection(
       connection,
       async (lease, assertCurrent) => {
@@ -74,6 +109,7 @@ export async function handleGitLabAccountSelectedProjectGet(
           token: lease.accessToken,
           tokenAuthMode: "bearer",
           assertCurrent,
+          instance: instance,
         });
         const selected = await gateway.resolveSelectedAccountProject({
           projectId,
@@ -83,6 +119,7 @@ export async function handleGitLabAccountSelectedProjectGet(
           projectId,
           userId: lease.userId,
           externalUserId: lease.externalUserId,
+          sourceBaseUrl: instance.baseUrl,
         });
         return {
           projectId: selected.projectId,
@@ -129,8 +166,24 @@ export async function handleGitLabAccountSelectedProjectGet(
   }
 }
 
-export async function handleGitLabAccountInstallPost(
+export function handleGitLabAccountInstallPost(
   request: NextRequest,
+): Promise<Response> {
+  return installPost(request, () => dotComProjectContext(request));
+}
+
+export function handleGitLabInstanceInstallPost(
+  request: NextRequest,
+  context: GitLabInstanceRouteContext,
+): Promise<Response> {
+  return installPost(request, () =>
+    createGitLabInstanceProjectContext(request, context),
+  );
+}
+
+async function installPost(
+  request: NextRequest,
+  projectContext: () => Promise<GitLabProjectContext>,
 ): Promise<Response> {
   try {
     if (
@@ -144,7 +197,8 @@ export async function handleGitLabAccountInstallPost(
     }
     const body = bodySchema.parse(await readBoundedRequestJson(request, 4096));
     const actor = await assertDashboardSignedInMutationActor();
-    const connection = createGitLabAccountConnectionDependencies(request);
+    const { connection, instance } = await projectContext();
+    const sourceBaseUrl = instance.baseUrl;
     const result = await withGitLabConnection(
       connection,
       async (lease, assertLease) => {
@@ -161,7 +215,12 @@ export async function handleGitLabAccountInstallPost(
         // Only the caller's own receipt names a workspace here, so status and
         // access checks work after access is lost and reveal nothing else.
         const receipt = await prisma.gitLabProjectProvisioning.findUnique({
-          where: { projectId: body.projectId },
+          where: {
+            sourceBaseUrl_projectId: {
+              sourceBaseUrl,
+              projectId: body.projectId,
+            },
+          },
           select: { workspaceId: true, userId: true },
         });
         const ownWorkspaceId =
@@ -177,25 +236,32 @@ export async function handleGitLabAccountInstallPost(
             };
           const currentImage =
             process.env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE?.trim();
+          const images = currentImage
+            ? resolveGitLabRuntimeImages({
+                current: currentImage,
+                rawBindings:
+                  process.env
+                    .REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
+              })
+            : null;
           const status = await readGitLabReviewSetupStatus(prisma, {
             projectId: body.projectId,
+            sourceBaseUrl,
             workspaceId: ownWorkspaceId,
             userId: lease.userId,
             authorizationId: lease.authorizationId,
             webhookConfigDigest: gitLabWebhookConfigurationDigest({
               projectId: body.projectId,
+              instanceId: gitLabWebhookInstanceId(sourceBaseUrl),
               apiBaseUrl: resolveWorkflowPublicApiUrl(),
               workspaceId: ownWorkspaceId,
               userId: lease.userId,
               authorizationId: lease.authorizationId,
             }),
-            supportedRuntimeImages: currentImage
-              ? resolveGitLabRuntimeImages({
-                  current: currentImage,
-                  rawBindings:
-                    process.env
-                      .REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
-                }).supported
+            supportedRuntimeImages: images
+              ? sourceBaseUrl === gitLabDotComBaseUrl
+                ? images.supported
+                : images.selfManaged
               : null,
           });
           await assertCurrent();
@@ -205,8 +271,9 @@ export async function handleGitLabAccountInstallPost(
           token: lease.accessToken,
           tokenAuthMode: "bearer",
           assertCurrent,
+          instance: instance,
         });
-        const journal = new PrismaGitLabPublisherJournal(prisma);
+        const journal = new PrismaGitLabPublisherJournal(prisma, sourceBaseUrl);
         // Maintainer access on the live project comes before any lookup of the
         // project in our data beyond the caller's own receipt.
         await checkGitLabAccountProjectAccess(
@@ -221,45 +288,59 @@ export async function handleGitLabAccountInstallPost(
           throw new Error("gitlab_protected_runtime_unavailable");
         // These operator-owned receipts are the same trusted release bindings
         // used by the API and worker. Project YAML is never an authority.
-        const bindings =
-          process.env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON;
-        const trustedRuntimeImages = bindings
-          ? [...parseGitLabRuntimeReleaseBindings(bindings).keys()]
-          : undefined;
+        const images = resolveGitLabRuntimeImages({
+          current: runtimeImage,
+          rawBindings:
+            process.env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
+        });
+        const trustedRuntimeImages = trustedGitLabRuntimeImages(
+          images,
+          sourceBaseUrl,
+        );
         const credentials = new PrismaGitLabProtectedPublisherCredentialWriter(
           prisma,
+          sourceBaseUrl,
         );
         // Do not create a workspace for a setup that cannot start.
         credentials.assertConfigured();
         const { workspaceId } = await ensureGitLabNamespaceWorkspace(
           prisma,
           gateway,
-          { projectId: body.projectId, lease },
+          { projectId: body.projectId, lease, sourceBaseUrl },
         );
         return installProtectedGitLabAccountProject(
           {
             projectId: body.projectId,
+            sourceBaseUrl,
             workspaceId,
             lease,
             runtimeImage,
-            ...(trustedRuntimeImages ? { trustedRuntimeImages } : {}),
+            trustedRuntimeImages,
             apiBaseUrl: resolveWorkflowPublicApiUrl(),
             audience:
               process.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter",
           },
           {
             gateway,
-            accounts: new GitLabProjectServiceAccounts(lease.accessToken),
+            accounts: new GitLabProjectServiceAccounts(
+              lease.accessToken,
+              instance,
+            ),
             branch: new GitLabManagedReviewBranchGateway(
               lease.accessToken,
               assertCurrent,
+              instance,
             ),
             journal,
             credentials,
             inventory: new PrismaGitLabInstallationInventory(prisma),
             webhook: new PrismaGitLabProjectWebhookProvisioner(
               prisma,
-              new GitLabProjectReviewWebhook(lease.accessToken, assertCurrent),
+              new GitLabProjectReviewWebhook(
+                lease.accessToken,
+                assertCurrent,
+                instance,
+              ),
             ),
             assertCurrent,
             now: () => new Date(),
@@ -282,6 +363,7 @@ export async function handleGitLabAccountInstallPost(
       "gitlab_project_variable_conflict",
       "gitlab_project_setup_existing_or_repair_required",
       "gitlab_project_setup_repair_required",
+      "gitlab_service_account_rate_limited",
       "gitlab_connection_reconnect_required",
       "gitlab_connection_requires_sign_in",
       "gitlab_project_setup_changed",

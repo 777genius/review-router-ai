@@ -288,19 +288,18 @@ function buildPublisherFromEnv(input: {
         onWarning: input.onWarning,
       });
     }
-    case "gitlab":
+    case "gitlab": {
+      // A runner always sets CI_API_V4_URL, so a self-managed token is never
+      // sent to GitLab.com.
+      const apiBaseUrl =
+        readOptionalEnv(input.env, "REVIEWROUTER_GITLAB_API_BASE_URL") ??
+        readOptionalEnv(input.env, "CI_API_V4_URL");
       return new GitLabReviewPublisher({
         token: readRequiredEnv(input.env, "REVIEWROUTER_GITLAB_TOKEN"),
-        ...(readOptionalEnv(input.env, "REVIEWROUTER_GITLAB_API_BASE_URL")
-          ? {
-              apiBaseUrl: readOptionalEnv(
-                input.env,
-                "REVIEWROUTER_GITLAB_API_BASE_URL",
-              ),
-            }
-          : {}),
+        ...(apiBaseUrl ? { apiBaseUrl } : {}),
         fetchImpl: input.fetchImpl,
       });
+    }
   }
 }
 

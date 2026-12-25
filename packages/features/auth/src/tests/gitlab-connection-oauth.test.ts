@@ -91,12 +91,14 @@ describe("GitLab read-only product OAuth transport", () => {
         const oauth = new OpenIdGitLabConnectionOAuth(
           configuration,
           "TEST_secret",
-          new Issuer({
-            issuer: origin,
-            authorization_endpoint: origin + "/oauth/authorize",
-            token_endpoint: origin + "/oauth/token",
-          }),
-          origin,
+          {
+            resourceOrigin: origin,
+            issuer: new Issuer({
+              issuer: origin,
+              authorization_endpoint: origin + "/oauth/authorize",
+              token_endpoint: origin + "/oauth/token",
+            }),
+          },
         );
         const requestedScope =
           scenario === "valid-api" || scenario === "api-downgrade"
@@ -141,4 +143,51 @@ describe("GitLab read-only product OAuth transport", () => {
       }
     },
   );
+  it.each([
+    ["a refused connection", null, "gitlab_connection_refresh_not_sent"],
+    ["an error answer", 500, "gitlab_connection_provider_unavailable"],
+  ] as const)("classifies a refresh that hit %s", async (_, status, code) => {
+    const server = createServer((_request, response) =>
+      response.writeHead(status ?? 500).end(),
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("fixture");
+    const origin = `http://127.0.0.1:${address.port}`;
+    const close = () =>
+      new Promise<void>((resolve) => server.close(() => resolve()));
+    if (status === null) await close();
+    try {
+      const oauth = new OpenIdGitLabConnectionOAuth(
+        {
+          sourceBaseUrl: "https://gitlab.com",
+          clientId: "TEST_client",
+          callbackUrl:
+            "https://reviewrouter.example/api/connections/gitlab/callback",
+        },
+        "TEST_secret",
+        {
+          issuer: new Issuer({
+            issuer: origin,
+            token_endpoint: origin + "/oauth/token",
+          }),
+        },
+      );
+      await expect(
+        oauth.refresh({
+          kind: "refresh",
+          scope: "api",
+          authorizationId: "a",
+          revision: 1,
+          attemptId: "b",
+          externalUserId: "42",
+          refreshToken: "TEST_refresh",
+        }),
+      ).rejects.toThrow(code);
+    } finally {
+      if (status !== null) await close();
+    }
+  });
 });

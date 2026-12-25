@@ -1,7 +1,7 @@
 import type { GitLabMergeRequestPort } from "../../application/ports/gitlab-repository-port";
 import type { GitLabMergeRequestIdentity } from "../../domain/gitlab-ci-identity";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
-const defaultGitLabApiBaseUrl = "https://gitlab.com/api/v4";
 type GitLabTokenAuthMode = "private-token" | "bearer";
 
 type GitLabMergeRequestApiResponse = {
@@ -22,24 +22,18 @@ type GitLabMergeRequestApiResponse = {
 export type GitLabMergeRequestGatewayOptions = {
   readonly token?: string | undefined;
   readonly tokenAuthMode?: GitLabTokenAuthMode | undefined;
-  readonly apiBaseUrl?: string | undefined;
-  readonly fetchImpl?: typeof fetch | undefined;
+  readonly instance: GitLabInstance;
 };
 
 export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
   private readonly token: string | undefined;
   private readonly tokenAuthMode: GitLabTokenAuthMode;
-  private readonly apiBaseUrl: string;
-  private readonly fetchImpl: typeof fetch;
+  private readonly instance: GitLabInstance;
 
   constructor(options: GitLabMergeRequestGatewayOptions) {
     this.token = options.token;
     this.tokenAuthMode = options.tokenAuthMode ?? "private-token";
-    this.apiBaseUrl = (options.apiBaseUrl ?? defaultGitLabApiBaseUrl).replace(
-      /\/+$/,
-      "",
-    );
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.instance = options.instance;
   }
 
   async getMergeRequest(input: {
@@ -109,7 +103,7 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
   ): Promise<T> {
     let response: Response;
     try {
-      response = await this.fetchImpl(`${this.apiBaseUrl}${path}`, {
+      response = await this.instance.fetch(`${this.instance.apiUrl}${path}`, {
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
         headers: {
@@ -136,5 +130,30 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
       return { Authorization: `Bearer ${this.token}` };
     }
     return { "PRIVATE-TOKEN": this.token };
+  }
+}
+
+/**
+ * The operator's token belongs to the home instance only. Any other instance is
+ * read with the job's own token, through the guarded fetch.
+ */
+export class InstanceGitLabMergeRequestGateway implements GitLabMergeRequestPort {
+  constructor(
+    private readonly input: {
+      readonly homeBaseUrl: string;
+      readonly home: GitLabMergeRequestGateway;
+      readonly instance: (baseUrl: string) => GitLabInstance;
+    },
+  ) {}
+
+  async getMergeRequest(
+    input: Parameters<GitLabMergeRequestPort["getMergeRequest"]>[0],
+  ): Promise<GitLabMergeRequestIdentity> {
+    if (input.sourceBaseUrl === this.input.homeBaseUrl)
+      return this.input.home.getMergeRequest(input);
+    if (!input.jobToken) throw new Error("gitlab_job_token_required");
+    return new GitLabMergeRequestGateway({
+      instance: this.input.instance(input.sourceBaseUrl),
+    }).getMergeRequest(input);
   }
 }

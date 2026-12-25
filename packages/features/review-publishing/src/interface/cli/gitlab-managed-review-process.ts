@@ -68,8 +68,8 @@ export async function runGitLabManagedReviewProcess(input: {
   )
     throw new Error("gitlab_review_engine_unavailable");
   // GitLab's checkout and its sibling file-variable directory can both be
-  // world-readable. The authenticated admission requires a GitLab-hosted
-  // ephemeral runner. Keep this directory private until job teardown: an
+  // world-readable. GitLab.com admission requires a hosted ephemeral runner;
+  // self-managed runners are trusted by their instance. Keep this directory private until job teardown: an
   // untrusted descendant may have escaped the engine's process group.
   const builds = resolve(input.buildsDirectory);
   const [buildsInfo, realBuilds, realProject] = await Promise.all([

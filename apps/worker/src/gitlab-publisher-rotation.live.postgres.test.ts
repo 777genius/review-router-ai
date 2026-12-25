@@ -1,3 +1,4 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,6 +17,7 @@ import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential
 import { GitLabPublisherRotationSweep } from "./gitlab-publisher-rotation";
 import { PrismaGitLabPublisherRotationStore } from "./gitlab-publisher-rotation-store";
 import { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const bundleText = process.env.GITLAB_ROTATION_LIVE_OAUTH_BUNDLE;
 const workerUrl = process.env.GITLAB_ROTATION_TEST_WORKER_URL;
@@ -91,7 +93,10 @@ describe.skipIf(!bundleText)("real GitLab publisher rotation", () => {
       Accept: "application/json",
       "Content-Type": "application/json",
     };
-    const accounts = new GitLabProjectServiceAccounts(grant.accessToken);
+    const accounts = new GitLabProjectServiceAccounts(
+      grant.accessToken,
+      gitLabDotCom(),
+    );
     const names = ["REVIEWROUTER_API_URL", "REVIEWROUTER_ID_TOKEN_AUDIENCE"];
     const created: string[] = [];
     let accountId: string | undefined;
@@ -214,18 +219,16 @@ describe.skipIf(!bundleText)("real GitLab publisher rotation", () => {
       }
       const leases = new GitLabAutomationCredentialLeases(
         new PrismaGitLabAutomationStore(prisma, env),
-        oauth,
-        configuration,
+        dotComInstances({ configuration: configuration, oauth: oauth }),
       );
       const sweep = new GitLabPublisherRotationSweep({
         store: new PrismaGitLabPublisherRotationStore(
           prisma,
-          bundle.clientId,
+          dotComInstances(),
           env,
         ),
-        scopes: new GitLabReviewIngressScopes(prisma),
+        scopes: new GitLabReviewIngressScopes(prisma, "client"),
         leases,
-        clientId: bundle.clientId,
         apiBaseUrl: "https://api.example",
         audience: "reviewrouter",
         env,

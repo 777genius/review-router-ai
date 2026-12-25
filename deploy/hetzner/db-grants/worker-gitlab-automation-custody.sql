@@ -21,7 +21,13 @@ BEGIN
     'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)',
     'public.rr_gitlab_activation_publisher_ready(jsonb)',
     'public.rr_gitlab_rotation_candidates(text,integer)', 'public.rr_gitlab_rotation_read(jsonb)',
-    'public.rr_gitlab_rotation_change(jsonb,text,jsonb)', 'public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)'] LOOP
+    'public.rr_gitlab_rotation_change(jsonb,text,jsonb)', 'public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)',
+    'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text)',
+    'public.rr_gitlab_rotation_candidates(text,integer,text)',
+    'public.rr_gitlab_automation_release(text,integer,text,uuid)',
+    'public.rr_gitlab_worker_instance_urls()',
+    'public.rr_gitlab_worker_instance_app(text)',
+    'public.rr_gitlab_api_instance_urls()'] LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL THEN CONTINUE; END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_roles o ON o.oid = p.proowner
@@ -61,17 +67,23 @@ BEGIN
     RAISE EXCEPTION 'gitlab automation custody owner was untrusted';
   END IF;
   FOR signature, expected_hash IN SELECT * FROM (VALUES
-    ('public.rr_gitlab_automation_lock(jsonb)', 'e86f17fa5e2d47b4a9b1d65c3c49598665b5d1f3e296946fdb2526ed5f08c90d'),
+    ('public.rr_gitlab_automation_lock(jsonb)', 'b0f1d4e377c98e301900796d220997204973804be5dc6f0b80e41c8074c25236'),
     ('public.rr_gitlab_automation_transition(jsonb,text,jsonb)', '358c8bb75009aafe88cf135b886649256c74f05faba824485dbcf35e68715570'),
     ('public.rr_gitlab_automation_fail(text,integer,text,uuid)', 'b944e3cc55f0f2ecebd1b4ac745e382e21a4317b42eec7f144d8547c8382538c'),
-    ('public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)', '0e0759a128159ba15d46c08c3d0b5d02b09fd9f6e52008a4ec8bd13e14e59085'),
-    ('public.rr_gitlab_project_suspend(jsonb,timestamp without time zone)', '56c6d5bd39ca7f0c512aeb88e2ab89e8cce0129038ad1cf04c756724a9100995'),
-    ('public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)', 'a2f79f402a4626dcf4fdba057371340cf0484bbe710a203560f00dc925a3b635'),
-    ('public.rr_gitlab_activation_publisher_ready(jsonb)', '80b7c20815500ebfc02d5ebda554f13cfc5b24c54b30ff5478b5ef2e0f911949'),
-    ('public.rr_gitlab_rotation_candidates(text,integer)', 'd1b948101f1f1569ecfb6c17b4901dbd8708e6b68002594035db8c483b941b1c'),
-    ('public.rr_gitlab_rotation_read(jsonb)', 'd4a1b9b1b3874f15c40906afcf2cccb27902a93b787a55eeaef806083f7c8def'),
-    ('public.rr_gitlab_rotation_change(jsonb,text,jsonb)', '8b2f4e0c53c0c70028e4b71c28bee1e1f9b35669992fbff9ab39433355d848b1'),
-    ('public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)', '00f1aa4c88a7db786663c59caaee0268ec074c6517cf10c6f49803326d9482e7')
+    ('public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)', '6085439efdd9b503b7f7607e17a2b394029ece6fe99028c22d3e5f3dd6a102db'),
+    ('public.rr_gitlab_project_suspend(jsonb,timestamp without time zone)', '4415659248522962d4f8fa3fab5765fc43c4820d2ac5298706b38f5edb013f41'),
+    ('public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)', 'e37a74fd435643e3657f3804cdbd9f1fa5a5d1239fbd30173c49eac43cb648ab'),
+    ('public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text)', '115d66edd6065596da0a332eb19c87c9d2d5445f21b8cfa53595e1a12ea9feb6'),
+    ('public.rr_gitlab_activation_publisher_ready(jsonb)', 'aeb38931be926f7b542b29b30f43556860b148ca4061b1634ced543c7fb01b6f'),
+    ('public.rr_gitlab_rotation_candidates(text,integer)', '3f9039ddf2943a54b7fb70a72546c1a90a24ab2e25ac8bf6eac084e8b24dedf3'),
+    ('public.rr_gitlab_rotation_candidates(text,integer,text)', '83bad1ed73b5f098a6877eb4fe6a178ac91e439166a42623a805461bcf0ac4db'),
+    ('public.rr_gitlab_rotation_read(jsonb)', 'd52035107fd7d7f7ebfc546e10b6943b09c47e437a75e0cbb48366beb4a2193c'),
+    ('public.rr_gitlab_rotation_change(jsonb,text,jsonb)', '16c8b2d825ff16a396c33b61c9d2533a25493442b65698f88f705c805f694b43'),
+    ('public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)', 'd4adb442c7191b681f0153fd62cfabd7fe6fb9d4c662bcd87308beb52b3f40a3'),
+    ('public.rr_gitlab_automation_release(text,integer,text,uuid)', '031c7caf4fa364067e4b801123479f451f9e1e07b17bbfee1037a46967798ac3'),
+    ('public.rr_gitlab_worker_instance_urls()', '70ebfeaa4ce6280bc6f0fe5096c6f360c5ad220aa7861d9654ce086becc6a2cf'),
+    ('public.rr_gitlab_worker_instance_app(text)', '1588b9adea484f8e6cb9cc5e8f1158d858eb84ffbf98bff17f1b310dbc00cd67'),
+    ('public.rr_gitlab_api_instance_urls()', '7a3408cf1ce527943a9b8b08591e0a3eaf29626fc058bbdc5b0448b3db968b55')
   ) AS expected(signature, digest) LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
@@ -80,7 +92,10 @@ BEGIN
         AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']::text[]
         AND owner.rolname IN ('reviewrouter_release_schema_owner','reviewrouter',session_user)
         AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc, 'UTF8')), 'hex') = expected_hash
-        AND ((signature LIKE '%_lock(%' AND p.proretset AND p.prorettype = 'public."GitLabUserAuthorization"'::regtype)
+        AND ((signature LIKE '%_release(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype)
+          OR (signature LIKE '%_instance_urls(%' AND p.proretset AND p.prorettype = 'text'::regtype)
+          OR (signature LIKE '%_instance_app(%' AND p.proretset AND p.prorettype = 'record'::regtype)
+          OR (signature LIKE '%_lock(%' AND p.proretset AND p.prorettype = 'public."GitLabUserAuthorization"'::regtype)
           OR (signature LIKE '%_transition(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype)
           OR (signature LIKE '%_fail(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype)
           OR (signature LIKE '%_rename(%' AND NOT p.proretset AND p.prorettype = 'boolean'::regtype)
@@ -103,7 +118,8 @@ BEGIN
   FOREACH relation_name IN ARRAY ARRAY['User','UserExternalIdentity','ReviewRequestedIntent','RepositoryConnection',
     'GitLabInstallation','GitLabProjectProvisioning','GitLabProjectPublisherCredential','GitLabUserAuthorization','WorkspaceMember','ScmRepositoryIdentity',
     'ReviewPublicationAttemptV2','ReviewPublicationClaimTermV2','ReviewPublicationOperationV2','ReviewPublicationOperationAttemptV2',
-    'ReviewRunAuthorization','ReviewMutationAuthority','ReviewSchedulingPause','GitLabProtectedReviewConfig'] LOOP
+    'ReviewRunAuthorization','ReviewMutationAuthority','ReviewSchedulingPause','GitLabProtectedReviewConfig',
+    'GitLabInstance','GitLabInstanceApp'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_roles o ON o.oid=c.relowner
       WHERE c.oid=pg_catalog.to_regclass(pg_catalog.format('public.%I',relation_name))
         AND o.rolname IN ('reviewrouter','reviewrouter_release_schema_owner',session_user)) THEN
@@ -117,7 +133,12 @@ $verify$;
 GRANT SELECT, UPDATE ("status","revision","login","encryptedAccessToken","encryptedRefreshToken",
   "accessTokenExpiresAt","refreshAttemptId","refreshDeadline","updatedAt")
   ON public."GitLabUserAuthorization" TO reviewrouter;
-GRANT SELECT ("id","projectId","workspaceId","authorizationId","authorizationRevision","userId","phase","accountId","tokenId","rotationAttemptId","replacementTokenId","webhookCreatePending","webhookVerifiedAt","webhookConfigDigest","managedBranchName","managedBranchBaseSha","managedBranchCommitSha","managedBranchRuntimeImage","managedBranchBaseHasRootCi","managedBranchState","managedBranchTargetImage"),
+GRANT SELECT ("instanceAppId") ON public."GitLabUserAuthorization" TO reviewrouter;
+-- The client secret stays ciphertext and leaves only through the grant-bound routine.
+GRANT SELECT ("id","baseUrl","disabledAt") ON public."GitLabInstance" TO reviewrouter;
+GRANT SELECT ("id","instanceId","ownerUserId","clientId","encryptedClientSecret")
+  ON public."GitLabInstanceApp" TO reviewrouter;
+GRANT SELECT ("id","projectId","workspaceId","authorizationId","authorizationRevision","userId","phase","accountId","tokenId","rotationAttemptId","replacementTokenId","webhookCreatePending","webhookVerifiedAt","webhookConfigDigest","managedBranchName","managedBranchBaseSha","managedBranchCommitSha","managedBranchRuntimeImage","managedBranchBaseHasRootCi","managedBranchState","managedBranchTargetImage","sourceBaseUrl"),
   UPDATE ("phase","updatedAt","authorizationRevision","rotationAttemptId","replacementTokenId","tokenId","managedBranchCommitSha","managedBranchRuntimeImage","managedBranchState","managedBranchTargetImage")
   ON public."GitLabProjectProvisioning" TO reviewrouter;
 GRANT SELECT, INSERT, DELETE ON public."GitLabProjectPublisherCredential" TO reviewrouter;
@@ -150,10 +171,19 @@ BEGIN
     'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)',
     'public.rr_gitlab_activation_publisher_ready(jsonb)',
     'public.rr_gitlab_rotation_candidates(text,integer)', 'public.rr_gitlab_rotation_read(jsonb)',
-    'public.rr_gitlab_rotation_change(jsonb,text,jsonb)', 'public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)'] LOOP
+    'public.rr_gitlab_rotation_change(jsonb,text,jsonb)', 'public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)',
+    'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text)',
+    'public.rr_gitlab_rotation_candidates(text,integer,text)',
+    'public.rr_gitlab_automation_release(text,integer,text,uuid)',
+    'public.rr_gitlab_worker_instance_urls()',
+    'public.rr_gitlab_worker_instance_app(text)'] LOOP
     EXECUTE pg_catalog.format('ALTER FUNCTION %s OWNER TO reviewrouter', signature::regprocedure);
     EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION %s TO reviewrouter_worker', signature::regprocedure);
   END LOOP;
+  -- The API reads the instance list to decide which ID token issuers it trusts.
+  -- Granted here because the denial above removes every earlier grant.
+  ALTER FUNCTION public.rr_gitlab_api_instance_urls() OWNER TO reviewrouter;
+  GRANT EXECUTE ON FUNCTION public.rr_gitlab_api_instance_urls() TO reviewrouter_api;
 END
 $handoff$;
 DO $check$
@@ -183,15 +213,28 @@ BEGIN
     'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)',
     'public.rr_gitlab_activation_publisher_ready(jsonb)',
     'public.rr_gitlab_rotation_candidates(text,integer)', 'public.rr_gitlab_rotation_read(jsonb)',
-    'public.rr_gitlab_rotation_change(jsonb,text,jsonb)', 'public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)'] LOOP
+    'public.rr_gitlab_rotation_change(jsonb,text,jsonb)', 'public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)',
+    'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text)',
+    'public.rr_gitlab_rotation_candidates(text,integer,text)',
+    'public.rr_gitlab_automation_release(text,integer,text,uuid)',
+    'public.rr_gitlab_worker_instance_urls()',
+    'public.rr_gitlab_worker_instance_app(text)'] LOOP
     IF NOT pg_catalog.has_function_privilege('reviewrouter_worker',signature,'EXECUTE')
       OR pg_catalog.has_function_privilege('public',signature,'EXECUTE')
-      OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_api','reviewrouter_web',
+      OR pg_catalog.has_function_privilege('reviewrouter_api',signature,'EXECUTE')
+      OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_web',
         'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
         WHERE pg_catalog.has_function_privilege(runtime.role_name,signature,'EXECUTE')) THEN
       RAISE EXCEPTION 'gitlab automation custody ACL incompatible';
     END IF;
   END LOOP;
+  signature := 'public.rr_gitlab_api_instance_urls()';
+  IF NOT pg_catalog.has_function_privilege('reviewrouter_api',signature,'EXECUTE')
+    OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['public','reviewrouter_web','reviewrouter_worker',
+      'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
+      WHERE pg_catalog.has_function_privilege(runtime.role_name,signature,'EXECUTE')) THEN
+    RAISE EXCEPTION 'gitlab automation custody ACL incompatible';
+  END IF;
 END
 $check$;
 COMMIT;

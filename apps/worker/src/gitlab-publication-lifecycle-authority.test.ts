@@ -1,3 +1,4 @@
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 import { describe, expect, it, vi } from "vitest";
 import { GitLabPublicationLifecycleAuthority } from "./gitlab-publication-lifecycle-authority";
 
@@ -22,6 +23,7 @@ function fixture(fetchImpl?: typeof fetch) {
   const readScope = vi.fn().mockResolvedValue(identity);
   const assertLease = vi.fn().mockResolvedValue(undefined);
   const acquireProject = vi.fn().mockResolvedValue({
+    instance: gitLabDotCom(fetchImpl),
     userId: "user",
     authorizationId: "auth",
     revision: 4,
@@ -40,8 +42,6 @@ function fixture(fetchImpl?: typeof fetch) {
     prisma as never,
     { read: readScope },
     { acquireProject },
-    "client",
-    fetchImpl,
   );
   return { authority, readScope, acquireProject, assertLease, query };
 }

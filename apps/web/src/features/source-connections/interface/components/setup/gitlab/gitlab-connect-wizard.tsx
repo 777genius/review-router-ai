@@ -56,17 +56,22 @@ type CodexCommandResult = {
 type Phase = "discover" | "select" | "installing" | "result";
 
 export function GitLabConnectWizard({
-  initialSourceUrl = "",
+  instanceUrl,
   workspaceId,
 }: {
-  readonly initialSourceUrl?: string;
+  /** The self-managed GitLab whose address the user already entered. */
+  readonly instanceUrl: string;
   readonly workspaceId: string;
 }): React.ReactElement {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     setReady(true);
   }, []);
-  const [sourceUrl, setSourceUrl] = useState(initialSourceUrl);
+  const [sourceUrl, setSourceUrl] = useState("");
+  // A bare group or project path means one on the entered instance.
+  const fullSourceUrl = /^https?:\/\//iu.test(sourceUrl.trim())
+    ? sourceUrl.trim()
+    : `${instanceUrl}/${sourceUrl.trim().replace(/^\/+/u, "")}`;
   const [token, setToken] = useState("");
   const [reviewToken, setReviewToken] = useState("");
   const [phase, setPhase] = useState<Phase>("discover");
@@ -97,7 +102,7 @@ export function GitLabConnectWizard({
     try {
       const result = await postJson<DiscoveryResult>(
         "/api/dashboard/gitlab/discover",
-        { workspaceId, sourceUrl, token },
+        { workspaceId, sourceUrl: fullSourceUrl, token },
       );
       setDiscovery(result);
       setSelectedProjectIds(
@@ -117,7 +122,7 @@ export function GitLabConnectWizard({
         "/api/dashboard/gitlab/install",
         {
           workspaceId,
-          sourceUrl,
+          sourceUrl: fullSourceUrl,
           token,
           reviewToken,
           selectedProjectIds: [...selectedProjectIds],
@@ -168,14 +173,14 @@ export function GitLabConnectWizard({
       {phase === "discover" ? (
         <div className="mt-6 grid gap-5">
           <FieldLabel htmlFor="gitlab-source-url">
-            Paste your GitLab group or project URL
+            Group or project URL or path
           </FieldLabel>
           <input
             id="gitlab-source-url"
             disabled={!ready}
             value={sourceUrl}
             onChange={(event) => setSourceUrl(event.target.value)}
-            placeholder="https://gitlab.com/acme/platform"
+            placeholder={`${instanceUrl}/group/project`}
             className="min-h-12 rounded-xl border border-cyan-200/15 bg-slate-950/70 px-4 text-cyan-50 outline-none transition placeholder:text-slate-600 focus:border-cyan-200/45 focus:ring-2 focus:ring-cyan-300/20"
           />
 
@@ -452,7 +457,7 @@ function GitLabInstallResult({
           Open dashboard
         </LinkButton>
         <LinkButton
-          href={`/setup/gitlab?workspaceId=${encodeURIComponent(workspaceId)}`}
+          href={`/setup/gitlab/instance?workspaceId=${encodeURIComponent(workspaceId)}`}
           variant="outline"
           className="rounded-xl"
         >
@@ -549,7 +554,17 @@ function errorText(error: unknown): string {
     case "gitlab_source_url_required":
       return "Paste your GitLab group or project URL.";
     case "gitlab_source_url_host_unsupported":
-      return "This setup currently supports the configured GitLab host only.";
+      return "Use a group or project of the GitLab address you entered.";
+    case "gitlab_instance_unreachable":
+      return "ReviewRouter could not reach this GitLab. It must be public on port 443.";
+    case "gitlab_instance_tls_invalid":
+      return "The certificate of this GitLab is not trusted.";
+    case "gitlab_instance_redirect":
+      return "This address redirects. Enter the final address of your GitLab.";
+    case "gitlab_issuer_unsupported":
+      return "Your GitLab issues ID tokens for a different address. Enter its external URL.";
+    case "gitlab_instance_limit":
+      return "You can register up to 3 GitLab instances.";
     case "gitlab_api_error_401":
     case "gitlab_api_error_403":
       return "GitLab refused the token. Check token scopes and permissions.";

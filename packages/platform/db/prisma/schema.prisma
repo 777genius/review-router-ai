@@ -123,6 +123,8 @@ model User {
   ownedProviderAccountConnections ProviderAccountConnection[] @relation("UserProviderAccountOwner")
   personalAccountOperations       PersonalAccountOperation[]
   createdProviderProfiles         WorkspaceProviderProfile[]
+  gitlabInstances GitLabInstance[]
+  gitlabInstanceApps GitLabInstanceApp[]
 
   @@index([githubLogin])
 }
@@ -415,10 +417,42 @@ model UserExternalIdentity {
 
 // A logout generation cannot create new SCM consent after pending work is cancelled.
 // Retain this denial independently from identity sessions and established grants.
+// A user's self-managed GitLab. The id is derived from baseUrl.
+model GitLabInstance {
+  id              String              @id
+  baseUrl         String              @unique @db.VarChar(2048)
+  createdByUserId String
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+  disabledAt      DateTime?           @db.Timestamptz(3)
+  createdBy       User                @relation(fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  apps            GitLabInstanceApp[]
+}
+
+// An OAuth application on that instance. The secret is write-only in the UI.
+// A partial unique index allows one default app per instance.
+model GitLabInstanceApp {
+  id                    String         @id @default(cuid())
+  instanceId            String
+  ownerUserId           String
+  clientId              String         @db.VarChar(256)
+  encryptedClientSecret String
+  isInstanceDefault     Boolean        @default(false)
+  createdAt             DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime       @updatedAt @db.Timestamptz(3)
+  instance              GitLabInstance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner                 User           @relation(fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  authorizations        GitLabUserAuthorization[]
+  intents               GitLabConnectionIntent[]
+
+  @@unique([instanceId, ownerUserId])
+  @@index([ownerUserId])
+}
+
 model GitLabUserAuthorization {
   id                    String    @id @default(cuid())
   userId                String
   sourceBaseUrl         String    @db.VarChar(2048)
+  instanceAppId         String?
   clientId              String    @db.VarChar(256)
   externalUserId        String    @db.VarChar(32)
   login                 String    @db.VarChar(256)
@@ -433,6 +467,7 @@ model GitLabUserAuthorization {
   createdAt             DateTime  @db.Timestamptz(3)
   updatedAt             DateTime  @db.Timestamptz(3)
   user                  User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  instanceApp           GitLabInstanceApp? @relation(fields: [instanceAppId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   projectProvisioning   GitLabProjectProvisioning[]
 
   @@unique([id, userId])
@@ -448,8 +483,9 @@ model GitLabProjectProvisioning {
   workspaceId           String
   authorizationId       String
   authorizationRevision Int
-  projectId             String   @unique @db.VarChar(32)
-  username              String   @unique @db.VarChar(64)
+  sourceBaseUrl         String   @default("https://gitlab.com")
+  projectId             String   @db.VarChar(32)
+  username              String   @db.VarChar(64)
   phase                 String   @db.VarChar(32)
   accountId             String?  @db.VarChar(32)
   tokenId               String?  @db.VarChar(32)
@@ -473,6 +509,8 @@ model GitLabProjectProvisioning {
   publisherCredential   GitLabProjectPublisherCredential?
 
   @@index([workspaceId, phase])
+  @@unique([sourceBaseUrl, projectId])
+  @@unique([sourceBaseUrl, username])
 }
 
 // Project bot credential encrypted with the existing server token key. The
@@ -492,6 +530,7 @@ model GitLabConnectionIntent {
   userId            String
   sessionDigest     String    @db.Char(64)
   sourceBaseUrl     String    @db.VarChar(2048)
+  instanceAppId     String?
   clientId          String    @db.VarChar(256)
   callbackUrl       String    @db.VarChar(2048)
   requestedScope    String    @default("read_api") @db.VarChar(16)
@@ -503,6 +542,7 @@ model GitLabConnectionIntent {
   claimedAt         DateTime? @db.Timestamptz(3)
   completedAt       DateTime? @db.Timestamptz(3)
   user              User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  instanceApp       GitLabInstanceApp? @relation(fields: [instanceAppId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([userId, sourceBaseUrl, expiresAt])
   @@index([sessionDigest, status])

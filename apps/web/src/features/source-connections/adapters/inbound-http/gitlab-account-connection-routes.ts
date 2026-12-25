@@ -15,6 +15,12 @@ import {
   readGitHubConnectionCallback,
   readGitHubConnectionMutation,
 } from "../server/github-connection-http";
+import {
+  createGitLabInstanceProjectContext,
+  dotComProjectContext,
+  type GitLabInstanceRouteContext,
+  type GitLabProjectContext,
+} from "../server/gitlab-project-context";
 
 const privateHeaders = {
   "Cache-Control": "no-store",
@@ -37,7 +43,7 @@ function outcome(result: string): Response {
   return redirect(url.href);
 }
 
-function errorCode(error: unknown): string {
+export function gitLabConnectionErrorCode(error: unknown): string {
   // Explicit public allowlist: never serialize provider, DB or crypto errors.
   const message = error instanceof Error ? error.message : "";
   switch (message) {
@@ -55,6 +61,8 @@ function errorCode(error: unknown): string {
       return "reconnect-required";
     case "gitlab_connection_busy":
       return "busy";
+    case "gitlab_instance_version_unsupported":
+      return message;
     case "gitlab_account_projects_query_invalid":
     case "gitlab_account_projects_search_required":
       return "invalid-query";
@@ -75,7 +83,7 @@ export async function handleGitLabConnectionBeginPost(
     );
     return redirect(url);
   } catch (error) {
-    return outcome(errorCode(error));
+    return outcome(gitLabConnectionErrorCode(error));
   }
 }
 
@@ -92,7 +100,7 @@ export async function handleGitLabSetupConsentBeginPost(
     );
     return redirect(url);
   } catch (error) {
-    return outcome(errorCode(error));
+    return outcome(gitLabConnectionErrorCode(error));
   }
 }
 
@@ -111,7 +119,7 @@ export async function handleGitLabConnectionCallbackGet(
     );
     return outcome(result.outcome);
   } catch (error) {
-    return outcome(errorCode(error));
+    return outcome(gitLabConnectionErrorCode(error));
   }
 }
 
@@ -126,7 +134,7 @@ export async function handleGitLabConnectionDisconnectPost(
     );
     return outcome("disconnected");
   } catch (error) {
-    return outcome(errorCode(error));
+    return outcome(gitLabConnectionErrorCode(error));
   }
 }
 
@@ -165,26 +173,44 @@ function readCatalogQuery(request: Request) {
 }
 
 /** Read-only personal catalogue. No workspace enrollment or CI mutation. */
-export async function handleGitLabAccountProjectsGet(
+export function handleGitLabAccountProjectsGet(
   request: NextRequest,
+): Promise<Response> {
+  return accountProjectsGet(request, () => dotComProjectContext(request));
+}
+
+export function handleGitLabInstanceProjectsGet(
+  request: NextRequest,
+  context: GitLabInstanceRouteContext,
+): Promise<Response> {
+  return accountProjectsGet(request, () =>
+    createGitLabInstanceProjectContext(request, context),
+  );
+}
+
+async function accountProjectsGet(
+  request: NextRequest,
+  projectContext: () => Promise<GitLabProjectContext>,
 ): Promise<Response> {
   try {
     const query = readCatalogQuery(request);
+    const { connection, instance } = await projectContext();
     const result = await withGitLabConnection(
-      createGitLabAccountConnectionDependencies(request),
+      connection,
       async (lease, assertCurrent) => {
         await assertCurrent();
         return discoverGitLabAccountProjects(query, {
           accountProjects: new GitLabInstallationGateway({
             token: lease.accessToken,
             tokenAuthMode: "bearer",
+            instance,
           }),
         });
       },
     );
     return Response.json(result, { headers: privateHeaders });
   } catch (error) {
-    const code = errorCode(error);
+    const code = gitLabConnectionErrorCode(error);
     const status =
       code === "sign-in"
         ? 401

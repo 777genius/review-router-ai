@@ -1,8 +1,9 @@
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 /** Read-only facts about the project's default branch, not job attestation. */
 export class GitLabProtectedBranchPolicyGateway {
   constructor(
     private readonly oauthToken: string,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly instance: GitLabInstance,
   ) {
     if (!oauthToken || oauthToken !== oauthToken.trim())
       throw new Error("gitlab_protected_branch_credential_invalid");
@@ -131,7 +132,7 @@ export class GitLabProtectedBranchPolicyGateway {
       fullName: input.fullName,
       protectedBranch: branch,
       configSha: commit.id,
-      configRefUri: `gitlab.com/${input.fullName}//.gitlab-ci.yml@refs/heads/${branch}`,
+      configRefUri: `${this.instance.ciHost}/${input.fullName}//.gitlab-ci.yml@refs/heads/${branch}`,
     };
   }
 
@@ -141,7 +142,7 @@ export class GitLabProtectedBranchPolicyGateway {
   private async request(path: string): Promise<Response> {
     let response: Response;
     try {
-      response = await this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+      response = await this.instance.fetch(`${this.instance.apiUrl}${path}`, {
         method: "GET",
         redirect: "error",
         signal: AbortSignal.timeout(10_000),

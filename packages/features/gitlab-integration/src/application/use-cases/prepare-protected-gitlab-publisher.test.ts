@@ -10,6 +10,7 @@ describe("protected GitLab publisher preparation", () => {
       }),
       transition: vi.fn(),
       requireRepair: vi.fn(),
+      release: vi.fn(),
     };
     const credentials = { save: vi.fn() };
     const provider = {

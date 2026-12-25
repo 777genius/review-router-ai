@@ -1,9 +1,11 @@
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
+import { gitLabWebhookInstanceId } from "../../domain/gitlab-instance-registry";
 /** Configure the project's ReviewRouter MR webhook using the existing OAuth grant. */
 export class GitLabProjectReviewWebhook {
   constructor(
     private readonly oauthToken: string,
     private readonly assertCurrent: () => Promise<void>,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly instance: GitLabInstance,
   ) {
     if (!oauthToken || oauthToken !== oauthToken.trim())
       throw new Error("gitlab_webhook_credential_invalid");
@@ -30,7 +32,7 @@ export class GitLabProjectReviewWebhook {
       url.password ||
       url.search ||
       url.hash ||
-      url.pathname !== `/webhooks/gitlab/${input.projectId}`
+      url.pathname !== this.webhookPath(input.projectId)
     )
       throw new Error("gitlab_webhook_setup_invalid");
     const matches: number[] = [];
@@ -100,6 +102,13 @@ export class GitLabProjectReviewWebhook {
     await input.afterEnsure();
   }
 
+  private webhookPath(projectId: string): string {
+    const instanceId = gitLabWebhookInstanceId(this.instance.baseUrl);
+    return instanceId
+      ? `/webhooks/gitlab/i/${instanceId}/${projectId}`
+      : `/webhooks/gitlab/${projectId}`;
+  }
+
   private async request(
     method: string,
     path: string,
@@ -111,7 +120,7 @@ export class GitLabProjectReviewWebhook {
     signal.throwIfAborted();
     let response: Response;
     try {
-      response = await this.fetchImpl(`https://gitlab.com/api/v4${path}`, {
+      response = await this.instance.fetch(`${this.instance.apiUrl}${path}`, {
         method,
         redirect: "error",
         signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),

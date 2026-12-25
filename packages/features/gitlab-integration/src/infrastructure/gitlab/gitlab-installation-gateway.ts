@@ -36,8 +36,8 @@ import type {
   GitLabProjectInstallationSettings,
   GitLabSetupMergeRequestFile,
 } from "../../domain/gitlab-installation";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
-const defaultGitLabApiBaseUrl = "https://gitlab.com/api/v4";
 const maintainerAccessLevel = 40;
 const ownerAccessLevel = 50;
 const developerAccessLevel = 30;
@@ -155,8 +155,7 @@ type GitLabCommitAction = {
 export type GitLabInstallationGatewayOptions = {
   readonly token: string;
   readonly tokenAuthMode?: GitLabTokenAuthMode | undefined;
-  readonly apiBaseUrl?: string | undefined;
-  readonly fetchImpl?: typeof fetch | undefined;
+  readonly instance: GitLabInstance;
   /** Optional session and workspace fence for every provider request. */
   readonly assertCurrent?: (() => Promise<void>) | undefined;
 };
@@ -166,8 +165,7 @@ export class GitLabInstallationGateway
 {
   private readonly token: string;
   private readonly tokenAuthMode: GitLabTokenAuthMode;
-  private readonly apiBaseUrl: string;
-  private readonly fetchImpl: typeof fetch;
+  private readonly instance: GitLabInstance;
   private readonly assertCurrent: (() => Promise<void>) | undefined;
   private userId: number | undefined;
 
@@ -177,11 +175,7 @@ export class GitLabInstallationGateway
     }
     this.token = options.token;
     this.tokenAuthMode = options.tokenAuthMode ?? "private-token";
-    this.apiBaseUrl = (options.apiBaseUrl ?? defaultGitLabApiBaseUrl).replace(
-      /\/+$/,
-      "",
-    );
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.instance = options.instance;
     this.assertCurrent = options.assertCurrent;
   }
 
@@ -192,11 +186,6 @@ export class GitLabInstallationGateway
   }): Promise<ScmRepositoryCatalogPage> {
     if (this.tokenAuthMode !== "bearer") {
       throw new Error("gitlab_account_oauth_required");
-    }
-    // The initial product consent is registered with GitLab.com only.
-    // Never route that account credential to a caller-configured instance.
-    if (this.apiBaseUrl !== defaultGitLabApiBaseUrl) {
-      throw new Error("gitlab_account_oauth_origin_unsupported");
     }
     // GitLab's simple project representation omits fields required by the
     // catalogue (notably archived); request the full project representation.
@@ -222,7 +211,7 @@ export class GitLabInstallationGateway
     return mapGitLabAccountProjects({
       payload: await response.json(),
       headers: response.headers,
-      sourceBaseUrl: "https://gitlab.com",
+      sourceBaseUrl: this.instance.baseUrl,
       page: input.page,
       perPage: input.perPage,
     });
@@ -247,7 +236,7 @@ export class GitLabInstallationGateway
     this.assertProductOAuthProject(input.projectId);
     const policy = new GitLabProtectedBranchPolicyGateway(
       this.token,
-      this.fetchImpl,
+      this.instance,
     );
     await this.assertCurrent?.();
     const before = await policy.inspect(input);
@@ -317,7 +306,7 @@ export class GitLabInstallationGateway
     this.assertProductOAuthProject(input.projectId);
     const policy = new GitLabProtectedBranchPolicyGateway(
       this.token,
-      this.fetchImpl,
+      this.instance,
     );
     await this.assertCurrent?.();
     const before = await policy.inspectManagedBase(input);
@@ -771,8 +760,8 @@ export class GitLabInstallationGateway
     let response: Response;
     try {
       await this.assertCurrent?.();
-      response = await this.fetchImpl(
-        `${this.apiBaseUrl}/projects/${input.projectId}/secure_files`,
+      response = await this.instance.fetch(
+        `${this.instance.apiUrl}/projects/${input.projectId}/secure_files`,
         {
           method: "POST",
           headers: { Accept: "application/json", ...this.authHeaders() },
@@ -865,8 +854,8 @@ export class GitLabInstallationGateway
       // A successful create response alone does not prove the token remains
       // active or belongs to the recorded publisher at handover time.
       await this.assertCurrent?.();
-      const self = await this.fetchImpl(
-        `${defaultGitLabApiBaseUrl}/personal_access_tokens/self`,
+      const self = await this.instance.fetch(
+        `${this.instance.apiUrl}/personal_access_tokens/self`,
         {
           method: "GET",
           headers: {
@@ -985,13 +974,16 @@ export class GitLabInstallationGateway
         "credential.json",
       );
       await this.assertCurrent?.();
-      const upload = await this.fetchImpl(`${this.apiBaseUrl}${base}`, {
-        method: "POST",
-        headers: { Accept: "application/json", ...this.authHeaders() },
-        body,
-        redirect: "error",
-        signal: AbortSignal.timeout(10_000),
-      });
+      const upload = await this.instance.fetch(
+        `${this.instance.apiUrl}${base}`,
+        {
+          method: "POST",
+          headers: { Accept: "application/json", ...this.authHeaders() },
+          body,
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
       await this.assertCurrent?.();
       if (!upload.ok) throw new Error("invalid");
       const metadata = z
@@ -1118,8 +1110,8 @@ export class GitLabInstallationGateway
     let response: Response;
     try {
       await this.assertCurrent?.();
-      response = await this.fetchImpl(
-        `${defaultGitLabApiBaseUrl}/personal_access_tokens/self`,
+      response = await this.instance.fetch(
+        `${this.instance.apiUrl}/personal_access_tokens/self`,
         {
           method: "GET",
           headers: { Accept: "application/json", "PRIVATE-TOKEN": input.token },
@@ -1228,7 +1220,7 @@ export class GitLabInstallationGateway
           !open ||
           !/^[1-9][0-9]*$/u.test(open.iid) ||
           open.webUrl !==
-            `https://gitlab.com/${settings.fullName}/-/merge_requests/${open.iid}` ||
+            `${this.instance.baseUrl}/${settings.fullName}/-/merge_requests/${open.iid}` ||
           !(await this.carriesActions(
             input.projectId,
             open.sourceBranch,
@@ -1322,8 +1314,8 @@ export class GitLabInstallationGateway
     await this.assertCurrent?.();
     let tokenResponse: Response;
     try {
-      tokenResponse = await this.fetchImpl(
-        `${defaultGitLabApiBaseUrl}/personal_access_tokens/self`,
+      tokenResponse = await this.instance.fetch(
+        `${this.instance.apiUrl}/personal_access_tokens/self`,
         {
           method: "GET",
           headers: {
@@ -1536,7 +1528,6 @@ export class GitLabInstallationGateway
   private assertProductOAuthProject(projectId: string): void {
     if (
       this.tokenAuthMode !== "bearer" ||
-      this.apiBaseUrl !== defaultGitLabApiBaseUrl ||
       !/^[1-9][0-9]{0,15}$/u.test(projectId) ||
       !Number.isSafeInteger(Number(projectId))
     ) {
@@ -1890,8 +1881,8 @@ export class GitLabInstallationGateway
       init.body = JSON.stringify(input.body);
     }
     await this.assertCurrent?.();
-    const response = await this.fetchImpl(
-      `${this.apiBaseUrl}${input.path}`,
+    const response = await this.instance.fetch(
+      `${this.instance.apiUrl}${input.path}`,
       init,
     );
     await this.assertCurrent?.();

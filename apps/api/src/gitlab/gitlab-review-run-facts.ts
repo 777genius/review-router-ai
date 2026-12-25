@@ -5,10 +5,12 @@ import {
   type ScmRepositoryIdentityQueryPort,
 } from "@reviewrouter/features-review-run-control";
 import {
+  normalizeGitLabSourceBaseUrl,
   resolveProtectedGitLabReviewAdmission,
   type ProtectedGitLabReviewAdmissionDependencies,
   type ProtectedGitLabReviewAdmissionInput,
 } from "@reviewrouter/features-gitlab-integration";
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
 /**
  * Derive canonical run facts from the authenticated protected job and the
@@ -26,11 +28,13 @@ export async function resolveGitLabReviewRunFacts(
 ) {
   const { repository, dispatch, claims } =
     await resolveProtectedGitLabReviewAdmission(input, dependencies);
-  if (claims.iss !== "https://gitlab.com")
+  // The issuer is verified; every lookup below stays inside its instance.
+  const sourceBaseUrl = normalizeGitLabSourceBaseUrl(claims.iss);
+  if ((repository.sourceBaseUrl ?? gitLabDotComBaseUrl) !== sourceBaseUrl)
     throw new Error("gitlab_review_run_identity_invalid");
   const externalIdentity = {
     provider: ScmProvider.GitLab,
-    normalizedSourceBaseUrl: "https://gitlab.com",
+    normalizedSourceBaseUrl: sourceBaseUrl,
     externalRepositoryId: repository.gitlabProjectId,
   } as const;
   const identity =
@@ -93,6 +97,7 @@ export async function resolveGitLabReviewRunFacts(
     throw new Error("gitlab_review_run_binding_changed");
   return Object.freeze({
     ...revision,
+    sourceBaseUrl,
     reviewRevisionHash: sha256(canonicalJson(revision)),
     sourceRunId: dispatch.pipelineId,
     sourceRunAttempt: dispatch.jobId,

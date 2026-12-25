@@ -1,3 +1,4 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { createHash } from "node:crypto";
 import { encryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 import {
@@ -34,6 +35,7 @@ import { GitLabPublicationLifecycleAuthority } from "./gitlab-publication-lifecy
 import { GitLabPublicationLiveRevision } from "./gitlab-publication-live-revision";
 import { ReviewV2ContextReusePublicationStatus } from "./review-v2-context-reuse-publication-guard";
 import { ProductionReviewV2Freshness } from "./review-v2-production-runtime";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** GitLab.com free plan: burst_traffic_per_user_free_plan, per user and minute. */
 const FREE_PLAN_BURST_LIMIT = 100;
@@ -182,18 +184,17 @@ async function createFixture(inlineComments: number) {
           authorizationId: "auth",
           revision: 4,
           externalUserId: "88",
+          instance: gitLabDotCom(gitlab.fetch),
           accessToken: "owner-token",
           assertCurrent: async () => {},
         }) as never,
     },
-    "client",
-    gitlab.fetch,
   );
   const lifecycle = new GitLabReviewPublicationLifecycleAdapter({
     resolveTarget: (input) => authority.open(input),
     resolveCurrentHead: async (input) =>
       (await authority.open(input)).readCurrentHead(),
-    fetchImpl: gitlab.fetch,
+    instance: gitLabDotCom(gitlab.fetch),
   });
   const revision = new GitLabPublicationLiveRevision(authority);
   const live = await revision.readLiveRevision({
@@ -373,7 +374,7 @@ async function createFixture(inlineComments: number) {
     },
     freshness,
     env,
-    gitlab.fetch,
+    dotComInstances({ fetch: gitlab.fetch }),
   );
   const fixture = {
     gitlab,

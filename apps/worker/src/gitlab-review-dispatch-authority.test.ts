@@ -1,3 +1,4 @@
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 import { describe, expect, it, vi } from "vitest";
 import {
   ReviewRequestedIntentState,
@@ -11,6 +12,7 @@ const intent = {
 const scope = {
   projectId: "42",
   fullName: "group/project",
+  sourceBaseUrl: "https://gitlab.com",
   userId: "user",
   authorizationId: "auth",
   authorizationRevision: 4,
@@ -28,6 +30,7 @@ function fixture() {
     revision: 4,
     externalUserId: "12",
     accessToken: "fixture-secret",
+    instance: gitLabDotCom(vi.fn<typeof fetch>()),
     assertCurrent: vi.fn().mockResolvedValue(undefined),
   };
   const leases = { acquire: vi.fn().mockResolvedValue(lease) };
@@ -35,12 +38,7 @@ function fixture() {
     scopes,
     lease,
     leases,
-    authority: new GitLabReviewDispatchAuthorityAdapter(
-      scopes,
-      leases,
-      "client",
-      vi.fn<typeof fetch>(),
-    ),
+    authority: new GitLabReviewDispatchAuthorityAdapter(scopes, leases),
   };
 }
 describe("GitLab dispatch authority composition", () => {
@@ -86,7 +84,6 @@ describe("GitLab dispatch authority composition", () => {
     expect(f.lease.assertCurrent).toHaveBeenCalledTimes(2);
     expect(f.scopes.assertCurrent).toHaveBeenCalledWith({
       intent,
-      clientId: "client",
       expected: scope,
       purpose: "active",
     });

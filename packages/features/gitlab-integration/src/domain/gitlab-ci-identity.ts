@@ -9,6 +9,19 @@ export const defaultGitLabAudience = "reviewrouter";
 export const gitLabActionSessionTtlSeconds = 15 * 60;
 export const gitLabActionSessionAudience = "reviewrouter-gitlab-action-api";
 
+/** Self-managed runners are accepted on user instances only; their
+ * administrators can read what the job receives. GitLab.com stays hosted. */
+export function isAllowedGitLabRunner(
+  sourceBaseUrl: string,
+  runnerEnvironment: string | undefined,
+): runnerEnvironment is "gitlab-hosted" | "self-hosted" {
+  return (
+    runnerEnvironment === "gitlab-hosted" ||
+    (runnerEnvironment === "self-hosted" &&
+      sourceBaseUrl !== defaultGitLabIssuer)
+  );
+}
+
 const numericString = z.preprocess(
   (value) => (typeof value === "number" ? String(value) : value),
   z.string().regex(/^[1-9][0-9]*$/),

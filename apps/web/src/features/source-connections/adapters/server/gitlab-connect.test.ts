@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@reviewrouter/features-gitlab-integration", () => ({
+  defaultReviewRouterRemoteCiConfig: "https://example.test/reviewrouter.yml",
   GitLabInstallationGateway: class GitLabInstallationGateway {
     constructor(options: unknown) {
       mocks.gatewayOptions.push(options);
@@ -23,6 +24,12 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
 
 vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: mocks.getPrisma,
+}));
+
+vi.mock("./gitlab-instance-registry", () => ({
+  PrismaGitLabInstanceRegistry: class {
+    saveInstance = vi.fn();
+  },
 }));
 
 vi.mock("./gitlab-installation-inventory", () => ({
@@ -41,6 +48,13 @@ vi.mock(
 );
 
 import { installGitLabConnectProjects } from "./gitlab-connect";
+
+const instance = {
+  baseUrl: "https://gitlab.com",
+  apiUrl: "https://gitlab.com/api/v4",
+  ciHost: "gitlab.com",
+  fetch,
+};
 
 describe("installGitLabConnectProjects", () => {
   beforeEach(() => {
@@ -96,6 +110,7 @@ describe("installGitLabConnectProjects", () => {
     async (reviewToken) => {
       await expect(
         installGitLabConnectProjects({
+          instance,
           sourceUrl: "https://gitlab.com/acme/platform",
           token: "user-pat",
           reviewToken,
@@ -134,6 +149,7 @@ describe("installGitLabConnectProjects", () => {
 
     await expect(
       installGitLabConnectProjects({
+        instance,
         sourceUrl: "https://gitlab.com/acme/platform",
         token: "user-pat-should-not-be-seeded",
         reviewToken: "project-review-token",
@@ -201,6 +217,7 @@ describe("installGitLabConnectProjects", () => {
   it("rejects unknown discovery selections before external provisioning or persistence", async () => {
     await expect(
       installGitLabConnectProjects({
+        instance,
         sourceUrl: "https://gitlab.com/acme/platform",
         token: "user-pat",
         reviewToken: "project-review-token",
@@ -221,6 +238,7 @@ describe("installGitLabConnectProjects", () => {
     mocks.assertProjectsNotOwned.mockRejectedValueOnce(new Error(conflict));
     await expect(
       installGitLabConnectProjects({
+        instance,
         sourceUrl: "https://gitlab.com/acme/platform",
         token: "user-pat",
         reviewToken: "project-review-token",
@@ -236,6 +254,7 @@ describe("installGitLabConnectProjects", () => {
   it("fails closed when the explicit review token is missing even with a backend token", async () => {
     await expect(
       installGitLabConnectProjects({
+        instance,
         sourceUrl: "https://gitlab.com/acme/platform",
         token: "user-pat",
         reviewToken: "",

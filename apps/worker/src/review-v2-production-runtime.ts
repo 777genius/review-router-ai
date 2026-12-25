@@ -214,6 +214,7 @@ import {
   type ContextReuseProducerReleaseQueryPort,
   type ReviewV2ContextReusePublicationGuardPort,
 } from "./review-v2-context-reuse-publication-guard";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 export {
   progressOutcome,
@@ -337,6 +338,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
           (
             await gitlabComponents.publicationLifecycle.open(scope)
           ).readCurrentHead(),
+        instance: gitLabDotCom(),
       })
     : undefined;
   const decisions = createProductionPublicationDecisions({
@@ -514,6 +516,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
         projections,
         freshness,
         input.env,
+        gitlabComponents!.instances,
       )
     : undefined;
   const operationCapabilityIssuer =
@@ -602,6 +605,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
           identityCommands: scmIdentities,
           authorityQueries: authorities,
         }),
+        gitlabComponents!.instances,
       )
     : undefined;
   const gitlabActivationBindings =
@@ -691,6 +695,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
               digest,
             }),
             () => input.clock.now(),
+            gitlabComponents.instances,
           );
           return {
             sweep,

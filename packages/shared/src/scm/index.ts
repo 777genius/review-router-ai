@@ -1,3 +1,4 @@
+export * from "./gitlab-instance";
 export const scmProviders = ["github", "gitlab"] as const;
 
 export type ScmProvider = (typeof scmProviders)[number];

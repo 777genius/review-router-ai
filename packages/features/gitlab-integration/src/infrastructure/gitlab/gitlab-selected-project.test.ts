@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const project = {
   id: 42,
@@ -20,7 +21,7 @@ describe("selected GitLab project admission", () => {
     const gateway = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await expect(
       gateway.resolveSelectedAccountProject({
@@ -55,7 +56,7 @@ describe("selected GitLab project admission", () => {
       const gateway = new GitLabInstallationGateway({
         token: "test",
         tokenAuthMode: "bearer",
-        fetchImpl,
+        instance: gitLabDotCom(fetchImpl),
       });
       await expect(
         gateway.resolveSelectedAccountProject({
@@ -73,7 +74,7 @@ describe("selected GitLab project admission", () => {
     const gateway = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await expect(
       gateway.resolveSelectedAccountProject({
@@ -88,7 +89,7 @@ describe("selected GitLab project admission", () => {
     const gateway = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await gateway.lintCiConfig({
       projectId: "42",
@@ -116,7 +117,7 @@ describe("selected GitLab project admission", () => {
       const gateway = new GitLabInstallationGateway({
         token: "test",
         tokenAuthMode: "bearer",
-        fetchImpl,
+        instance: gitLabDotCom(fetchImpl),
       });
       await expect(
         gateway.resolveSelectedAccountProject({
@@ -136,7 +137,7 @@ describe("selected GitLab project admission", () => {
       const gateway = new GitLabInstallationGateway({
         token: "test",
         tokenAuthMode: "bearer",
-        fetchImpl,
+        instance: gitLabDotCom(fetchImpl),
       });
       await expect(
         gateway.resolveSelectedAccountProject({
@@ -154,7 +155,7 @@ describe("selected GitLab project admission", () => {
     const gateway = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await expect(
       gateway.resolveSelectedAccountProject({

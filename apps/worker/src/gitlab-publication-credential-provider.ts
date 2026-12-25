@@ -10,8 +10,10 @@ import {
 } from "@reviewrouter/features-review-publishing/v2";
 import { GitLabReviewV2PublicationClient } from "@reviewrouter/features-review-publishing/v2/composition";
 import type { PrismaClient } from "@reviewrouter/platform-db";
+import type { GitLabWorkerInstances } from "./gitlab-worker-instances";
 
 type CredentialRow = {
+  readonly sourceBaseUrl: string;
   readonly provisioningId: string;
   readonly projectId: string;
   readonly accountId: string;
@@ -32,26 +34,33 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
     private readonly payloads: ReviewV2PublicationPayloadPort,
     private readonly freshness: ReviewV2PublicationFreshnessPort,
     private readonly env: Readonly<Record<string, string | undefined>>,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly instances: Pick<
+      GitLabWorkerInstances,
+      "baseUrls" | "instance"
+    >,
   ) {}
 
   async acquireClient(
     input: Parameters<ReviewV2ProviderCredentialPort["acquireClient"]>[0],
   ) {
+    // Attempt ids are unique, so at most one instance answers.
+    const baseUrls = await this.instances.baseUrls();
     const read = async (): Promise<CredentialRow> => {
       const rows = await this.prisma.$queryRaw<CredentialRow[]>`
-        SELECT * FROM public.rr_gitlab_publication_credential(
+        SELECT c.*, i.url AS "sourceBaseUrl" FROM unnest(${baseUrls}::text[]) AS i(url)
+        CROSS JOIN LATERAL public.rr_gitlab_publication_credential(
           ${input.capability.publicationAttemptId}, ${input.capability.publicationOperationId},
           ${input.capability.operationAttemptId}, ${input.capability.capabilityId},
-          ${input.claim.claimId}, ${input.claim.fencingToken}, ${input.purpose}
-        )
+          ${input.claim.claimId}, ${input.claim.fencingToken}, ${input.purpose},
+          i.url
+        ) c
       `;
       if (rows.length !== 1)
         throw new Error("gitlab_publication_credential_unavailable");
       return rows[0]!;
     };
     const initial = await read();
-    const { ciphertext, ...identity } = initial;
+    const { ciphertext, sourceBaseUrl, ...identity } = initial;
     const token = decryptGitLabPublisherCredential(
       identity,
       ciphertext,
@@ -60,6 +69,7 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
     const assertCurrent = async () => {
       const current = await read();
       if (
+        current.sourceBaseUrl !== sourceBaseUrl ||
         current.provisioningId !== initial.provisioningId ||
         current.projectId !== initial.projectId ||
         current.accountId !== initial.accountId ||
@@ -109,7 +119,7 @@ export class GitLabPublicationCredentialProvider implements ReviewV2ProviderCred
         ...(input.purpose === ReviewV2ScmCredentialPurpose.Mutate
           ? { prewriteBudgetMs: PREWRITE_BUDGET_MS }
           : {}),
-        fetchImpl: this.fetchImpl,
+        instance: this.instances.instance(sourceBaseUrl),
       }),
       close: async () => undefined,
     };

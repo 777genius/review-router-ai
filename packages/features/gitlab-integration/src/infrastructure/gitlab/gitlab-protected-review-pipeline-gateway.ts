@@ -1,6 +1,7 @@
 import type { GitLabProtectedReviewPipelinePort } from "../../application/ports/gitlab-protected-review-pipeline-port";
 import { gitLabReviewRequestIdPattern } from "../../domain/gitlab-review-request-id";
 import { gitLabProtectedReviewJobName } from "../../domain/gitlab-protected-review-config";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
 /**
  * This adapter does not establish branch trust or authorize a review. The
@@ -10,7 +11,7 @@ import { gitLabProtectedReviewJobName } from "../../domain/gitlab-protected-revi
 export class GitLabProtectedReviewPipelineGateway implements GitLabProtectedReviewPipelinePort {
   constructor(
     private readonly oauthToken: string,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly instance: GitLabInstance,
   ) {
     if (!oauthToken || oauthToken !== oauthToken.trim())
       throw new Error("gitlab_review_pipeline_credential_invalid");
@@ -33,8 +34,8 @@ export class GitLabProtectedReviewPipelineGateway implements GitLabProtectedRevi
 
     let response: Response;
     try {
-      response = await this.fetchImpl(
-        `https://gitlab.com/api/v4/projects/${input.projectId}/pipeline`,
+      response = await this.instance.fetch(
+        `${this.instance.apiUrl}/projects/${input.projectId}/pipeline`,
         {
           method: "POST",
           redirect: "error",
@@ -106,8 +107,8 @@ export class GitLabProtectedReviewPipelineGateway implements GitLabProtectedRevi
     for (let page = 1; page <= 10; page += 1) {
       let response: Response;
       try {
-        response = await this.fetchImpl(
-          `https://gitlab.com/api/v4/projects/${input.projectId}/pipelines/${input.pipelineId}/jobs?include_retried=true&per_page=100&page=${page}`,
+        response = await this.instance.fetch(
+          `${this.instance.apiUrl}/projects/${input.projectId}/pipelines/${input.pipelineId}/jobs?include_retried=true&per_page=100&page=${page}`,
           {
             redirect: "error",
             signal: AbortSignal.timeout(10_000),

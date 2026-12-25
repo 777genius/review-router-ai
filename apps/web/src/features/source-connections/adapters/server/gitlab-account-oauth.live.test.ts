@@ -4,6 +4,7 @@ import {
   GitLabInstallationGateway,
   discoverGitLabAccountProjects,
 } from "@reviewrouter/features-gitlab-integration";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const enabled = process.env.GITLAB_LIVE_OAUTH_TEST === "1";
 if (
@@ -54,6 +55,7 @@ describe.skipIf(!enabled)("GitLab.com OAuth account discovery", () => {
             accountProjects: new GitLabInstallationGateway({
               token,
               tokenAuthMode: "bearer",
+              instance: gitLabDotCom(),
             }),
           },
         );

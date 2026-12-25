@@ -5,6 +5,7 @@ import {
 } from "@reviewrouter/shared";
 import { describe, expect, it, vi } from "vitest";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const projectId = "42",
   accountId = "57",
@@ -110,7 +111,7 @@ async function fixture(failure?: "duplicate" | "lost-delete" | "wrong-owner") {
     gateway: new GitLabInstallationGateway({
       token: "human-oauth-secret",
       tokenAuthMode: "bearer",
-      fetchImpl: fetchImpl as unknown as typeof fetch,
+      instance: gitLabDotCom(fetchImpl as unknown as typeof fetch),
     }),
   };
 }

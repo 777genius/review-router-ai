@@ -115,6 +115,24 @@ export default [
       ],
     },
   },
+  {
+    // GitLab URLs come from a GitLabInstance, so no client can be pinned to
+    // gitlab.com while holding another instance's credential.
+    files: ["apps/*/src/**/*.{ts,tsx}", "packages/**/src/**/*.ts"],
+    ignores: ["**/*.test.{ts,tsx}", "**/tests/**", "**/*fixture*"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          "Literal[value=/gitlab\\.com.api/]",
+          "TemplateElement[value.raw=/gitlab\\.com.api/]",
+        ].map((selector) => ({
+          selector,
+          message: "Use the apiUrl of a GitLabInstance.",
+        })),
+      ],
+    },
+  },
   ...Object.entries(webMaxLinesCeilings).map(([file, max]) => ({
     files: [file],
     rules: { "max-lines": ["error", { max }] },

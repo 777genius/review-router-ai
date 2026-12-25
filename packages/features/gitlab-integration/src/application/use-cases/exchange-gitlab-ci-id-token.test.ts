@@ -254,6 +254,7 @@ describe("exchangeGitLabCiIdToken", () => {
     });
 
     expect(getMergeRequest).toHaveBeenCalledWith({
+      sourceBaseUrl: "https://gitlab.com",
       projectId: "123",
       mergeRequestIid: "5",
       jobId: "2002",

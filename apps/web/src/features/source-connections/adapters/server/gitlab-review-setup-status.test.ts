@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { readGitLabReviewSetupStatus } from "./gitlab-review-setup-status";
 
 const scope = {
+  sourceBaseUrl: "https://gitlab.com",
   workspaceId: "workspace",
   projectId: "123",
   userId: "user",

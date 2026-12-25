@@ -69,6 +69,7 @@ export async function exchangeGitLabCiIdToken(
     throw new Error("gitlab_job_token_required");
   }
   const mergeRequest = await dependencies.mergeRequests.getMergeRequest({
+    sourceBaseUrl: identity.sourceBaseUrl,
     projectId: repository.gitlabProjectId,
     mergeRequestIid: input.mergeRequestIid,
     jobToken: input.jobToken,

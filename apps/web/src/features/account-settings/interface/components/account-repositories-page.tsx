@@ -7,7 +7,7 @@ import { isGitHubAuthConfigured } from "../../../auth/public";
 import { describeSourceFacts } from "../../../source-connections/public";
 import {
   getGitHubAppInstallUrl,
-  isManualGitLabSetupAvailable,
+  gitLabInstancesConfiguration,
 } from "../../../source-connections/server";
 import { describeAccountSourceStatus } from "../../application/account-source-status";
 import { loadAccountSources } from "../../server";
@@ -179,13 +179,13 @@ export async function AccountRepositoriesPage({
                     enabled={mutations.enabled}
                   />
                 ) : null}
-                {isManualGitLabSetupAvailable() ? (
-                  <LinkButton href="/setup/gitlab" variant="outline" size="sm">
-                    {gitlabConnection
-                      ? "Advanced manual GitLab setup"
-                      : connected
-                        ? "Add GitLab group"
-                        : "Connect GitLab"}
+                {gitLabInstancesConfiguration(actor.userId) ? (
+                  <LinkButton
+                    href="/setup/gitlab/instance"
+                    variant="outline"
+                    size="sm"
+                  >
+                    Connect your own GitLab
                   </LinkButton>
                 ) : null}
               </div>

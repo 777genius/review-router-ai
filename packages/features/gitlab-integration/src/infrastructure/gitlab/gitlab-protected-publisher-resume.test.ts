@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 describe("protected GitLab publisher reconciliation", () => {
   it("validates the exact bot and rejects any legacy credential variable", async () => {
@@ -72,7 +73,7 @@ describe("protected GitLab publisher reconciliation", () => {
     const gateway = new GitLabInstallationGateway({
       token: "oauth-fixture",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     const input = {
       projectId: "42",

@@ -1,3 +1,4 @@
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 import { webcrypto } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { readEncryptedGitLabPublisherCredential } from "./gitlab-encrypted-publisher-credential";
@@ -73,7 +74,7 @@ async function fixture(
       jobToken: "ci-job-token",
       key: key.toString("base64url"),
       now: new Date("2026-12-14T00:00:00Z"),
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     },
     fetchImpl,
   };

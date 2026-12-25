@@ -1,3 +1,4 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createPrismaClient } from "@reviewrouter/platform-db";
@@ -162,6 +163,7 @@ describe.skipIf(!databaseUrl)("GitLab activation on PostgreSQL", () => {
         },
       },
       clock.now,
+      dotComInstances(),
     );
     const outcome = await sweep.run(10);
     if (failure) throw failure;
@@ -211,6 +213,7 @@ describe.skipIf(!databaseUrl)("GitLab activation on PostgreSQL", () => {
     });
     try {
       const statusScope = {
+        sourceBaseUrl: "https://gitlab.com",
         workspaceId: "scope-workspace",
         projectId: "7654321",
         userId: "scope-user",

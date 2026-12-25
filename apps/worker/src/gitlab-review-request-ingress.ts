@@ -1,4 +1,7 @@
-import type { GitLabReviewRequestHint } from "@reviewrouter/features-gitlab-integration";
+import {
+  gitLabProjectAggregateId,
+  type GitLabReviewRequestHint,
+} from "@reviewrouter/features-gitlab-integration";
 import {
   ReviewRequestedRegisterStatus,
   ReviewRequestedTriggerKind,
@@ -18,8 +21,12 @@ type CurrentMergeRequest = Readonly<{
 /** Resolve the selected GitLab.com project and workspace authority. Scheduling
  * admission is separate so cancellation still works while reviews are paused. */
 export interface GitLabReviewIngressAuthority {
-  open(projectId: string): Promise<{
+  open(
+    projectId: string,
+    scmRepositoryIdentityId: string,
+  ): Promise<{
     projectId: string;
+    sourceBaseUrl: string;
     workspaceId: string;
     repositoryConnectionId: string;
     scmRepositoryIdentityId: string;
@@ -73,6 +80,8 @@ export class GitLabReviewRequestIngress {
     hint: GitLabReviewRequestHint;
     deliveryIdentityHash: string;
     occurredAt: Date;
+    /** Queue key of the delivery; it names the instance and project. */
+    aggregateId: string;
     expectedScope: {
       workspaceId: string;
       repositoryConnectionId: string;
@@ -85,9 +94,14 @@ export class GitLabReviewRequestIngress {
     )
       throw new Error("gitlab_review_ingress_invalid");
     const d = this.dependencies;
-    const context = await d.authority.open(input.hint.projectId);
+    const context = await d.authority.open(
+      input.hint.projectId,
+      input.expectedScope.scmRepositoryIdentityId,
+    );
     if (
       context.projectId !== input.hint.projectId ||
+      input.aggregateId !==
+        gitLabProjectAggregateId(context.sourceBaseUrl, context.projectId) ||
       context.workspaceId !== input.expectedScope.workspaceId ||
       context.repositoryConnectionId !==
         input.expectedScope.repositoryConnectionId ||

@@ -110,6 +110,7 @@ function fixture() {
   const input = {
     projectId: "42",
     workspaceId: "workspace",
+    sourceBaseUrl: "https://gitlab.com",
     runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
     apiBaseUrl: "https://api.example",
     audience: "reviewrouter",
@@ -194,6 +195,7 @@ describe("protected GitLab account installation", () => {
     );
     const input = {
       projectId: "42",
+      sourceBaseUrl: "https://gitlab.com",
       apiBaseUrl: "https://api.example",
       workspaceId: "workspace",
       userId: "user",
@@ -294,6 +296,7 @@ describe("protected GitLab account installation", () => {
     expect(f.journal.completeInstallation).toHaveBeenCalledOnce();
     expect(f.webhook.ensure).toHaveBeenCalledWith({
       projectId: "42",
+      sourceBaseUrl: "https://gitlab.com",
       apiBaseUrl: "https://api.example",
       workspaceId: "workspace",
       userId: "user",

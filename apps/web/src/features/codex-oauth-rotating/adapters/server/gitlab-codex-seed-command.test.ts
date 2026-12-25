@@ -17,9 +17,9 @@ import { buildGitLabCodexSeedCommand } from "./gitlab-codex-seed-command";
 describe("buildGitLabCodexSeedCommand", () => {
   beforeEach(() => {
     vi.stubEnv("REVIEW_ROUTER_WEB_URL", "https://app.reviewrouter.dev");
-    vi.stubEnv("GITLAB_OAUTH_BASE_URL", "https://gitlab.com");
     mocks.findFirst.mockResolvedValue({
       id: "gitlab_install_1",
+      sourceBaseUrl: "https://gitlab.example.com",
       namespacePath: "acme/platform",
       sourceKind: "project",
       repositories: [
@@ -40,13 +40,16 @@ describe("buildGitLabCodexSeedCommand", () => {
       secretName: "CODEX_AUTH_JSON",
       sendsSecretToReviewRouter: false,
       targetLabel: "1 GitLab project",
-      command: expect.stringContaining("--scope project --project-ids 101"),
+      command: expect.stringContaining(
+        "--gitlab-url https://gitlab.example.com --scope project --project-ids 101",
+      ),
     });
   });
 
   it("keeps group installations scoped to their selected projects", async () => {
     mocks.findFirst.mockResolvedValueOnce({
       id: "gitlab_install_1",
+      sourceBaseUrl: "https://gitlab.example.com",
       namespacePath: "acme/platform",
       sourceKind: "group",
       repositories: [
@@ -68,6 +71,7 @@ describe("buildGitLabCodexSeedCommand", () => {
   it("rejects malformed GitLab project ids before joining shell args", async () => {
     mocks.findFirst.mockResolvedValueOnce({
       id: "gitlab_install_1",
+      sourceBaseUrl: "https://gitlab.example.com",
       namespacePath: "acme/platform",
       sourceKind: "project",
       repositories: [

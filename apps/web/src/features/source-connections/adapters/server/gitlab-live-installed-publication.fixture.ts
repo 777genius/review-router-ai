@@ -7,6 +7,7 @@ import {
   type ReviewPublicationPermitIdentity,
   type ReviewV2PublicationPayload,
 } from "../../../../../../../packages/features/review-publishing/src/v2";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 /** Publish synthetic review data with the bot created by the real installer. */
 export async function qualifyInstalledGitLabPublication(input: {
@@ -140,6 +141,7 @@ export async function qualifyInstalledGitLabPublication(input: {
       if (current.state !== "opened" || current.sha !== commit.id)
         throw new Error("disposable_gitlab_publication_revision_changed");
     },
+    instance: gitLabDotCom(),
   });
   for (const next of [summary, inline]) {
     payload = next;

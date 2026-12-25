@@ -6,21 +6,24 @@ type Repository = Parameters<
 >[2][number];
 
 describe("GitLab managed publisher status", () => {
-  it("projects blocked receipts onto visible GitLab.com repositories only", async () => {
+  it("projects blocked receipts onto the project of the same instance only", async () => {
     const findMany = vi.fn().mockResolvedValue([
       {
+        sourceBaseUrl: "https://gitlab.com",
         projectId: "1",
         phase: "suspended",
         managedBranchState: null,
         managedBranchRuntimeImage: null,
       },
       {
+        sourceBaseUrl: "https://gitlab.com",
         projectId: "2",
         phase: "completed",
         managedBranchState: "ready",
         managedBranchRuntimeImage: "old",
       },
       {
+        sourceBaseUrl: "https://gitlab.com",
         projectId: "3",
         phase: "completed",
         managedBranchState: "ready",
@@ -56,8 +59,15 @@ describe("GitLab managed publisher status", () => {
       new Set(["new", "old"]),
     );
     expect(findMany).toHaveBeenCalledWith({
-      where: { workspaceId: "workspace", projectId: { in: ["1", "2", "3"] } },
+      where: {
+        workspaceId: "workspace",
+        sourceBaseUrl: {
+          in: ["https://gitlab.com", "https://gitlab.example"],
+        },
+        projectId: { in: ["1", "2", "3", "1"] },
+      },
       select: {
+        sourceBaseUrl: true,
         projectId: true,
         phase: true,
         managedBranchState: true,

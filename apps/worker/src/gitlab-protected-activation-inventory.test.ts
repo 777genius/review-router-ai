@@ -1,3 +1,4 @@
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GitLabProtectedActivationInventory } from "./gitlab-protected-activation-inventory";
 
@@ -39,6 +40,7 @@ function fixture() {
     externalUserId: scope.externalUserId,
     revision: scope.authorizationRevision,
     accessToken: "server-only",
+    instance: gitLabDotCom(),
     assertCurrent,
   });
   const queryRaw = vi.fn().mockResolvedValue([{ ready: true }]);
@@ -46,9 +48,11 @@ function fixture() {
     { $queryRaw: queryRaw },
     { read },
     { acquireProject },
-    "client",
-    { current: image, supported: new Set([image, previousImage]) },
-    fetch,
+    {
+      current: image,
+      supported: new Set([image, previousImage]),
+      selfManaged: new Set<string>(),
+    },
     () => "a".repeat(64),
   );
   return { inventory, read, acquireProject, assertCurrent, queryRaw };
@@ -69,6 +73,7 @@ describe("GitLab protected activation inventory", () => {
     });
     await f.inventory.inspect({
       projectId: "123",
+      sourceBaseUrl: "https://gitlab.com",
       scmRepositoryIdentityId: "identity",
     });
     expect(prepare).toHaveBeenCalledWith(
@@ -88,6 +93,7 @@ describe("GitLab protected activation inventory", () => {
     await expect(
       f.inventory.inspect({
         projectId: "123",
+        sourceBaseUrl: "https://gitlab.com",
         scmRepositoryIdentityId: "identity",
       }),
     ).rejects.toThrow("gitlab_managed_branch_not_ready");
@@ -101,7 +107,12 @@ describe("GitLab protected activation inventory", () => {
       managedBranchCommitSha: "b".repeat(40),
       managedBranchState: "ready",
     };
-    const target = { projectId: "123", scmRepositoryIdentityId: "identity" };
+    const target = {
+      projectId: "123",
+
+      sourceBaseUrl: "https://gitlab.com",
+      scmRepositoryIdentityId: "identity",
+    };
     f.read.mockResolvedValue({
       ...managed,
       managedBranchRuntimeImage: previousImage,
@@ -125,6 +136,7 @@ describe("GitLab protected activation inventory", () => {
     const { inventory, queryRaw } = fixture();
     const activation = await inventory.inspect({
       projectId: "123",
+      sourceBaseUrl: "https://gitlab.com",
       scmRepositoryIdentityId: "identity",
     });
     queryRaw.mockResolvedValueOnce([{ ready: false }]);
@@ -135,7 +147,12 @@ describe("GitLab protected activation inventory", () => {
 
   it("seals the scoped, live protected setup and changes its hash on a new config", async () => {
     const { inventory, acquireProject, assertCurrent } = fixture();
-    const target = { projectId: "123", scmRepositoryIdentityId: "identity" };
+    const target = {
+      projectId: "123",
+
+      sourceBaseUrl: "https://gitlab.com",
+      scmRepositoryIdentityId: "identity",
+    };
     const first = await inventory.inspect(target);
     expect(first.inventoryHash).toMatch(/^[a-f0-9]{64}$/u);
     expect(first).toMatchObject({
@@ -161,12 +178,17 @@ describe("GitLab protected activation inventory", () => {
   it("rejects a mismatched identity or a setup that still needs merging", async () => {
     const { inventory } = fixture();
     await expect(
-      inventory.inspect({ projectId: "123", scmRepositoryIdentityId: "other" }),
+      inventory.inspect({
+        projectId: "123",
+        sourceBaseUrl: "https://gitlab.com",
+        scmRepositoryIdentityId: "other",
+      }),
     ).rejects.toThrow("gitlab_activation_scope_changed");
     prepare.mockResolvedValue({ ...setup, changed: true });
     await expect(
       inventory.inspect({
         projectId: "123",
+        sourceBaseUrl: "https://gitlab.com",
         scmRepositoryIdentityId: "identity",
       }),
     ).rejects.toThrow("gitlab_activation_setup_not_merged");
@@ -182,6 +204,7 @@ describe("GitLab protected activation inventory", () => {
     await expect(
       inventory.inspect({
         projectId: "123",
+        sourceBaseUrl: "https://gitlab.com",
         scmRepositoryIdentityId: "identity",
       }),
     ).rejects.toThrow("gitlab_activation_scope_changed");
@@ -193,6 +216,7 @@ describe("GitLab protected activation inventory", () => {
     await expect(
       inventory.inspect({
         projectId: "123",
+        sourceBaseUrl: "https://gitlab.com",
         scmRepositoryIdentityId: "identity",
       }),
     ).rejects.toThrow("gitlab_activation_publisher_unavailable");

@@ -41,6 +41,7 @@ function harness(options: { exists: boolean; owner: boolean }) {
   };
   const run = () =>
     ensureGitLabNamespaceWorkspace(prisma as never, gateway, {
+      sourceBaseUrl: "https://gitlab.com",
       projectId: "42",
       lease,
     });
@@ -73,6 +74,7 @@ describe("GitLab namespace workspace", () => {
     };
     await expect(
       readGitLabConnectionTarget(prisma as never, gateway, {
+        sourceBaseUrl: "https://gitlab.com",
         projectId: "42",
         userId: "user",
         externalUserId: "7",

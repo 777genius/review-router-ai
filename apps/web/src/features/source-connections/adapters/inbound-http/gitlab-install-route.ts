@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertDashboardWorkspaceAdminMutationAllowed } from "../../../workspace-access/server";
 import { installGitLabConnectProjects } from "../server/gitlab-connect";
-import { assertManualGitLabSetupAvailable } from "../../application/manual-gitlab-setup";
+import { resolveManualGitLabInstance } from "../server/gitlab-manual-instance";
 import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded-request-body";
 
 const bodySchema = z
@@ -22,12 +22,16 @@ export async function handleGitLabInstallPost(
     const body = bodySchema.parse(
       await readBoundedRequestJson(request, 65_536),
     );
-    assertManualGitLabSetupAvailable(body.sourceUrl);
     const actor = await assertDashboardWorkspaceAdminMutationAllowed(
       body.workspaceId,
     );
+    const instance = await resolveManualGitLabInstance({
+      sourceUrl: body.sourceUrl,
+      userId: actor.userId,
+    });
     const result = await installGitLabConnectProjects({
       ...body,
+      instance,
       installedByUserId: actor.userId,
     });
     return NextResponse.json(result);

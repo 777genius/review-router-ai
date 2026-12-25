@@ -1,5 +1,6 @@
 import type { GitLabConnectionDependencies } from "../ports/gitlab-connection-store-port";
 import {
+  gitLabRefreshNotSent,
   validateGitLabDiscoveryGrant,
   type GitLabConnectionClaim,
   type GitLabConnectionConfiguration,
@@ -89,7 +90,7 @@ export async function completeGitLabConnection(
 
 export async function disconnectGitLabConnection(
   expectedRevision: number | null,
-  dependencies: GitLabConnectionDependencies,
+  dependencies: Omit<GitLabConnectionDependencies, "oauth">,
 ): Promise<void> {
   validateRevision(expectedRevision);
   const actor = await readActor(dependencies);
@@ -132,6 +133,12 @@ export async function withGitLabConnection<Value>(
         grant,
       );
     } catch (error) {
+      if (error instanceof Error && error.message === gitLabRefreshNotSent) {
+        await dependencies.store.releaseRefresh(claim);
+        throw new Error("gitlab_connection_provider_unavailable", {
+          cause: error,
+        });
+      }
       await dependencies.store.failRefresh(claim);
       throw error;
     }
@@ -164,7 +171,7 @@ export async function withGitLabConnection<Value>(
 }
 
 async function readActor(
-  dependencies: GitLabConnectionDependencies,
+  dependencies: Pick<GitLabConnectionDependencies, "principals">,
 ): Promise<ScmConsentActor> {
   const actor = await dependencies.principals.read();
   if (
@@ -181,7 +188,7 @@ async function readActor(
 
 async function recheckActor(
   expected: ScmConsentActor,
-  dependencies: GitLabConnectionDependencies,
+  dependencies: Pick<GitLabConnectionDependencies, "principals">,
 ): Promise<void> {
   const current = await readActor(dependencies);
   if (

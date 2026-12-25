@@ -559,14 +559,17 @@ describe("canonical exclusive release migration caller", () => {
 
   it("projects GitLab publisher rotation as worker-only authority", () => {
     const sql = activationAuthorityProvisioningSql();
-    for (const [name, argumentsSql] of [
-      ["rr_gitlab_rotation_candidates", "text, integer"],
-      ["rr_gitlab_rotation_read", "jsonb"],
-      ["rr_gitlab_rotation_change", "jsonb, text, jsonb"],
-      ["rr_gitlab_managed_branch_update", "jsonb, text, jsonb"],
+    for (const [name, argumentsPredicate] of [
+      [
+        "rr_gitlab_rotation_candidates",
+        "IN ('text, integer','text, integer, text')",
+      ],
+      ["rr_gitlab_rotation_read", "='jsonb'"],
+      ["rr_gitlab_rotation_change", "='jsonb, text, jsonb'"],
+      ["rr_gitlab_managed_branch_update", "='jsonb, text, jsonb'"],
     ])
       expect(sql).toContain(
-        `WHEN proname='${name}' THEN role_kind='worker' AND argument_types='${argumentsSql}'`,
+        `WHEN proname='${name}' THEN role_kind='worker' AND argument_types${argumentsPredicate.startsWith("IN") ? " " : ""}${argumentsPredicate}`,
       );
   });
 

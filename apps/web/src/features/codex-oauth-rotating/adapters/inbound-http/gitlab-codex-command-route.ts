@@ -2,7 +2,6 @@ import { readBoundedRequestJson } from "../../../../platform/http-guards/bounded
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assertDashboardWorkspaceAdminAllowed } from "../../../workspace-access/server";
-import { isManualGitLabSetupSupported } from "@reviewrouter/features-gitlab-integration";
 import { buildGitLabCodexSeedCommand } from "../server/gitlab-codex-seed-command";
 
 const bodySchema = z
@@ -19,12 +18,6 @@ export async function handleGitLabCodexCommandPost(
     const body = bodySchema.parse(
       await readBoundedRequestJson(request, 32_768),
     );
-    if (
-      !isManualGitLabSetupSupported({
-        apiBaseUrl: process.env.REVIEW_ROUTER_GITLAB_API_BASE_URL,
-      })
-    )
-      throw new Error("gitlab_manual_setup_unavailable");
     await assertDashboardWorkspaceAdminAllowed(body.workspaceId);
     const command = await buildGitLabCodexSeedCommand(body);
     return NextResponse.json(command);

@@ -1,9 +1,9 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import {
   ScmProvider,
   ScmRepositoryIdentityBindingStatus,
-  type ManageScmRepositoryIdentities,
 } from "@reviewrouter/features-review-run-control";
 import { GitLabRepositoryIdentitySynchronizer } from "./gitlab-repository-identity-synchronization";
 
@@ -12,8 +12,18 @@ describe("GitLab inventory identity synchronization", () => {
     const findMany = vi
       .fn()
       .mockResolvedValueOnce([
-        { id: "r1", workspaceId: "w", externalRepositoryId: "42" },
-        { id: "r2", workspaceId: "w", externalRepositoryId: "43" },
+        {
+          id: "r1",
+          sourceBaseUrl: "https://gitlab.com",
+          workspaceId: "w",
+          externalRepositoryId: "42",
+        },
+        {
+          id: "r2",
+          sourceBaseUrl: "https://gitlab.com",
+          workspaceId: "w",
+          externalRepositoryId: "43",
+        },
       ])
       .mockResolvedValueOnce([]);
     const identities = {
@@ -34,7 +44,8 @@ describe("GitLab inventory identity synchronization", () => {
         PrismaClient,
         "repositoryConnection"
       >,
-      identities as unknown as ManageScmRepositoryIdentities,
+      identities as never,
+      dotComInstances(),
     );
     await expect(sync.synchronize(10)).resolves.toEqual({
       scanned: 2,
@@ -44,7 +55,7 @@ describe("GitLab inventory identity synchronization", () => {
     expect(findMany.mock.calls[0]![0]).toMatchObject({
       where: {
         provider: "gitlab",
-        sourceBaseUrl: "https://gitlab.com",
+        sourceBaseUrl: { in: ["https://gitlab.com"] },
         selected: true,
         archived: false,
         scmRepositoryIdentityId: null,
@@ -83,9 +94,8 @@ describe("GitLab inventory identity synchronization", () => {
             ]),
         },
       } as unknown as Pick<PrismaClient, "repositoryConnection">,
-      {
-        resolveOrRegisterScmRepositoryIdentity: resolve,
-      } as unknown as ManageScmRepositoryIdentities,
+      { resolveOrRegisterScmRepositoryIdentity: resolve } as never,
+      dotComInstances(),
     );
     await expect(sync.synchronize(10)).resolves.toEqual({
       scanned: 1,

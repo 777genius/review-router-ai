@@ -10,6 +10,7 @@ import type { PrismaClient } from "@prisma/client";
 export class PrismaGitLabProtectedPublisherCredentialWriter {
   constructor(
     private readonly prisma: PrismaClient,
+    private readonly sourceBaseUrl: string,
     private readonly env: Readonly<
       Record<string, string | undefined>
     > = process.env,
@@ -43,7 +44,7 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
         AND p."workspaceId" = ${input.workspaceId} AND p."userId" = ${input.userId}
         AND p."authorizationId" = ${input.authorizationId} AND p."accountId" = ${input.accountId}
         AND p."tokenId" = ${input.tokenId} AND p."phase" IN ('completed', 'suspended')
-        AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
+        AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = p."sourceBaseUrl" AND p."sourceBaseUrl" = ${this.sourceBaseUrl}
         AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
     `;
     if (rows.length !== 1)
@@ -91,7 +92,7 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
           AND p."authorizationId" = ${input.authorizationId} AND p."authorizationRevision" = ${input.authorizationRevision}
           AND p."projectId" = ${input.projectId} AND p."accountId" = ${input.accountId}
           AND p."tokenId" = ${input.tokenId} AND p."phase" = 'installing'
-          AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
+          AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = p."sourceBaseUrl" AND p."sourceBaseUrl" = ${this.sourceBaseUrl}
           AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
           AND ${input.expiresAt}::timestamptz > clock_timestamp()
           AND ${input.expiresAt}::timestamptz <= clock_timestamp() + interval '31 days'
@@ -133,7 +134,7 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
         SELECT p."id"::text AS id
         FROM "GitLabProjectProvisioning" p
         JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
-        JOIN "RepositoryConnection" r ON r."workspaceId" = p."workspaceId" AND r."externalRepositoryId" = p."projectId"
+        JOIN "RepositoryConnection" r ON r."workspaceId" = p."workspaceId" AND r."externalRepositoryId" = p."projectId" AND r."sourceBaseUrl" = p."sourceBaseUrl"
         JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
         WHERE p."id" = ${input.provisioningId}::uuid AND p."projectId" = ${input.projectId}
           AND p."workspaceId" = ${input.workspaceId} AND p."userId" = ${input.userId}
@@ -141,9 +142,9 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
           AND p."accountId" = ${input.accountId} AND p."tokenId" = ${input.oldTokenId}
           AND p."phase" = 'rotation_file_pending' AND p."rotationAttemptId" = ${input.rotationAttemptId}::uuid
           AND p."replacementTokenId" = ${input.tokenId}
-          AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
+          AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"
           AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
-          AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."selected" AND NOT r."archived"
+          AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${this.sourceBaseUrl} AND r."selected" AND NOT r."archived"
           AND g."status"::text = 'active'
           AND ${input.expiresAt}::timestamptz > clock_timestamp()
           AND ${input.expiresAt}::timestamptz <= clock_timestamp() + interval '31 days'

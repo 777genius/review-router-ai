@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { generateSealedSecretKey, sealSecret } from "@reviewrouter/shared";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const project = {
   projectId: "42",
@@ -76,7 +77,7 @@ function fixture(
   const gateway = new GitLabInstallationGateway({
     token: "human_secret",
     tokenAuthMode: "bearer",
-    fetchImpl,
+    instance: gitLabDotCom(fetchImpl),
     assertCurrent,
   });
   vi.spyOn(gateway, "getProjectSettings").mockResolvedValue(project);
@@ -150,7 +151,7 @@ async function expiredFixture(
   const gateway = new GitLabInstallationGateway({
     token: "human_secret",
     tokenAuthMode: "bearer",
-    fetchImpl,
+    instance: gitLabDotCom(fetchImpl),
   });
   vi.spyOn(gateway, "getProjectSettings").mockResolvedValue(project);
   vi.spyOn(gateway, "lintCiConfig").mockResolvedValue({

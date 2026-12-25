@@ -8,6 +8,7 @@ import {
   type ReviewPublicationPermitIdentity,
   type ReviewV2PublicationPayload,
 } from "../index";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 // Opt-in only: disposable project, bot and MR supplied by a remote test runner.
 const token = process.env.RR_GITLAB_LIVE_BOT_TOKEN;
@@ -61,6 +62,7 @@ describe.skipIf(!ready)("GitLab V2 live publication", () => {
       },
       assertCurrent: async () => {},
       assertRevision: async () => {},
+      instance: gitLabDotCom(),
     });
     try {
       const published = await client.applyOperation({

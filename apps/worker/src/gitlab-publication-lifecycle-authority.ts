@@ -19,8 +19,6 @@ export class GitLabPublicationLifecycleAuthority {
       GitLabAutomationCredentialLeases,
       "acquireProject"
     >,
-    private readonly clientId: string,
-    private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
   async open(scope: ReviewPublicationScope) {
@@ -30,15 +28,14 @@ export class GitLabPublicationLifecycleAuthority {
         workspaceId: scope.workspaceId,
         scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
         provider: "gitlab",
-        sourceBaseUrl: "https://gitlab.com",
         selected: true,
         archived: false,
       },
-      select: { externalRepositoryId: true },
+      select: { externalRepositoryId: true, sourceBaseUrl: true },
     });
     if (!repository) throw new Error("gitlab_publication_scope_unavailable");
-    const projectId = repository.externalRepositoryId;
-    const initial = await this.scopes.read(projectId, this.clientId);
+    const { externalRepositoryId: projectId, sourceBaseUrl } = repository;
+    const initial = await this.scopes.read(projectId, sourceBaseUrl);
     if (!matchesPublicationScope(initial, scope))
       throw new Error("gitlab_publication_scope_unavailable");
     const lease = await this.leases.acquireProject({
@@ -50,8 +47,9 @@ export class GitLabPublicationLifecycleAuthority {
       userId: initial.userId,
       authorizationId: initial.authorizationId,
       externalUserId: initial.externalUserId,
+      sourceBaseUrl,
     });
-    const current = await this.scopes.read(projectId, this.clientId);
+    const current = await this.scopes.read(projectId, sourceBaseUrl);
     if (
       !sameIdentity(initial, current) ||
       !matchesPublicationScope(current, scope) ||
@@ -64,7 +62,7 @@ export class GitLabPublicationLifecycleAuthority {
     const readBot = async () => {
       const rows = await this.prisma.$queryRaw<Array<{ accountId: string }>>`
         SELECT p."accountId" FROM "GitLabProjectProvisioning" p
-        WHERE p."projectId" = ${projectId} AND p."workspaceId" = ${current.workspaceId}
+        WHERE p."sourceBaseUrl" = ${sourceBaseUrl} AND p."projectId" = ${projectId} AND p."workspaceId" = ${current.workspaceId}
           AND p."userId" = ${current.userId} AND p."authorizationId" = ${current.authorizationId}
           AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
       `;
@@ -79,7 +77,7 @@ export class GitLabPublicationLifecycleAuthority {
     const botUserId = await readBot();
     const assertCurrent = async () => {
       await lease.assertCurrent();
-      const fresh = await this.scopes.read(projectId, this.clientId);
+      const fresh = await this.scopes.read(projectId, sourceBaseUrl);
       if (
         !sameIdentity(current, fresh) ||
         fresh.authorizationRevision !== lease.revision ||
@@ -91,7 +89,7 @@ export class GitLabPublicationLifecycleAuthority {
     await assertCurrent();
     const gateway = new GitLabProtectedReviewRevisionGateway(
       lease.accessToken,
-      this.fetchImpl,
+      lease.instance,
     );
     const request = {
       projectId,
@@ -107,6 +105,7 @@ export class GitLabPublicationLifecycleAuthority {
     // read already fails there. A second full read would only cost requests.
     const readCurrentRevision = () => fenced(() => gateway.read(request));
     return {
+      instance: lease.instance,
       projectId,
       botUserId,
       token: lease.accessToken,

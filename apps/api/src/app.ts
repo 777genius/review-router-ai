@@ -98,6 +98,10 @@ import {
   GitLabMergeRequestGateway,
   JoseGitLabActionSessionTokenService,
   JoseGitLabCiIdTokenVerifier,
+  InstanceGitLabCiIdTokenVerifier,
+  InstanceGitLabMergeRequestGateway,
+  createUserGitLabFetch,
+  readGitLabInstanceDeniedCidrs,
   isManualGitLabSetupSupported,
   registerGitLabIntegrationRoutes,
   StaticGitLabRepositoryRegistry,
@@ -166,6 +170,10 @@ import { PrismaGitHubUserReviewThreadResolver } from "./github/prisma-github-use
 import { ReviewV2RequestIngressOutbox } from "./review-v2-request-ingress-outbox.js";
 import { FallbackGitLabRepositoryRegistry } from "./gitlab/fallback-gitlab-repository-registry.js";
 import { PrismaGitLabRepositoryRegistry } from "./gitlab/prisma-gitlab-repository-registry.js";
+import {
+  GitLabApiInstances,
+  readGitLabApiBaseUrls,
+} from "./gitlab/gitlab-api-instances.js";
 import { createGitLabProtectedReviewStores } from "./gitlab/protected-review-composition.js";
 import { GitLabReviewSizeAdmission } from "./gitlab/gitlab-review-size-admission.js";
 import { registerGitLabReviewRunAuthorizationRoute } from "./gitlab/gitlab-review-run-authorization-route.js";
@@ -695,6 +703,7 @@ export async function createApiApp(
   ) {
     await registerGitLabWebhookRoute(app, {
       inbox: new PrismaGitLabWebhookInbox(prisma),
+      instanceBaseUrls: () => readGitLabApiBaseUrls(prisma, process.env),
       env: process.env,
       now: () => clock.now(),
     });
@@ -1549,19 +1558,11 @@ function createDefaultGitLabIntegrationDependencies(input: {
   const exchange =
     input.actionSessionSecret && repositoryRegistry
       ? {
-          verifier: new JoseGitLabCiIdTokenVerifier({
-            ...(input.env.REVIEW_ROUTER_GITLAB_OIDC_ISSUER
-              ? { issuer: input.env.REVIEW_ROUTER_GITLAB_OIDC_ISSUER }
-              : {}),
-            ...(input.env.REVIEW_ROUTER_GITLAB_OIDC_JWKS_URL
-              ? { jwksUrl: input.env.REVIEW_ROUTER_GITLAB_OIDC_JWKS_URL }
-              : {}),
+          ...createGitLabExchangeClients({
+            env: input.env,
+            prisma: input.prisma,
           }),
           repositories: repositoryRegistry,
-          mergeRequests: new GitLabMergeRequestGateway({
-            ...(apiToken ? { token: apiToken } : {}),
-            ...(apiBaseUrl ? { apiBaseUrl } : {}),
-          }),
           sessions: new JoseGitLabActionSessionTokenService(
             input.actionSessionSecret,
           ),
@@ -1571,7 +1572,9 @@ function createDefaultGitLabIntegrationDependencies(input: {
     installerToken && installerAdminToken
       ? new GitLabInstallationGateway({
           token: installerToken,
-          ...(apiBaseUrl ? { apiBaseUrl } : {}),
+          instance: apiBaseUrl
+            ? gitLabInstanceFromOperatorApiUrl(apiBaseUrl)
+            : gitLabDotCom(),
         })
       : undefined;
   const protectedStores = createGitLabProtectedReviewStores({
@@ -1585,6 +1588,7 @@ function createDefaultGitLabIntegrationDependencies(input: {
           const intents = input.requestedIntents!;
           return new GitLabReviewSizeAdmission({
             ...exchange,
+            instances: new GitLabApiInstances(input.env),
             dispatches: protectedStores.protectedDispatches,
             identities: new PrismaScmRepositoryIdentityRepository(
               input.prisma!,
@@ -1617,6 +1621,42 @@ function createDefaultGitLabIntegrationDependencies(input: {
       : {}),
     ...(installation ? { installation } : {}),
     ...(installerAdminToken ? { installerAdminToken } : {}),
+  };
+}
+
+/** Without user instances this is the single operator-configured issuer. */
+function createGitLabExchangeClients(input: {
+  readonly env: NodeJS.ProcessEnv;
+  readonly prisma?: PrismaClient | undefined;
+}) {
+  const { env, prisma } = input;
+  const issuer = env.REVIEW_ROUTER_GITLAB_OIDC_ISSUER;
+  const jwksUrl = env.REVIEW_ROUTER_GITLAB_OIDC_JWKS_URL;
+  const apiToken = env.REVIEW_ROUTER_GITLAB_API_TOKEN;
+  const apiBaseUrl = env.REVIEW_ROUTER_GITLAB_API_BASE_URL;
+  const verifier = new JoseGitLabCiIdTokenVerifier({
+    ...(issuer ? { issuer } : {}),
+    ...(jwksUrl ? { jwksUrl } : {}),
+  });
+  const mergeRequests = new GitLabMergeRequestGateway({
+    ...(apiToken ? { token: apiToken } : {}),
+    instance: apiBaseUrl
+      ? gitLabInstanceFromOperatorApiUrl(apiBaseUrl)
+      : gitLabDotCom(),
+  });
+  const deniedCidrs = readGitLabInstanceDeniedCidrs(env);
+  if (!deniedCidrs || !prisma) return { verifier, mergeRequests };
+  const instances = new GitLabApiInstances(env);
+  return {
+    verifier: new InstanceGitLabCiIdTokenVerifier(verifier, {
+      baseUrls: () => readGitLabApiBaseUrls(prisma, process.env),
+      fetch: createUserGitLabFetch({ deniedCidrs }),
+    }),
+    mergeRequests: new InstanceGitLabMergeRequestGateway({
+      homeBaseUrl: normalizeGitLabSourceBaseUrl(verifier.issuer),
+      home: mergeRequests,
+      instance: (baseUrl) => instances.instance(baseUrl),
+    }),
   };
 }
 
@@ -1688,3 +1728,7 @@ function resolveActionOwnerRepo(actionRef: string | undefined): string {
   return ownerRepo;
 }
 import { registerReviewRunSkillsRoute } from "./review-run-skills";
+import {
+  gitLabDotCom,
+  gitLabInstanceFromOperatorApiUrl,
+} from "@reviewrouter/shared/scm";

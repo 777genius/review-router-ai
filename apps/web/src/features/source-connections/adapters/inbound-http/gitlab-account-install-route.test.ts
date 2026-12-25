@@ -33,6 +33,9 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
   GitLabManagedReviewBranchGateway: class {},
   GitLabProjectServiceAccounts: class {},
   GitLabProjectReviewWebhook: class {},
+  gitLabWebhookInstanceId: () => undefined,
+  gitLabInstanceId: () => "",
+  createUserGitLabFetch: () => fetch,
   parseGitLabRuntimeReleaseBindings: (raw: string) =>
     new Map(
       (JSON.parse(raw) as Array<{ image: string }>).map((row) => [
@@ -40,15 +43,30 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
         row,
       ]),
     ),
-  resolveGitLabRuntimeImages: ({ current }: { current: string }) => ({
-    current,
-    supported: new Set([current]),
+  resolveGitLabRuntimeImages: (input: {
+    current: string;
+    rawBindings?: string;
+  }) => ({
+    current: input.current,
+    supported: new Set([
+      input.current,
+      ...(
+        JSON.parse(input.rawBindings || "[]") as Array<{ image: string }>
+      ).map((row) => row.image),
+    ]),
+    selfManaged: new Set(),
   }),
 }));
 vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({
     gitLabProjectProvisioning: { findUnique: mocks.receipt },
   }),
+}));
+vi.mock("../server/gitlab-instance-connection", () => ({
+  createGitLabInstanceConnectionDependencies: vi.fn(),
+}));
+vi.mock("../server/gitlab-instance-registry", () => ({
+  gitLabInstancesConfiguration: () => null,
 }));
 vi.mock("../server/gitlab-account-connection", () => ({
   createGitLabAccountConnectionDependencies: mocks.deps,
@@ -126,6 +144,27 @@ beforeEach(() => {
   mocks.receipt.mockResolvedValue({ workspaceId: "w", userId: "owner" });
 });
 afterEach(() => vi.unstubAllEnvs());
+describe("self-managed runtime image", () => {
+  it("refuses an image whose binding does not support the instance", async () => {
+    const { trustedGitLabRuntimeImages } =
+      await import("./gitlab-account-install-route");
+    const images = {
+      current: "old",
+      supported: new Set(["old", "new"]),
+      selfManaged: new Set(["new"]),
+    };
+    expect(() =>
+      trustedGitLabRuntimeImages(images, "https://gitlab.example.test"),
+    ).toThrow("gitlab_protected_runtime_unavailable");
+    expect(
+      trustedGitLabRuntimeImages(
+        { ...images, current: "new" },
+        "https://gitlab.example.test",
+      ),
+    ).toEqual(["new"]);
+  });
+});
+
 describe("GitLab installation HTTP boundary", () => {
   it("exposes an archived project as a distinct, actionable state", async () => {
     mocks.selected.mockRejectedValueOnce(new Error("gitlab_project_archived"));
@@ -249,6 +288,7 @@ describe("GitLab installation HTTP boundary", () => {
     expect(mocks.status).toHaveBeenCalledWith(expect.anything(), {
       workspaceId: "w",
       projectId: "42",
+      sourceBaseUrl: "https://gitlab.com",
       userId: "owner",
       authorizationId: "grant",
       webhookConfigDigest: "synthetic-digest",

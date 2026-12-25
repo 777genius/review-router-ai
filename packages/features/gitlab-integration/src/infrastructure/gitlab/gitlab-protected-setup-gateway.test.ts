@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protected-review-config";
 import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const sha = "a".repeat(40);
 const image = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"b".repeat(64)}`;
@@ -78,7 +79,7 @@ function fixture(
     gateway: new GitLabInstallationGateway({
       token: "oauth-fixture",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
       assertCurrent,
     }),
     fetchImpl,

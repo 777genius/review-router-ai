@@ -36,9 +36,9 @@ describe.skipIf(!url)(
       CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "reviewRevisionHash" text, "producerReleaseId" text, "mutationEpoch" bigint, "state" text, "expiresAt" timestamp, "maxExpiresAt" timestamp, "baseSha" text, "mergeBaseSha" text);
       CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text, "protectedBranch" text, "runtimeImage" text, "configRefUri" text, "configSha" text);
       CREATE TABLE "RepositoryConnection" ("id" text, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean, "defaultBranch" text, "fullName" text);
-      CREATE TABLE "GitLabInstallation" ("id" text, "workspaceId" text, "status" text);
+      CREATE TABLE "GitLabInstallation" ("id" text, "workspaceId" text, "status" text, "sourceBaseUrl" text DEFAULT 'https://gitlab.com');
       CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "boundAt" timestamp, "unboundAt" timestamp);
-      CREATE TABLE "GitLabProjectProvisioning" ("id" uuid, "projectId" text, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "tokenId" text, "managedBranchName" varchar(64), "managedBranchCommitSha" char(40), "managedBranchState" varchar(24));
+      CREATE TABLE "GitLabProjectProvisioning" ("id" uuid, "projectId" text, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "tokenId" text, "managedBranchName" varchar(64), "managedBranchCommitSha" char(40), "managedBranchState" varchar(24), "sourceBaseUrl" text DEFAULT 'https://gitlab.com');
       CREATE TABLE "GitLabUserAuthorization" ("id" text, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "accessTokenExpiresAt" timestamptz);
       CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text);
       CREATE TABLE "GitLabProjectPublisherCredential" ("provisioningId" uuid, "accountId" text, "tokenId" text, "ciphertext" text, "expiresAt" timestamptz);
@@ -70,6 +70,15 @@ describe.skipIf(!url)(
           "utf8",
         ),
       );
+      const scoped = readFileSync(
+        "packages/platform/db/prisma/migrations/000199_gitlab_instance_scope/migration.sql",
+        "utf8",
+      ).match(
+        // The instance routine, its owner handoff and the GitLab.com wrapper.
+        /CREATE FUNCTION public\.rr_gitlab_publication_credential\([\s\S]*?CREATE OR REPLACE FUNCTION public\.rr_gitlab_publication_credential\([\s\S]*?AS \$function\$[\s\S]*?\$function\$;/u,
+      )?.[0];
+      if (!scoped) throw new Error("gitlab_publication_migration_invalid");
+      await db.query(scoped);
       // Production's function owner is not the migration/table owner. Exercise
       // the actual release grants rather than allowing a superuser-owned test
       // function to mask missing privileges on its dependencies.
@@ -107,6 +116,9 @@ describe.skipIf(!url)(
       }
       await db.query(
         `ALTER FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) OWNER TO gitlab_publication_test_owner`,
+      );
+      await db.query(
+        `ALTER FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text) OWNER TO gitlab_publication_test_owner`,
       );
       await db.query(`GRANT USAGE ON SCHEMA public TO gitlab_publication_test_worker;
       GRANT EXECUTE ON FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) TO gitlab_publication_test_worker`);
@@ -170,6 +182,36 @@ describe.skipIf(!url)(
       } finally {
         await db.query("RESET ROLE");
       }
+    });
+    it("never releases the bot of another instance with the same project id", async () => {
+      await db.query(`
+        INSERT INTO "GitLabProjectProvisioning" ("id","projectId","workspaceId","authorizationId","userId","phase","accountId","tokenId","sourceBaseUrl")
+          VALUES ('247f7ae7-4166-4244-9dcc-3306d1e77f76','123','workspace','other-grant','user','completed','57','88','https://gitlab.acme.example');
+        INSERT INTO "GitLabUserAuthorization" VALUES ('other-grant','user','active','api','https://gitlab.acme.example',clock_timestamp()+interval '1 hour');
+        INSERT INTO "GitLabProjectPublisherCredential" VALUES ('247f7ae7-4166-4244-9dcc-3306d1e77f76','57','88','other-instance',clock_timestamp()+interval '1 hour');
+      `);
+      expect((await query()).rows).toMatchObject([
+        { ciphertext: "encrypted-fixture" },
+      ]);
+    });
+    it("releases a foreign instance's bot only to a caller that names that instance", async () => {
+      const other = "https://gitlab.acme.example";
+      await db.query(`
+        UPDATE "RepositoryConnection" SET "sourceBaseUrl"='${other}';
+        UPDATE "ScmRepositoryIdentity" SET "normalizedSourceBaseUrl"='${other}';
+        UPDATE "GitLabInstallation" SET "sourceBaseUrl"='${other}';
+        UPDATE "GitLabProjectProvisioning" SET "sourceBaseUrl"='${other}';
+        UPDATE "GitLabUserAuthorization" SET "sourceBaseUrl"='${other}';
+        UPDATE "GitLabProtectedReviewConfig" SET "configRefUri"='gitlab.acme.example/group/project//.gitlab-ci.yml@refs/heads/main';
+      `);
+      expect((await query()).rowCount).toBe(0);
+      const named = (url: string) =>
+        db.query(
+          `SELECT * FROM public.rr_gitlab_publication_credential('attempt','operation','op-attempt','capability','claim',9,'mutate',$1)`,
+          [url],
+        );
+      expect((await named(other)).rowCount).toBe(1);
+      expect((await named("https://gitlab.com")).rowCount).toBe(0);
     });
     it.each([
       `UPDATE "ReviewPublicationClaimTermV2" SET "expiresAt"=clock_timestamp()-interval '1 second'`,

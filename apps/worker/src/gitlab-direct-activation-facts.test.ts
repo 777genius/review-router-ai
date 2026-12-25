@@ -78,6 +78,7 @@ describe("GitLab direct activation proof facts", () => {
     });
     expect(f.inventory.inspect).toHaveBeenCalledWith({
       projectId: "123",
+      sourceBaseUrl: "https://gitlab.com",
       scmRepositoryIdentityId: "identity",
     });
     f.release.inspect.mockRejectedValue(new Error("untrusted"));

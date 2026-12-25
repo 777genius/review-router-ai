@@ -18,6 +18,8 @@ export interface GitLabRepositoryPort {
 
 export interface GitLabMergeRequestPort {
   getMergeRequest(input: {
+    /** Instance of the verified ID token; decides the host and credentials. */
+    readonly sourceBaseUrl: string;
     readonly projectId: string;
     readonly mergeRequestIid: string;
     readonly jobToken?: string | undefined;

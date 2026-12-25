@@ -25,6 +25,7 @@ describe.skipIf(!enabled)("real GitLab webhook shapes", () => {
     const enqueue = vi.fn().mockResolvedValue(undefined);
     const app = Fastify();
     await registerGitLabWebhookRoute(app, {
+      instanceBaseUrls: async () => [],
       inbox: { enqueue },
       env,
       now: () => new Date("2026-01-01T00:00:00Z"),

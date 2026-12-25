@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabInstallationGateway } from "./gitlab-installation-gateway";
 import { buildGitLabProtectedReviewRouterVariables } from "../../domain/gitlab-installation";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 
 const variable = {
   target: { kind: "project" as const, id: "42" },
@@ -32,7 +33,7 @@ describe("automatic GitLab project variables", () => {
     const gateway = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await gateway.createProjectReviewVariable(key!);
     expect(JSON.parse(String(fetchImpl.mock.calls[0]![1].body))).toEqual({
@@ -68,7 +69,7 @@ describe("automatic GitLab project variables", () => {
     const gateway = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     const key = make("a".repeat(43)).find(
       (entry) => entry.key === "REVIEWROUTER_GITLAB_CREDENTIAL_KEY",
@@ -91,7 +92,7 @@ describe("automatic GitLab project variables", () => {
     const gateway = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await expect(
       gateway.assertProjectReviewVariablesAbsent("42"),
@@ -108,7 +109,7 @@ describe("automatic GitLab project variables", () => {
     const gateway = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await expect(
       gateway.assertProjectReviewVariablesAbsent("42"),
@@ -130,7 +131,7 @@ describe("automatic GitLab project variables", () => {
     const gateway = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await gateway.assertProjectReviewVariablesAbsent("42");
     await expect(gateway.createProjectReviewVariable(variable)).rejects.toThrow(
@@ -154,14 +155,17 @@ describe("automatic GitLab project variables", () => {
 
   it("fails closed before I/O for group, non-OAuth or unknown variable targets", async () => {
     const fetchImpl = vi.fn();
-    const manual = new GitLabInstallationGateway({ token: "test", fetchImpl });
+    const manual = new GitLabInstallationGateway({
+      token: "test",
+      instance: gitLabDotCom(fetchImpl),
+    });
     await expect(
       manual.assertProjectReviewVariablesAbsent("42"),
     ).rejects.toThrow("gitlab_project_variable_target_invalid");
     const oauth = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await expect(
       oauth.createProjectReviewVariable({
@@ -182,7 +186,7 @@ describe("automatic GitLab project variables", () => {
     const gateway = new GitLabInstallationGateway({
       token: "test",
       tokenAuthMode: "bearer",
-      fetchImpl,
+      instance: gitLabDotCom(fetchImpl),
     });
     await expect(gateway.createProjectReviewVariable(variable)).rejects.toThrow(
       "gitlab_project_variable_repair_required",

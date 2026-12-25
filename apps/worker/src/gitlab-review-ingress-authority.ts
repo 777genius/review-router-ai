@@ -11,18 +11,19 @@ export class GitLabReviewIngressAuthorityAdapter implements GitLabReviewIngressA
   constructor(
     private readonly scopes: Pick<
       GitLabReviewIngressScopes,
-      "read" | "canRequest"
+      "read" | "canRequest" | "sourceBaseUrl"
     >,
     private readonly leases: Pick<
       GitLabAutomationCredentialLeases,
       "acquireProject"
     >,
-    private readonly clientId: string,
-    private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
-  async open(projectId: string) {
-    const initial = await this.scopes.read(projectId, this.clientId);
+  async open(projectId: string, scmRepositoryIdentityId: string) {
+    const sourceBaseUrl = await this.scopes.sourceBaseUrl(
+      scmRepositoryIdentityId,
+    );
+    const initial = await this.scopes.read(projectId, sourceBaseUrl);
     const lease = await this.leases.acquireProject({
       purpose: "ingress",
       projectId,
@@ -32,8 +33,9 @@ export class GitLabReviewIngressAuthorityAdapter implements GitLabReviewIngressA
       userId: initial.userId,
       authorizationId: initial.authorizationId,
       externalUserId: initial.externalUserId,
+      sourceBaseUrl,
     });
-    const scope = await this.scopes.read(projectId, this.clientId);
+    const scope = await this.scopes.read(projectId, sourceBaseUrl);
     if (
       !sameScope(initial, scope, false) ||
       lease.userId !== scope.userId ||
@@ -44,7 +46,7 @@ export class GitLabReviewIngressAuthorityAdapter implements GitLabReviewIngressA
       throw new Error("gitlab_review_ingress_scope_changed");
     const assertCurrent = async () => {
       await lease.assertCurrent();
-      const current = await this.scopes.read(projectId, this.clientId);
+      const current = await this.scopes.read(projectId, sourceBaseUrl);
       if (!sameScope(scope, current, true))
         throw new Error("gitlab_review_ingress_scope_changed");
       await lease.assertCurrent();
@@ -52,10 +54,11 @@ export class GitLabReviewIngressAuthorityAdapter implements GitLabReviewIngressA
     await assertCurrent();
     const revisions = new GitLabProtectedReviewRevisionGateway(
       lease.accessToken,
-      this.fetchImpl,
+      lease.instance,
     );
     return {
       projectId,
+      sourceBaseUrl,
       workspaceId: scope.workspaceId,
       repositoryConnectionId: scope.repositoryConnectionId,
       scmRepositoryIdentityId: scope.scmRepositoryIdentityId,

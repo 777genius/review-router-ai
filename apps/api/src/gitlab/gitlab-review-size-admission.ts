@@ -19,6 +19,7 @@ import {
   sumChangedLines,
 } from "../hosted-review-prelease-gate";
 import { resolveGitLabReviewRunFacts } from "./gitlab-review-run-facts";
+import type { GitLabApiInstances } from "./gitlab-api-instances";
 
 /** Apply the existing review-size decision to a verified GitLab protected run. */
 export class GitLabReviewSizeAdmission {
@@ -38,10 +39,14 @@ export class GitLabReviewSizeAdmission {
         "recordAdmissionDecision"
       >;
       readonly credentials: {
-        read(input: { requestId: string; accountId: string }): Promise<string>;
+        read(input: {
+          requestId: string;
+          accountId: string;
+          sourceBaseUrl: string;
+        }): Promise<string>;
       };
       readonly maxChangedLines: number;
-      readonly fetchImpl?: typeof fetch;
+      readonly instances: Pick<GitLabApiInstances, "instance">;
     },
   ) {
     this.policySnapshotId = hostedReviewSizePolicySnapshotId(
@@ -99,8 +104,12 @@ export class GitLabReviewSizeAdmission {
     const token = await d.credentials.read({
       requestId: facts.requestId,
       accountId: facts.publisherAccountId,
+      sourceBaseUrl: facts.sourceBaseUrl,
     });
-    const diff = await new GitLabReviewDiffFacts(token, d.fetchImpl).resolve({
+    const diff = await new GitLabReviewDiffFacts(
+      token,
+      d.instances.instance(facts.sourceBaseUrl),
+    ).resolve({
       projectId: facts.projectId,
       mergeRequestIid: String(facts.pullRequestNumber),
       headSha: facts.headSha,

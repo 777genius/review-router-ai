@@ -39,6 +39,7 @@ describe("GitLab review ingress outbox handler", () => {
       hint: event.payload && (event.payload as { hint: unknown }).hint,
       deliveryIdentityHash: hash,
       occurredAt,
+      aggregateId: "gitlab-project:42",
       expectedScope: {
         workspaceId: "workspace",
         repositoryConnectionId: "repo",

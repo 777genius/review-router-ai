@@ -136,7 +136,6 @@ export class PrismaGitLabInstallationInventory {
     if (
       input.renameInstallation &&
       (input.sourceKind !== "project" ||
-        input.sourceBaseUrl !== "https://gitlab.com" ||
         input.selectedProjects.length !== 1 ||
         input.selectedProjects[0]?.fullName !== input.namespacePath ||
         input.renameInstallation.oldNamespacePath === input.namespacePath ||

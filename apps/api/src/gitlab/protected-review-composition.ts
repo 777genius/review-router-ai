@@ -1,3 +1,4 @@
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 import { getTokenEncryptionStatus } from "@reviewrouter/features-auth";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import { PrismaGitLabProtectedReviewDispatch } from "./prisma-gitlab-protected-review-dispatch";
@@ -24,11 +25,14 @@ export function createGitLabProtectedReviewStores(input: {
       env.REVIEW_ROUTER_GITLAB_OIDC_JWKS_URL !==
         "https://gitlab.com/oauth/discovery/keys") ||
     (env.REVIEW_ROUTER_GITLAB_API_BASE_URL &&
-      env.REVIEW_ROUTER_GITLAB_API_BASE_URL !== "https://gitlab.com/api/v4")
+      env.REVIEW_ROUTER_GITLAB_API_BASE_URL !== gitLabDotCom().apiUrl)
   )
     throw new Error("gitlab_protected_review_config_invalid");
   return {
-    protectedDispatches: new PrismaGitLabProtectedReviewDispatch(input.prisma),
+    protectedDispatches: new PrismaGitLabProtectedReviewDispatch(
+      input.prisma,
+      env,
+    ),
     protectedPublisherCredentials:
       new PrismaGitLabProtectedPublisherCredentialReader(input.prisma, env),
   };

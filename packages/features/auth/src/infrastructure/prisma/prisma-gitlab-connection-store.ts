@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type { GitLabConnectionStorePort } from "../../application/ports/gitlab-connection-store-port";
 import {
   isGitLabConnectionScope,
@@ -80,7 +81,12 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
     });
     if (!row) return { revision: null, state: "missing", login: null };
     if (
-      !(await this.nativeOwnerMatches(this.prisma, userId, row.externalUserId))
+      !(await this.nativeOwnerMatches(
+        this.prisma,
+        userId,
+        configuration,
+        row.externalUserId,
+      ))
     ) {
       return { revision: row.revision, state: "conflict", login: null };
     }
@@ -148,6 +154,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
           stateDigest: consentDigest(state),
           sessionDigest: consentDigest(actor.sessionId),
           clientId: configuration.clientId,
+          instanceAppId: configuration.instanceAppId ?? null,
           callbackUrl: configuration.callbackUrl,
           requestedScope: scope,
           expectedRevision,
@@ -241,7 +248,8 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
           const deadline = await lockGitLabConsentSession(tx, actor);
           // The existing native-identity lock prevents an overlapping owner
           // enrollment from racing the provider account ownership check.
-          await lockExternalIdentityOwner(tx, "gitlab", grant.externalUserId);
+          if (configuration.sourceBaseUrl === gitLabDotComBaseUrl)
+            await lockExternalIdentityOwner(tx, "gitlab", grant.externalUserId);
           await lockGitLabConsentUser(tx, actor);
           const previous = await assertGitLabRevision(
             tx,
@@ -262,6 +270,13 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
           ) {
             throw new Error("gitlab_connection_intent_unavailable");
           }
+          if (configuration.instanceAppId !== undefined)
+            await applyInstanceAppRule(
+              tx,
+              actor.userId,
+              configuration,
+              grant.instanceAdmin === true,
+            );
           // A different GitLab user may take over the row only after the
           // owner explicitly disconnected the previous one.
           const identityChanged =
@@ -271,6 +286,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
             !(await this.nativeOwnerMatches(
               tx,
               actor.userId,
+              configuration,
               grant.externalUserId,
             )) ||
             (identityChanged && previous?.status !== "revoked")
@@ -280,6 +296,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
           validateGitLabDiscoveryGrant(grant, configuration, now);
           const data = {
             clientId: configuration.clientId,
+            instanceAppId: configuration.instanceAppId ?? null,
             externalUserId: grant.externalUserId,
             login: grant.login,
             scope: grant.scope,
@@ -412,7 +429,12 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       const now = await checkedGitLabTime(tx, actor, deadline);
       if (!row || row.clientId !== configuration.clientId) return null;
       if (
-        !(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))
+        !(await this.nativeOwnerMatches(
+          tx,
+          actor.userId,
+          configuration,
+          row.externalUserId,
+        ))
       ) {
         throw new Error("gitlab_connection_owner_conflict");
       }
@@ -527,7 +549,12 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
         throw new Error("gitlab_connection_changed");
       }
       if (
-        !(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))
+        !(await this.nativeOwnerMatches(
+          tx,
+          actor.userId,
+          configuration,
+          row.externalUserId,
+        ))
       ) {
         throw new Error("gitlab_connection_owner_conflict");
       }
@@ -563,6 +590,23 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
     });
   }
 
+  async releaseRefresh(claim: GitLabRefreshClaim): Promise<void> {
+    await this.prisma.gitLabUserAuthorization.updateMany({
+      where: {
+        id: claim.authorizationId,
+        revision: claim.revision,
+        externalUserId: claim.externalUserId,
+        status: "refreshing",
+        refreshAttemptId: claim.attemptId,
+      },
+      data: {
+        status: "active",
+        refreshAttemptId: null,
+        refreshDeadline: null,
+      },
+    });
+  }
+
   async assertLease(
     input: ScmConsentActor,
     config: GitLabConnectionConfiguration,
@@ -591,7 +635,12 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
         throw new Error("gitlab_connection_changed");
       }
       if (
-        !(await this.nativeOwnerMatches(tx, actor.userId, row.externalUserId))
+        !(await this.nativeOwnerMatches(
+          tx,
+          actor.userId,
+          configuration,
+          row.externalUserId,
+        ))
       ) {
         throw new Error("gitlab_connection_owner_conflict");
       }
@@ -611,8 +660,12 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
   private async nativeOwnerMatches(
     tx: Pick<Prisma.TransactionClient, "userExternalIdentity">,
     userId: string,
+    configuration: GitLabConnectionConfiguration,
     externalUserId: string,
   ): Promise<boolean> {
+    // Sign-in identities are GitLab.com accounts. An id reported by another
+    // instance says nothing about them and must never match one.
+    if (configuration.sourceBaseUrl !== gitLabDotComBaseUrl) return true;
     const identity = await tx.userExternalIdentity.findUnique({
       where: {
         provider_externalUserId: { provider: "gitlab", externalUserId },
@@ -666,6 +719,42 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
       }
     });
   }
+}
+
+/**
+ * Only its owner or everyone, when an administrator owns it, may consent with
+ * an app. The owner's consent decides which of the two it is.
+ */
+async function applyInstanceAppRule(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  configuration: GitLabConnectionConfiguration,
+  instanceAdmin: boolean,
+): Promise<void> {
+  const app = await tx.gitLabInstanceApp.findFirst({
+    where: {
+      id: configuration.instanceAppId!,
+      clientId: configuration.clientId,
+      instance: { baseUrl: configuration.sourceBaseUrl, disabledAt: null },
+      OR: [{ ownerUserId: userId }, { isInstanceDefault: true }],
+    },
+    select: { id: true, instanceId: true, ownerUserId: true },
+  });
+  if (app === null) throw new Error("gitlab_connection_intent_unavailable");
+  if (app.ownerUserId !== userId) return;
+  // Two administrators finishing at once must not hit the one-default index.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`reviewrouter:gitlab:instance-default:v1:${app.instanceId}`}, 0))`;
+  const otherDefault = await tx.gitLabInstanceApp.count({
+    where: {
+      instanceId: app.instanceId,
+      isInstanceDefault: true,
+      id: { not: app.id },
+    },
+  });
+  await tx.gitLabInstanceApp.update({
+    where: { id: app.id },
+    data: { isInstanceDefault: instanceAdmin && otherDefault === 0 },
+  });
 }
 
 /** Finished setups can be revalidated; uncertain in-flight effects require repair. */

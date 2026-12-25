@@ -11,12 +11,17 @@ import { canonicalJson } from "@reviewrouter/features-review-run-control";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import { PrismaGitLabProtectedReviewDispatch } from "./prisma-gitlab-protected-review-dispatch";
 import { PrismaGitLabProtectedPublisherCredentialReader } from "./prisma-gitlab-protected-publisher-credential";
+import {
+  GitLabApiInstances,
+  readGitLabApiBaseUrls,
+} from "./gitlab-api-instances";
 
 type Candidate = Readonly<{
   requestId: string;
   accountId: string;
   authorizationId: string;
   reviewRevisionHash: string;
+  sourceBaseUrl: string;
 }>;
 
 /** Reuse window for a successful GitLab revision proof; see `resolve`. */
@@ -34,17 +39,20 @@ export class GitLabCurrentReviewRevision {
     Promise<{ readonly key: string; readonly until: number }>
   >();
 
+  private readonly instances: GitLabApiInstances;
+
   constructor(
     private readonly prisma: PrismaClient,
-    env: Readonly<Record<string, string | undefined>>,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly env: Readonly<Record<string, string | undefined>>,
+    fetchImpl: typeof fetch = fetch,
     private readonly now: () => number = () => performance.now(),
   ) {
-    this.dispatches = new PrismaGitLabProtectedReviewDispatch(prisma);
+    this.dispatches = new PrismaGitLabProtectedReviewDispatch(prisma, env);
     this.credentials = new PrismaGitLabProtectedPublisherCredentialReader(
       prisma,
       env,
     );
+    this.instances = new GitLabApiInstances(env, fetchImpl);
   }
 
   async hasCurrentLocalScope(scope: ReviewExecutionScope): Promise<boolean> {
@@ -60,6 +68,7 @@ export class GitLabCurrentReviewRevision {
       const after = await this.readBound(scope);
       if (!after || canonicalJson(before) !== canonicalJson(after)) return null;
       return {
+        instance: this.instances.instance(before.candidate.sourceBaseUrl),
         projectId: before.dispatch.projectId,
         botUserId: before.candidate.accountId,
         token,
@@ -77,7 +86,7 @@ export class GitLabCurrentReviewRevision {
       const token = await this.credentials.read(before.candidate);
       const metadata = await new GitLabReviewDiffFacts(
         token,
-        this.fetchImpl,
+        this.instances.instance(before.candidate.sourceBaseUrl),
       ).readReviewMetadata({
         projectId: before.dispatch.projectId,
         mergeRequestIid: before.dispatch.mergeRequestIid,
@@ -175,7 +184,10 @@ export class GitLabCurrentReviewRevision {
     const pending = this.inFlight.get(key);
     if (pending) return pending;
     const check = (async () => {
-      await new GitLabReviewDiffFacts(token, this.fetchImpl).verifyRevision({
+      await new GitLabReviewDiffFacts(
+        token,
+        this.instances.instance(bound.candidate.sourceBaseUrl),
+      ).verifyRevision({
         projectId: bound.dispatch.projectId,
         mergeRequestIid: bound.dispatch.mergeRequestIid,
         headSha: bound.dispatch.headSha,
@@ -232,8 +244,9 @@ export class GitLabCurrentReviewRevision {
   }
 
   private async readBound(scope: ReviewExecutionScope) {
+    const baseUrls = await readGitLabApiBaseUrls(this.prisma, this.env);
     const rows = await this.prisma.$queryRaw<Candidate[]>`
-      SELECT i."requestId", p."accountId", a."authorizationId", i."reviewRevisionHash"
+      SELECT i."requestId", p."accountId", a."authorizationId", i."reviewRevisionHash", r."sourceBaseUrl"
       FROM "ReviewRequestedIntent" i
       JOIN "ReviewRunAuthorization" a ON a."workspaceId" = i."workspaceId" AND a."repositoryConnectionId" = i."repositoryConnectionId"
         AND a."scmRepositoryIdentityId" = i."scmRepositoryIdentityId" AND a."pullRequestNumber" = i."pullRequestNumber"
@@ -241,14 +254,14 @@ export class GitLabCurrentReviewRevision {
         AND a."headSha" = i."headSha" AND a."baseSha" = i."baseSha" AND a."mergeBaseSha" = i."mergeBaseSha"
         AND a."reviewRevisionHash" = i."reviewRevisionHash"
       JOIN "RepositoryConnection" r ON r."id" = i."repositoryConnectionId" AND r."workspaceId" = i."workspaceId"
-      JOIN "GitLabProjectProvisioning" p ON p."workspaceId" = r."workspaceId" AND p."projectId" = r."externalRepositoryId"
+      JOIN "GitLabProjectProvisioning" p ON p."workspaceId" = r."workspaceId" AND p."projectId" = r."externalRepositoryId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
       WHERE i."workspaceId" = ${scope.workspaceId} AND i."repositoryConnectionId" = ${scope.repositoryConnectionId}
         AND i."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId} AND i."pullRequestNumber" = ${scope.pullRequestNumber}
         AND i."admissionState" = 'admitted' AND i."supersededByRequestId" IS NULL
         AND ((i."state" = 'awaiting_authorization' AND i."authorizationId" IS NULL AND i."executionId" IS NULL
           AND i."resolutionDeadlineAt" > clock_timestamp())
           OR (i."state" = 'dispatched' AND i."authorizationId" = a."authorizationId"))
-        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND p."accountId" IS NOT NULL
+        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ANY(${baseUrls}) AND p."accountId" IS NOT NULL
         AND a."state" = 'active' AND a."expiresAt" > clock_timestamp() AND a."maxExpiresAt" > clock_timestamp()
       ORDER BY a."createdAt" DESC, a."authorizationId" ASC LIMIT 1
     `;

@@ -1,3 +1,4 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { describe, expect, it, vi } from "vitest";
 import { GitLabDirectActivationSweep } from "./gitlab-direct-activation-sweep";
 
@@ -24,6 +25,7 @@ describe("GitLab direct activation sweep", () => {
       { $queryRaw: queryRaw },
       { activate },
       () => new Date(now),
+      dotComInstances(),
     );
     await expect(sweep.run(10)).resolves.toEqual({
       scanned: 2,

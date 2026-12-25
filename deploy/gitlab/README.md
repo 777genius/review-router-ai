@@ -39,6 +39,34 @@ After pushing, the workflow logs out from GHCR and pulls the stable tag without
 credentials. If this anonymous pull check fails, make the GHCR package public in
 GitHub Packages settings before using the generated GitLab CI config.
 
+A self-managed instance is only installed or updated with an image whose
+binding row also has `"supportsSelfManaged": true`. Add it only for images built
+from a commit whose job uses the server-verified instance; never edit older
+rows. Set it on all three processes, after all of them run code that accepts the
+field. Without it, self-managed setup reports the runtime as unavailable.
+
+## Self-managed instances of users
+
+Off by default. A user connects their own GitLab on `/setup/gitlab/instance`
+with an OAuth app of that instance (full flow, 19.0+) or with a token ("Basic
+setup": manual CI variables, `include: remote`, no protected review, branch
+update, rotation or "Repo access"). Set
+`REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED` and `..._DENIED_CIDRS` on web, API and
+worker, and `..._ALLOWED_USERS` on web. The allowlist only limits who can
+connect: it does not stop instances already connected. The kill switch is
+`REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED=0` on all three processes. Reviews run on the customer's
+runners, whose administrators can read the review credentials.
+
+The token setup of the web app no longer reads
+`REVIEW_ROUTER_GITLAB_API_BASE_URL` or `REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_*`:
+the instance is the address the user enters, so private-network instances are
+not supported there.
+
+Before enabling, run
+[the manual E2E](../../ai-docs/operations/16-gitlab-self-managed-e2e.md).
+
+## Image upgrades
+
 For managed image upgrades, provide the existing operator-verified
 `REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON` to the web process as well
 as the API and worker. A connected project keeps the image its managed branch

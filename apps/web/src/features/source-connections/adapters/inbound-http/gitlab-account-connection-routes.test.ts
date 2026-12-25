@@ -124,6 +124,7 @@ describe("GitLab personal catalogue HTTP boundary", () => {
     expect(mocks.gateway).toHaveBeenCalledWith({
       token: "TEST_secret",
       tokenAuthMode: "bearer",
+      instance: expect.objectContaining({ baseUrl: "https://gitlab.com" }),
     });
     expect(mocks.discover).toHaveBeenCalledWith(
       { page: 2, perPage: 10, search: "test" },

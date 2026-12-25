@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type GitLabInstance } from "@reviewrouter/shared/scm";
 
 const pageSchema = z
   .array(
@@ -18,7 +19,7 @@ export type GitLabProjectPermission = "maintain" | "write";
 export async function listGitLabProjectPermissions(input: {
   readonly accessToken: string;
   readonly assertCurrent: () => Promise<void>;
-  readonly fetchImpl?: typeof fetch;
+  readonly instance: GitLabInstance;
 }): Promise<ReadonlyMap<string, GitLabProjectPermission>> {
   const result = new Map<string, GitLabProjectPermission>();
   // Developer first: the Maintainer read then raises the matching projects.
@@ -30,8 +31,8 @@ export async function listGitLabProjectPermissions(input: {
     for (let page = 0; ; page += 1) {
       if (page === maxPages) throw new Error("gitlab_project_roles_too_large");
       await input.assertCurrent();
-      const response = await (input.fetchImpl ?? fetch)(
-        `https://gitlab.com/api/v4/projects?min_access_level=${minAccessLevel}&simple=true&archived=false&order_by=id&sort=asc&per_page=100&id_after=${after}`,
+      const response = await input.instance.fetch(
+        `${input.instance.apiUrl}/projects?min_access_level=${minAccessLevel}&simple=true&archived=false&order_by=id&sort=asc&per_page=100&id_after=${after}`,
         {
           headers: {
             Accept: "application/json",

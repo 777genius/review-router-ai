@@ -8,13 +8,16 @@ CREATE TEMP TABLE gitlab_scope_owner_violation (detected boolean) ON COMMIT PRES
 BEGIN;
 SET LOCAL search_path = pg_catalog, pg_temp;
 DO $deny$
-DECLARE target oid := pg_catalog.to_regprocedure('public.rr_gitlab_webhook_scope(text)');
+DECLARE signature text;
+DECLARE target oid;
 DECLARE recipient record;
 BEGIN
   IF current_database() <> 'review_router_dimy' OR NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = session_user AND rolsuper
   ) THEN RAISE EXCEPTION 'authorized GitLab scope grant session required'; END IF;
-  IF target IS NOT NULL THEN
+  FOREACH signature IN ARRAY ARRAY['public.rr_gitlab_webhook_scope(text)', 'public.rr_gitlab_webhook_scope(text,text)'] LOOP
+    target := pg_catalog.to_regprocedure(signature);
+    CONTINUE WHEN target IS NULL;
     -- An untrusted owner cannot be denied EXECUTE on its own routine. First
     -- transfer it to the already-authorized superuser, then remove grants.
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_roles o ON o.oid = p.proowner
@@ -30,7 +33,7 @@ BEGIN
       EXECUTE pg_catalog.format('REVOKE ALL ON FUNCTION %s FROM %s CASCADE', target::regprocedure,
         CASE WHEN recipient.grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.quote_ident(recipient.rolname) END);
     END LOOP;
-  END IF;
+  END LOOP;
 END
 $deny$;
 COMMIT;
@@ -47,22 +50,30 @@ $denied_owner$;
 BEGIN;
 SET LOCAL search_path = pg_catalog, pg_temp;
 DO $verify$
-DECLARE target oid := pg_catalog.to_regprocedure('public.rr_gitlab_webhook_scope(text)');
+DECLARE signature text;
+DECLARE expected_hash text;
+DECLARE target oid;
 DECLARE relation_name text;
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_temp.gitlab_scope_owner_violation) THEN
     RAISE EXCEPTION 'gitlab webhook scope owner was untrusted';
   END IF;
-  IF target IS NULL OR NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_roles owner ON owner.oid = p.proowner
-    JOIN pg_catalog.pg_language lang ON lang.oid = p.prolang
-    WHERE p.oid = target AND p.prosecdef AND p.prokind = 'f' AND p.proretset AND p.prorettype = 'record'::regtype
-      AND pg_catalog.pg_get_function_result(p.oid) = 'TABLE(state text, workspace_id text, repository_id text, scm_repository_identity_id text)'
-      AND lang.lanname = 'plpgsql' AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']::text[]
-      AND owner.rolname IN ('reviewrouter_release_schema_owner', 'reviewrouter', session_user)
-      AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc, 'UTF8')), 'hex') =
-        '8ff3e1568abe1230f2fe7f416b9a20d95f5b915226478b6cf4d9fa69881ce41e'
-  ) THEN RAISE EXCEPTION 'gitlab webhook scope routine integrity failed'; END IF;
+  FOR signature, expected_hash IN SELECT * FROM (VALUES
+    ('public.rr_gitlab_webhook_scope(text)', '67d2afe22b39704af1ed775c936f4960d05718f3c58de65658ef2e915747d3ea'),
+    ('public.rr_gitlab_webhook_scope(text,text)', 'be6f9a78b5cfc7e74bdf610f057e76f14fb6b60a0cf50c89c95e53cd8b2cdbfa')
+  ) AS expected(signature, digest) LOOP
+    target := pg_catalog.to_regprocedure(signature);
+    IF target IS NULL OR NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_roles owner ON owner.oid = p.proowner
+      JOIN pg_catalog.pg_language lang ON lang.oid = p.prolang
+      WHERE p.oid = target AND p.prosecdef AND p.prokind = 'f' AND p.proretset AND p.prorettype = 'record'::regtype
+        AND pg_catalog.pg_get_function_result(p.oid) = 'TABLE(state text, workspace_id text, repository_id text, scm_repository_identity_id text)'
+        AND lang.lanname = 'plpgsql' AND p.proconfig = ARRAY['search_path=pg_catalog, pg_temp']::text[]
+        AND owner.rolname IN ('reviewrouter_release_schema_owner', 'reviewrouter', session_user)
+        AND pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(p.prosrc, 'UTF8')), 'hex') =
+          expected_hash
+    ) THEN RAISE EXCEPTION 'gitlab webhook scope routine integrity failed'; END IF;
+  END LOOP;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'reviewrouter' AND NOT rolsuper AND NOT rolbypassrls)
     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'reviewrouter_api' AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls)
     OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_api','reviewrouter_web','reviewrouter_worker',
@@ -83,7 +94,7 @@ $verify$;
 -- The non-runtime function owner needs just enough authority to take row locks.
 GRANT SELECT ("id", "userId", "status", "scope", "sourceBaseUrl"), UPDATE ("status")
   ON public."GitLabUserAuthorization" TO reviewrouter;
-GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId"), UPDATE ("phase")
+GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId", "sourceBaseUrl"), UPDATE ("phase")
   ON public."GitLabProjectProvisioning" TO reviewrouter;
 DO $handoff$
 DECLARE relation_name text;
@@ -99,18 +110,23 @@ BEGIN
     END IF;
   END LOOP;
   ALTER FUNCTION public.rr_gitlab_webhook_scope(text) OWNER TO reviewrouter;
+  ALTER FUNCTION public.rr_gitlab_webhook_scope(text,text) OWNER TO reviewrouter;
 END
 $handoff$;
-GRANT EXECUTE ON FUNCTION public.rr_gitlab_webhook_scope(text) TO reviewrouter_api;
+GRANT EXECUTE ON FUNCTION public.rr_gitlab_webhook_scope(text), public.rr_gitlab_webhook_scope(text,text)
+  TO reviewrouter_api;
 DO $check$
+DECLARE signature text;
 BEGIN
-  IF NOT pg_catalog.has_function_privilege('reviewrouter_api', 'public.rr_gitlab_webhook_scope(text)', 'EXECUTE')
-    OR pg_catalog.has_function_privilege('public', 'public.rr_gitlab_webhook_scope(text)', 'EXECUTE')
-    OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_web','reviewrouter_worker',
-      'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
-      WHERE pg_catalog.has_function_privilege(runtime.role_name, 'public.rr_gitlab_webhook_scope(text)', 'EXECUTE')) THEN
-    RAISE EXCEPTION 'gitlab webhook scope ACL incompatible';
-  END IF;
+  FOREACH signature IN ARRAY ARRAY['public.rr_gitlab_webhook_scope(text)', 'public.rr_gitlab_webhook_scope(text,text)'] LOOP
+    IF NOT pg_catalog.has_function_privilege('reviewrouter_api', signature, 'EXECUTE')
+      OR pg_catalog.has_function_privilege('public', signature, 'EXECUTE')
+      OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_web','reviewrouter_worker',
+        'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
+        WHERE pg_catalog.has_function_privilege(runtime.role_name, signature, 'EXECUTE')) THEN
+      RAISE EXCEPTION 'gitlab webhook scope ACL incompatible';
+    END IF;
+  END LOOP;
 END
 $check$;
 COMMIT;

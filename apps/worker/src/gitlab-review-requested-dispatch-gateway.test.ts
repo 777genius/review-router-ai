@@ -62,6 +62,7 @@ function fixture() {
     gateway: new GitLabReviewRequestedDispatchGateway(authority, receipts, {
       current: "new",
       supported: new Set(["new", "old"]),
+      selfManaged: new Set<string>(),
     }),
   };
 }

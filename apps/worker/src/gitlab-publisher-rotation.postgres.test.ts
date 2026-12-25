@@ -1,3 +1,4 @@
+import { dotComInstances } from "./test-support/gitlab-instances";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -138,23 +139,29 @@ describe.skipIf(!workerUrl || !adminUrl)(
       try {
         const leases = new GitLabAutomationCredentialLeases(
           new PrismaGitLabAutomationStore(prisma, env),
-          { refresh: vi.fn() },
-          {
-            sourceBaseUrl: "https://gitlab.com",
-            clientId: "client",
-            callbackUrl: "https://example.com/api/connections/gitlab/callback",
-          },
+          dotComInstances({
+            configuration: {
+              sourceBaseUrl: "https://gitlab.com",
+              clientId: "client",
+              callbackUrl:
+                "https://example.com/api/connections/gitlab/callback",
+            },
+            oauth: { refresh: vi.fn() },
+            fetch: fetchImpl,
+          }),
         );
         const sweep = new GitLabPublisherRotationSweep({
-          store: new PrismaGitLabPublisherRotationStore(prisma, "client", env),
-          scopes: new GitLabReviewIngressScopes(prisma),
+          store: new PrismaGitLabPublisherRotationStore(
+            prisma,
+            dotComInstances(),
+            env,
+          ),
+          scopes: new GitLabReviewIngressScopes(prisma, "client"),
           leases,
-          clientId: "client",
           apiBaseUrl: "https://api.example",
           audience: "reviewrouter",
           env,
           now: () => now,
-          fetchImpl,
         });
         await expect(sweep.run(10)).resolves.toEqual({
           scanned: 1,

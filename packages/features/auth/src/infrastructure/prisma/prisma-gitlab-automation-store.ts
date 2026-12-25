@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type {
   GitLabUserAuthorization,
   Prisma,
@@ -29,6 +30,8 @@ export type GitLabAutomationIdentity = {
   readonly userId: string;
   readonly authorizationId: string;
   readonly externalUserId: string;
+  /** The instance the project lives on. */
+  readonly sourceBaseUrl: string;
   readonly purpose: "active" | "cleanup";
   readonly intentState: string;
   readonly intentVersion: bigint;
@@ -44,6 +47,7 @@ export type GitLabAutomationProjectIdentity = Pick<
   | "userId"
   | "authorizationId"
   | "externalUserId"
+  | "sourceBaseUrl"
 > & { readonly purpose: "ingress" | "inventory" };
 
 type AutomationScope =
@@ -172,6 +176,11 @@ export class PrismaGitLabAutomationStore {
       .$queryRaw`SELECT public.rr_gitlab_automation_fail(${claim.authorizationId}, ${claim.revision}, ${claim.externalUserId}, ${claim.attemptId}::uuid)`;
   }
 
+  async releaseRefresh(claim: GitLabRefreshClaim): Promise<void> {
+    await this.prisma
+      .$queryRaw`SELECT public.rr_gitlab_automation_release(${claim.authorizationId}, ${claim.revision}, ${claim.externalUserId}, ${claim.attemptId}::uuid)`;
+  }
+
   async assertLease(
     identity: AutomationScope,
     configuration: GitLabConnectionConfiguration,
@@ -205,7 +214,8 @@ export class PrismaGitLabAutomationStore {
   ) {
     if (
       !/^[1-9][0-9]{0,15}$/u.test(identity.projectId) ||
-      !/^[1-9][0-9]{0,19}$/u.test(identity.externalUserId)
+      !/^[1-9][0-9]{0,19}$/u.test(identity.externalUserId) ||
+      identity.sourceBaseUrl !== configuration.sourceBaseUrl
     )
       throw new Error("gitlab_automation_scope_invalid");
     await lockExternalIdentityOwner(tx, "gitlab", identity.externalUserId);
@@ -222,9 +232,13 @@ export class PrismaGitLabAutomationStore {
       row.userId !== identity.userId ||
       row.externalUserId !== identity.externalUserId ||
       row.clientId !== configuration.clientId ||
-      row.sourceBaseUrl !== "https://gitlab.com"
+      row.sourceBaseUrl !== configuration.sourceBaseUrl ||
+      row.instanceAppId !== (configuration.instanceAppId ?? null)
     )
       throw new Error("gitlab_automation_scope_unavailable");
+    // Sign-in identities are GitLab.com accounts; another instance's ids never
+    // match them.
+    if (configuration.sourceBaseUrl !== gitLabDotComBaseUrl) return row;
     const externalOwner = await tx.userExternalIdentity.findUnique({
       where: {
         provider_externalUserId: {

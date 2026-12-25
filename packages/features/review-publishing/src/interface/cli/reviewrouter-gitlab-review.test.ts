@@ -200,6 +200,41 @@ describe("reviewrouter-gitlab-review CLI", () => {
       await rm(cwd, { recursive: true, force: true });
     }
   });
+  it("publishes a manual job to the runner's own instance, never GitLab.com", async () => {
+    const hosts: string[] = [];
+    const cwd = await mkdtemp(join(tmpdir(), "reviewrouter-self-managed-"));
+    try {
+      await writeFile(
+        join(cwd, "model.json"),
+        JSON.stringify({
+          protocolVersion: 1,
+          summaryMarkdown: "Fine.",
+          findings: [],
+        }),
+      );
+      await runGitLabReviewCli({
+        argv: ["--model-output", "model.json"],
+        cwd,
+        fetchImpl: async (url) => {
+          hosts.push(new URL(String(url)).host);
+          return new Response("{}", { status: 500 });
+        },
+        stdout: { write: () => undefined },
+        env: {
+          CI_API_V4_URL: "https://gitlab.example.test/api/v4",
+          REVIEWROUTER_GITLAB_TOKEN: "fixture",
+          CI_PROJECT_ID: "1",
+          CI_PROJECT_PATH: "group/project",
+          CI_MERGE_REQUEST_IID: "5",
+          CI_COMMIT_SHA: "a".repeat(40),
+          CI_MERGE_REQUEST_DIFF_BASE_SHA: "b".repeat(40),
+        },
+      }).catch(() => undefined);
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+    expect(new Set(hosts)).toEqual(new Set(["gitlab.example.test"]));
+  });
   it("requests the protected bot credential only after model output and revalidation", async () => {
     const cwd = await mkdtemp(
       join(tmpdir(), "reviewrouter-protected-publisher-"),
@@ -224,6 +259,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
             expiresAt: "2027-01-01T00:00:00Z",
             repository: "group/project",
             publisherAccountId: "57",
+            sourceBaseUrl: "https://gitlab.test",
           });
         if (href.endsWith("/publisher")) {
           expect(JSON.parse(String(init?.body))).toMatchObject({
@@ -263,7 +299,8 @@ describe("reviewrouter-gitlab-review CLI", () => {
             REVIEWROUTER_CHANGE_REQUEST_EXTERNAL_ID: "5",
             CI_PROJECT_ID: "123",
             CI_PROJECT_PATH: "group/project",
-            REVIEWROUTER_GITLAB_API_BASE_URL: "https://gitlab.test/api/v4",
+            // A CI variable cannot redirect the bot token of a protected review.
+            REVIEWROUTER_GITLAB_API_BASE_URL: "https://evil.test/api/v4",
           },
         }),
       ).rejects.toThrow();
@@ -272,7 +309,7 @@ describe("reviewrouter-gitlab-review CLI", () => {
         "https://reviewrouter.test/api/gitlab/action/v1/session/exchange",
         "https://reviewrouter.test/api/gitlab/action/v1/publisher",
       ]);
-      expect(paths[3]).toContain("gitlab.test/api/v4");
+      expect(paths[3]).toContain("https://gitlab.test/api/v4");
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
