@@ -254,9 +254,13 @@ describe.skipIf(!databaseUrl)(
     it("captures once under the dispatch claim and reads only the matching active run", async () => {
       await store.capture(capture);
       await store.capture(capture);
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
-      await expect(reader.findActive({ requestId })).resolves.toMatchObject({
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toMatchObject({
         requestId,
         workspaceId: "workspace",
         repositoryId: "repository",
@@ -273,7 +277,9 @@ describe.skipIf(!databaseUrl)(
         mergeBaseSha: "d".repeat(40),
       });
       await prisma.$executeRaw`UPDATE "GitLabUserAuthorization" SET "status" = 'revoked'`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
     });
     it("captures and admits only the ready managed branch at its recorded commit", async () => {
       const branch = `reviewrouter/managed-${"f".repeat(32)}`;
@@ -295,12 +301,16 @@ describe.skipIf(!databaseUrl)(
       );
       await store.capture(managed);
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
-      await expect(reader.findActive({ requestId })).resolves.toMatchObject({
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toMatchObject({
         protectedBranch: branch,
         configSha,
       });
       await prisma.$executeRaw`UPDATE "GitLabProjectProvisioning" SET "managedBranchCommitSha" = ${"f".repeat(40)}`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
     });
     it("refuses a stale claim and never overwrites a captured configuration", async () => {
       await expect(
@@ -330,9 +340,13 @@ describe.skipIf(!databaseUrl)(
     it("does not admit a legacy receipt with no attested runtime image", async () => {
       await store.capture(capture);
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
-      await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.not.toBeNull();
       await prisma.$executeRaw`UPDATE "GitLabProtectedReviewConfig" SET "runtimeImage" = NULL WHERE "requestId" = ${requestId}`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
     });
     it("records a returned pipeline exactly once under the original durable submission", async () => {
       await store.capture(capture);
@@ -1570,7 +1584,9 @@ describe.skipIf(!databaseUrl)(
         sourceRunAttempt: "200",
       });
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
-      await expect(reader.findActive({ requestId })).resolves.toMatchObject({
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toMatchObject({
         pipelineId: "100",
         jobId: "200",
         targetBranch: "release",
@@ -1580,42 +1596,68 @@ describe.skipIf(!databaseUrl)(
     it("denies superseded, expired and unbound requests", async () => {
       await store.capture(capture);
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()-interval '1 second' WHERE "requestId" = ${requestId}`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour', "supersededByRequestId" = 'new' WHERE "requestId" = ${requestId}`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "supersededByRequestId" = NULL, "sourceRunId" = NULL WHERE "requestId" = ${requestId}`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
     });
 
     it("keeps a live job without a workspace role but denies it without its SCM binding", async () => {
       await store.capture(capture);
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
-      await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.not.toBeNull();
       await prisma.$executeRaw`DELETE FROM "WorkspaceMember"`;
-      await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.not.toBeNull();
       await prisma.$executeRaw`UPDATE "ScmRepositoryIdentity" SET "unboundAt" = clock_timestamp()`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
       await prisma.$executeRaw`UPDATE "ScmRepositoryIdentity" SET "unboundAt" = NULL`;
-      await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.not.toBeNull();
     });
 
     it("requires an active authorization for the exact dispatched attempt", async () => {
       await store.capture(capture);
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'dispatched', "sourceRunId" = '100', "sourceRunAttempt" = '200', "authorizationId" = 'auth' WHERE "requestId" = ${requestId}`;
       await prisma.$executeRaw`INSERT INTO "ReviewRunAuthorization" VALUES ('auth','workspace','repository','identity',5,'100','wrong',${headSha},'active',clock_timestamp()+interval '1 hour',${baseSha},${mergeBaseSha})`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
       await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "sourceRunAttempt" = '200' WHERE "authorizationId" = 'auth'`;
-      await expect(reader.findActive({ requestId })).resolves.toMatchObject({
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toMatchObject({
         pipelineId: "100",
       });
       await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "baseSha" = ${headSha} WHERE "authorizationId" = 'auth'`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
       await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "baseSha" = ${baseSha}, "mergeBaseSha" = ${headSha} WHERE "authorizationId" = 'auth'`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
       await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "mergeBaseSha" = ${mergeBaseSha} WHERE "authorizationId" = 'auth'`;
-      await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.not.toBeNull();
       await prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "state" = 'revoked' WHERE "authorizationId" = 'auth'`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
+      await expect(
+        reader.findActive({ requestId, sourceBaseUrl: "https://gitlab.com" }),
+      ).resolves.toBeNull();
     });
   },
 );

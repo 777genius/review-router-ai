@@ -1,3 +1,4 @@
+import { GitLabApiInstances } from "./gitlab/gitlab-api-instances.js";
 import { readGitLabRuntimeTarget } from "./gitlab/gitlab-runtime-config-target.js";
 import { createReviewRunSourceRepositoryResolver } from "./review-run-source-repository.js";
 import { createGitLabReviewMetadataAccess } from "./gitlab/gitlab-review-metadata-access.js";
@@ -1481,8 +1482,9 @@ export function composeReviewActionV2ProductionRoutes(input: {
         if (
           gitlabTarget &&
           (!checkoutSnapshot ||
-            canonicalJson(await readGitLabRuntimeTarget(tx, authorization)) !==
-              canonicalJson(gitlabTarget) ||
+            canonicalJson(
+              await readGitLabRuntimeTarget(tx, authorization, input.env),
+            ) !== canonicalJson(gitlabTarget) ||
             !(await runtimeSnapshots.isLive(
               {
                 snapshot: checkoutSnapshot,
@@ -1613,7 +1615,7 @@ export function composeReviewActionV2ProductionRoutes(input: {
           github: (authorization: ReviewRunAuthorization) =>
             readCheckoutTarget(prisma, authorization),
           gitlab: (authorization: ReviewRunAuthorization) =>
-            readGitLabRuntimeTarget(prisma, authorization),
+            readGitLabRuntimeTarget(prisma, authorization, input.env),
         }),
         isSourceRunTerminal: createReviewRunGatewayTerminalRunReader({
           appId: githubAppId,
@@ -1861,6 +1863,7 @@ export function composeReviewActionV2ProductionRoutes(input: {
             facts,
             admission: new GitLabReviewSizeAdmission({
               ...facts,
+              instances: new GitLabApiInstances(input.env),
               intents: requestedIntentStore,
               commands: requestedIntentStore,
               credentials: input.gitlab!.credentials,
@@ -1895,7 +1898,11 @@ export function composeReviewActionV2ProductionRoutes(input: {
             accountGatewayRelayPolicy.requestTimeoutMs,
           ),
           async resolveRepository(authorization) {
-            const target = await readGitLabRuntimeTarget(prisma, authorization);
+            const target = await readGitLabRuntimeTarget(
+              prisma,
+              authorization,
+              input.env,
+            );
             if (!target) return null;
             const revision = await currentRevision.resolve(
               authorizationScope(authorization),
@@ -1924,7 +1931,7 @@ export function composeReviewActionV2ProductionRoutes(input: {
       ? createGitLabReviewMetadataAccess({
           authorizations: runControl.authorizations,
           readTarget: (authorization) =>
-            readGitLabRuntimeTarget(prisma, authorization),
+            readGitLabRuntimeTarget(prisma, authorization, input.env),
           confirmAuthority: (token, authorization, target) =>
             confirmAccountGatewayAuthority(
               token,
@@ -1948,7 +1955,7 @@ export function composeReviewActionV2ProductionRoutes(input: {
       ? createGitLabReviewLifecycleAccess({
           authorizations: runControl.authorizations,
           readTarget: (authorization) =>
-            readGitLabRuntimeTarget(prisma, authorization),
+            readGitLabRuntimeTarget(prisma, authorization, input.env),
           confirmAuthority: (token, authorization, target) =>
             confirmAccountGatewayAuthority(
               token,

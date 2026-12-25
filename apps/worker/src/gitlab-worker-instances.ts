@@ -9,6 +9,7 @@ import {
   createUserGitLabFetch,
   gitLabInstanceAppSecretBinding,
   gitLabInstanceCallbackPath,
+  readGitLabInstanceDeniedCidrs,
 } from "@reviewrouter/features-gitlab-integration";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import {
@@ -45,15 +46,8 @@ export class PrismaGitLabWorkerInstances implements GitLabWorkerInstances {
     /** Origin of the web app, which owns the registered redirect URIs. */
     private readonly webUrl: string,
   ) {
-    const denied = (env.REVIEW_ROUTER_GITLAB_INSTANCES_DENIED_CIDRS ?? "")
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
-    // Same switch as the web: without our own deny list it stays off.
-    this.deniedCidrs =
-      env.REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED === "1" && denied.length > 0
-        ? denied
-        : null;
+    // Same switch as the web and the API.
+    this.deniedCidrs = readGitLabInstanceDeniedCidrs(env);
   }
 
   async baseUrls(): Promise<string[]> {

@@ -178,6 +178,9 @@ BEGIN
     EXECUTE pg_catalog.format('ALTER FUNCTION %s OWNER TO reviewrouter', signature::regprocedure);
     EXECUTE pg_catalog.format('GRANT EXECUTE ON FUNCTION %s TO reviewrouter_worker', signature::regprocedure);
   END LOOP;
+  -- The API reads the instance list to decide which ID token issuers it trusts.
+  -- Granted here because the denial above removes every earlier grant.
+  GRANT EXECUTE ON FUNCTION public.rr_gitlab_worker_instance_urls() TO reviewrouter_api;
 END
 $handoff$;
 DO $check$
@@ -215,7 +218,9 @@ BEGIN
     'public.rr_gitlab_worker_instance_app(text)'] LOOP
     IF NOT pg_catalog.has_function_privilege('reviewrouter_worker',signature,'EXECUTE')
       OR pg_catalog.has_function_privilege('public',signature,'EXECUTE')
-      OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_api','reviewrouter_web',
+      OR pg_catalog.has_function_privilege('reviewrouter_api',signature,'EXECUTE')
+        IS DISTINCT FROM (signature = 'public.rr_gitlab_worker_instance_urls()')
+      OR EXISTS (SELECT 1 FROM pg_catalog.unnest(ARRAY['reviewrouter_web',
         'reviewrouter_codex_effect_authority','reviewrouter_comment_token_custody']) runtime(role_name)
         WHERE pg_catalog.has_function_privilege(runtime.role_name,signature,'EXECUTE')) THEN
       RAISE EXCEPTION 'gitlab automation custody ACL incompatible';

@@ -1,12 +1,22 @@
-import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
+import { readGitLabApiBaseUrls } from "./gitlab-api-instances";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type { GitLabProtectedReviewDispatchPort } from "@reviewrouter/features-gitlab-integration";
 
 /** Read the existing review-request lifecycle and its immutable CI receipt. */
 export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedReviewDispatchPort {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly env: Readonly<
+      Record<string, string | undefined>
+    > = process.env,
+  ) {}
 
-  async findActive(input: { readonly requestId: string }) {
+  async findActive(input: {
+    readonly requestId: string;
+    readonly sourceBaseUrl: string;
+  }) {
+    const baseUrls = await readGitLabApiBaseUrls(this.prisma, this.env);
+    if (!baseUrls.includes(input.sourceBaseUrl)) return null;
     const rows = await this.prisma.$queryRaw<
       Array<{
         requestId: string;
@@ -68,7 +78,7 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         AND c."targetBranch" IS NOT NULL
         AND c."runtimeImage" ~ '^ghcr[.]io/777genius/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$'
         AND i."pullRequestNumber" > 0
-        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl}
+        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${input.sourceBaseUrl}
         AND r."selected" AND NOT r."archived" AND g."status" = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
         AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"

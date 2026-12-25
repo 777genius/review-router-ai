@@ -29,7 +29,10 @@ export function createGitLabProtectedReviewStores(input: {
   )
     throw new Error("gitlab_protected_review_config_invalid");
   return {
-    protectedDispatches: new PrismaGitLabProtectedReviewDispatch(input.prisma),
+    protectedDispatches: new PrismaGitLabProtectedReviewDispatch(
+      input.prisma,
+      env,
+    ),
     protectedPublisherCredentials:
       new PrismaGitLabProtectedPublisherCredentialReader(input.prisma, env),
   };

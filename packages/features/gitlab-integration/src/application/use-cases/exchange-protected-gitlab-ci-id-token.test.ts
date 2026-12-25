@@ -213,6 +213,7 @@ describe("protected GitLab review session admission", () => {
       publisherAccountId: "57",
     });
     expect(f.mergeRequests.getMergeRequest).toHaveBeenCalledWith({
+      sourceBaseUrl: "https://gitlab.com",
       projectId: "123",
       mergeRequestIid: "5",
       jobToken: "job",

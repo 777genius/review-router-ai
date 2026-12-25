@@ -5,6 +5,7 @@ import {
   ReviewRequestedTransitionStatus,
   type ReviewRequestedIntentCommandPort,
 } from "@reviewrouter/features-review-executions";
+import { gitLabDotCom } from "@reviewrouter/shared/scm";
 import { GitLabReviewSizeAdmission } from "./gitlab-review-size-admission";
 
 const mocked = vi.hoisted(() => ({ resolve: vi.fn() }));
@@ -131,7 +132,7 @@ function fixture(maxChangedLines = 10) {
     commands,
     credentials: { read: vi.fn().mockResolvedValue("synthetic-bot-token") },
     maxChangedLines,
-    fetchImpl,
+    instances: { instance: () => gitLabDotCom(fetchImpl) },
     clock: { now: () => new Date("2026-12-14T12:00:00Z") },
   };
   return {

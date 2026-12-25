@@ -1,4 +1,4 @@
-import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
+import { readGitLabApiBaseUrls } from "./gitlab-api-instances";
 import { decryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 
@@ -14,7 +14,11 @@ export class PrismaGitLabProtectedPublisherCredentialReader {
   async read(input: {
     readonly requestId: string;
     readonly accountId: string;
+    readonly sourceBaseUrl: string;
   }): Promise<string> {
+    const baseUrls = await readGitLabApiBaseUrls(this.prisma, this.env);
+    if (!baseUrls.includes(input.sourceBaseUrl))
+      throw new Error("gitlab_publisher_credential_unavailable");
     const rows = await this.prisma.$queryRaw<
       Array<{
         provisioningId: string;
@@ -46,7 +50,7 @@ export class PrismaGitLabProtectedPublisherCredentialReader {
         AND a."baseSha" = i."baseSha" AND a."mergeBaseSha" = i."mergeBaseSha"
       WHERE i."requestId" = ${input.requestId} AND i."supersededByRequestId" IS NULL
         AND i."sourceRunId" ~ '^[1-9][0-9]*$' AND i."headSha" ~ '^[a-f0-9]{40}$' AND i."pullRequestNumber" > 0
-        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl} AND r."selected" AND NOT r."archived"
+        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${input.sourceBaseUrl} AND r."selected" AND NOT r."archived"
         AND g."status" = 'active' AND p."phase" = 'completed' AND p."accountId" = ${input.accountId}
         AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"
         AND u."accessTokenExpiresAt" > clock_timestamp() AND c."expiresAt" > clock_timestamp()

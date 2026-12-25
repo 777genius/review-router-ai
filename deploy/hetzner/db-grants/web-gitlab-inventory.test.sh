@@ -794,6 +794,9 @@ database -c "UPDATE public.\"GitLabUserAuthorization\" SET \"instanceAppId\"='ap
   [ "$(worker "SELECT \"appId\" || '|' || \"encryptedClientSecret\" FROM public.rr_gitlab_worker_instance_app('b-auth')")" = 'app-1|synthetic-replaced' ] &&
   [ "$(worker "SELECT count(*) FROM public.rr_gitlab_worker_instance_app('scope-auth')")" = 0 ] ||
   fail "worker instance routines are not bound to the grant"
+[ "$(database -U reviewrouter_api -qAt -c "SELECT * FROM public.rr_gitlab_worker_instance_urls()")" = "$other" ] &&
+  [ "$(scalar "SELECT has_function_privilege('reviewrouter_api','public.rr_gitlab_worker_instance_app(text)','EXECUTE') OR has_function_privilege('reviewrouter_web','public.rr_gitlab_worker_instance_urls()','EXECUTE')")" = f ] ||
+  fail "API instance list access is wrong"
 database -c "UPDATE public.\"GitLabUserAuthorization\" SET status='refreshing', \"refreshAttemptId\"='33333333-3333-4333-8333-333333333333', \"refreshDeadline\"=clock_timestamp()+interval '1 minute' WHERE id='b-auth'" > /dev/null
 [ "$(worker "SELECT public.rr_gitlab_automation_release(id, revision, \"externalUserId\", '33333333-3333-4333-8333-333333333333') FROM (SELECT 'b-auth'::text AS id, $(scalar "SELECT revision FROM public.\"GitLabUserAuthorization\" WHERE id='b-auth'") AS revision, '$(scalar "SELECT \"externalUserId\" FROM public.\"GitLabUserAuthorization\" WHERE id='b-auth'")'::text AS \"externalUserId\") g")" = t ] &&
   [ "$(scalar "SELECT status || '|' || (\"encryptedRefreshToken\" IS NOT NULL) FROM public.\"GitLabUserAuthorization\" WHERE id='b-auth'")" = 'active|true' ] ||

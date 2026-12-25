@@ -13,6 +13,22 @@ import {
 
 const discoverySchema = z.object({ issuer: z.string() });
 
+/**
+ * The deny list when user instances are enabled, otherwise `null`. Without our
+ * own deny list the feature stays off.
+ */
+export function readGitLabInstanceDeniedCidrs(
+  env: Readonly<Record<string, string | undefined>>,
+): readonly string[] | null {
+  const denied = (env.REVIEW_ROUTER_GITLAB_INSTANCES_DENIED_CIDRS ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return env.REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED === "1" && denied.length > 0
+    ? denied
+    : null;
+}
+
 /** Every request to a user's instance goes through this fetch. */
 export function createUserGitLabFetch(input: {
   readonly deniedCidrs: readonly string[];

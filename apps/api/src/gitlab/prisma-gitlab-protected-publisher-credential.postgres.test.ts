@@ -138,9 +138,13 @@ describe.skipIf(!databaseUrl)(
       await expect(writer.save(input)).rejects.toThrow(
         "gitlab_publisher_credential_exists",
       );
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
       await client.query(
         `UPDATE "GitLabProjectProvisioning" SET "phase"='completed'`,
       );
@@ -151,46 +155,74 @@ describe.skipIf(!databaseUrl)(
       await expect(
         writer.readForSetup({ ...input, userId: "another" }),
       ).rejects.toThrow("gitlab_project_setup_repair_required");
-      await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
-        input.token,
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).resolves.toBe(input.token);
       // The connecting Maintainer needs no workspace role.
       await client.query(`DELETE FROM "WorkspaceMember"`);
-      await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
-        input.token,
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).resolves.toBe(input.token);
       await client.query(
         `UPDATE "ScmRepositoryIdentity" SET "unboundAt"=clock_timestamp()`,
       );
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
       await client.query(`UPDATE "ScmRepositoryIdentity" SET "unboundAt"=NULL`);
-      await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
-        input.token,
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).resolves.toBe(input.token);
       await client.query(
         `UPDATE "GitLabUserAuthorization" SET "status"='revoked'`,
       );
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
       await client.query(
         `UPDATE "GitLabUserAuthorization" SET "status"='active'`,
       );
       await client.query(
         `UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt"=clock_timestamp()-interval '1 second'`,
       );
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
       await client.query(
         `UPDATE "GitLabUserAuthorization" SET "accessTokenExpiresAt"=clock_timestamp()+interval '1 hour'`,
       );
       await client.query(`UPDATE "RepositoryConnection" SET "selected"=false`);
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
     });
     it("rejects stale setup attempts and enforces narrow credential table privileges", async () => {
       await client.query(`UPDATE "GitLabUserAuthorization" SET "revision"=4`);
@@ -234,7 +266,11 @@ describe.skipIf(!databaseUrl)(
         expiresAt: expired.expiresAt,
       });
       await expect(
-        reader.read({ requestId, accountId: expired.accountId }),
+        reader.read({
+          requestId,
+          accountId: expired.accountId,
+          sourceBaseUrl: "https://gitlab.com",
+        }),
       ).rejects.toThrow("gitlab_publisher_credential_unavailable");
       await client.query(
         `UPDATE "GitLabUserAuthorization" SET "status"='revoked'`,
@@ -260,22 +296,34 @@ describe.skipIf(!databaseUrl)(
           `gitlab.com/group/project//.gitlab-ci.yml@refs/heads/${branch}`,
         ],
       );
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
       await client.query(
         `UPDATE "GitLabProjectProvisioning" SET "managedBranchState"='ready'`,
       );
-      await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
-        input.token,
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).resolves.toBe(input.token);
       await client.query(
         `UPDATE "GitLabProtectedReviewConfig" SET "configSha"=$1`,
         ["f".repeat(40)],
       );
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
     });
 
     it("requires the recorded image and the exact authorized review revision", async () => {
@@ -286,9 +334,13 @@ describe.skipIf(!databaseUrl)(
       await client.query(
         `UPDATE "GitLabProtectedReviewConfig" SET "runtimeImage"=NULL`,
       );
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
       await client.query(
         `UPDATE "GitLabProtectedReviewConfig" SET "runtimeImage"='ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"d".repeat(64)}'`,
       );
@@ -298,21 +350,33 @@ describe.skipIf(!databaseUrl)(
       await client.query(
         `INSERT INTO "ReviewRunAuthorization" VALUES ('run','workspace','repository','identity',5,'${headSha}','100','1','active',clock_timestamp()+interval '1 hour','${"e".repeat(40)}','${"c".repeat(40)}')`,
       );
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
       await client.query(
         `UPDATE "ReviewRunAuthorization" SET "baseSha"='${"b".repeat(40)}', "mergeBaseSha"='${"f".repeat(40)}'`,
       );
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).rejects.toThrow("gitlab_publisher_credential_unavailable");
       await client.query(
         `UPDATE "ReviewRunAuthorization" SET "mergeBaseSha"='${"c".repeat(40)}'`,
       );
-      await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
-        input.token,
-      );
+      await expect(
+        reader.read({
+          requestId,
+          accountId: "57",
+          sourceBaseUrl: "https://gitlab.com",
+        }),
+      ).resolves.toBe(input.token);
     });
 
     it("reads runtime configuration scope under the restricted API role and rejects revoked access", async () => {
@@ -527,7 +591,11 @@ describe.skipIf(!databaseUrl)(
             env,
           );
         await expect(
-          restrictedReader.read({ requestId, accountId: "57" }),
+          restrictedReader.read({
+            requestId,
+            accountId: "57",
+            sourceBaseUrl: "https://gitlab.com",
+          }),
         ).resolves.toBe(input.token);
         const rights = await tx.$queryRaw<
           Array<{ oauth: boolean; publisher: boolean }>

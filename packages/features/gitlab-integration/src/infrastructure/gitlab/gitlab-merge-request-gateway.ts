@@ -132,3 +132,28 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
     return { "PRIVATE-TOKEN": this.token };
   }
 }
+
+/**
+ * The operator's token belongs to the home instance only. Any other instance is
+ * read with the job's own token, through the guarded fetch.
+ */
+export class InstanceGitLabMergeRequestGateway implements GitLabMergeRequestPort {
+  constructor(
+    private readonly input: {
+      readonly homeBaseUrl: string;
+      readonly home: GitLabMergeRequestGateway;
+      readonly instance: (baseUrl: string) => GitLabInstance;
+    },
+  ) {}
+
+  async getMergeRequest(
+    input: Parameters<GitLabMergeRequestPort["getMergeRequest"]>[0],
+  ): Promise<GitLabMergeRequestIdentity> {
+    if (input.sourceBaseUrl === this.input.homeBaseUrl)
+      return this.input.home.getMergeRequest(input);
+    if (!input.jobToken) throw new Error("gitlab_job_token_required");
+    return new GitLabMergeRequestGateway({
+      instance: this.input.instance(input.sourceBaseUrl),
+    }).getMergeRequest(input);
+  }
+}

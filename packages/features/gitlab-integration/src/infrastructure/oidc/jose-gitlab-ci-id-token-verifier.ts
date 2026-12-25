@@ -1,5 +1,7 @@
 import {
   createRemoteJWKSet,
+  customFetch,
+  decodeJwt,
   errors,
   jwtVerify,
   type JWTVerifyGetKey,
@@ -15,12 +17,14 @@ export type JoseGitLabCiIdTokenVerifierOptions = {
   readonly jwks?: JWTVerifyGetKey;
   readonly issuer?: string;
   readonly jwksUrl?: string;
+  /** Fetch for the JWKS request; required for a user's instance. */
+  readonly fetch?: typeof fetch;
   readonly clockToleranceSeconds?: number;
 };
 
 export class JoseGitLabCiIdTokenVerifier implements GitLabCiIdTokenVerifierPort {
   private readonly jwks: JWTVerifyGetKey;
-  private readonly issuer: string;
+  readonly issuer: string;
   private readonly clockToleranceSeconds: number;
 
   constructor(options: JoseGitLabCiIdTokenVerifierOptions = {}) {
@@ -29,6 +33,7 @@ export class JoseGitLabCiIdTokenVerifier implements GitLabCiIdTokenVerifierPort 
       options.jwks ??
       createRemoteJWKSet(
         new URL(options.jwksUrl ?? `${this.issuer}/oauth/discovery/keys`),
+        options.fetch ? { [customFetch]: options.fetch } : {},
       );
     this.clockToleranceSeconds = options.clockToleranceSeconds ?? 60;
   }
@@ -52,6 +57,53 @@ export class JoseGitLabCiIdTokenVerifier implements GitLabCiIdTokenVerifierPort 
     }
 
     return gitLabCiIdTokenClaimsSchema.parse(verified.payload);
+  }
+}
+
+/**
+ * Picks the trust root by the token's unverified `iss`, which is used only as a
+ * lookup key: an issuer that is neither home nor registered is refused before
+ * any request leaves the process.
+ */
+export class InstanceGitLabCiIdTokenVerifier implements GitLabCiIdTokenVerifierPort {
+  private readonly instances = new Map<string, JoseGitLabCiIdTokenVerifier>();
+
+  constructor(
+    private readonly home: JoseGitLabCiIdTokenVerifier,
+    private readonly input: {
+      /** Enabled user instances, read on every call so disabling is immediate. */
+      readonly baseUrls: () => Promise<readonly string[]>;
+      readonly fetch: typeof fetch;
+    },
+  ) {}
+
+  async verify(input: {
+    readonly token: string;
+    readonly audience: string;
+  }): Promise<GitLabCiIdTokenClaims> {
+    const issuer = unverifiedIssuer(input.token);
+    // A malformed token fails the home check without a key request.
+    if (issuer === undefined || issuer === this.home.issuer)
+      return this.home.verify(input);
+    if (!(await this.input.baseUrls()).includes(issuer))
+      throw new Error("gitlab_ci_issuer_unknown");
+    let verifier = this.instances.get(issuer);
+    if (!verifier) {
+      verifier = new JoseGitLabCiIdTokenVerifier({
+        issuer,
+        fetch: this.input.fetch,
+      });
+      this.instances.set(issuer, verifier);
+    }
+    return verifier.verify(input);
+  }
+}
+
+function unverifiedIssuer(token: string): string | undefined {
+  try {
+    return decodeJwt(token).iss;
+  } catch {
+    return undefined;
   }
 }
 

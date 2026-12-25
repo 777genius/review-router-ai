@@ -80,9 +80,13 @@ export async function resolveProtectedGitLabReviewAdmission(
     gitlabProjectId: claims.job_project_id ?? claims.project_id,
     sourceBaseUrl: normalizeGitLabSourceBaseUrl(claims.iss),
   };
+  const dispatchKey = {
+    requestId: input.requestId,
+    sourceBaseUrl: identity.sourceBaseUrl,
+  };
   const [repository, dispatch] = await Promise.all([
     dependencies.repositories.findRepositoryByGitLabProjectIdentity(identity),
-    dependencies.dispatches.findActive({ requestId: input.requestId }),
+    dependencies.dispatches.findActive(dispatchKey),
   ]);
   assertAdmission({
     input,
@@ -93,6 +97,7 @@ export async function resolveProtectedGitLabReviewAdmission(
   });
   const selected = repository!;
   const mergeRequest = await dependencies.mergeRequests.getMergeRequest({
+    sourceBaseUrl: identity.sourceBaseUrl,
     projectId: selected.gitlabProjectId,
     mergeRequestIid: input.mergeRequestIid,
     jobToken: input.jobToken,
@@ -111,7 +116,7 @@ export async function resolveProtectedGitLabReviewAdmission(
   });
   const [current, currentDispatch] = await Promise.all([
     dependencies.repositories.findRepositoryByGitLabProjectIdentity(identity),
-    dependencies.dispatches.findActive({ requestId: input.requestId }),
+    dependencies.dispatches.findActive(dispatchKey),
   ]);
   assertAdmission({
     input,
@@ -139,6 +144,7 @@ export async function resolveProtectedGitLabReviewAdmission(
   // The MR may change while the durable dispatch is being re-read. Verify the
   // live job and MR a second time, then fence a concurrent revocation again.
   const latestMergeRequest = await dependencies.mergeRequests.getMergeRequest({
+    sourceBaseUrl: identity.sourceBaseUrl,
     projectId: current!.gitlabProjectId,
     mergeRequestIid: input.mergeRequestIid,
     jobToken: input.jobToken,
@@ -157,7 +163,7 @@ export async function resolveProtectedGitLabReviewAdmission(
   });
   const [finalRepository, finalDispatch] = await Promise.all([
     dependencies.repositories.findRepositoryByGitLabProjectIdentity(identity),
-    dependencies.dispatches.findActive({ requestId: input.requestId }),
+    dependencies.dispatches.findActive(dispatchKey),
   ]);
   assertAdmission({
     input,

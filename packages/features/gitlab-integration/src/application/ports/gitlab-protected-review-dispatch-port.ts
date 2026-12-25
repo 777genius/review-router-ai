@@ -4,7 +4,10 @@
  * dispatches; a request ID supplied by CI is never authority by itself.
  */
 export interface GitLabProtectedReviewDispatchPort {
-  findActive(input: { readonly requestId: string }): Promise<{
+  findActive(input: {
+    readonly requestId: string;
+    readonly sourceBaseUrl: string;
+  }): Promise<{
     readonly requestId: string;
     readonly workspaceId: string;
     readonly repositoryId: string;
