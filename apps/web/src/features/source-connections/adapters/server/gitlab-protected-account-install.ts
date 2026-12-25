@@ -107,7 +107,13 @@ export async function installProtectedGitLabAccountProject(
     const publisher = await dependencies.journal.findReusable(identity);
     if (!publisher) throw new Error("gitlab_project_setup_repair_required");
     await ensureGitLabManagedReviewBranch(
-      { ...identity, ...publisher, runtimeImage: input.runtimeImage, ...base },
+      {
+        ...identity,
+        ...publisher,
+        runtimeImage: input.runtimeImage,
+        trustedRuntimeImages: input.trustedRuntimeImages,
+        ...base,
+      },
       {
         journal: dependencies.journal,
         branch: dependencies.branch,

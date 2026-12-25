@@ -9,9 +9,11 @@ import type {
   GitLabProtectedReviewJobGateway,
   GitLabProtectedReviewPipelinePort,
   GitLabProtectedReviewRevisionGateway,
+  GitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
 import { prepareGitLabProtectedReview } from "./gitlab-protected-review-preparation";
+import { resolveGitLabManagedRuntimeImage } from "./gitlab-managed-branch-scope";
 import { reconcileGitLabProtectedReview } from "./gitlab-protected-review-reconciliation";
 
 /** An authority resolver must bind the exact intent, selected workspace and
@@ -29,6 +31,7 @@ export interface GitLabReviewDispatchAuthority {
     readonly managedBranch?:
       | Readonly<{ name: string; commitSha: string }>
       | undefined;
+    readonly managedBranchRuntimeImage?: string | null | undefined;
     readonly installation: Pick<
       GitLabInstallationGateway,
       "prepareProtectedReviewSetup"
@@ -52,7 +55,7 @@ export class GitLabReviewRequestedDispatchGateway implements ReviewRequestedDisp
       GitLabProtectedReviewConfigStore,
       "capture" | "recordPipeline" | "readPipeline"
     >,
-    private readonly runtimeImage: string,
+    private readonly runtimeImages: GitLabRuntimeImages,
   ) {}
 
   /** Honor workspace draft policy using the same scoped server-side grant. */
@@ -93,7 +96,10 @@ export class GitLabReviewRequestedDispatchGateway implements ReviewRequestedDisp
         ...input,
         projectId: context.projectId,
         fullName: context.fullName,
-        runtimeImage: this.runtimeImage,
+        runtimeImage: resolveGitLabManagedRuntimeImage(
+          context.managedBranchRuntimeImage,
+          this.runtimeImages,
+        ),
         ...(context.managedBranch
           ? { managedBranch: context.managedBranch }
           : {}),

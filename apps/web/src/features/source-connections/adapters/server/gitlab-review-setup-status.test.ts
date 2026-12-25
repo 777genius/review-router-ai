@@ -7,6 +7,7 @@ const scope = {
   userId: "user",
   authorizationId: "grant",
   webhookConfigDigest: "fixture",
+  supportedRuntimeImages: new Set(["new", "old"]),
 };
 const ready = {
   phase: "completed",
@@ -16,6 +17,7 @@ const ready = {
   publisherReady: true,
   webhookReady: true,
   managedBranchReady: true,
+  managedBranchRuntimeImage: "old",
   sentinel: true,
   paused: false,
   mode: "v2_active",
@@ -30,6 +32,8 @@ describe("GitLab review setup status", () => {
     [{ ...ready, publisherReady: false }, "needs_attention"],
     [{ ...ready, webhookReady: false }, "needs_attention"],
     [{ ...ready, managedBranchReady: false }, "needs_attention"],
+    [{ ...ready, managedBranchRuntimeImage: "retired" }, "needs_attention"],
+    [{ ...ready, managedBranchRuntimeImage: null }, "active"],
     [{ ...ready, phase: "suspended" }, "needs_attention"],
   ])(
     "returns a safe status from the scoped projection",

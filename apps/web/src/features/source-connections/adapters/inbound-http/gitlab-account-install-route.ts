@@ -10,6 +10,7 @@ import {
   GitLabProjectServiceAccounts,
   GitLabProjectReviewWebhook,
   parseGitLabRuntimeReleaseBindings,
+  resolveGitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
 import { assertDashboardSignedInMutationActor } from "../../../workspace-access/server";
 import {
@@ -174,6 +175,8 @@ export async function handleGitLabAccountInstallPost(
                 status: "needs_attention" as const,
               },
             };
+          const currentImage =
+            process.env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE?.trim();
           const status = await readGitLabReviewSetupStatus(prisma, {
             projectId: body.projectId,
             workspaceId: ownWorkspaceId,
@@ -186,6 +189,14 @@ export async function handleGitLabAccountInstallPost(
               userId: lease.userId,
               authorizationId: lease.authorizationId,
             }),
+            supportedRuntimeImages: currentImage
+              ? resolveGitLabRuntimeImages({
+                  current: currentImage,
+                  rawBindings:
+                    process.env
+                      .REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
+                }).supported
+              : null,
           });
           await assertCurrent();
           return { result: { mode: "review_status" as const, status } };

@@ -69,7 +69,10 @@ import {
   type DashboardWorkspaceData,
   repositoryEffectiveConfigs,
 } from "./dashboard-workspace-data";
-import { projectGitLabManagedRepositoryStatus } from "./gitlab-managed-repository-status";
+import {
+  projectGitLabManagedRepositoryStatus,
+  readSupportedGitLabRuntimeImages,
+} from "./gitlab-managed-repository-status";
 
 export async function loadDashboardSectionData(
   selectedWorkspace: DashboardWorkspaceSummary,
@@ -168,6 +171,7 @@ export async function loadDashboardSectionData(
         prisma,
         workspace.id,
         allowedRepositories,
+        readSupportedGitLabRuntimeImages(process.env),
         signedInActor?.userId ?? null,
       )
     : allowedRepositories;

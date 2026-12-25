@@ -55,3 +55,25 @@ export function parseGitLabRuntimeReleaseBindings(
   }
   return bindings;
 }
+
+/** New setups use `current`. Managed branches stay pinned to the image they were
+ * created with, so every image that still has a trusted binding is `supported`. */
+export type GitLabRuntimeImages = Readonly<{
+  current: string;
+  supported: ReadonlySet<string>;
+}>;
+
+export function resolveGitLabRuntimeImages(input: {
+  readonly current: string;
+  readonly rawBindings?: string | undefined;
+}): GitLabRuntimeImages {
+  return Object.freeze({
+    current: input.current,
+    supported: new Set([
+      input.current,
+      ...(input.rawBindings
+        ? parseGitLabRuntimeReleaseBindings(input.rawBindings).keys()
+        : []),
+    ]),
+  });
+}

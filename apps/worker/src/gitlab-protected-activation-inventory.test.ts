@@ -22,6 +22,7 @@ const scope = {
   bindingVersion: 2,
 };
 const image = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`;
+const previousImage = image.replace("a".repeat(64), "e".repeat(64));
 const setup = {
   changed: false,
   protectedBranch: "main",
@@ -46,7 +47,7 @@ function fixture() {
     { read },
     { acquireProject },
     "client",
-    image,
+    { current: image, supported: new Set([image, previousImage]) },
     fetch,
     () => "a".repeat(64),
   );
@@ -90,6 +91,34 @@ describe("GitLab protected activation inventory", () => {
         scmRepositoryIdentityId: "identity",
       }),
     ).rejects.toThrow("gitlab_managed_branch_not_ready");
+  });
+
+  it("attests a managed branch on its own still-bound image", async () => {
+    const f = fixture();
+    const managed = {
+      ...scope,
+      managedBranchName: `reviewrouter/managed-${"a".repeat(32)}`,
+      managedBranchCommitSha: "b".repeat(40),
+      managedBranchState: "ready",
+    };
+    const target = { projectId: "123", scmRepositoryIdentityId: "identity" };
+    f.read.mockResolvedValue({
+      ...managed,
+      managedBranchRuntimeImage: previousImage,
+    });
+    await expect(f.inventory.inspect(target)).resolves.toMatchObject({
+      runtimeImage: previousImage,
+    });
+    expect(prepare).toHaveBeenCalledWith(
+      expect.objectContaining({ runtimeImage: previousImage }),
+    );
+    f.read.mockResolvedValue({
+      ...managed,
+      managedBranchRuntimeImage: "retired",
+    });
+    await expect(f.inventory.inspect(target)).rejects.toThrow(
+      "gitlab_managed_branch_update_required",
+    );
   });
 
   it("rechecks webhook readiness before activation if setup changes", async () => {

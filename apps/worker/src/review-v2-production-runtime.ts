@@ -606,11 +606,9 @@ export function createProductionReviewV2WorkerRuntime(input: {
     : undefined;
   const gitlabActivationBindings =
     input.env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON;
-  const gitlabActivationImage = input.env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE;
   const gitlabActivation =
     gitlabComponents &&
     gitlabActivationBindings &&
-    gitlabActivationImage &&
     input.env.REVIEW_ROUTER_REVIEW_V2_DIRECT_INITIALIZATION_ENABLED === "1" &&
     input.env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_ENABLED === "1"
       ? (() => {
@@ -635,7 +633,6 @@ export function createProductionReviewV2WorkerRuntime(input: {
           });
           const release = new GitLabActivationRelease(
             gitlabActivationBindings,
-            gitlabActivationImage,
             intentPrerequisites.releaseAttestations,
             materializer,
           );

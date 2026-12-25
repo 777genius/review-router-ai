@@ -59,14 +59,59 @@ function fixture() {
     context,
     receipts,
     authority,
-    gateway: new GitLabReviewRequestedDispatchGateway(
-      authority,
-      receipts,
-      "fixture",
-    ),
+    gateway: new GitLabReviewRequestedDispatchGateway(authority, receipts, {
+      current: "new",
+      supported: new Set(["new", "old"]),
+    }),
   };
 }
 describe("GitLab review dispatch adapter", () => {
+  it.each([
+    [undefined, "new"],
+    ["old", "old"],
+  ])(
+    "prepares a managed branch on its recorded image %s",
+    async (managedBranchRuntimeImage, runtimeImage) => {
+      const f = fixture();
+      const setup = {
+        changed: false,
+        protectedBranch: "main",
+        configSha: "e".repeat(40),
+        configRefUri: "ref",
+      };
+      f.context.installation.prepareProtectedReviewSetup.mockResolvedValue(
+        setup,
+      );
+      f.authority.open.mockResolvedValue({
+        ...f.context,
+        managedBranchRuntimeImage,
+      });
+      await f.gateway.prepare({
+        intent: {
+          ...intent,
+          submissionStartedAt: null,
+          claim: { claimId: "claim", ownerIdHash: "owner", fencingToken: 1n },
+        } as unknown as ReviewRequestedIntent,
+      });
+      expect(
+        f.context.installation.prepareProtectedReviewSetup,
+      ).toHaveBeenCalledWith(expect.objectContaining({ runtimeImage }));
+      expect(f.receipts.capture).toHaveBeenCalledWith(
+        expect.objectContaining({ runtimeImage }),
+      );
+    },
+  );
+  it("does not dispatch on an image without a retained binding", async () => {
+    const f = fixture();
+    f.authority.open.mockResolvedValue({
+      ...f.context,
+      managedBranchRuntimeImage: "retired",
+    });
+    await expect(f.gateway.prepare({ intent })).rejects.toThrow(
+      "gitlab_managed_branch_update_required",
+    );
+    expect(f.receipts.capture).not.toHaveBeenCalled();
+  });
   it.each([
     ["failed", true, true],
     ["success", true, false],
