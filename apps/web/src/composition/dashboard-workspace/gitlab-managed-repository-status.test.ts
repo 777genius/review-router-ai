@@ -56,7 +56,11 @@ describe("GitLab managed publisher status", () => {
       new Set(["new", "old"]),
     );
     expect(findMany).toHaveBeenCalledWith({
-      where: { workspaceId: "workspace", projectId: { in: ["1", "2", "3"] } },
+      where: {
+        workspaceId: "workspace",
+        sourceBaseUrl: "https://gitlab.com",
+        projectId: { in: ["1", "2", "3"] },
+      },
       select: {
         projectId: true,
         phase: true,

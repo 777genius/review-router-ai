@@ -1,4 +1,6 @@
 BEGIN;
+-- Fail fast instead of queueing every reader behind these table locks.
+SET LOCAL lock_timeout = '500ms';
 
 -- Project, user and account ids repeat on every GitLab instance, so each row and
 -- each routine is bound to the instance base URL. Routine signatures are kept:
@@ -110,7 +112,7 @@ BEGIN
 END
 $function$;
 
-CREATE OR REPLACE FUNCTION public.rr_gitlab_rotation_candidates(p_after text, p_limit integer)
+CREATE FUNCTION public.rr_gitlab_rotation_candidates(p_after text, p_limit integer, p_source_base_url text)
  RETURNS TABLE(id text, "projectId" text, "scmRepositoryIdentityId" text)
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -131,11 +133,42 @@ BEGIN
       AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
       AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = r."sourceBaseUrl"
       AND s."externalRepositoryId" = r."externalRepositoryId" AND s."boundAt" IS NOT NULL AND s."unboundAt" IS NULL
-    WHERE r."id" > p_after AND r."provider"::text = 'gitlab'
+    WHERE r."id" > p_after AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = p_source_base_url
       AND r."selected" AND NOT r."archived" AND g."status"::text = 'active' AND g."sourceKind" = 'project'
       AND p."phase" = 'completed' AND c."expiresAt" <= clock_timestamp() + interval '7 days'
       AND u."status" IN ('active','refreshing') AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"
     ORDER BY r."id" ASC LIMIT p_limit;
+END
+$function$;
+
+DO $owner_handoff$
+DECLARE temporary_create boolean := false;
+DECLARE routine_owner name := (SELECT pg_catalog.pg_get_userbyid(proowner) FROM pg_catalog.pg_proc
+  WHERE oid = 'public.rr_gitlab_rotation_candidates(text,integer)'::regprocedure);
+BEGIN
+  IF routine_owner <> current_user THEN
+    IF NOT pg_catalog.has_schema_privilege(routine_owner, 'public', 'CREATE') THEN
+      EXECUTE pg_catalog.format('GRANT CREATE ON SCHEMA public TO %I', routine_owner);
+      temporary_create := true;
+    END IF;
+    EXECUTE pg_catalog.format('ALTER FUNCTION public.rr_gitlab_rotation_candidates(text,integer,text) OWNER TO %I', routine_owner);
+    IF temporary_create THEN
+      EXECUTE pg_catalog.format('REVOKE CREATE ON SCHEMA public FROM %I', routine_owner);
+    END IF;
+  END IF;
+END
+$owner_handoff$;
+REVOKE ALL ON FUNCTION public.rr_gitlab_rotation_candidates(text,integer,text) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.rr_gitlab_rotation_candidates(p_after text, p_limit integer)
+ RETURNS TABLE(id text, "projectId" text, "scmRepositoryIdentityId" text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+BEGIN
+  -- The signature without an instance belongs to GitLab.com.
+  RETURN QUERY SELECT * FROM public.rr_gitlab_rotation_candidates(p_after, p_limit, 'https://gitlab.com');
 END
 $function$;
 
@@ -253,7 +286,7 @@ BEGIN
 END
 $function$;
 
-CREATE OR REPLACE FUNCTION public.rr_gitlab_publication_credential(p_attempt text, p_operation text, p_operation_attempt text, p_capability text, p_claim text, p_claim_fence bigint, p_purpose text)
+CREATE FUNCTION public.rr_gitlab_publication_credential(p_attempt text, p_operation text, p_operation_attempt text, p_capability text, p_claim text, p_claim_fence bigint, p_purpose text, p_source_base_url text)
  RETURNS TABLE("provisioningId" text, "projectId" text, "accountId" text, "tokenId" text, ciphertext text, "expiresAt" timestamp with time zone)
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -317,7 +350,7 @@ BEGIN
     AND ((auth."state"::text = 'active' AND auth."expiresAt" > pg_catalog.clock_timestamp()
       AND auth."maxExpiresAt" > pg_catalog.clock_timestamp())
       OR (p_purpose = 'reconcile_only' AND auth."state"::text = 'revoked'))
-    AND r."provider"::text = 'gitlab' AND r."selected" AND NOT r."archived"
+    AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = p_source_base_url AND r."selected" AND NOT r."archived"
     AND ((p."managedBranchState" IS NULL AND r."defaultBranch" = cfg."protectedBranch")
       OR (p."managedBranchState" = 'ready' AND p."managedBranchName" = cfg."protectedBranch"
         AND p."managedBranchCommitSha" = cfg."configSha"))
@@ -327,6 +360,37 @@ BEGIN
     AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"
     AND u."accessTokenExpiresAt" > pg_catalog.clock_timestamp()
     AND c."expiresAt" > pg_catalog.clock_timestamp();
+END
+$function$;
+
+DO $owner_handoff$
+DECLARE temporary_create boolean := false;
+DECLARE routine_owner name := (SELECT pg_catalog.pg_get_userbyid(proowner) FROM pg_catalog.pg_proc
+  WHERE oid = 'public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)'::regprocedure);
+BEGIN
+  IF routine_owner <> current_user THEN
+    IF NOT pg_catalog.has_schema_privilege(routine_owner, 'public', 'CREATE') THEN
+      EXECUTE pg_catalog.format('GRANT CREATE ON SCHEMA public TO %I', routine_owner);
+      temporary_create := true;
+    END IF;
+    EXECUTE pg_catalog.format('ALTER FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text) OWNER TO %I', routine_owner);
+    IF temporary_create THEN
+      EXECUTE pg_catalog.format('REVOKE CREATE ON SCHEMA public FROM %I', routine_owner);
+    END IF;
+  END IF;
+END
+$owner_handoff$;
+REVOKE ALL ON FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.rr_gitlab_publication_credential(p_attempt text, p_operation text, p_operation_attempt text, p_capability text, p_claim text, p_claim_fence bigint, p_purpose text)
+ RETURNS TABLE("provisioningId" text, "projectId" text, "accountId" text, "tokenId" text, ciphertext text, "expiresAt" timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+BEGIN
+  -- The signature without an instance belongs to GitLab.com.
+  RETURN QUERY SELECT * FROM public.rr_gitlab_publication_credential(p_attempt, p_operation, p_operation_attempt, p_capability, p_claim, p_claim_fence, p_purpose, 'https://gitlab.com');
 END
 $function$;
 

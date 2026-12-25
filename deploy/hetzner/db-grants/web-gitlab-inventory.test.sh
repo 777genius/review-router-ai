@@ -744,8 +744,12 @@ for crossed in \
   "'$scope_b'::jsonb || '{\"authorizationId\":\"scope-auth\"}'::jsonb"; do
   [ "$(locked "$(scalar "SELECT $crossed")")" = '' ] || fail "a grant was leased across instances: $crossed"
 done
-[ "$(worker "SELECT string_agg(id, ',' ORDER BY id) FROM public.rr_gitlab_rotation_candidates('',10)")" = 'b-repository,scope-repository' ] ||
+[ "$(worker "SELECT string_agg(id, ',' ORDER BY id) FROM public.rr_gitlab_rotation_candidates('',10)")" = 'scope-repository' ] &&
+  [ "$(scalar "SELECT string_agg(id, ',') FROM public.rr_gitlab_rotation_candidates('',10,'$other')")" = b-repository ] ||
   fail "rotation candidates did not keep the instances separate"
+if worker "SELECT 1 FROM public.rr_gitlab_rotation_candidates('',10,'$other')" > /dev/null 2>&1; then
+  fail "worker reached the instance routine before it can use an instance"
+fi
 [ "$(worker "SELECT string_agg(\"provisioningId\", ',') FROM public.rr_gitlab_rotation_read('$scope_b'::jsonb)")" = 247f7ae7-4166-4244-9dcc-3306d1e77f76 ] ||
   fail "rotation read crossed GitLab instances"
 [ "$(worker "SELECT public.rr_gitlab_rotation_change('$scope_b'::jsonb - 'sourceBaseUrl','claim','$rotation_claim'::jsonb)")" = f ] &&

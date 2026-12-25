@@ -235,7 +235,13 @@ One expand migration (next free number after 000198):
 
 The old single-column unique indexes and old function signatures are dropped in the same release. Prisma in old images still works with a narrower index gone, but a changed function signature breaks them: either keep the signature and add the URL inside the `jsonb` argument, or drain the API for the swap. Decide per function in step 3 and rehearse on a copy of the database.
 
-No data backfill beyond the default. Rollback: turn the flag off, stop. After a user instance has rows, rolling back images requires deleting those rows first, because old code looks projects up by id alone.
+No data backfill beyond the default.
+
+000199 and 000200 set `lock_timeout = '500ms'`. If one gives up on a busy table, Prisma records it as failed: run `prisma migrate resolve --rolled-back <migration_name>` and then migrate again.
+
+### Rollback
+
+Turn the flag off, then go back only by `swap` to the kept containers; migrations stay applied. Do not release the old SHA instead: its migrate step reapplies the old ACL and grant files, which refuse the new routine bodies and leave the roles without EXECUTE. If it was run anyway, reapply the grant files of the new release. After a user instance has rows, rolling back images requires deleting those rows first, because old code looks projects up by id alone.
 
 ## 7. Delivery
 
@@ -313,7 +319,7 @@ Scores are confidence / reliability out of 10.
 
 ## 13. Progress
 
-- Step 0: run on 2026-12-25 against an unlicensed `gitlab-ee` 19.7.0 (`https://gitlab.176-9-7-209.sslip.io`). CE was not tested. The gate is passed:
+- Step 0: run on 2026-12-25 against an unlicensed `gitlab-ee` 19.7.0. CE was not tested. The gate is passed:
   - A non-admin Maintainer OAuth token with scope `api` created a project service account, added it as Developer, created its token and revoked it: as direct project Maintainer, as inherited group Maintainer and as personal namespace owner. The user OAuth token was issued through `gitlab-rails` (the password grant is gone), not through the consent screen.
   - Protected branch, `ci_pipeline_variables_minimum_override_role`, secure files and reading the merge request with a job token all work. `?job_token=` works too.
   - `iss` equals the external URL; JWKS at `/oauth/discovery/keys`; `ci_config_ref_uri`, `ci_config_sha` present; an own runner reports `runner_environment: self-hosted`.
@@ -321,13 +327,13 @@ Scores are confidence / reliability out of 10.
   - Service account creation is rate limited to 10 per minute per user (429). Step 4 must treat 429 as retryable, not as `repair_required`. The 100 account limit was read in the source (`Authn::ServiceAccounts::LIMIT_FOR_FREE`, "subscription has reached its service account creation limit"), not reproduced.
 - Step 1: done, `packages/platform/safe-outbound`. Not wired to any caller yet.
 - Step 2: done for gateways, publication clients, API, worker and web: they take a `GitLabInstance`, and a lint rule forbids literal API URLs. Still GitLab.com-only and moving with later steps: SQL filters and stored URL comparisons (step 3), OAuth, OIDC and the server-wide env vars (steps 4 and 6), the review job's `CI_API_V4_URL` (step 5).
-- Step 3: done in migration `000199_gitlab_instance_scope` (not deployed).
+- Step 3: done in migration `000199_gitlab_instance_scope` (not deployed). Publication credential and rotation candidates have overloads taking the instance; the old signatures mean GitLab.com.
   - `GitLabProjectProvisioning.sourceBaseUrl`, unique per instance; origin constraints accept any canonical `https` host.
   - Routines keep their signatures, so no API drain is needed for them. A caller without `sourceBaseUrl` in the `jsonb` scope means GitLab.com; every join is bound to the row's own URL; the identity rule applies to GitLab.com only. `rr_gitlab_webhook_scope(project, url)` is new and has no runtime grant yet: step 4 grants it to the API role with the instance route.
   - API, worker and web queries are still anchored on `gitLabDotComBaseUrl`, because only GitLab.com clients exist. Step 4 replaces the anchor with the request's instance.
   - Old images keep working during the swap, except that old Prisma clients address provisioning rows by `projectId` alone, which is unambiguous while only GitLab.com rows exist.
   - Isolation test with equal project, user, account and token ids on two instances: end of `deploy/hetzner/db-grants/web-gitlab-inventory.test.sh`.
   - Moved to step 4: the registry tables and `instanceAppId` of section 6 item 1 (nothing reads them yet, and their grants depend on that code), workspace slug, outbox and delivery keys, webhook lock key of the web provisioner, per-app `clientId`.
-- Step 4: not done. Only the service account 429 item is implemented: each mutation is retried twice (`Retry-After`, at most 10 s), and a still limited account creation deletes the attempt and reports `gitlab_service_account_rate_limited`.
+- Step 4: started. Slice 4a: instance registry and per-instance OAuth apps (migration 000200, web role only), URL canonicalisation and issuer check, registration page behind `REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED` plus `..._DENIED_CIDRS`. The registered redirect URI has no route until 4b. Also done: the service account 429 item is implemented: each mutation is retried twice (`Retry-After`, at most 10 s), and a still limited account creation deletes the attempt and reports `gitlab_service_account_rate_limited`.
   - Note for the registry migration: the runtime ACL in `scripts/run-codex-rotating-release-migration.mjs` grants table privileges broadly and restricts relations one by one, so the app secret column needs an explicit restriction for the API role there, with its verification.
 - Steps 5-7: not started.

@@ -74,7 +74,8 @@ describe.skipIf(!url)(
         "packages/platform/db/prisma/migrations/000199_gitlab_instance_scope/migration.sql",
         "utf8",
       ).match(
-        /CREATE OR REPLACE FUNCTION public\.rr_gitlab_publication_credential\([\s\S]*?\$function\$;/u,
+        // The instance routine, its owner handoff and the GitLab.com wrapper.
+        /CREATE FUNCTION public\.rr_gitlab_publication_credential\([\s\S]*?CREATE OR REPLACE FUNCTION public\.rr_gitlab_publication_credential\([\s\S]*?AS \$function\$[\s\S]*?\$function\$;/u,
       )?.[0];
       if (!scoped) throw new Error("gitlab_publication_migration_invalid");
       await db.query(scoped);
@@ -115,6 +116,9 @@ describe.skipIf(!url)(
       }
       await db.query(
         `ALTER FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) OWNER TO gitlab_publication_test_owner`,
+      );
+      await db.query(
+        `ALTER FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text) OWNER TO gitlab_publication_test_owner`,
       );
       await db.query(`GRANT USAGE ON SCHEMA public TO gitlab_publication_test_worker;
       GRANT EXECUTE ON FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) TO gitlab_publication_test_worker`);
@@ -189,6 +193,25 @@ describe.skipIf(!url)(
       expect((await query()).rows).toMatchObject([
         { ciphertext: "encrypted-fixture" },
       ]);
+    });
+    it("releases a foreign instance's bot only to a caller that names that instance", async () => {
+      const other = "https://gitlab.acme.example";
+      await db.query(`
+        UPDATE "RepositoryConnection" SET "sourceBaseUrl"='${other}';
+        UPDATE "ScmRepositoryIdentity" SET "normalizedSourceBaseUrl"='${other}';
+        UPDATE "GitLabInstallation" SET "sourceBaseUrl"='${other}';
+        UPDATE "GitLabProjectProvisioning" SET "sourceBaseUrl"='${other}';
+        UPDATE "GitLabUserAuthorization" SET "sourceBaseUrl"='${other}';
+        UPDATE "GitLabProtectedReviewConfig" SET "configRefUri"='gitlab.acme.example/group/project//.gitlab-ci.yml@refs/heads/main';
+      `);
+      expect((await query()).rowCount).toBe(0);
+      const named = (url: string) =>
+        db.query(
+          `SELECT * FROM public.rr_gitlab_publication_credential('attempt','operation','op-attempt','capability','claim',9,'mutate',$1)`,
+          [url],
+        );
+      expect((await named(other)).rowCount).toBe(1);
+      expect((await named("https://gitlab.com")).rowCount).toBe(0);
     });
     it.each([
       `UPDATE "ReviewPublicationClaimTermV2" SET "expiresAt"=clock_timestamp()-interval '1 second'`,

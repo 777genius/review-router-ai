@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import { resolveGitLabRuntimeImages } from "@reviewrouter/features-gitlab-integration";
 import type { PrismaRepositoryConnectionRepository } from "@reviewrouter/features-repositories";
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
 type Repository = Awaited<
   ReturnType<PrismaRepositoryConnectionRepository["listWorkspaceRepositories"]>
@@ -37,12 +38,16 @@ export async function projectGitLabManagedRepositoryStatus(
     .filter(
       (repository) =>
         repository.provider === "gitlab" &&
-        repository.sourceBaseUrl === "https://gitlab.com",
+        repository.sourceBaseUrl === gitLabDotComBaseUrl,
     )
     .map((repository) => repository.externalRepositoryId);
   if (projectIds.length === 0) return repositories;
   const receipts = await prisma.gitLabProjectProvisioning.findMany({
-    where: { workspaceId, projectId: { in: projectIds } },
+    where: {
+      workspaceId,
+      sourceBaseUrl: gitLabDotComBaseUrl,
+      projectId: { in: projectIds },
+    },
     select: {
       projectId: true,
       phase: true,
@@ -72,7 +77,7 @@ export async function projectGitLabManagedRepositoryStatus(
   return repositories.map((repository) => {
     if (
       repository.provider !== "gitlab" ||
-      repository.sourceBaseUrl !== "https://gitlab.com"
+      repository.sourceBaseUrl !== gitLabDotComBaseUrl
     )
       return repository;
     return {

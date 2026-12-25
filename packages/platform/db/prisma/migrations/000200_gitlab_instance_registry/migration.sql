@@ -1,4 +1,5 @@
 BEGIN;
+SET LOCAL lock_timeout = '500ms';
 
 -- Self-managed GitLab instances and the OAuth applications users register on
 -- them. Runtime privileges come from the release ACL.
