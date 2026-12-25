@@ -185,7 +185,6 @@ export function RepositoryAccessRefreshNotice({
             className="w-full sm:w-auto"
           />
         ) : null}
-        <GitLabAccessCheck state={repositoryAccess.gitLab} />
       </div>
     </section>
   );

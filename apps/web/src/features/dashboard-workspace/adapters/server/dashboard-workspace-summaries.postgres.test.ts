@@ -70,6 +70,51 @@ describe.skipIf(!databaseUrl)(
       expect(selectDashboardWorkspace(recent, "")).not.toBeNull();
     });
 
+    it("hides sibling GitLab projects from a repository-only viewer", async () => {
+      for (const name of ["visible", "sibling"]) {
+        await prisma.gitLabInstallation.create({
+          data: {
+            id: `${prefix}-${name}`,
+            workspaceId: ids[0]!,
+            namespacePath: `${prefix}/${name}`,
+            sourceKind: "project",
+          },
+        });
+        await prisma.repositoryConnection.create({
+          data: {
+            id: `${prefix}-${name}`,
+            workspaceId: ids[0]!,
+            gitlabInstallationId: `${prefix}-${name}`,
+            provider: "gitlab",
+            externalRepositoryId: `${prefix}-${name}`,
+            owner: prefix,
+            name,
+            fullName: `${prefix}/${name}`,
+            visibility: "private",
+            defaultBranch: "main",
+          },
+        });
+      }
+      const paths = async (workspaceIds: string[]) =>
+        (
+          await load(
+            { kind: "workspace_ids", workspaceIds },
+            {
+              ...access,
+              workspaceIds: [ids[0]!],
+              repositoryIds: new Set([`${prefix}-visible`]),
+            },
+          )
+        )[0]?.workspace.gitLabInstallations
+          .map((installation) => installation.namespacePath)
+          .sort();
+      await expect(paths([])).resolves.toEqual([`${prefix}/visible`]);
+      await expect(paths([ids[0]!])).resolves.toEqual([
+        `${prefix}/sibling`,
+        `${prefix}/visible`,
+      ]);
+    });
+
     it("resolves an old installation URL while keeping installation projection bounded", async () => {
       const baseId = BigInt(
         `0x${randomUUID().replaceAll("-", "").slice(0, 12)}`,

@@ -154,11 +154,11 @@ describe.skipIf(!databaseUrl)(
       await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
         input.token,
       );
-      await client.query(`UPDATE "WorkspaceMember" SET "role"='member'`);
-      await expect(reader.read({ requestId, accountId: "57" })).rejects.toThrow(
-        "gitlab_publisher_credential_unavailable",
+      // The connecting Maintainer needs no workspace role.
+      await client.query(`DELETE FROM "WorkspaceMember"`);
+      await expect(reader.read({ requestId, accountId: "57" })).resolves.toBe(
+        input.token,
       );
-      await client.query(`UPDATE "WorkspaceMember" SET "role"='admin'`);
       await client.query(
         `UPDATE "ScmRepositoryIdentity" SET "unboundAt"=clock_timestamp()`,
       );
@@ -334,9 +334,8 @@ describe.skipIf(!databaseUrl)(
         repositoryConnectionId: "repository",
         scmRepositoryIdentityId: "identity",
       });
-      await client.query(`UPDATE "WorkspaceMember" SET "role"='viewer'`);
-      await expect(read()).resolves.toBeNull();
-      await client.query(`UPDATE "WorkspaceMember" SET "role"='admin'`);
+      await client.query(`DELETE FROM "WorkspaceMember"`);
+      await expect(read()).resolves.not.toBeNull();
       await client.query(`UPDATE "RepositoryConnection" SET "selected"=false`);
       await expect(read()).resolves.toBeNull();
       await client.query(`UPDATE "RepositoryConnection" SET "selected"=true`);

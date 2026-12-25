@@ -607,6 +607,34 @@ describe("dashboard server loading boundaries", () => {
     expect(spies.discovery).toHaveBeenCalledOnce();
   });
 
+  it("offers the GitLab check to a user who already has a workspace", async () => {
+    const open = (
+      gitLab: "not_connected" | "check_needed",
+      workspace = "workspace-a",
+    ) => {
+      identity.scope.mockResolvedValueOnce({
+        kind: "workspace_ids",
+        workspaceIds: ["workspace-a"],
+      });
+      identity.actor.mockResolvedValueOnce({
+        userId: "user_1",
+        githubLogin: "owner",
+      });
+      spies.discovery.mockResolvedValueOnce({ ...access, gitLab });
+      return DashboardWorkspacePage({
+        searchParams: Promise.resolve({ workspace, section: "repositories" }),
+      }).then(renderToStaticMarkup);
+    };
+    await expect(open("not_connected")).resolves.toContain("Connect GitLab");
+    await expect(open("check_needed")).resolves.toContain(
+      "Refresh GitLab access",
+    );
+    // A workspace hidden by an expired check is checked again, not a 404.
+    await expect(open("check_needed", "gl-9")).resolves.toContain(
+      "Refresh GitLab access",
+    );
+  });
+
   it("hydrates the complete saved workspace and repository reviewer roster once after loading account metadata", async () => {
     const provider = (gatewayBindingId: string) => ({
       kind: "codex",
@@ -1152,7 +1180,7 @@ describe("dashboard server loading boundaries", () => {
       "<NavigationContentReady completionKey={sectionBoundaryKey} />",
     );
     expect(workspacePageSource.match(/<NavigationContentReady/g)).toHaveLength(
-      2,
+      3,
     );
     expect(workspacePageSource).not.toContain(
       "selectedSection,\n          params,",

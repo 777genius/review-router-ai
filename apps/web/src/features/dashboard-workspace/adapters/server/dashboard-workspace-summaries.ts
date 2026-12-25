@@ -61,6 +61,28 @@ export function createDashboardWorkspaceSummaryLoader(dependencies: {
               { id: { in: [...repositoryAccess.repositoryIds] } },
             ],
           };
+    // Every GitLab project is its own installation: a repository-only viewer
+    // must never learn the paths of sibling private projects.
+    const gitLabInstallationVisibility =
+      scope.kind === "all"
+        ? {}
+        : {
+            OR: [
+              {
+                workspaceId: {
+                  in:
+                    scope.kind === "workspace_ids"
+                      ? [...scope.workspaceIds]
+                      : [],
+                },
+              },
+              {
+                repositories: {
+                  some: { id: { in: [...repositoryAccess.repositoryIds] } },
+                },
+              },
+            ],
+          };
     const installationSelect = {
       id: true,
       accountLogin: true,
@@ -80,6 +102,7 @@ export function createDashboardWorkspaceSummaryLoader(dependencies: {
         select: installationSelect,
       },
       gitLabInstallations: {
+        where: gitLabInstallationVisibility,
         orderBy: { updatedAt: "desc" },
         take: 5,
         select: {
@@ -201,15 +224,7 @@ export function createDashboardWorkspaceSummaryLoader(dependencies: {
                   installation.githubInstallationId.toString(),
                 organizationSecretPolicy: null,
               })),
-            gitLabInstallations: workspace.gitLabInstallations.filter(
-              (installation) =>
-                hasWorkspaceWideAccess ||
-                visibleOwners.has(
-                  installation.namespacePath
-                    .slice(0, installation.namespacePath.lastIndexOf("/"))
-                    .toLowerCase(),
-                ),
-            ),
+            gitLabInstallations: workspace.gitLabInstallations,
             auditEvents: [],
           },
         };

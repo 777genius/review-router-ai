@@ -7,12 +7,15 @@ import type { DashboardRepositoryAccessScope } from "../../features/repository/s
 
 /**
  * GitLab roles are checked from the browser, never while a page renders. Runs
- * once when nothing fresh is cached; the button repeats it on demand.
+ * once each time nothing fresh is cached; the button repeats it on demand.
+ * `quiet` keeps the automatic check but shows only a failure.
  */
 export function GitLabAccessCheck({
   state,
+  quiet = false,
 }: {
   readonly state: DashboardRepositoryAccessScope["gitLab"];
+  readonly quiet?: boolean;
 }): React.ReactElement | null {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -37,12 +40,16 @@ export function GitLabAccessCheck({
   }
 
   useEffect(() => {
-    if (state !== "check_needed" || started.current) return;
+    if (state !== "check_needed") {
+      started.current = false;
+      return;
+    }
+    if (started.current) return;
     started.current = true;
     void check();
   });
 
-  if (!state) return null;
+  if (!state || (quiet && !failed)) return null;
   if (state === "not_connected")
     return (
       <LinkButton href="/account/repositories" variant="outline" size="sm">

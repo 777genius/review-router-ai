@@ -5371,6 +5371,13 @@
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-managed-review-branch.ts"
     },
+    "src/features/source-connections/adapters/server/gitlab-namespace-workspace.postgres.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/server/gitlab-namespace-workspace.postgres.test.ts",
+      "testHow": "stem"
+    },
     "src/features/source-connections/adapters/server/gitlab-namespace-workspace.test.ts": {
       "feature": "source-connections",
       "sub": null,

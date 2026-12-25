@@ -136,6 +136,13 @@ describe.skipIf(!databaseUrl)(
         .map((value) => value.trim())
         .filter(Boolean))
         await prisma.$executeRawUnsafe(statement);
+      const webhookReadiness = readFileSync(
+        "packages/platform/db/prisma/migrations/000192_gitlab_webhook_readiness/migration.sql",
+        "utf8",
+      ).match(/ALTER TABLE public\."GitLabProjectProvisioning"[^;]*;/u)?.[0];
+      if (!webhookReadiness)
+        throw new Error("gitlab_webhook_readiness_migration_invalid");
+      await prisma.$executeRawUnsafe(webhookReadiness);
       const scopeMigration = readFileSync(
         "packages/platform/db/prisma/migrations/000184_gitlab_webhook_scope/migration.sql",
         "utf8",
@@ -192,6 +199,22 @@ describe.skipIf(!databaseUrl)(
       await prisma.$executeRawUnsafe(
         `REVOKE ALL ON FUNCTION public.rr_gitlab_project_suspend(jsonb,timestamp without time zone) FROM PUBLIC`,
       );
+      // Later replacements of the routines above, as production has them.
+      const namespaceMigration = readFileSync(
+        "packages/platform/db/prisma/migrations/000195_gitlab_namespace_workspaces/migration.sql",
+        "utf8",
+      );
+      for (const name of ["webhook_scope", "automation_lock"]) {
+        const definition = namespaceMigration.match(
+          new RegExp(
+            `CREATE OR REPLACE FUNCTION public\\.rr_gitlab_${name}\\([\\s\\S]*?\\$gitlab_${name}\\$;`,
+            "u",
+          ),
+        )?.[0];
+        if (!definition)
+          throw new Error("gitlab_namespace_workspaces_migration_invalid");
+        await prisma.$executeRawUnsafe(definition);
+      }
       store = new GitLabProtectedReviewConfigStore(prisma);
       reader = new PrismaGitLabProtectedReviewDispatch(prisma);
     });
@@ -365,9 +388,9 @@ describe.skipIf(!databaseUrl)(
       });
       await store.capture(capture);
       await expect(read()).resolves.toMatchObject({ targetBranch: "release" });
-      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
-      await expect(read()).rejects.toThrow("gitlab_review_scope_unavailable");
-      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'admin'`;
+      // The connecting Maintainer needs no workspace role.
+      await prisma.$executeRaw`DELETE FROM "WorkspaceMember"`;
+      await expect(read()).resolves.toMatchObject({ targetBranch: "release" });
       await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "selected" = false`;
       await expect(read()).rejects.toThrow("gitlab_review_scope_unavailable");
       await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "selected" = true`;
@@ -457,7 +480,7 @@ describe.skipIf(!databaseUrl)(
       expect(renewed.revision).toBe(5);
       expect(refresh).toHaveBeenCalledOnce();
       await expect(renewed.assertCurrent()).resolves.toBeUndefined();
-      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+      await prisma.$executeRaw`UPDATE "GitLabProjectProvisioning" SET "phase" = 'suspended'`;
       await expect(renewed.assertCurrent()).rejects.toThrow(
         "gitlab_automation_scope_unavailable",
       );
@@ -845,7 +868,7 @@ describe.skipIf(!databaseUrl)(
         await expect(
           prisma.$transaction(async (tx) => {
             await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '200ms'`);
-            await tx.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+            await tx.$executeRaw`UPDATE "GitLabProjectProvisioning" SET "phase" = 'suspended'`;
           }),
         ).rejects.toThrow();
       } finally {
@@ -913,7 +936,7 @@ describe.skipIf(!databaseUrl)(
         `GRANT SELECT ON "RepositoryConnection", "GitLabInstallation", "WorkspaceMember", "ScmRepositoryIdentity" TO gitlab_scope_worker`,
       );
       await prisma.$executeRawUnsafe(
-        `GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId") ON "GitLabProjectProvisioning" TO gitlab_scope_worker`,
+        `GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId", "managedBranchName", "managedBranchCommitSha", "managedBranchState") ON "GitLabProjectProvisioning" TO gitlab_scope_worker`,
       );
       await prisma.$executeRawUnsafe(
         `GRANT SELECT ("id", "userId", "status", "scope", "sourceBaseUrl", "accessTokenExpiresAt", "clientId", "externalUserId", "revision") ON "GitLabUserAuthorization" TO gitlab_scope_worker`,
@@ -1021,7 +1044,7 @@ describe.skipIf(!databaseUrl)(
       const renewed = await leases.acquireProject(identity);
       expect(renewed.accessToken).toBe("synthetic-new-access");
       expect(refresh).toHaveBeenCalledOnce();
-      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+      await prisma.$executeRaw`UPDATE "GitLabProjectProvisioning" SET "phase" = 'suspended'`;
       await expect(renewed.assertCurrent()).rejects.toThrow(
         "gitlab_automation_scope_unavailable",
       );
@@ -1045,7 +1068,7 @@ describe.skipIf(!databaseUrl)(
       const fetchImpl: typeof fetch = async (url) => {
         if (String(url).includes("/members/all/")) {
           if (revoke)
-            await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+            await prisma.$executeRaw`UPDATE "GitLabProjectProvisioning" SET "phase" = 'suspended'`;
           return Response.json({ id: 12, access_level: 40 });
         }
         return Response.json({
@@ -1408,7 +1431,7 @@ describe.skipIf(!databaseUrl)(
       await store.failRefresh(claim);
     });
 
-    it("does not commit a refreshed token after workspace authority is revoked", async () => {
+    it("does not commit a refreshed token after the project is deselected", async () => {
       const env = {
         REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY: "fixture-key-".repeat(4),
       };
@@ -1435,7 +1458,7 @@ describe.skipIf(!databaseUrl)(
       const store = new PrismaGitLabAutomationStore(prisma, env);
       const claim = await store.lease(identity, configuration);
       if (claim.kind !== "refresh") throw new Error("refresh_claim_expected");
-      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
+      await prisma.$executeRaw`UPDATE "RepositoryConnection" SET "selected" = false`;
       const grant = {
         sourceBaseUrl: "https://gitlab.com" as const,
         externalUserId: "12",
@@ -1544,13 +1567,12 @@ describe.skipIf(!databaseUrl)(
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
     });
 
-    it("denies a live job after its owner loses admin rights or its SCM binding", async () => {
+    it("keeps a live job without a workspace role but denies it without its SCM binding", async () => {
       await store.capture(capture);
       await prisma.$executeRaw`UPDATE "ReviewRequestedIntent" SET "state" = 'awaiting_authorization', "sourceRunId" = '100', "sourceRunAttempt" = '200', "resolutionDeadlineAt" = clock_timestamp()+interval '1 hour' WHERE "requestId" = ${requestId}`;
       await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
-      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'member'`;
-      await expect(reader.findActive({ requestId })).resolves.toBeNull();
-      await prisma.$executeRaw`UPDATE "WorkspaceMember" SET "role" = 'admin'`;
+      await prisma.$executeRaw`DELETE FROM "WorkspaceMember"`;
+      await expect(reader.findActive({ requestId })).resolves.not.toBeNull();
       await prisma.$executeRaw`UPDATE "ScmRepositoryIdentity" SET "unboundAt" = clock_timestamp()`;
       await expect(reader.findActive({ requestId })).resolves.toBeNull();
       await prisma.$executeRaw`UPDATE "ScmRepositoryIdentity" SET "unboundAt" = NULL`;

@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { withGitLabConnection } from "@reviewrouter/features-auth/gitlab-connection";
@@ -13,9 +14,10 @@ import {
 } from "./gitlab-account-connection";
 
 const gitLabSource = "https://gitlab.com";
-// A check that matched no connected project is remembered like cached rows.
-const emptyChecks = new Map<string, number>();
-const emptyChecksMaxEntries = 1024;
+// A check that matched no connected project has no rows to cache. The browser
+// keeps this note instead: it only stops repeated automatic checks and grants
+// nothing, so it needs no signature.
+const emptyCheckCookie = "rr_gitlab_access_empty";
 
 export type GitLabRepositoryAccessState =
   /** No usable GitLab connection: the user can connect one. */
@@ -100,7 +102,9 @@ export async function readGitLabRepositoryAccess(input: {
       !input.excludedWorkspaceIds.includes(row.repository.workspaceId),
   );
   const checkedEmpty =
-    (emptyChecks.get(emptyKey(input.userId, where)) ?? 0) > now.getTime();
+    rows.length === 0 &&
+    (await cookies()).get(emptyCheckCookie)?.value ===
+      emptyCheckValue(input.userId, where);
   return {
     state: rows.length || checkedEmpty ? "checked" : "check_needed",
     workspaceIds: [
@@ -130,7 +134,7 @@ export async function refreshGitLabRepositoryAccess(input: {
   readonly userId: string;
 }): Promise<void> {
   const { prisma, userId } = input;
-  await withGitLabConnection(
+  const emptyCheck = await withGitLabConnection(
     createGitLabAccountConnectionDependencies(input.request),
     async (lease, assertCurrent) => {
       if (lease.userId !== userId)
@@ -140,7 +144,7 @@ export async function refreshGitLabRepositoryAccess(input: {
         assertCurrent,
       });
       const now = new Date();
-      await prisma.$transaction(async (tx) => {
+      return prisma.$transaction(async (tx) => {
         const current = await tx.$queryRaw<Array<{ id: string }>>`
           SELECT "id" FROM "GitLabUserAuthorization"
           WHERE "id" = ${lease.authorizationId} AND "userId" = ${userId}
@@ -155,6 +159,7 @@ export async function refreshGitLabRepositoryAccess(input: {
             externalRepositoryId: { in: [...permissions.keys()] },
             selected: true,
             archived: false,
+            gitlabInstallation: { status: "active" },
           },
           select: { id: true, externalRepositoryId: true },
         });
@@ -179,25 +184,30 @@ export async function refreshGitLabRepositoryAccess(input: {
             };
           }),
         });
-        if (repositories.length === 0) {
-          if (emptyChecks.size >= emptyChecksMaxEntries)
-            emptyChecks.delete(emptyChecks.keys().next().value!);
-          emptyChecks.set(
-            emptyKey(userId, { authorizationRevision: lease.revision }),
-            now.getTime() + repositoryAccessCacheTtlMs,
-          );
-        }
+        return repositories.length === 0
+          ? emptyCheckValue(userId, { authorizationRevision: lease.revision })
+          : null;
       });
     },
   );
+  const jar = await cookies();
+  if (emptyCheck)
+    jar.set(emptyCheckCookie, emptyCheck, {
+      httpOnly: true,
+      maxAge: repositoryAccessCacheTtlMs / 1000,
+      path: "/",
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+  else jar.delete(emptyCheckCookie);
 }
 
-function emptyKey(
+function emptyCheckValue(
   userId: string,
   where: Pick<
     Prisma.RepositoryPermissionCacheWhereInput,
     "authorizationRevision"
   >,
 ): string {
-  return JSON.stringify([userId, where.authorizationRevision]);
+  return `${userId}.${String(where.authorizationRevision)}`;
 }

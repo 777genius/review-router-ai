@@ -86,6 +86,14 @@ describe("dashboard workspace read model visibility", () => {
               OR: [{ workspaceId: { in: [] } }, { id: { in: ["repo_1"] } }],
             },
           }),
+          gitLabInstallations: expect.objectContaining({
+            where: {
+              OR: [
+                { workspaceId: { in: [] } },
+                { repositories: { some: { id: { in: ["repo_1"] } } } },
+              ],
+            },
+          }),
         }),
       }),
     );
@@ -94,7 +102,6 @@ describe("dashboard workspace read model visibility", () => {
     expect(
       result[0]?.workspace.installations.map((value) => value.accountLogin),
     ).toEqual(["acme"]);
-    expect(result[0]?.workspace.gitLabInstallations).toEqual([]);
     expect(result[0]?.workspace.installations[0]?.githubInstallationId).toBe(
       "100",
     );
