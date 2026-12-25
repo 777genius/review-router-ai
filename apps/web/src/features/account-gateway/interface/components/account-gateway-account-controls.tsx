@@ -369,11 +369,10 @@ function Controls({
       ? data.value.accounts.map((account) => account.connectionId)
       : [],
   );
+  const shownInRow = (connectionId = "") =>
+    !connectOnly && availableAccountIds.has(connectionId);
   const generalNonces = shownNonces.filter(
-    (nonce) =>
-      connectOnly ||
-      !reconnectTargets[nonce] ||
-      !availableAccountIds.has(reconnectTargets[nonce]!),
+    (nonce) => !shownInRow(reconnectTargets[nonce]),
   );
   const renderOperation = (nonce: string) => (
     <OperationReadback
@@ -444,17 +443,18 @@ function Controls({
       }
     />
   );
-  const renderAccountStatus = (account: AccountView) => (
-    <AccountRowOperations
-      label={account.label}
-      connectionId={account.connectionId}
-      nonces={shownNonces}
-      targets={reconnectTargets}
-      recoveries={recoveries}
-      renderOperation={renderOperation}
-      recover={recoverSignIn}
-    />
-  );
+  const renderAccountStatus = (account: AccountView) =>
+    shownInRow(account.connectionId) ? (
+      <AccountRowOperations
+        label={account.label}
+        connectionId={account.connectionId}
+        nonces={shownNonces}
+        targets={reconnectTargets}
+        recoveries={recoveries}
+        renderOperation={renderOperation}
+        recover={recoverSignIn}
+      />
+    ) : null;
   const statusSection = generalNonces.length ? (
     <AccountOperationStatuses inline={connectOnly} held={formHeld}>
       {generalNonces.map(renderOperation)}
@@ -534,9 +534,7 @@ function Controls({
       {!connectOnly ? (
         <AccountSignInRecovery
           records={recoveries.filter(
-            (record) =>
-              !record.connectionId ||
-              !availableAccountIds.has(record.connectionId),
+            (record) => !shownInRow(record.connectionId),
           )}
           visibleNonces={nonces}
           recover={recoverSignIn}

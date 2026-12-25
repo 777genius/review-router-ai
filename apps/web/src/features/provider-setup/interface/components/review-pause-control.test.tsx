@@ -154,3 +154,21 @@ it("refreshes the destination after a pending change is saved on unmount", async
   expect(mocks.save).toHaveBeenCalledTimes(1);
   expect(mocks.refresh).toHaveBeenCalledTimes(1);
 });
+
+it("shows a server value that arrived during a debounce without a change", async () => {
+  const view = render(
+    <ReviewPauseControl workspaceId="w" paused={false} canEdit />,
+  );
+  const checkbox = screen.getByRole("checkbox", {
+    name: /Pause reviews/,
+  }) as HTMLInputElement;
+  fireEvent.click(checkbox);
+  view.rerender(<ReviewPauseControl workspaceId="w" paused canEdit />);
+  fireEvent.click(checkbox);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(400);
+  });
+  expect(mocks.save).not.toHaveBeenCalled();
+  expect(checkbox.checked).toBe(true);
+  expect(screen.queryByRole("status")).toBeNull();
+});
