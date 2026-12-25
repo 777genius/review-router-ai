@@ -142,6 +142,8 @@ test("a never connected sign-in explains itself and names the connections to use
   const note = row.getByText(/each login can be connected only once/);
   expect(note.textContent).toContain('"Codex Account 2"');
   expect(note.textContent).not.toContain("MiMo key");
+  // The login may also be held outside this list.
+  expect(note.textContent).toContain("another organization");
 });
 test("is inert without an explicit authorized API", () => {
   const f = fixture();

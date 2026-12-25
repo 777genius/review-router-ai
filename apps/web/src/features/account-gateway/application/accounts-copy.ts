@@ -129,7 +129,7 @@ export function notConnectedText(
   return [
     "Sign-in was never completed. Usually this login is already connected: each login can be connected only once, so signing in with it again does not help.",
     existing.length
-      ? `Check whether it is ${existing.join(" or ")} and use that connection.`
+      ? `Check whether it is ${existing.join(" or ")}, or a connection of another organization, and use that one.`
       : "Use the connection that already has this login; it may belong to you or to another organization.",
     "Otherwise sign in again with a different login, or remove this connection.",
   ].join(" ");
