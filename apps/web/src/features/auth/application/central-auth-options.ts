@@ -61,14 +61,13 @@ export function createCentralAuthOptions(
           },
         },
         async profile(_profile, tokens) {
+          if (configuration.persistentSignIn && tokens.refresh_token)
+            owner.holdRefreshToken(tokens.refresh_token);
           if (typeof tokens.access_token !== "string" || !tokens.access_token)
             throw new Error("central_access_token_unavailable");
           // Resolver/provider IO ends before the request opens a SQL transaction.
           const proof = await authority.resolve(tokens.access_token);
-          await owner.admit(
-            proof,
-            configuration.persistentSignIn ? tokens.refresh_token : undefined,
-          );
+          await owner.admit(proof);
           return {
             id: proof.facts.accountId,
             name: null,

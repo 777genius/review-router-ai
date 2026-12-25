@@ -124,7 +124,10 @@ describe("central session request read freshness", () => {
   it.each([
     ["another sign-in", "previous-sign-in", true, ["TEST_previous_token"]],
     ["the same sign-in", "current-sign-in", true, []],
-    ["a failed callback", "previous-sign-in", false, []],
+    // A failed callback ends its own new sign-in and keeps the old session,
+    // so it must not end a sign-in that both share.
+    ["a failed callback", "previous-sign-in", false, ["TEST_current_token"]],
+    ["a failed, shared callback", "current-sign-in", false, []],
   ])(
     "revokes the overwritten cookie's session with the new sign-in: %s",
     async (_case, authoritySessionId, commit, endedAtIdentity) => {
@@ -147,9 +150,11 @@ describe("central session request read freshness", () => {
           return result;
         },
       } as unknown as CentralSessionStorePort;
-      const endSignIn = vi.fn(async () => {
-        expect(committed).toEqual([true]);
-      });
+      const endSignIn = vi.fn<(refreshToken: string) => Promise<void>>(
+        async () => {
+          expect(committed).toEqual([commit]);
+        },
+      );
       const forget = vi.fn();
       const owner = new CentralSessionRequest(
         store,
@@ -161,6 +166,7 @@ describe("central session request read freshness", () => {
         undefined,
         replaced,
       );
+      owner.holdRefreshToken("TEST_current_token");
       await owner.admit({
         facts: {
           authoritySessionId: "current-sign-in",
@@ -173,6 +179,7 @@ describe("central session request read freshness", () => {
       expect(findSession).not.toHaveBeenCalled();
       expect(forget).not.toHaveBeenCalled();
       await expect(owner.finish(commit)).resolves.toBe(commit);
+      if (!commit) await owner.abandonSignIn();
       expect(revokeSession).toHaveBeenCalledExactlyOnceWith(replaced);
       expect(endSignIn.mock.calls.flat()).toEqual(endedAtIdentity);
       expect(forget).toHaveBeenCalledTimes(commit ? 1 : 0);

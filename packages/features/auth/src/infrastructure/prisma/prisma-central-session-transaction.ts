@@ -22,8 +22,11 @@ import {
 } from "./central-session-records";
 import { ensurePersonalWorkspaceOwner } from "./personal-workspace";
 import { lifecycleAllowsLocalSession } from "./central-lifecycle-records";
-import { encryptServerToken } from "../github/token-crypto";
-import { openRefreshToken } from "./central-session-renewal";
+import {
+  endAbandonedSessions,
+  openRefreshToken,
+  sealRefreshToken,
+} from "./central-session-renewal";
 
 export class PrismaLocalSessionTransaction implements CentralSessionTransactionPort {
   private open = true;
@@ -122,7 +125,10 @@ export class PrismaLocalSessionTransaction implements CentralSessionTransactionP
         where: { id: row.id },
         data: { revokedAt: now },
       });
-      const refreshToken = openRefreshToken(row.refreshTokenCiphertext);
+      const refreshToken = openRefreshToken(
+        tokenDigest,
+        row.refreshTokenCiphertext,
+      );
       return refreshToken === null
         ? null
         : { authoritySessionId: row.authoritySessionId, refreshToken };
@@ -252,6 +258,7 @@ export class PrismaCentralLoginTransaction
       if (expiresAt <= now) {
         throw new CentralSessionFailure("expired-admission");
       }
+      await endAbandonedSessions(this.transaction, binding.id, now);
       const row = await this.transaction.authSession.create({
         data: {
           tokenDigest,
@@ -270,7 +277,7 @@ export class PrismaCentralLoginTransaction
           refreshTokenCiphertext:
             refreshToken === undefined
               ? null
-              : encryptServerToken(refreshToken),
+              : sealRefreshToken(tokenDigest, refreshToken),
         },
         ...sessionRecord,
       });

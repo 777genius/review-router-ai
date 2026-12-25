@@ -73,10 +73,18 @@ interface SessionEntry {
   refreshing?: Promise<void>;
 }
 
-/** Server-side renewal of browser sessions with Identity's one-time refresh tokens. */
-export interface IdentitySessionRenewal {
+/** The human sign-in client that obtained the stored refresh tokens. */
+export interface IdentitySignInClient {
+  readonly client: IdentityCredential;
+  /**
+   * Turns on server-side renewal with Identity's one-time refresh tokens.
+   * Without it, stored tokens can still be ended at Identity.
+   */
+  readonly renewalStore?: CentralSessionRenewalStorePort;
+}
+
+interface SessionRenewal {
   readonly store: CentralSessionRenewalStorePort;
-  /** The human sign-in client that obtained the refresh tokens. */
   readonly client: IdentityCredential;
 }
 
@@ -97,11 +105,12 @@ export class IdentitySessionAuthority implements CentralSessionAuthorityPort {
   private readonly policy: ConsumerEvidencePolicy;
   private readonly sessions = new Map<string, SessionEntry>();
   private readonly renewing = new Map<string, Promise<void>>();
-  private readonly renewal: IdentitySessionRenewal | undefined;
+  private readonly signInClient: IdentityCredential | undefined;
+  private readonly renewal: SessionRenewal | undefined;
 
   constructor(
     input: IdentitySessionConfiguration,
-    renewal?: IdentitySessionRenewal,
+    signIn?: IdentitySignInClient,
   ) {
     validateTiming(input);
     requireConfiguration(
@@ -124,10 +133,11 @@ export class IdentitySessionAuthority implements CentralSessionAuthorityPort {
       clockUncertaintyMs: input.clockUncertaintyMs,
     });
     this.http = new IdentityHttp(this.config);
-    this.renewal = renewal && {
-      store: renewal.store,
-      client: copyCredential(renewal.client),
-    };
+    if (signIn === undefined) return;
+    const client = copyCredential(signIn.client);
+    this.signInClient = client;
+    if (signIn.renewalStore !== undefined)
+      this.renewal = { store: signIn.renewalStore, client };
   }
 
   private live(entry: SessionEntry, status = true): boolean {
@@ -307,10 +317,7 @@ export class IdentitySessionAuthority implements CentralSessionAuthorityPort {
     );
   }
 
-  private renewOnce(
-    digest: string,
-    renewal: IdentitySessionRenewal,
-  ): Promise<void> {
+  private renewOnce(digest: string, renewal: SessionRenewal): Promise<void> {
     const running = this.renewing.get(digest);
     if (running !== undefined) return running;
     const work = this.renew(digest, renewal).finally(() =>
@@ -322,7 +329,7 @@ export class IdentitySessionAuthority implements CentralSessionAuthorityPort {
 
   private async claim(
     digest: string,
-    { store }: IdentitySessionRenewal,
+    { store }: SessionRenewal,
   ): Promise<CentralSessionRenewalClaim | null> {
     const deadline = performance.now() + this.config.requestTimeoutMs;
     for (;;) {
@@ -335,10 +342,7 @@ export class IdentitySessionAuthority implements CentralSessionAuthorityPort {
   }
 
   /** Resolves without a live proof when the session is over; rejects on outages. */
-  private async renew(
-    digest: string,
-    renewal: IdentitySessionRenewal,
-  ): Promise<void> {
+  private async renew(digest: string, renewal: SessionRenewal): Promise<void> {
     const { store, client } = renewal;
     const claim = await this.claim(digest, renewal);
     if (claim === null) return;
@@ -468,7 +472,7 @@ export class IdentitySessionAuthority implements CentralSessionAuthorityPort {
   }
 
   async endSignIn(refreshToken: string): Promise<void> {
-    const client = this.renewal?.client;
+    const client = this.signInClient;
     if (client === undefined) return;
     await this.http.run((signal) =>
       this.http.endSignIn(client, refreshToken, signal),
@@ -483,5 +487,5 @@ export class IdentitySessionAuthority implements CentralSessionAuthorityPort {
 
 export const createIdentitySessionAuthority = (
   config: IdentitySessionConfiguration,
-  renewal?: IdentitySessionRenewal,
-): IdentitySessionAuthority => new IdentitySessionAuthority(config, renewal);
+  signIn?: IdentitySignInClient,
+): IdentitySessionAuthority => new IdentitySessionAuthority(config, signIn);

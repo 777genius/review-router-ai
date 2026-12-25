@@ -203,18 +203,12 @@ export function createProductionCentralWebAuth(
     },
     authorityConfigurationIdentity,
     createAuthority: () => {
-      ownedAuthority = createIdentitySessionAuthority(
-        identity,
-        persistent
-          ? {
-              store,
-              client: {
-                clientId: humanClientId,
-                clientSecret: humanClientSecret,
-              },
-            }
-          : undefined,
-      );
+      ownedAuthority = createIdentitySessionAuthority(identity, {
+        // Also without renewal: sessions from before it was turned off still
+        // hold a token that sign-out must end at Identity.
+        client: { clientId: humanClientId, clientSecret: humanClientSecret },
+        ...(persistent ? { renewalStore: store } : {}),
+      });
       return ownedAuthority;
     },
     store,

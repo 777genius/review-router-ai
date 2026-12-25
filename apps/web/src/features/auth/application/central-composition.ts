@@ -271,7 +271,8 @@ export function createCentralWebAuth(
       hint ?? undefined,
     );
     const silent = prompt === "none" || intent?.silent === true;
-    const failed = (status: number): Response => {
+    const failed = async (status: number): Promise<Response> => {
+      await owner.abandonSignIn();
       const callbackUrl = intent?.callbackUrl ?? target.value;
       if (silent) return quiet(status, callbackUrl);
       return fail(

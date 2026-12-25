@@ -19,11 +19,12 @@
 
 ## How it works
 
-One Identity proof still lasts at most five minutes. With `IDENTITY_PERSISTENT_SIGN_IN=enabled` the sign-in also asks for `offline_access`, and Web stores that refresh token encrypted (`REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY`) on the `AuthSession` row. When a proof is missing or in its last minute, the next request exchanges the token, asks Identity for a new proof and extends the same session.
+One Identity proof still lasts at most five minutes. With `IDENTITY_PERSISTENT_SIGN_IN=enabled` the sign-in also asks for `offline_access`, and Web stores that refresh token on the `AuthSession` row, encrypted with `REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY` and bound to that row. When a proof is missing or in its last minute, the next request exchanges the token, asks Identity for a new proof and extends the same session.
 
 - Keycloak ends the whole sign-in when a rotated token is presented twice, so an exchange needs a 30 second claim on the row; the rotated token is saved before the next step.
 - Only `invalid_grant` from Keycloak or an Identity lifecycle event ends the session. A refusal by Identity signs the browser out for that request; an outage is an error page, never a sign-out.
-- The database erases the token on every revocation. Sign-out also ends that one sign-in in Keycloak; other browsers keep theirs. A completed sign-in does the same to the session of the cookie it overwrites.
+- The database erases the token on every revocation. Sign-out also revokes that one sign-in in Keycloak, for this client only: other browsers and other products keep theirs. A completed sign-in does the same to the session of the cookie it overwrites, and a failed callback to its own new sign-in.
+- Tokens of sessions unused for 30 days are erased at the same owner's next sign-in.
 
 ## Ordered rollout
 
@@ -44,7 +45,14 @@ Existing sessions have no refresh token. Each browser gets one at its next sign-
 
 ## Retry, partial completion, and rollback
 
-Unset `IDENTITY_PERSISTENT_SIGN_IN` to return to short sessions with the silent return; current sessions then end within five minutes. The migration is additive and an older Web image works with it. Do not remove the client scope while the setting is enabled. A Web database restore brings back spent tokens: those browsers sign in again.
+1. Unset `IDENTITY_PERSISTENT_SIGN_IN` and keep the current Web image. Sessions are short again, with the silent return; current ones end within five minutes. Sign-out and a new sign-in still revoke stored tokens in Keycloak.
+2. A session that merely expired keeps its token and its Keycloak offline session. For a lasting rollback end both. This signs everyone out:
+   - in the database: `UPDATE "AuthSession" SET "revokedAt" = clock_timestamp() WHERE "revokedAt" IS NULL AND "refreshTokenCiphertext" IS NOT NULL;` (the trigger erases the tokens);
+   - in Keycloak: list `GET /admin/realms/identity/clients/{id}/offline-sessions` of `reviewrouter-prod-bff` page by page and delete each with `DELETE /admin/realms/identity/sessions/{session}?isOffline=true`. Unused ones otherwise end after 30 days.
+3. Only then, if needed, go back to an older Web image. The migration is additive and stays, but an older image cannot revoke anything in Keycloak.
+4. Remove the client scope last, never while the setting is enabled.
+
+A Web database restore brings back spent tokens: those browsers sign in again.
 
 ## Known limits
 

@@ -16,11 +16,36 @@ import {
 /** Outlasts one bounded Identity request; a crashed holder frees itself. */
 const claimLeaseMs = 30_000;
 
-/** Null when absent or no longer readable with the current encryption key. */
-export function openRefreshToken(ciphertext: string | null): string | null {
+/** Keycloak forgets an unused offline session by then, so its token is dead. */
+const unusedTokenLifetimeMs = 30 * 24 * 60 * 60 * 1_000;
+
+/** A ciphertext copied to another session row does not open there. */
+const refreshTokenOwner = (tokenDigest: string): string =>
+  "AuthSession.refreshToken:" + tokenDigest;
+
+export function sealRefreshToken(
+  tokenDigest: string,
+  refreshToken: string,
+): string {
+  return encryptServerToken(
+    refreshToken,
+    process.env,
+    refreshTokenOwner(tokenDigest),
+  );
+}
+
+/** Null when absent, moved from another row or sealed with another key. */
+export function openRefreshToken(
+  tokenDigest: string,
+  ciphertext: string | null,
+): string | null {
   if (ciphertext === null) return null;
   try {
-    return decryptServerToken(ciphertext);
+    return decryptServerToken(
+      ciphertext,
+      process.env,
+      refreshTokenOwner(tokenDigest),
+    );
   } catch {
     return null;
   }
@@ -54,7 +79,10 @@ export async function claimRenewal(
     return (await transaction.authSession.count({ where: renewable })) > 0
       ? "busy"
       : null;
-  const refreshToken = openRefreshToken(claimed.refreshTokenCiphertext);
+  const refreshToken = openRefreshToken(
+    tokenDigest,
+    claimed.refreshTokenCiphertext,
+  );
   if (refreshToken !== null) return { refreshToken, claimedUntil };
   await endRenewal(transaction, tokenDigest);
   return null;
@@ -72,7 +100,7 @@ export async function releaseRenewal(
       refreshClaimedUntil: null,
       ...(rotated === undefined
         ? {}
-        : { refreshTokenCiphertext: encryptServerToken(rotated) }),
+        : { refreshTokenCiphertext: sealRefreshToken(tokenDigest, rotated) }),
     },
   });
   return count === 1;
@@ -85,6 +113,23 @@ export async function endRenewal(
   await transaction.authSession.updateMany({
     where: { tokenDigest, revokedAt: null },
     data: { revokedAt: await databaseTime(transaction) },
+  });
+}
+
+/** Revocation erases the tokens of this owner's long abandoned sessions. */
+export async function endAbandonedSessions(
+  transaction: PrismaCentralSessionTransaction,
+  bindingId: string,
+  now: Date,
+): Promise<void> {
+  await transaction.authSession.updateMany({
+    where: {
+      bindingId,
+      revokedAt: null,
+      refreshTokenCiphertext: { not: null },
+      expiresAt: { lt: new Date(now.getTime() - unusedTokenLifetimeMs) },
+    },
+    data: { revokedAt: now },
   });
 }
 

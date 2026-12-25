@@ -108,7 +108,7 @@ export class IdentityHttp {
 
   /** A bounded form post; only the closed status and body leave this method. */
   private async post(
-    path: "token" | "logout",
+    path: "token" | "revoke",
     fields: Readonly<Record<string, string>>,
     signal: AbortSignal,
   ): Promise<{ readonly status: number; readonly body: string }> {
@@ -188,23 +188,27 @@ export class IdentityHttp {
     };
   }
 
-  /** Ends the one sign-in this token belongs to; a finished one is also done. */
+  /**
+   * Ends this client's part of the one sign-in the token belongs to. Keycloak's
+   * logout endpoint would also end the browser's shared session, and with it
+   * every other product. A finished sign-in answers 200 as well.
+   */
   async endSignIn(
     client: IdentityCredential,
     refreshToken: string,
     signal: AbortSignal,
   ): Promise<void> {
     const { status } = await this.post(
-      "logout",
+      "revoke",
       {
         client_id: client.clientId,
         client_secret: client.clientSecret,
-        refresh_token: refreshToken,
+        token: refreshToken,
+        token_type_hint: "refresh_token",
       },
       signal,
     );
-    if (status !== 204 && status !== 400)
-      throw new IdentityIntegrationFailure("unavailable");
+    if (status !== 200) throw new IdentityIntegrationFailure("unavailable");
   }
 
   async credential(

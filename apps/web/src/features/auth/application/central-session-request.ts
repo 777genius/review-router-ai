@@ -46,6 +46,8 @@ export class CentralSessionRequest {
   private readonly revocations = new Set<string>();
   private readonly endedSignIns: string[] = [];
   private refreshToken: string | undefined;
+  /** Until known otherwise, the overwritten session continues this sign-in. */
+  private sharesReplacedSignIn: boolean;
   private lastRead: CentralSessionRead | null = null;
 
   constructor(
@@ -58,7 +60,9 @@ export class CentralSessionRequest {
     private readonly adoption?: CentralSessionAdoption,
     /** The session of the cookie that a completed sign-in overwrites. */
     private readonly replacedDigest?: string,
-  ) {}
+  ) {
+    this.sharesReplacedSignIn = replacedDigest !== undefined;
+  }
 
   private require(condition: unknown): asserts condition {
     if (!condition) throw new CentralSessionFailure("stale-admission");
@@ -116,15 +120,25 @@ export class CentralSessionRequest {
     }
   }
 
-  async admit(
-    proof: CentralResolvedAdmission,
-    refreshToken?: string,
-  ): Promise<void> {
+  /** From here the sign-in exists at Identity, whatever this callback does. */
+  holdRefreshToken(refreshToken: string): void {
+    this.refreshToken = refreshToken;
+  }
+
+  /** A failed callback leaves no session that could ever end its sign-in. */
+  async abandonSignIn(): Promise<void> {
+    const refreshToken = this.refreshToken;
+    this.refreshToken = undefined;
+    // Ending a shared sign-in would end the session that stays in the cookie.
+    if (refreshToken === undefined || this.sharesReplacedSignIn) return;
+    await this.endAtIdentity(refreshToken);
+  }
+
+  async admit(proof: CentralResolvedAdmission): Promise<void> {
     try {
       this.require(this.connection === undefined && this.proof === undefined);
       this.require(proof.valid());
       this.proof = proof;
-      this.refreshToken = refreshToken;
       this.require(this.authorityLive());
       // The store resolves `automatic` under its account lock; no pre-read here.
       this.connection = this.open((work) => {
@@ -244,11 +258,11 @@ export class CentralSessionRequest {
     const ended = await transaction.revokeSession(tokenDigest);
     // Signing in again through a live Identity session continues that sign-in:
     // ending it there would end the new session as well.
-    if (
+    const shared =
       ended !== null &&
-      ended.authoritySessionId !== this.proof?.facts.authoritySessionId
-    )
-      this.endedSignIns.push(ended.refreshToken);
+      ended.authoritySessionId === this.proof?.facts.authoritySessionId;
+    if (ended !== null && !shared) this.endedSignIns.push(ended.refreshToken);
+    if (tokenDigest === this.replacedDigest) this.sharesReplacedSignIn = shared;
     this.revocations.add(tokenDigest);
   }
 
@@ -301,14 +315,15 @@ export class CentralSessionRequest {
 
   /** The local sign-out is final and its token erased, whatever Identity answers. */
   private async endSignIns(): Promise<void> {
-    for (const refreshToken of this.endedSignIns) {
-      try {
-        await this.authority.endSignIn?.(refreshToken);
-      } catch {
-        process.stderr.write(
-          '{"webCentralAuth":"identity-sign-out-failure"}\n',
-        );
-      }
+    for (const refreshToken of this.endedSignIns)
+      await this.endAtIdentity(refreshToken);
+  }
+
+  private async endAtIdentity(refreshToken: string): Promise<void> {
+    try {
+      await this.authority.endSignIn?.(refreshToken);
+    } catch {
+      process.stderr.write('{"webCentralAuth":"identity-sign-out-failure"}\n');
     }
   }
 

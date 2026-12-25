@@ -104,6 +104,22 @@ describe.skipIf(!adminUrl)("central session renewal on PostgreSQL", () => {
     });
   });
 
+  it("does not open a token copied from another session", async () => {
+    const victim = await signedIn("TEST_refresh_victim");
+    const thief = await signedIn("TEST_refresh_thief");
+    const { refreshTokenCiphertext } = await stored(victim.session);
+    await database.prisma.authSession.update({
+      where: { id: thief.session.sessionId },
+      data: { refreshTokenCiphertext },
+    });
+    expect(
+      await database.store.claimRenewal(thief.session.tokenDigest),
+    ).toBeNull();
+    expect(
+      await database.store.claimRenewal(victim.session.tokenDigest),
+    ).toMatchObject({ refreshToken: "TEST_refresh_victim" });
+  });
+
   it("extends the same session only for the same sign-in and never shortens it", async () => {
     const { admission, session } = await signedIn("TEST_refresh_1");
     const longer = extended(admission, 60_000);
@@ -154,6 +170,47 @@ describe.skipIf(!adminUrl)("central session renewal on PostgreSQL", () => {
         data: { refreshTokenCiphertext: "late" },
       }),
     ).rejects.toThrow("auth_session_facts_immutable");
+  });
+
+  it("erases tokens of long abandoned sessions at the owner's next sign-in", async () => {
+    const { admission, session } = await signedIn("TEST_refresh_1");
+    const { id, tokenDigest, ...facts } = await stored(session);
+    const now = Date.now();
+    const ago = (days: number) => new Date(now - days * 86_400_000);
+    const [abandoned, recent] = await Promise.all(
+      [31, 29].map((days) =>
+        database.prisma.authSession.create({
+          data: {
+            ...facts,
+            tokenDigest: randomBytes(32).toString("hex"),
+            authenticatedAt: ago(days + 1),
+            createdAt: ago(days + 1),
+            admissionExpiresAt: ago(days),
+            sessionDeadline: ago(days),
+            expiresAt: ago(days),
+          },
+        }),
+      ),
+    );
+    if (!abandoned || !recent) throw new Error("sessions_required");
+    await database.store.withLogin(
+      admission,
+      "existing-bound",
+      async (login) => {
+        await login.issueSession({
+          tokenDigest: randomBytes(32).toString("hex"),
+          userId: session.userId,
+          requestedExpiresAt: new Date(Date.now() + 120_000),
+        });
+        return true;
+      },
+    );
+    const token = async (where: { id: string } | { tokenDigest: string }) =>
+      (await database.prisma.authSession.findUniqueOrThrow({ where }))
+        .refreshTokenCiphertext;
+    expect(await token({ id: abandoned.id })).toBeNull();
+    expect(await token({ id: recent.id })).not.toBeNull();
+    expect(await token({ id, tokenDigest })).not.toBeNull();
   });
 
   it("erases the token on every revocation and hands it to sign-out once", async () => {

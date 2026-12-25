@@ -55,7 +55,8 @@ function sameCentralSession(
     original.accountRevision !== current.accountRevision ||
     original.securityEpoch !== current.securityEpoch ||
     original.attachmentGeneration !== current.attachmentGeneration ||
-    original.expiresAt.getTime() !== current.expiresAt.getTime()
+    // A renewal between the two reads extends the same session.
+    current.expiresAt.getTime() < original.expiresAt.getTime()
   )
     throw new Error("dashboard_session_changed");
 }

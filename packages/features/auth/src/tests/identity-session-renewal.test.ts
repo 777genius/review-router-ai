@@ -29,7 +29,7 @@ async function identity(proofMs = 300_000) {
     ended: false,
     down: false,
     resolver: undefined as Code | undefined,
-    loggedOut: [] as (string | null)[],
+    revoked: [] as (string | null)[],
   };
   const connect = connectNodeAdapter({
     routes(router) {
@@ -77,9 +77,9 @@ async function identity(proofMs = 300_000) {
       for await (const chunk of request) chunks.push(chunk as Buffer);
       const form = new URLSearchParams(Buffer.concat(chunks).toString());
       const token = form.get("refresh_token");
-      if (request.url?.endsWith("/logout")) {
-        state.loggedOut.push(token);
-        response.writeHead(204).end();
+      if (request.url?.endsWith("/revoke")) {
+        state.revoked.push(form.get("token"));
+        response.writeHead(200).end();
         return;
       }
       if (state.down) {
@@ -159,7 +159,7 @@ function sharedStore() {
   return { row, store };
 }
 
-function webProcess(url: string, store: CentralSessionRenewalStorePort) {
+function webProcess(url: string, store?: CentralSessionRenewalStorePort) {
   const authority = createIdentitySessionAuthority(
     {
       endpoint: url,
@@ -176,7 +176,10 @@ function webProcess(url: string, store: CentralSessionRenewalStorePort) {
       maximumLiveSessions: 10,
       statusCredential: { clientId: "status", clientSecret: "TEST_status" },
     },
-    { store, client: { clientId: "web", clientSecret: "TEST_web" } },
+    {
+      client: { clientId: "web", clientSecret: "TEST_web" },
+      ...(store === undefined ? {} : { renewalStore: store }),
+    },
   );
   cleanups.push(() => authority.close());
   return authority;
@@ -284,9 +287,12 @@ describe("server-side session renewal", () => {
     expect(authority.use(digest, row.facts)?.valid()).toBe(true);
   });
 
-  it("signs out at Identity with the token of that sign-in", async () => {
+  it("revokes only this client's token, also after renewal was turned off", async () => {
     const { state, url } = await identity();
-    await webProcess(url, sharedStore().store).endSignIn("refresh-7");
-    expect(state.loggedOut).toEqual(["refresh-7"]);
+    const withoutRenewal = webProcess(url);
+    await withoutRenewal.prepare(digest);
+    expect(state.rotations).toBe(0);
+    await withoutRenewal.endSignIn("refresh-7");
+    expect(state.revoked).toEqual(["refresh-7"]);
   });
 });
