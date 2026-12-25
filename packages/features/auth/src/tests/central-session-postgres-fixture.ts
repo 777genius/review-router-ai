@@ -103,6 +103,15 @@ export async function createCentralSessionTestDatabase(
         "utf8",
       ),
     );
+    await sql.query(
+      await readFile(
+        new URL(
+          "../../../../platform/db/prisma/migrations/000196_auth_session_renewal/migration.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
     return {
       name,
       sql,

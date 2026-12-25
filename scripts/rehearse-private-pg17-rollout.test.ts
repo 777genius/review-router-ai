@@ -1329,9 +1329,10 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000192_gitlab_webhook_readiness" &&
         name !== "000193_gitlab_managed_review_branch" &&
         name !== "000194_gitlab_publication_managed_branch" &&
-        name !== "000195_gitlab_namespace_workspaces",
+        name !== "000195_gitlab_namespace_workspaces" &&
+        name !== "000196_auth_session_renewal",
     );
-    expect(migrationNames).toHaveLength(205);
+    expect(migrationNames).toHaveLength(206);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1743,6 +1744,7 @@ describe("disposable dual-version rehearsal", () => {
       "000193_gitlab_managed_review_branch",
       "000194_gitlab_publication_managed_branch",
       "000195_gitlab_namespace_workspaces",
+      "000196_auth_session_renewal",
       "000150_skills_catalog_security",
       "000151_review_history",
       "000152_memory_automatic_source",
@@ -1903,6 +1905,7 @@ describe("disposable dual-version rehearsal", () => {
         "000193_gitlab_managed_review_branch",
         "000194_gitlab_publication_managed_branch",
         "000195_gitlab_namespace_workspaces",
+        "000196_auth_session_renewal",
       ].flatMap((migrationName) => [
         names.filter((name) => name !== migrationName),
         [...names, migrationName],
@@ -2108,6 +2111,7 @@ describe("disposable dual-version rehearsal", () => {
     "000193_gitlab_managed_review_branch",
     "000194_gitlab_publication_managed_branch",
     "000195_gitlab_namespace_workspaces",
+    "000196_auth_session_renewal",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
     (migration) => {
@@ -2229,6 +2233,7 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000193_gitlab_managed_review_branch" &&
                 name !== "000194_gitlab_publication_managed_branch" &&
                 name !== "000195_gitlab_namespace_workspaces" &&
+                name !== "000196_auth_session_renewal" &&
                 name !== "000155_usage_member_report_index" &&
                 name !== "000156_verified_thread_reply" &&
                 name !== "000154_unified_model_dispatch" &&

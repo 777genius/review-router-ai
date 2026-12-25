@@ -9,6 +9,9 @@ import {
 } from "./central-auth-configuration";
 import type { CentralSessionRequest } from "./central-session-request";
 
+/** Browsers keep a cookie at most 400 days; Identity decides when a sign-in ends. */
+const persistentCookieMaxAgeSeconds = 400 * 24 * 60 * 60;
+
 export interface CentralRedirectTarget {
   value: string;
 }
@@ -27,7 +30,9 @@ export function createCentralAuthOptions(
     adapter: createCentralNextAuthAdapter(owner),
     session: {
       strategy: "database",
-      maxAge: configuration.sessionMaxAgeSeconds,
+      maxAge: configuration.persistentSignIn
+        ? persistentCookieMaxAgeSeconds
+        : configuration.sessionMaxAgeSeconds,
       updateAge: 0,
       generateSessionToken: () => randomBytes(32).toString("base64url"),
     },
@@ -48,7 +53,9 @@ export function createCentralAuthOptions(
         checks: ["pkce", "state", "nonce"],
         authorization: {
           params: {
-            scope: "openid profile identity.resolve:self",
+            scope:
+              "openid profile identity.resolve:self" +
+              (configuration.persistentSignIn ? " offline_access" : ""),
             response_mode: "query",
             ...(brokerHint === undefined ? {} : { kc_idp_hint: brokerHint }),
           },
@@ -58,7 +65,10 @@ export function createCentralAuthOptions(
             throw new Error("central_access_token_unavailable");
           // Resolver/provider IO ends before the request opens a SQL transaction.
           const proof = await authority.resolve(tokens.access_token);
-          await owner.admit(proof);
+          await owner.admit(
+            proof,
+            configuration.persistentSignIn ? tokens.refresh_token : undefined,
+          );
           return {
             id: proof.facts.accountId,
             name: null,

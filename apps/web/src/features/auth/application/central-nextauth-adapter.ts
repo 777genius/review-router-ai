@@ -75,17 +75,20 @@ export function createCentralNextAuthAdapter(
     },
     async createSession(input) {
       return owner.operation(async () => {
+        const refreshToken = owner.renewalToken();
         const facts = await (
           await owner.login()
         ).issueSession({
           tokenDigest: centralSessionDigest(input.sessionToken),
           userId: input.userId,
           requestedExpiresAt: input.expires,
+          ...(refreshToken === undefined ? {} : { refreshToken }),
         });
         const session: AdapterSession = {
           sessionToken: input.sessionToken,
           userId: facts.userId,
-          expires: facts.expiresAt,
+          // The browser keeps the cookie of a session the server can renew.
+          expires: refreshToken === undefined ? facts.expiresAt : input.expires,
         };
         owner.issue(session, facts);
         return session;

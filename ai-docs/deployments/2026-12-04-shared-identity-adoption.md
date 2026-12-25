@@ -266,6 +266,7 @@ this table does not authorize a live selection.
 | `IDENTITY_ACCOUNT_CREATION`                                           | `closed` (default when unset) refuses unbound Identity accounts; `automatic` creates the owner on first sign-in; other values fail      |
 | `IDENTITY_SESSION_COOKIE`                                             | Secure host-only cookie name; use the approved `__Host-` name                                                                           |
 | `IDENTITY_SESSION_MAX_AGE_SECONDS`                                    | Cookie lifetime in seconds; its millisecond value must not exceed `IDENTITY_LOCAL_SESSION_MAX_AGE_MS` (see coupled limits below)        |
+| `IDENTITY_PERSISTENT_SIGN_IN`                                         | `enabled` keeps people signed in (default `disabled`); follow [persistent sign-in](2026-12-25-persistent-sign-in.md) first              |
 | `IDENTITY_REQUEST_TIMEOUT_MS`                                         | Bounded Identity HTTP timeout, 1–10,000 ms                                                                                              |
 | `IDENTITY_MAXIMUM_STATUS_AGE_MS`                                      | Status freshness ceiling, 1–60,000 ms                                                                                                   |
 | `IDENTITY_CLOCK_UNCERTAINTY_MS`                                       | Non-negative clock uncertainty, strictly below maximum status age                                                                       |

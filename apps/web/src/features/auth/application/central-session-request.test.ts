@@ -43,7 +43,7 @@ describe("central session request read freshness", () => {
     const reads: (CentralSessionRead | null)[] = [facts, null];
     const transaction: CentralSessionTransactionPort = {
       findSession: vi.fn(async () => reads.shift() ?? null),
-      revokeSession: vi.fn(async () => undefined),
+      revokeSession: vi.fn(async () => null),
     };
     const store = {
       withSession: vi.fn(

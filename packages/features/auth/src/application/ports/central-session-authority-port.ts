@@ -24,11 +24,17 @@ export interface CentralResolvedAdmission extends CentralSessionUse {
 
 export interface CentralSessionAuthorityPort {
   resolve(accessToken: string): Promise<CentralResolvedAdmission>;
-  /** Refresh existing live authority before SQL; never renew the human proof. */
+  /**
+   * Before SQL: refresh live authority and, for a session with a stored refresh
+   * token, obtain a new Identity proof when the current one is missing or ending.
+   * Rejects while Identity is unreachable, so an outage is never a sign-out.
+   */
   prepare?(tokenDigest: string): Promise<void>;
   use(
     tokenDigest: string,
     facts: CentralSessionFacts,
   ): CentralSessionUse | undefined;
   forget(tokenDigest: string): void;
+  /** End the sign-in at Identity after local revocation. */
+  endSignIn?(refreshToken: string): Promise<void>;
 }

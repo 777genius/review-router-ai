@@ -44,6 +44,8 @@ export class CentralSessionRequest {
   private reservation: CentralSessionReservation | undefined;
   private readonly uses = new Map<string, CentralSessionUse>();
   private readonly revocations = new Set<string>();
+  private readonly endedSignIns: string[] = [];
+  private refreshToken: string | undefined;
   private lastRead: CentralSessionRead | null = null;
 
   constructor(
@@ -112,11 +114,15 @@ export class CentralSessionRequest {
     }
   }
 
-  async admit(proof: CentralResolvedAdmission): Promise<void> {
+  async admit(
+    proof: CentralResolvedAdmission,
+    refreshToken?: string,
+  ): Promise<void> {
     try {
       this.require(this.connection === undefined && this.proof === undefined);
       this.require(proof.valid());
       this.proof = proof;
+      this.refreshToken = refreshToken;
       this.require(this.authorityLive());
       // The store resolves `automatic` under its account lock; no pre-read here.
       this.connection = this.open((work) => {
@@ -156,13 +162,18 @@ export class CentralSessionRequest {
     return this.proof;
   }
 
+  /** Present when the server can renew the session issued by this sign-in. */
+  renewalToken(): string | undefined {
+    return this.refreshToken;
+  }
+
   issue(session: AdapterSession, facts: CentralSessionFacts): void {
     this.require(this.issued === undefined);
     this.reservation = this.admission().reserve(
       centralSessionDigest(session.sessionToken),
       facts,
     );
-    this.issued = { ...session, expires: new Date(session.expires.getTime()) };
+    this.issued = { ...session, expires: new Date(facts.expiresAt.getTime()) };
   }
 
   async accepts(response: Response): Promise<boolean> {
@@ -216,7 +227,10 @@ export class CentralSessionRequest {
   async revokeSession(tokenDigest: string): Promise<void> {
     const facts = await (await this.session()).findSession(tokenDigest);
     if (facts !== null) await this.cancelConsent(facts.session.sessionId);
-    await (await this.session()).revokeSession(tokenDigest);
+    const refreshToken = await (
+      await this.session()
+    ).revokeSession(tokenDigest);
+    if (refreshToken !== null) this.endedSignIns.push(refreshToken);
     this.revocations.add(tokenDigest);
   }
 
@@ -267,6 +281,19 @@ export class CentralSessionRequest {
     return this.canDeliver() ? this.lastRead : null;
   }
 
+  /** The local sign-out is final and its token erased, whatever Identity answers. */
+  private async endSignIns(): Promise<void> {
+    for (const refreshToken of this.endedSignIns) {
+      try {
+        await this.authority.endSignIn?.(refreshToken);
+      } catch {
+        process.stderr.write(
+          '{"webCentralAuth":"identity-sign-out-failure"}\n',
+        );
+      }
+    }
+  }
+
   async finish(commit: boolean): Promise<boolean> {
     if (this.finished) return this.committed;
     this.finished = true;
@@ -275,7 +302,9 @@ export class CentralSessionRequest {
     this.require(this.complete !== undefined && this.completion !== undefined);
     this.complete(accepted);
     try {
-      return this.acceptCommitted(await this.completion);
+      const committed = this.acceptCommitted(await this.completion);
+      if (committed) await this.endSignIns();
+      return committed;
     } catch (error) {
       this.reservation?.discard();
       throw error;
