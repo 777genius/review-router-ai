@@ -103,6 +103,48 @@ async function confirm() {
   ).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
 }
+// Regression: after a closed tab the row is the only trace of a sign-in the
+// Gateway refused (the login already belongs to another connection). It said
+// "Needs attention / Not added to this workspace" and led to endless reconnects.
+test("a never connected sign-in explains itself and names the connections to use", async () => {
+  const f = fixture();
+  const codex = { profileId: "codex", authKind: "oauth" } as const;
+  f.api.list.mockResolvedValue(
+    page([
+      { ...account("shared"), ...codex, label: "Codex Account 2" },
+      { ...account("other"), label: "MiMo key" },
+      {
+        ...account("failed", "organization"),
+        ...codex,
+        label: "main Codex",
+        state: "quarantined",
+        readiness: "unavailable",
+        gatewayRevision: 1,
+        binding: null,
+      },
+    ]),
+  );
+  render(
+    <WorkspacePersonalAccounts
+      scope="org-x"
+      api={f.api}
+      canDetach
+      detach={f.detach}
+      readDetach={f.readDetach}
+    />,
+  );
+  const row = within(
+    await screen.findByRole("article", { name: "main Codex" }),
+  );
+  expect(row.getByText("Not connected")).toBeTruthy();
+  expect(row.queryByText("Needs attention")).toBeNull();
+  expect(row.queryByText("Not added to this workspace")).toBeNull();
+  const note = row.getByText(/each login can be connected only once/);
+  expect(note.textContent).toContain('"Codex Account 2"');
+  expect(note.textContent).not.toContain("MiMo key");
+  // The login may also be held outside this list.
+  expect(note.textContent).toContain("another organization");
+});
 test("is inert without an explicit authorized API", () => {
   const f = fixture();
   render(

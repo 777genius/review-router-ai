@@ -59,12 +59,21 @@ export function ExistingSignInRefresh({
       ) => Promise<void>)
     | undefined;
 }) {
+  if (accounts.length && (!begin || !submit))
+    return (
+      <p className="text-sm text-slate-400">
+        Connections are being updated. Refreshing a sign-in will be available in
+        a moment.
+      </p>
+    );
   if (!begin || !submit || !accounts.length)
     return (
       <p className="text-sm text-slate-400">
         {listFailed
           ? "Your connections could not be loaded. Open Connections and refresh the sign-in of the existing account there."
-          : "None of your own connections can be refreshed here. If this login is connected as an organization account, refresh it from that organization's connections."}
+          : managementScope === "personal"
+            ? "None of your own connections can be refreshed here. If this login is connected as an organization account, refresh it from that organization's connections."
+            : "No connection of this workspace can be refreshed here. This login may be connected as a personal account or in another organization; use or refresh it there."}
       </p>
     );
   return (

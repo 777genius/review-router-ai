@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@reviewrouter/ui";
 import { AccountIdentity, AccountProviderLogo } from "./account-identity";
+import { neverConnected } from "../../application/accounts-copy";
 import { readAccountResult } from "../../application/account-read-result";
 import type { OAuthCompletionPresentation } from "../../application/account-connection-presentation";
 import { OperationOutcome } from "./account-gateway-operation-outcome";
@@ -358,6 +359,8 @@ export function OperationReadback({
           account.canManage === true &&
           account.state !== "disabled" &&
           account.state !== "tombstoned" &&
+          // The failed sign-in leaves such a row itself; it holds no login.
+          !neverConnected(account) &&
           (!signInProvider ||
             accountProviderIdentity(profile) === signInProvider)
         );
