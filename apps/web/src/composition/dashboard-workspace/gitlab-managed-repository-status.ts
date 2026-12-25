@@ -40,13 +40,20 @@ export async function projectGitLabManagedRepositoryStatus(
   if (projectIds.length === 0) return repositories;
   const receipts = await prisma.gitLabProjectProvisioning.findMany({
     where: { workspaceId, projectId: { in: projectIds } },
-    select: { projectId: true, phase: true, managedBranchRuntimeImage: true },
+    select: {
+      projectId: true,
+      phase: true,
+      managedBranchState: true,
+      managedBranchRuntimeImage: true,
+    },
   });
   const blocked = new Set(
     receipts
       .filter(
         (receipt) =>
           receipt.phase !== "completed" ||
+          (receipt.managedBranchState !== null &&
+            receipt.managedBranchState !== "ready") ||
           (supportedRuntimeImages !== null &&
             receipt.managedBranchRuntimeImage !== null &&
             !supportedRuntimeImages.has(receipt.managedBranchRuntimeImage)),

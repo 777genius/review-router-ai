@@ -16,6 +16,7 @@ export type GitLabReviewIngressScope = Readonly<{
   managedBranchCommitSha?: string | null;
   managedBranchState?: string | null;
   managedBranchRuntimeImage?: string | null;
+  managedBranchTargetImage?: string | null;
 }>;
 
 /** Resolve a selected project's owner and current canonical SCM binding. */
@@ -37,7 +38,7 @@ export class GitLabReviewIngressScopes {
       SELECT r."externalRepositoryId" AS "projectId", r."workspaceId", r."id" AS "repositoryConnectionId",
         r."scmRepositoryIdentityId", r."fullName", r."archived", p."userId", u."id" AS "authorizationId",
         u."revision" AS "authorizationRevision", u."externalUserId", s."version" AS "bindingVersion",
-        p."managedBranchName", p."managedBranchCommitSha", p."managedBranchState", p."managedBranchRuntimeImage"
+        p."managedBranchName", p."managedBranchCommitSha", p."managedBranchState", p."managedBranchRuntimeImage", p."managedBranchTargetImage"
       FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
       JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
@@ -76,4 +77,28 @@ export class GitLabReviewIngressScopes {
       throw new Error("review_request_authority_unavailable");
     return true;
   }
+}
+
+/** Compare ownership and branch receipt; the grant revision may advance. */
+export function sameGitLabReviewIngressScope(
+  a: GitLabReviewIngressScope,
+  b: GitLabReviewIngressScope,
+) {
+  return (
+    a.projectId === b.projectId &&
+    a.workspaceId === b.workspaceId &&
+    a.repositoryConnectionId === b.repositoryConnectionId &&
+    a.scmRepositoryIdentityId === b.scmRepositoryIdentityId &&
+    a.bindingVersion === b.bindingVersion &&
+    a.fullName === b.fullName &&
+    a.archived === b.archived &&
+    a.userId === b.userId &&
+    a.authorizationId === b.authorizationId &&
+    a.externalUserId === b.externalUserId &&
+    a.managedBranchName === b.managedBranchName &&
+    a.managedBranchCommitSha === b.managedBranchCommitSha &&
+    a.managedBranchState === b.managedBranchState &&
+    a.managedBranchRuntimeImage === b.managedBranchRuntimeImage &&
+    a.managedBranchTargetImage === b.managedBranchTargetImage
+  );
 }

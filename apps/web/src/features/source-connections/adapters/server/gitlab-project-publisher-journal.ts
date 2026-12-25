@@ -52,7 +52,12 @@ export type GitLabManagedBranchReceipt = Readonly<{
   commitSha: string | null;
   runtimeImage: string;
   baseHasRootCi: boolean;
-  state: "create_pending" | "protect_pending" | "ready" | "repair_required";
+  state:
+    | "create_pending"
+    | "protect_pending"
+    | "ready"
+    | "update_pending"
+    | "repair_required";
 }>;
 type PermissionReceipt = Readonly<{ id: string; version: string }>;
 export interface GitLabPublisherResumeJournal {

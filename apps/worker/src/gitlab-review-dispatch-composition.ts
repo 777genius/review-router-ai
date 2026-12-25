@@ -12,7 +12,9 @@ import {
   resolveGitLabRuntimeImages,
   type GitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
+import type { GitLabActivationRelease } from "./gitlab-activation-release";
 import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
+import { GitLabManagedBranchUpdateSweep } from "./gitlab-managed-branch-update";
 import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
 import { GitLabReviewDispatchAuthorityAdapter } from "./gitlab-review-dispatch-authority";
 import { GitLabReviewDispatchScope } from "./gitlab-review-dispatch-scope";
@@ -115,6 +117,16 @@ export function createGitLabReviewComponents(input: {
       env,
       now: () => new Date(),
     }),
+    managedBranchUpdate: (release: Pick<GitLabActivationRelease, "inspect">) =>
+      new GitLabManagedBranchUpdateSweep({
+        prisma: input.prisma,
+        scopes: ingressScopes,
+        leases,
+        release,
+        clientId,
+        currentImage: runtimeImages.current,
+        now: () => new Date(),
+      }),
     activationInventory: new GitLabProtectedActivationInventory(
       input.prisma,
       ingressScopes,

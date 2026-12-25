@@ -8,11 +8,22 @@ type Repository = Parameters<
 describe("GitLab managed publisher status", () => {
   it("projects blocked receipts onto visible GitLab.com repositories only", async () => {
     const findMany = vi.fn().mockResolvedValue([
-      { projectId: "1", phase: "suspended", managedBranchRuntimeImage: null },
-      { projectId: "2", phase: "completed", managedBranchRuntimeImage: "old" },
+      {
+        projectId: "1",
+        phase: "suspended",
+        managedBranchState: null,
+        managedBranchRuntimeImage: null,
+      },
+      {
+        projectId: "2",
+        phase: "completed",
+        managedBranchState: "ready",
+        managedBranchRuntimeImage: "old",
+      },
       {
         projectId: "3",
         phase: "completed",
+        managedBranchState: "ready",
         managedBranchRuntimeImage: "retired",
       },
     ]);
@@ -46,7 +57,12 @@ describe("GitLab managed publisher status", () => {
     );
     expect(findMany).toHaveBeenCalledWith({
       where: { workspaceId: "workspace", projectId: { in: ["1", "2", "3"] } },
-      select: { projectId: true, phase: true, managedBranchRuntimeImage: true },
+      select: {
+        projectId: true,
+        phase: true,
+        managedBranchState: true,
+        managedBranchRuntimeImage: true,
+      },
     });
     expect(result.map((item) => item.setupStatus)).toEqual([
       "needs_attention",

@@ -14,6 +14,30 @@ const input = {
 };
 
 describe("managed GitLab review branch effects", () => {
+  it("never commits an image update over an unknown branch head", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (url) =>
+      Response.json(
+        String(url).includes("/branches/")
+          ? { commit: { id: "e".repeat(40) } }
+          : { id: "e".repeat(40), parent_ids: ["f".repeat(40)] },
+      ),
+    );
+    await expect(
+      new GitLabManagedReviewBranchGateway(
+        "oauth",
+        async () => {},
+        fetchImpl,
+      ).updateRuntimeImage({
+        projectId: "42",
+        branch: `reviewrouter/managed-${"a".repeat(32)}`,
+        commitSha: "b".repeat(40),
+        runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"c".repeat(64)}`,
+      }),
+    ).rejects.toThrow("gitlab_managed_branch_outcome_unknown");
+    expect(
+      fetchImpl.mock.calls.every(([, init]) => init?.method === "GET"),
+    ).toBe(true);
+  });
   it("creates only a new branch from the recorded snapshot with the rendered CI", async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

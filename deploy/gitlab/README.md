@@ -46,7 +46,16 @@ was created with, and reviews continue on that image only while its binding
 exists on all three processes. Before removing a binding, check that no
 `GitLabProjectProvisioning.managedBranchRuntimeImage` still uses the image and
 no old job is running; otherwise reviews for those projects stop and the
-dashboard shows that they need attention. Setup proposes a merge request only when both image
+dashboard shows that they need attention.
+
+The worker moves idle managed branches to the current image on its own. It
+waits until no review job or publication of the project depends on the current
+branch commit, commits the new CI file, attests it, and then resumes dispatch.
+New reviews queue while an update is pending. If the outcome of the commit is
+unknown, the worker reads the branch before it tries again. Changing
+`REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE` back moves the branches back.
+
+Setup proposes a merge request only when both image
 digests have trusted bindings and the existing managed job matches the old
 template exactly; otherwise it requires repair and does not change the file.
 

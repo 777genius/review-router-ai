@@ -45,15 +45,66 @@ export class GitLabManagedReviewBranchGateway {
         ],
       },
     );
-    if (
-      typeof value.id !== "string" ||
-      !/^[a-f0-9]{40}$/u.test(value.id) ||
-      !Array.isArray(value.parent_ids) ||
-      value.parent_ids.length !== 1 ||
-      value.parent_ids[0] !== input.baseSha
-    )
+    return { commitSha: createdCommit(value, input.baseSha) };
+  }
+
+  /** Move an existing managed branch to another image. The branch head decides
+   * whether an earlier attempt landed. Every attempt names the last commit of
+   * the file, so GitLab rejects a late or repeated one after the first lands. */
+  async updateRuntimeImage(input: {
+    readonly projectId: string;
+    readonly branch: string;
+    readonly commitSha: string;
+    readonly runtimeImage: string;
+  }): Promise<{ readonly commitSha: string }> {
+    const { projectId, branch, commitSha, runtimeImage } = input;
+    validate({ projectId, branch, baseSha: commitSha });
+    const content = renderGitLabProtectedReviewCiConfig({ runtimeImage });
+    const root = `/projects/${projectId}/repository`;
+    let lastCommitId: unknown;
+    try {
+      const current = await this.readJson(
+        `${root}/branches/${encodeURIComponent(branch)}`,
+      );
+      const head =
+        isRecord(current) && isRecord(current.commit)
+          ? current.commit.id
+          : null;
+      if (head === commitSha) {
+        const file = await this.readJson(
+          `${root}/files/${encodeURIComponent(".gitlab-ci.yml")}?ref=${commitSha}`,
+        );
+        lastCommitId = isRecord(file) ? file.last_commit_id : null;
+        if (
+          typeof lastCommitId !== "string" ||
+          !/^[a-f0-9]{40}$/u.test(lastCommitId)
+        )
+          throw new Error();
+      }
+    } catch {
       throw new Error("gitlab_managed_branch_outcome_unknown");
-    return { commitSha: value.id };
+    }
+    if (lastCommitId === undefined)
+      return this.reconcileCreate({
+        projectId,
+        branch,
+        baseSha: commitSha,
+        baseHasRootCi: true,
+        runtimeImage,
+      });
+    const value = await this.mutate(`${root}/commits`, {
+      branch,
+      commit_message: "Update ReviewRouter managed review runtime",
+      actions: [
+        {
+          action: "update",
+          file_path: ".gitlab-ci.yml",
+          content,
+          last_commit_id: lastCommitId,
+        },
+      ],
+    });
+    return { commitSha: createdCommit(value, commitSha) };
   }
 
   async protect(input: {
@@ -249,6 +300,21 @@ export class GitLabManagedReviewBranchGateway {
       throw new Error("gitlab_managed_branch_outcome_unknown");
     }
   }
+}
+
+function createdCommit(
+  value: Record<string, unknown>,
+  parentSha: string,
+): string {
+  if (
+    typeof value.id !== "string" ||
+    !/^[a-f0-9]{40}$/u.test(value.id) ||
+    !Array.isArray(value.parent_ids) ||
+    value.parent_ids.length !== 1 ||
+    value.parent_ids[0] !== parentSha
+  )
+    throw new Error("gitlab_managed_branch_outcome_unknown");
+  return value.id;
 }
 
 type TreeEntry = Readonly<{ id: string; type: string; mode: string }>;

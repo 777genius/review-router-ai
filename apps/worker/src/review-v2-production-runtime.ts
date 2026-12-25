@@ -677,7 +677,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
             policyCommands: safetyControls,
             emergencyCommands: safetyControls,
           });
-          return new GitLabDirectActivationSweep(
+          const sweep = new GitLabDirectActivationSweep(
             input.prisma,
             new GitLabDirectActivation({
               inventory: gitlabComponents.activationInventory,
@@ -692,6 +692,10 @@ export function createProductionReviewV2WorkerRuntime(input: {
             }),
             () => input.clock.now(),
           );
+          return {
+            sweep,
+            branchUpdate: gitlabComponents.managedBranchUpdate(release),
+          };
         })()
       : undefined;
   const terminalRunRecovery = new ReviewV2TerminalRunRecovery(
@@ -1022,13 +1026,22 @@ export function createProductionReviewV2WorkerRuntime(input: {
         }
         if (gitlabActivation) {
           try {
-            const activation = await gitlabActivation.run(1);
+            const activation = await gitlabActivation.sweep.run(1);
             if (activation.failed)
               input.logger?.warn("GitLab review activation failed", {
                 count: activation.failed,
               });
           } catch {
             input.logger?.warn("GitLab review activation unavailable");
+          }
+          try {
+            const update = await gitlabActivation.branchUpdate.run(1);
+            if (update.failed)
+              input.logger?.warn("GitLab managed branch update failed", {
+                count: update.failed,
+              });
+          } catch {
+            input.logger?.warn("GitLab managed branch update unavailable");
           }
         }
         if (gitlabComponents) {

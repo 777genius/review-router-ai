@@ -2913,7 +2913,7 @@ BEGIN
            WHEN column_facts.role_kind='worker' AND column_facts.relname='GitLabUserAuthorization'
              AND column_facts.attname IN ('id','userId','status','scope','sourceBaseUrl','accessTokenExpiresAt','clientId','externalUserId','revision') THEN true
            WHEN column_facts.role_kind='worker' AND column_facts.relname='GitLabProjectProvisioning'
-             AND column_facts.attname IN ('projectId','workspaceId','authorizationId','userId','phase','accountId','managedBranchName','managedBranchCommitSha','managedBranchState','managedBranchRuntimeImage') THEN true
+             AND column_facts.attname IN ('projectId','workspaceId','authorizationId','userId','phase','accountId','managedBranchName','managedBranchCommitSha','managedBranchState','managedBranchRuntimeImage','managedBranchTargetImage') THEN true
            ELSE table_facts.can_select END
            OR column_facts.can_insert IS DISTINCT FROM table_facts.can_insert
            OR column_facts.can_reference IS DISTINCT FROM table_facts.can_reference
@@ -2998,6 +2998,7 @@ BEGIN
          WHEN proname='rr_gitlab_rotation_candidates' THEN role_kind='worker' AND argument_types='text, integer'
          WHEN proname='rr_gitlab_rotation_read' THEN role_kind='worker' AND argument_types='jsonb'
          WHEN proname='rr_gitlab_rotation_change' THEN role_kind='worker' AND argument_types='jsonb, text, jsonb'
+         WHEN proname='rr_gitlab_managed_branch_update' THEN role_kind='worker' AND argument_types='jsonb, text, jsonb'
          WHEN proname='rr_repository_webhook_apply' THEN role_kind='api' AND argument_types='text, text, text, bigint, text, text, text, text, text, timestamp without time zone, boolean, timestamp without time zone, jsonb'
          WHEN proname='rr_review_skills_repository_lock' THEN role_kind='web' AND argument_types='text, text[]'
          ELSE false END)
@@ -5579,7 +5580,7 @@ BEGIN
       ON TABLE public."GitLabUserAuthorization" TO ${username};
   END IF;
   IF pg_catalog.to_regclass('public."GitLabProjectProvisioning"') IS NOT NULL THEN
-    GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId", "managedBranchName", "managedBranchCommitSha", "managedBranchState", "managedBranchRuntimeImage")
+    GRANT SELECT ("projectId", "workspaceId", "authorizationId", "userId", "phase", "accountId", "managedBranchName", "managedBranchCommitSha", "managedBranchState", "managedBranchRuntimeImage", "managedBranchTargetImage")
       ON TABLE public."GitLabProjectProvisioning" TO ${username};
   END IF;
 END

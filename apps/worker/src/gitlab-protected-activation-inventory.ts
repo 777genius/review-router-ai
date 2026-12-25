@@ -6,9 +6,9 @@ import {
 } from "@reviewrouter/features-gitlab-integration";
 import { canonicalJson } from "@reviewrouter/features-review-run-control";
 import type { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
-import type {
-  GitLabReviewIngressScope,
-  GitLabReviewIngressScopes,
+import {
+  sameGitLabReviewIngressScope,
+  type GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
 import {
   resolveGitLabManagedBranch,
@@ -62,7 +62,7 @@ export class GitLabProtectedActivationInventory {
     });
     const current = await this.scopes.read(input.projectId, this.clientId);
     if (
-      !sameIdentity(first, current) ||
+      !sameGitLabReviewIngressScope(first, current) ||
       lease.userId !== current.userId ||
       lease.authorizationId !== current.authorizationId ||
       lease.externalUserId !== current.externalUserId ||
@@ -73,7 +73,7 @@ export class GitLabProtectedActivationInventory {
       await lease.assertCurrent();
       const latest = await this.scopes.read(input.projectId, this.clientId);
       if (
-        !sameIdentity(current, latest) ||
+        !sameGitLabReviewIngressScope(current, latest) ||
         latest.authorizationRevision !== lease.revision
       )
         throw new Error("gitlab_activation_scope_changed");
@@ -143,26 +143,4 @@ export class GitLabProtectedActivationInventory {
       assertCurrent: assertReady,
     };
   }
-}
-
-function sameIdentity(
-  a: GitLabReviewIngressScope,
-  b: GitLabReviewIngressScope,
-) {
-  return (
-    a.projectId === b.projectId &&
-    a.workspaceId === b.workspaceId &&
-    a.repositoryConnectionId === b.repositoryConnectionId &&
-    a.scmRepositoryIdentityId === b.scmRepositoryIdentityId &&
-    a.bindingVersion === b.bindingVersion &&
-    a.fullName === b.fullName &&
-    a.archived === b.archived &&
-    a.userId === b.userId &&
-    a.authorizationId === b.authorizationId &&
-    a.externalUserId === b.externalUserId &&
-    a.managedBranchName === b.managedBranchName &&
-    a.managedBranchCommitSha === b.managedBranchCommitSha &&
-    a.managedBranchState === b.managedBranchState &&
-    a.managedBranchRuntimeImage === b.managedBranchRuntimeImage
-  );
 }

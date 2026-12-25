@@ -395,10 +395,15 @@ const runtimeAuthorityCheckoutExtension = Object.freeze([
   }),
 ]);
 
-// GitLab application-only migrations 000179-000194 follow the same exact-byte
+// GitLab application-only migrations 000179-000196 follow the same exact-byte
 // admission as 000175-000178: only the newest row may be peeled, and only when
 // the catalog length and checksum match, then the predecessor is revalidated.
 const gitLabApplicationExtensions = Object.freeze([
+  Object.freeze({
+    migrationName: "000196_gitlab_managed_branch_update",
+    checksum:
+      "52d501db066edaced9a63b5486dc8e43ee7917afefd419d99108031b705aac7b",
+  }),
   Object.freeze({
     migrationName: "000194_gitlab_publication_managed_branch",
     checksum:
@@ -494,14 +499,17 @@ export function partitionRenderSchemaHandoffCheckout(catalog) {
   )
     fail("checkout_catalog");
   const gitLabApplicationTail = catalog.at(-1);
-  const gitLabApplicationExtension = gitLabApplicationExtensions.find(
+  const gitLabApplicationIndex = gitLabApplicationExtensions.findIndex(
     (extension) =>
       extension.migrationName === gitLabApplicationTail?.migrationName,
   );
-  if (gitLabApplicationExtension) {
-    // 188 rows end at 000178; each later GitLab migration adds exactly one row.
+  if (gitLabApplicationIndex >= 0) {
+    const gitLabApplicationExtension =
+      gitLabApplicationExtensions[gitLabApplicationIndex];
+    // 188 rows end at 000178; each reviewed GitLab migration adds one row.
+    // Numbers may skip a value that another open change has reserved.
     const expectedLength =
-      188 + Number(gitLabApplicationExtension.migrationName.slice(0, 6)) - 178;
+      188 + gitLabApplicationExtensions.length - gitLabApplicationIndex;
     if (
       catalog.length !== expectedLength ||
       gitLabApplicationTail.checksum !== gitLabApplicationExtension.checksum

@@ -563,6 +563,7 @@ describe("canonical exclusive release migration caller", () => {
       ["rr_gitlab_rotation_candidates", "text, integer"],
       ["rr_gitlab_rotation_read", "jsonb"],
       ["rr_gitlab_rotation_change", "jsonb, text, jsonb"],
+      ["rr_gitlab_managed_branch_update", "jsonb, text, jsonb"],
     ])
       expect(sql).toContain(
         `WHEN proname='${name}' THEN role_kind='worker' AND argument_types='${argumentsSql}'`,

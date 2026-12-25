@@ -88,6 +88,9 @@ export async function ensureGitLabManagedReviewBranch(
     return;
   }
   if (!receipt) throw new Error("gitlab_managed_branch_repair_required");
+  // The worker owns this transition and reconciles its own commit.
+  if (receipt.state === "update_pending")
+    throw new Error("gitlab_managed_branch_update_required");
   if (
     (receipt.state !== "ready" && receipt.state !== "protect_pending") ||
     !receipt.commitSha

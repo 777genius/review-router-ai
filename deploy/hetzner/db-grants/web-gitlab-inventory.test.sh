@@ -244,6 +244,8 @@ done
   fail "GitLab activation publisher readiness role matrix is invalid"
 [ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_change(jsonb,text,jsonb)','EXECUTE') AND has_function_privilege('reviewrouter_worker','public.rr_gitlab_rotation_read(jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_api','public.rr_gitlab_rotation_read(jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_rotation_change(jsonb,text,jsonb)','EXECUTE') AND NOT has_table_privilege('reviewrouter_worker','public.\"GitLabProjectPublisherCredential\"','SELECT,INSERT,UPDATE,DELETE')")" = t ] ||
   fail "GitLab publisher rotation role matrix is invalid"
+[ "$(scalar "SELECT has_function_privilege('reviewrouter_worker','public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)','EXECUTE') AND NOT has_function_privilege('reviewrouter_web','public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)','EXECUTE') AND NOT has_function_privilege('public','public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)','EXECUTE') AND NOT has_column_privilege('reviewrouter_worker','public.\"GitLabProjectProvisioning\"','managedBranchState','UPDATE')")" = t ] ||
+  fail "GitLab managed branch update role matrix is invalid"
 database -c 'ALTER FUNCTION public.rr_gitlab_automation_transition(jsonb,text,jsonb) SET search_path = public' > /dev/null
 if database < "$GITLAB_AUTOMATION_CUSTODY_SQL" > "$WORK/gitlab-automation-tamper.log" 2>&1; then
   fail "tampered GitLab automation custody was accepted"
@@ -636,6 +638,8 @@ database -c "UPDATE public.\"GitLabProjectProvisioning\" SET \"tokenId\"='88' WH
 if [ -n "${GITLAB_ROTATION_TEST_WORKER_URL:-}" ] || [ -n "${GITLAB_ROTATION_TEST_ADMIN_URL:-}" ]; then
   (cd "$ROOT" && pnpm exec vitest run apps/worker/src/gitlab-publisher-rotation.postgres.test.ts) ||
     fail "automatic publisher rotation failed under the real worker role"
+  (cd "$ROOT" && pnpm exec vitest run apps/worker/src/gitlab-managed-branch-update.postgres.test.ts) ||
+    fail "automatic managed branch update failed under the real worker role"
 fi
 if [ -n "${GITLAB_ROTATION_LIVE_OAUTH_BUNDLE:-}" ]; then
   (cd "$ROOT" && pnpm exec vitest run apps/worker/src/gitlab-publisher-rotation.live.postgres.test.ts) ||
