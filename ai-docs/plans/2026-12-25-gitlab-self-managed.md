@@ -1,6 +1,6 @@
 # Plan: self-managed GitLab instances (custom domains)
 
-Date: 2026-12-25. Checked against main at `17b15e3f5`. Status: proposed, no code changes.
+Date: 2026-12-25. Checked against main at `17b15e3f5`. Status: implementation in progress. Owner decision 2026-12-25: self-hosted runners are allowed on user instances only, with the warning of 3.8; both OAuth and Basic setup are in scope.
 
 Follows section 11 of [namespace workspaces](2026-12-25-gitlab-namespace-workspaces.md). The rights model of that plan is unchanged.
 
@@ -180,7 +180,7 @@ A user instance never creates or matches `UserExternalIdentity`, and never signs
 - `gitlab-encrypted-publisher-credential.ts` and the publisher CLI take the API base from `CI_API_V4_URL`. Protected setup already requires `ci_pipeline_variables_minimum_override_role: no_one_allowed`, so a pipeline starter cannot redirect the job token. Project and group CI variables still can; their owners already control the job. The CI template does not change.
 - Old images have the literal. User instances require an image whose release binding includes this change; setup refuses older ones.
 
-### 3.8 Self-hosted runners (owner decision pending)
+### 3.8 Self-hosted runners (owner decision: allowed on user instances only)
 
 Self-managed runners report `runner_environment: "self-hosted"`, so today's `gitlab-hosted` requirement would make protected review fail on every user instance.
 
