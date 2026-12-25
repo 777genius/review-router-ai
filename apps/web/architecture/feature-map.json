@@ -5509,6 +5509,12 @@
       "kind": "module",
       "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-setup.tsx"
     },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-target.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-target.tsx"
+    },
     "src/features/source-connections/interface/components/setup/gitlab/gitlab-install-outcomes.tsx": {
       "feature": "source-connections",
       "sub": null,
