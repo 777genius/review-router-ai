@@ -1356,6 +1356,7 @@ describe("dashboard server loading boundaries", () => {
                 externalRepositoryId: "42",
                 sourceBaseUrl: "https://gitlab.com",
                 setupStatus: "configured",
+                ...{ gitLabConnectedByViewer: true },
               },
             ],
           }}

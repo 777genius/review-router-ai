@@ -24,7 +24,6 @@ export type WorkspaceEntitlement = {
   readonly status: "active" | "paused" | "past_due";
   readonly limits: {
     readonly maxRepositories: number;
-    readonly maxWorkspacesPerUser: number;
     readonly maxActiveMemoryItemsPerWorkspace: number;
     readonly maxPendingMemorySuggestionsPerWorkspace: number;
   };
@@ -33,7 +32,6 @@ export type WorkspaceEntitlement = {
 
 export const freeBetaLimits = {
   maxRepositories: 250,
-  maxWorkspacesPerUser: 3,
   maxActiveMemoryItemsPerWorkspace: 100,
   maxPendingMemorySuggestionsPerWorkspace: 50,
   setupPrAttemptsPerRepositoryPerHour: 5,
@@ -50,7 +48,6 @@ export const freeBetaEntitlement = (
   status: "active",
   limits: {
     maxRepositories: freeBetaLimits.maxRepositories,
-    maxWorkspacesPerUser: freeBetaLimits.maxWorkspacesPerUser,
     maxActiveMemoryItemsPerWorkspace:
       freeBetaLimits.maxActiveMemoryItemsPerWorkspace,
     maxPendingMemorySuggestionsPerWorkspace:

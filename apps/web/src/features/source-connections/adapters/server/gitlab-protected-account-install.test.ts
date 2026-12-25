@@ -100,7 +100,10 @@ function fixture() {
       .mockResolvedValue(new Date("2026-12-14T12:00:00Z")),
     assertProjectsNotOwned: vi.fn(),
     record: vi.fn(async (value) => {
-      await value.finalize?.({}, "installation");
+      await value.finalize?.(
+        { $queryRaw: async () => [{ id: "workspace" }] },
+        "installation",
+      );
       return { installationId: "installation" };
     }),
   };

@@ -135,7 +135,6 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
         JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
         JOIN "RepositoryConnection" r ON r."workspaceId" = p."workspaceId" AND r."externalRepositoryId" = p."projectId"
         JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
-        JOIN "WorkspaceMember" m ON m."workspaceId" = p."workspaceId" AND m."userId" = p."userId"
         WHERE p."id" = ${input.provisioningId}::uuid AND p."projectId" = ${input.projectId}
           AND p."workspaceId" = ${input.workspaceId} AND p."userId" = ${input.userId}
           AND p."authorizationId" = ${input.authorizationId} AND p."authorizationRevision" = ${input.authorizationRevision}
@@ -145,7 +144,7 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
           AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
           AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
           AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."selected" AND NOT r."archived"
-          AND g."status"::text = 'active' AND m."role"::text IN ('owner', 'admin')
+          AND g."status"::text = 'active'
           AND ${input.expiresAt}::timestamptz > clock_timestamp()
           AND ${input.expiresAt}::timestamptz <= clock_timestamp() + interval '31 days'
         FOR UPDATE OF p, u

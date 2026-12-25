@@ -153,6 +153,19 @@ class FakeOwnerGrantPrisma {
       this.members.set(input.where.id, updated);
       return updated;
     },
+    upsert: async (input: {
+      readonly create: {
+        readonly workspaceId: string;
+        readonly userId: string;
+        readonly githubLogin: string | null;
+        readonly role: WorkspaceMemberRow["role"];
+      };
+    }) =>
+      [...this.members.values()].find(
+        (member) =>
+          member.workspaceId === input.create.workspaceId &&
+          member.userId === input.create.userId,
+      ) ?? this.workspaceMember.create({ data: input.create }),
     create: async (input: {
       readonly data: Pick<
         WorkspaceMemberRow,

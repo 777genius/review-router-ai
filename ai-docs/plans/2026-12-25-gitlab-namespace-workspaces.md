@@ -1,18 +1,20 @@
 # Plan: one workspace per top-level GitLab namespace
 
-Date: 2026-12-25. Baseline: `43bd37c88` (main). Status: proposal, nothing implemented.
+Date: 2026-12-25. Checked against main at `f8b25265d`. Status: implemented in PR #1146, not yet deployed.
 
 Replaces the "choose an existing workspace" rule in [GitLab MVP completion](2026-12-15-gitlab-mvp-completion.md) sections 1 and 8, and the matching "select a workspace" step in [GitLab account connections](2026-12-13-gitlab-account-connections.md).
 
 ## 1. Owner decisions
 
 1. One workspace per top-level GitLab namespace: a personal account or a root group. Subgroups belong to their root group. It is created automatically.
-2. Only the new way. No support for projects connected before, and the manual token setup is removed. Only the owner's own GitLab account has connections in production; they are moved by hand, or deleted and connected again.
+2. On GitLab.com only the new way: the manual token setup is refused there and no support is kept for projects connected before. It stays only for other GitLab instances (section 4.6). Only the owner's own GitLab account has connections in production; they are moved by hand, or deleted and connected again.
 3. GitHub and GitLab share the logic for "ensure source workspace" and "grant owner".
 4. Rights work as on GitHub. A Maintainer of one project never becomes owner or admin of the group workspace, but can connect that project once the workspace exists.
 5. Everyone with a role in a connected GitLab project gets the same access as with the matching GitHub repository permission.
 6. The workspace switcher limit goes from 10 to 40.
 7. Unit tests only for the biggest risks.
+8. Self-managed GitLab and custom domains in the new flow come later (section 11).
+9. Removing a workspace member does not stop that person's GitLab reviews while they remain a Maintainer on GitLab. Accepted.
 
 ## 2. What the code does today
 
@@ -155,17 +157,13 @@ The check must not run while rendering a page. Taking the token may refresh it, 
 
 **Other readers.** `usageRepositoryVisibility` in `personal-account-read-services.ts` reads the same cache but accepts only GitHub installations. Extend its filter.
 
-### 4.6 Remove the manual token setup
+### 4.6 Manual token setup only outside GitLab.com
 
-Delete the wizard, its `discover`, `install` and `codex-command` routes, `gitlab-connect.ts`, `installGitLabAccountProject` with the old publisher rotation, the `/install/codex-gitlab` script, the operator routes under `/api/gitlab/install/v1`, and the package use cases that only they use.
+It is available only when `REVIEW_ROUTER_GITLAB_API_BASE_URL` is set to a host other than gitlab.com. An unset value means the gateway talks to gitlab.com, so it counts as gitlab.com. One predicate, `isManualGitLabSetupSupported`, gates the wizard page and links, the `discover`, `install` and `codex-command` routes (also refusing a gitlab.com source URL) and the operator provisioning routes under `/api/gitlab/install/v1`.
 
-Keep:
+The unused account-flow installer (`installGitLabAccountProject` and its publisher rotation) is deleted. `checkGitLabAccountProjectAccess` moved to `gitlab-project-access.ts`. Gateway methods that only the deleted installer called are left for a follow-up cleanup.
 
-- `checkGitLabAccountProjectAccess`, which the current setup uses: move it out of `gitlab-account-install.ts`.
-- `prepare-gitlab-project-publisher.ts`, which the current setup calls through `prepare-protected-gitlab-publisher.ts`.
-- The database coverage of `PrismaGitLabInstallationInventory` that `gitlab-connect.postgres.test.ts` provides in CI.
-
-Consequence: self-managed GitLab can no longer be connected, and neither can GitLab.com from a self-hosted ReviewRouter without its own GitLab OAuth app. Both can come back later through the account flow.
+**Limit, stated plainly:** protected review (API, worker, SQL functions, publication, GitLab clients, OIDC issuer) hardcodes `https://gitlab.com`. Other instances get only the manual CI-variable setup, not protected reviews, and nothing here was tested against a self-managed instance. A self-hosted ReviewRouter using gitlab.com without its own GitLab OAuth app can no longer connect projects.
 
 ### 4.7 Edge cases
 
@@ -199,41 +197,31 @@ After setup, an owner or admin gets a link to the Providers section, where they 
 
 ### 4.11 Out of scope
 
-Merging workspaces, invitations, per-repository settings for GitLab, handing a project setup to another Maintainer, self-managed GitLab.
+Merging workspaces, invitations, per-repository settings for GitLab, handing a project setup to another Maintainer, self-managed GitLab (section 11).
 
 ## 5. Release
 
 1. Before the release, move the owner's connections by hand, or delete them and connect again after it. Deleting only in our database is not enough. On GitLab, also remove the project service account, CI variables, webhook and managed branch, because setup refuses leftovers. Phase 0 writes the exact steps, tries them on a copy, and lists which review history would be lost.
-2. Deploy the migration and grant files, then API and worker, then web. Old API and worker versions work with the new functions, because they still check the role themselves.
-3. Rollback: web first. If API and worker also go back, projects connected by people without a workspace role stop being reviewed until the new version returns. Do not run the old release's grant files against the new functions, because their pinned hashes will not match.
+2. Deploy migration `000195` and the two grant files (`api-gitlab-webhook-scope.sql`, `worker-gitlab-automation-custody.sql`), then API and worker, then web. Old API and worker versions work with the new functions, because they still check the role themselves.
+3. Rollback: web first. If API and worker also go back, projects connected by people without a workspace role stop being reviewed until the new version returns. Do not run the old release's grant files against the new functions, because their pinned hashes will not match. Before rolling web back, delete the GitLab rows from `RepositoryPermissionCache` (`githubInstallationId IS NULL`): the old client cannot read a null id.
 
-## 6. Phases
+## 6. Delivery
 
-| Phase | Content                                                                    | Added or changed lines |
-| ----- | -------------------------------------------------------------------------- | ---------------------- |
-| 0     | GitLab checks from section 7, steps for the owner's current connections    | 0                      |
-| 1     | Two shared functions, used by GitHub and personal workspaces               | ~100-160               |
-| 2     | Name matching fix, switcher 40, remove the unused limit                    | ~100-160               |
-| 3     | Remove the connector role check: five SQL functions, seven queries, hashes | ~480-560               |
-| 4     | Root namespace, proof, connection flow, setup UI                           | ~400-560               |
-| 5     | Dashboard access by GitLab role (decision 5)                               | ~420-560               |
-| 6     | Remove the manual setup                                                    | ~50-100                |
-| 7     | Live check and docs                                                        | ~40-80                 |
-
-Total: ~1590-2180 added or changed lines, tests included. About 400 of them are existing SQL function bodies repeated in the migration. Phase 6 also deletes roughly 5000-6000 lines, half of them tests.
-
-Without phase 5 the total is ~1170-1620, but then a Maintainer without a workspace role cannot see the project they connected.
-
-Phases 1 to 3 can merge separately. Phases 4 to 6 ship together in one rollout.
+All phases ship together in PR #1146.
 
 ## 7. Phase 0 checks
 
-Confirmed in GitLab's current source, but not yet with our OAuth app. Test with a root Owner, a Maintainer of one nested private project, a Developer, a member of an invited group, and a personal project:
+Checked on GitLab.com on 2026-12-25 in a browser session of one account (root Owner), group `rr-e2e-ci-mxu47o74`:
 
-1. `owner.id` is returned for personal projects and is absent for group projects.
-2. The nested Maintainer can read `GET /groups/<root>`. If not, for a project one level down use `namespace.parent_id`, and refuse deeper projects with a clear message.
-3. The `api` scope is enough for connecting, and `read_api` for the role check.
-4. `min_access_level` with `id_after` returns inherited and invited-group projects.
+- `owner.id` is returned for a personal project and absent for a group project. Confirmed.
+- `GET /groups/<id>/members/all/<user>` returns level 50 for the root Owner. Confirmed.
+- `GET /projects?min_access_level=...&order_by=id&sort=asc&id_after=...` pages by id. Confirmed.
+
+Not checked, because it needs a second account or our OAuth app token. Verify in the live E2E:
+
+- A nested Maintainer can read `GET /groups/<root>`. If GitLab refuses, the connection is refused with a clear message; no weaker check replaces it.
+- The `api` scope is enough for connecting and `read_api` for the role check.
+- `min_access_level` returns inherited and invited-group projects.
 
 ## 8. Tests
 
@@ -265,3 +253,13 @@ Existing GitHub PostgreSQL tests must pass unchanged after phase 1. Update the e
 - GitHub installs behave as before and share the workspace and owner functions.
 - A user with 40 workspaces sees all of them.
 - Live check on GitLab.com passes for: a root group; a nested project connected by its Maintainer up to a published review; a Developer who sees that project and a Reporter who does not; a personal project; and a Maintainer refused before the first connection.
+
+## 11. Future (TODO): self-managed GitLab and custom domains
+
+Not part of this change. It would need, at least:
+
+- A per-instance OAuth application and consent, with the instance stored on the authorization.
+- Replacing every hardcoded `https://gitlab.com` (API, worker, SQL functions, publication, gateways, OIDC issuer and keys) with the instance of the project.
+- Outbound request rules for user-supplied hosts (SSRF protection, TLS, redirects).
+- The host in the workspace slug, so equal namespace ids on two instances stay apart.
+- Removing the manual token setup once this covers it.

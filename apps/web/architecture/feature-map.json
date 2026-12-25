@@ -356,6 +356,12 @@
       "kind": "route",
       "target": "app/api/connections/github/disconnect/route.ts"
     },
+    "app/api/connections/gitlab/access/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/connections/gitlab/access/route.ts"
+    },
     "app/api/connections/gitlab/begin/route.ts": {
       "feature": "source-connections",
       "sub": null,
@@ -705,12 +711,6 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/auth/interface/components/auth-sign-in-context.tsx"
-    },
-    "src/features/auth/interface/return-through-sign-in.ts": {
-      "feature": "auth",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/auth/interface/return-through-sign-in.ts"
     },
     "app/auth/signin/central-sign-in-button.tsx": {
       "feature": "auth",
@@ -1246,19 +1246,6 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/dashboard-mutations/application/dashboard-repository-access-copy.ts"
-    },
-    "src/features/dashboard-shell/interface/components/connected-sources.test.tsx": {
-      "feature": "dashboard-shell",
-      "sub": null,
-      "kind": "test",
-      "target": "src/features/dashboard-shell/interface/components/connected-sources.test.tsx",
-      "testHow": "stem"
-    },
-    "src/features/dashboard-shell/interface/components/connected-sources.tsx": {
-      "feature": "dashboard-shell",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/dashboard-shell/interface/components/connected-sources.tsx"
     },
     "app/dashboard/dashboard-section-loading.tsx": {
       "feature": "dashboard-shell",
@@ -2370,12 +2357,6 @@
       "kind": "module",
       "target": "src/features/marketing/interface/components/home-faq.tsx"
     },
-    "src/features/marketing/interface/components/home-faq-backdrop.tsx": {
-      "feature": "marketing",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/marketing/interface/components/home-faq-backdrop.tsx"
-    },
     "app/home-features.tsx": {
       "feature": "marketing",
       "sub": null,
@@ -2805,17 +2786,17 @@
       "kind": "asset",
       "target": "vendor/react-bits/acid-squares.css"
     },
-    "app/vendor/react-bits/letter-glitch.css": {
-      "feature": "vendor",
-      "sub": null,
-      "kind": "asset",
-      "target": "vendor/react-bits/letter-glitch.css"
-    },
     "app/vendor/react-bits/acid-squares.tsx": {
       "feature": "vendor",
       "sub": null,
       "kind": "vendor",
       "target": "vendor/react-bits/acid-squares.tsx"
+    },
+    "app/vendor/react-bits/letter-glitch.css": {
+      "feature": "vendor",
+      "sub": null,
+      "kind": "asset",
+      "target": "vendor/react-bits/letter-glitch.css"
     },
     "app/vendor/react-bits/letter-glitch.tsx": {
       "feature": "vendor",
@@ -3043,6 +3024,12 @@
       "sub": null,
       "kind": "composition",
       "target": "src/composition/dashboard-workspace/dashboard-workspace-layout.tsx"
+    },
+    "src/composition/dashboard-workspace/gitlab-access-check.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/gitlab-access-check.tsx"
     },
     "src/composition/dashboard-workspace/gitlab-managed-repository-status.ts": {
       "feature": null,
@@ -3362,6 +3349,12 @@
       "kind": "module",
       "target": "src/features/account-gateway/features/native/ui.ts"
     },
+    "src/features/account-gateway/interface/components/account-connection-warning.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-connection-warning.tsx"
+    },
     "src/features/account-gateway/interface/components/account-gateway-account-form.tsx": {
       "feature": "account-gateway",
       "sub": null,
@@ -3373,12 +3366,6 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-connect-dialog.tsx"
-    },
-    "src/features/account-gateway/interface/components/account-connection-warning.tsx": {
-      "feature": "account-gateway",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/account-gateway/interface/components/account-connection-warning.tsx"
     },
     "src/features/account-gateway/interface/components/account-gateway-connection-context.ts": {
       "feature": "account-gateway",
@@ -3416,17 +3403,17 @@
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-own-inventory.tsx"
     },
-    "src/features/account-gateway/interface/components/account-signin-recovery.tsx": {
-      "feature": "account-gateway",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/account-gateway/interface/components/account-signin-recovery.tsx"
-    },
     "src/features/account-gateway/interface/components/account-gateway-row-actions.tsx": {
       "feature": "account-gateway",
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-row-actions.tsx"
+    },
+    "src/features/account-gateway/interface/components/account-signin-recovery.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/account-signin-recovery.tsx"
     },
     "src/features/account-gateway/interface/components/personal-account-access-chips.tsx": {
       "feature": "account-gateway",
@@ -3482,17 +3469,17 @@
       "kind": "module",
       "target": "src/features/account-gateway/interface/hooks/use-account-lifecycle-activities.ts"
     },
-    "src/features/account-gateway/interface/hooks/use-operation-states.ts": {
-      "feature": "account-gateway",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/account-gateway/interface/hooks/use-operation-states.ts"
-    },
     "src/features/account-gateway/interface/hooks/use-operation-lifetime.ts": {
       "feature": "account-gateway",
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/hooks/use-operation-lifetime.ts"
+    },
+    "src/features/account-gateway/interface/hooks/use-operation-states.ts": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/hooks/use-operation-states.ts"
     },
     "src/features/account-gateway/interface/hooks/use-signin-recovery.ts": {
       "feature": "account-gateway",
@@ -3742,6 +3729,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/auth/interface/components/sign-in-page.tsx"
+    },
+    "src/features/auth/interface/return-through-sign-in.ts": {
+      "feature": "auth",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/auth/interface/return-through-sign-in.ts"
     },
     "src/features/auth/public.ts": {
       "feature": "auth",
@@ -4045,6 +4038,19 @@
       "kind": "module",
       "target": "src/features/dashboard-navigation/ui.ts"
     },
+    "src/features/dashboard-shell/interface/components/connected-sources.test.tsx": {
+      "feature": "dashboard-shell",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/dashboard-shell/interface/components/connected-sources.test.tsx",
+      "testHow": "stem"
+    },
+    "src/features/dashboard-shell/interface/components/connected-sources.tsx": {
+      "feature": "dashboard-shell",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/dashboard-shell/interface/components/connected-sources.tsx"
+    },
     "src/features/dashboard-shell/server.ts": {
       "feature": "dashboard-shell",
       "sub": null,
@@ -4122,6 +4128,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/marketing/interface/components/getting-started-page.tsx"
+    },
+    "src/features/marketing/interface/components/home-faq-backdrop.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/components/home-faq-backdrop.tsx"
     },
     "src/features/marketing/interface/components/home-page.tsx": {
       "feature": "marketing",
@@ -5317,6 +5329,12 @@
       "kind": "module",
       "target": "src/features/source-connections/adapters/inbound-http/gitlab-install-route.ts"
     },
+    "src/features/source-connections/adapters/inbound-http/gitlab-repository-access-route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/inbound-http/gitlab-repository-access-route.ts"
+    },
     "src/features/source-connections/adapters/server/account-source-facts.ts": {
       "feature": "source-connections",
       "sub": null,
@@ -5328,19 +5346,6 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-account-connection.ts"
-    },
-    "src/features/source-connections/adapters/server/gitlab-account-install.test.ts": {
-      "feature": "source-connections",
-      "sub": null,
-      "kind": "test",
-      "target": "src/features/source-connections/adapters/server/gitlab-account-install.test.ts",
-      "testHow": "stem"
-    },
-    "src/features/source-connections/adapters/server/gitlab-account-install.ts": {
-      "feature": "source-connections",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/source-connections/adapters/server/gitlab-account-install.ts"
     },
     "src/features/source-connections/adapters/server/gitlab-live-install.fixture.ts": {
       "feature": "source-connections",
@@ -5366,6 +5371,25 @@
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-managed-review-branch.ts"
     },
+    "src/features/source-connections/adapters/server/gitlab-namespace-workspace.test.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "test",
+      "target": "src/features/source-connections/adapters/server/gitlab-namespace-workspace.test.ts",
+      "testHow": "stem"
+    },
+    "src/features/source-connections/adapters/server/gitlab-namespace-workspace.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-namespace-workspace.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-project-access.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-access.ts"
+    },
     "src/features/source-connections/adapters/server/gitlab-project-publisher-guards.ts": {
       "feature": "source-connections",
       "sub": null,
@@ -5384,19 +5408,6 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-project-publisher-journal.ts"
-    },
-    "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.test.ts": {
-      "feature": "source-connections",
-      "sub": null,
-      "kind": "test",
-      "target": "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.test.ts",
-      "testHow": "stem"
-    },
-    "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.ts": {
-      "feature": "source-connections",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/source-connections/adapters/server/gitlab-project-publisher-rotation.ts"
     },
     "src/features/source-connections/adapters/server/gitlab-project-webhook-provisioner.ts": {
       "feature": "source-connections",
@@ -5423,6 +5434,12 @@
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-protected-publisher-credential.ts"
     },
+    "src/features/source-connections/adapters/server/gitlab-repository-access.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-repository-access.ts"
+    },
     "src/features/source-connections/adapters/server/gitlab-review-setup-status.ts": {
       "feature": "source-connections",
       "sub": null,
@@ -5447,6 +5464,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/application/account-source-summary.ts"
+    },
+    "src/features/source-connections/application/manual-gitlab-setup.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/application/manual-gitlab-setup.ts"
     },
     "src/features/source-connections/application/source-installation-copy.ts": {
       "feature": "source-connections",

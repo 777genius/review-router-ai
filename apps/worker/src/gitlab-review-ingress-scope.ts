@@ -41,7 +41,6 @@ export class GitLabReviewIngressScopes {
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
       JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
-      JOIN "WorkspaceMember" m ON m."workspaceId" = r."workspaceId" AND m."userId" = p."userId"
       JOIN "ScmRepositoryIdentity" s ON s."scmRepositoryIdentityId" = r."scmRepositoryIdentityId"
         AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
         AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = 'https://gitlab.com'
@@ -50,7 +49,7 @@ export class GitLabReviewIngressScopes {
         AND r."selected" AND (${allowArchived} OR NOT r."archived") AND g."status"::text = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
         AND u."sourceBaseUrl" = 'https://gitlab.com' AND u."clientId" = ${clientId}
-        AND u."status" IN ('active', 'refreshing') AND u."scope" = 'api' AND m."role"::text IN ('owner', 'admin')
+        AND u."status" IN ('active', 'refreshing') AND u."scope" = 'api'
     `;
     if (rows.length !== 1)
       throw new Error("gitlab_review_ingress_scope_unavailable");

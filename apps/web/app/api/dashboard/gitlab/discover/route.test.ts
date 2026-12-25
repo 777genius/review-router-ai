@@ -24,6 +24,10 @@ import { POST } from "./route";
 
 describe("GitLab discover route", () => {
   beforeEach(() => {
+    vi.stubEnv(
+      "REVIEW_ROUTER_GITLAB_API_BASE_URL",
+      "https://gitlab.example.com/api/v4",
+    );
     vi.clearAllMocks();
     mocks.assertDashboardWorkspaceAdminAllowed.mockResolvedValue({
       userId: "user_1",
@@ -32,7 +36,7 @@ describe("GitLab discover route", () => {
       source: {
         inputPath: "acme/platform",
         resolvedKind: "group",
-        baseUrl: "https://gitlab.com",
+        baseUrl: "https://gitlab.example.com",
         parentGroupPath: null,
       },
       projects: [
@@ -41,7 +45,7 @@ describe("GitLab discover route", () => {
           fullName: "acme/platform/api",
           name: "api",
           defaultBranch: "main",
-          webUrl: "https://gitlab.com/acme/platform/api",
+          webUrl: "https://gitlab.example.com/acme/platform/api",
           archived: false,
         },
       ],
@@ -52,7 +56,7 @@ describe("GitLab discover route", () => {
     const response = await POST(
       jsonRequest({
         workspaceId: "workspace_1",
-        sourceUrl: "https://gitlab.com/acme/platform",
+        sourceUrl: "https://gitlab.example.com/acme/platform",
         token: "glpat-secret-token",
       }),
     );
@@ -71,7 +75,7 @@ describe("GitLab discover route", () => {
     const response = await POST(
       jsonRequest({
         workspaceId: "workspace_1",
-        sourceUrl: "https://gitlab.com/acme/platform",
+        sourceUrl: "https://gitlab.example.com/acme/platform",
         token: "glpat-secret-token",
       }),
     );
@@ -85,6 +89,20 @@ describe("GitLab discover route", () => {
       },
     });
     expect(JSON.stringify(body)).not.toContain("glpat-secret-token");
+  });
+  it("refuses manual token setup for gitlab.com", async () => {
+    for (const [apiBaseUrl, sourceUrl] of [
+      ["", "https://gitlab.example.com/acme"],
+      ["https://gitlab.com/api/v4", "acme"],
+      ["https://gitlab.example.com/api/v4", "https://gitlab.com/acme"],
+    ]) {
+      vi.stubEnv("REVIEW_ROUTER_GITLAB_API_BASE_URL", apiBaseUrl!);
+      const response = await POST(
+        jsonRequest({ workspaceId: "w", sourceUrl, token: "synthetic" }),
+      );
+      expect(response.status).toBe(400);
+    }
+    expect(mocks.discoverGitLabConnectProjects).not.toHaveBeenCalled();
   });
 });
 

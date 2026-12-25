@@ -56,6 +56,27 @@ function parseUrlLike(value: string, defaultBaseUrl: string): URL {
   }
 }
 
+/**
+ * The manual token setup exists only for non-gitlab.com instances: gitlab.com
+ * projects connect through the GitLab account flow. An unset API base URL means
+ * the gateway talks to gitlab.com.
+ */
+export function isManualGitLabSetupSupported(input: {
+  readonly apiBaseUrl: string | undefined;
+  readonly sourceUrl?: string | undefined;
+}): boolean {
+  const isOtherInstance = (value: string): boolean => {
+    try {
+      return !/(^|\.)gitlab\.com\.?$/u.test(new URL(value).hostname);
+    } catch {
+      return false;
+    }
+  };
+  if (!input.apiBaseUrl || !isOtherInstance(input.apiBaseUrl)) return false;
+  const source = input.sourceUrl?.trim() ?? "";
+  return !/^https?:\/\//iu.test(source) || isOtherInstance(source);
+}
+
 export function normalizeGitLabSourceBaseUrl(value: string): string {
   let parsed: URL;
   try {

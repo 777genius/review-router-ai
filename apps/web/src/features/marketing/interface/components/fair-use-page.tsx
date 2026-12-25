@@ -2,7 +2,6 @@ import { freeBetaLimits } from "@reviewrouter/features-entitlements";
 import { Badge, Card, CodeBlock, LinkButton } from "@reviewrouter/ui";
 
 const freeLimits = [
-  ["Workspaces per GitHub user", String(freeBetaLimits.maxWorkspacesPerUser)],
   ["Repositories per workspace sync", String(freeBetaLimits.maxRepositories)],
   [
     "Setup PR attempts",

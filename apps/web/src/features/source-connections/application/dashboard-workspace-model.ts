@@ -76,21 +76,20 @@ export function selectDashboardWorkspace(
     (item) => normalizeWorkspaceKey(item.workspace.slug) === normalized,
   );
   if (exactSlug) return exactSlug;
-  const matches = workspaces.filter((item) =>
-    dashboardWorkspaceKeys(item.workspace).includes(normalized),
+  // A GitLab group and a GitHub account may share a name: the GitHub login in
+  // existing links wins over a workspace name.
+  const byLogin = workspaces.filter((item) =>
+    item.workspace.installations.some(
+      (installation) =>
+        normalizeWorkspaceKey(installation.accountLogin) === normalized,
+    ),
   );
+  const matches = byLogin.length
+    ? byLogin
+    : workspaces.filter(
+        (item) => normalizeWorkspaceKey(item.workspace.name) === normalized,
+      );
   return matches.length === 1 ? matches[0]! : null;
-}
-
-function dashboardWorkspaceKeys(workspace: DashboardWorkspace): string[] {
-  return [
-    workspace.id,
-    workspace.slug,
-    workspace.name,
-    ...workspace.installations.map((installation) => installation.accountLogin),
-  ]
-    .filter(Boolean)
-    .map(normalizeWorkspaceKey);
 }
 
 export function dashboardWorkspaceUrlKey(

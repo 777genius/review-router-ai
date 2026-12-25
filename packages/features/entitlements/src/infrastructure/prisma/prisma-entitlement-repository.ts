@@ -78,10 +78,6 @@ function toLimits(
       typeof candidate.maxRepositories === "number"
         ? candidate.maxRepositories
         : fallback.maxRepositories,
-    maxWorkspacesPerUser:
-      typeof candidate.maxWorkspacesPerUser === "number"
-        ? candidate.maxWorkspacesPerUser
-        : fallback.maxWorkspacesPerUser,
     maxActiveMemoryItemsPerWorkspace:
       typeof candidate.maxActiveMemoryItemsPerWorkspace === "number"
         ? candidate.maxActiveMemoryItemsPerWorkspace

@@ -7,6 +7,8 @@ import {
   type DashboardWorkspaceSummary,
 } from "../../../source-connections/public";
 
+export const workspaceSwitcherLimit = 40;
+
 /**
  * Owner-scoped read projection; never fetches an unselected repository through
  * a direct URL. This is the only dashboard summary query composition.
@@ -107,7 +109,7 @@ export function createDashboardWorkspaceSummaryLoader(dependencies: {
             ? { where: workspaceWhere }
             : {}),
         orderBy: { createdAt: "desc" },
-        take: filter ? 2 : 10,
+        take: filter ? 2 : workspaceSwitcherLimit,
         select,
       });
     }
@@ -199,9 +201,15 @@ export function createDashboardWorkspaceSummaryLoader(dependencies: {
                   installation.githubInstallationId.toString(),
                 organizationSecretPolicy: null,
               })),
-            gitLabInstallations: hasWorkspaceWideAccess
-              ? workspace.gitLabInstallations
-              : [],
+            gitLabInstallations: workspace.gitLabInstallations.filter(
+              (installation) =>
+                hasWorkspaceWideAccess ||
+                visibleOwners.has(
+                  installation.namespacePath
+                    .slice(0, installation.namespacePath.lastIndexOf("/"))
+                    .toLowerCase(),
+                ),
+            ),
             auditEvents: [],
           },
         };
@@ -221,12 +229,10 @@ function requestedWorkspaceFilters(selection?: {
     return [
       { id: equals },
       { slug: equals },
-      {
-        OR: [
-          { name: equals },
-          { installations: { some: { accountLogin: equals } } },
-        ],
-      },
+      // A GitLab group and a GitHub account may share a name: the GitHub
+      // login in existing links wins over a workspace name.
+      { installations: { some: { accountLogin: equals } } },
+      { name: equals },
     ];
   }
   if (selection?.installationId) {

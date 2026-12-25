@@ -12,7 +12,7 @@ describe.skipIf(!databaseUrl)(
   "explicit workspace selection on PostgreSQL",
   () => {
     const prefix = `workspace-selection-${randomUUID()}`;
-    const ids = Array.from({ length: 11 }, (_, index) => `${prefix}-${index}`);
+    const ids = Array.from({ length: 41 }, (_, index) => `${prefix}-${index}`);
     const scope = { kind: "workspace_ids" as const, workspaceIds: ids };
     const access = {
       status: "ready" as const,
@@ -50,7 +50,7 @@ describe.skipIf(!databaseUrl)(
 
     it("opens the authorized old workspace beyond ten summaries and denies an existing foreign ID", async () => {
       const recent = await load(scope, access);
-      expect(recent).toHaveLength(10);
+      expect(recent).toHaveLength(40);
       expect(recent.some((item) => item.workspace.id === ids[0])).toBe(false);
       const requested = await load(scope, access, { workspaceKey: ids[0]! });
       expect(

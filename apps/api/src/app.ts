@@ -98,6 +98,7 @@ import {
   GitLabMergeRequestGateway,
   JoseGitLabActionSessionTokenService,
   JoseGitLabCiIdTokenVerifier,
+  isManualGitLabSetupSupported,
   registerGitLabIntegrationRoutes,
   StaticGitLabRepositoryRegistry,
   normalizeGitLabSourceBaseUrl,
@@ -1506,7 +1507,10 @@ function createDefaultGitLabIntegrationDependencies(input: {
   );
   const apiToken = input.env.REVIEW_ROUTER_GITLAB_API_TOKEN;
   const apiBaseUrl = input.env.REVIEW_ROUTER_GITLAB_API_BASE_URL;
-  const installerToken = input.env.REVIEW_ROUTER_GITLAB_INSTALLER_TOKEN;
+  // gitlab.com projects connect only through the GitLab account flow.
+  const installerToken = isManualGitLabSetupSupported({ apiBaseUrl })
+    ? input.env.REVIEW_ROUTER_GITLAB_INSTALLER_TOKEN
+    : undefined;
   const installerAdminToken =
     input.env.REVIEW_ROUTER_GITLAB_INSTALLER_ADMIN_TOKEN;
   const environmentStatus = {

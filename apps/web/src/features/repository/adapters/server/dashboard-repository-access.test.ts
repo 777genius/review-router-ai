@@ -50,6 +50,13 @@ function harness(options?: {
     listAccess: listAccess as unknown as Parameters<
       typeof createDashboardRepositoryAccessLoader
     >[0]["listAccess"],
+    readGitLabAccess: async () => ({
+      state: null,
+      workspaceIds: [],
+      repositoryIds: new Set<string>(),
+      directConfigRepositoryIds: new Set<string>(),
+      checkedAt: null,
+    }),
     canMutate: canMutate as unknown as Parameters<
       typeof createDashboardRepositoryAccessLoader
     >[0]["canMutate"],

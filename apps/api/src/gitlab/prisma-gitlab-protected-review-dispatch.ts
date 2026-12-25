@@ -44,8 +44,6 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         AND p."workspaceId" = r."workspaceId"
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId"
         AND u."userId" = p."userId"
-      JOIN "WorkspaceMember" m ON m."workspaceId" = r."workspaceId" AND m."userId" = p."userId"
-        AND m."role"::text IN ('owner', 'admin')
       JOIN "ScmRepositoryIdentity" s ON s."scmRepositoryIdentityId" = r."scmRepositoryIdentityId"
         AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
         AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = 'https://gitlab.com'
