@@ -166,6 +166,99 @@ describe("GitLab V2 discussion publication", () => {
     });
   });
 
+  it.each([
+    [
+      "an interrupted response body",
+      {
+        fetchImpl: async () =>
+          new Response(
+            new ReadableStream({
+              pull: (controller) => controller.error(new Error("terminated")),
+            }),
+          ),
+      },
+    ],
+    [
+      "a database error in the custody check",
+      {
+        assertCurrent: async () => {
+          throw new Error("Can't reach database server");
+        },
+      },
+    ],
+  ])("retries later after %s before the write", async (_, broken) => {
+    const client = summaryClient(broken);
+    await expect(
+      client.applyOperation({ operation, capability: {} as never }),
+    ).rejects.toMatchObject({
+      safeCode: "gitlab_publication_prewrite_failed",
+      outcome: ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+      retryable: true,
+    });
+  });
+
+  it("stops waiting for throttled reads within its budget and never writes afterwards", async () => {
+    vi.useFakeTimers();
+    try {
+      const methods: string[] = [];
+      const client = summaryClient({
+        prewriteBudgetMs: 25_000,
+        // Every read is throttled twice before it succeeds: 16 s each.
+        fetchImpl: async (url, init) => {
+          methods.push(init?.method ?? "GET");
+          return methods.length % 3 === 0
+            ? response(String(url).endsWith("/user") ? { id: 42 } : [])
+            : new Response(null, {
+                status: 429,
+                headers: { "retry-after": "60" },
+              });
+        },
+      });
+      const started = Date.now();
+      let failedAt = 0;
+      const failure = client
+        .applyOperation({ operation, capability: {} as never })
+        .catch((error: unknown) => {
+          failedAt = Date.now();
+          return error;
+        });
+      await vi.advanceTimersByTimeAsync(300_000);
+      await expect(failure).resolves.toMatchObject({
+        safeCode: "gitlab_publication_prewrite_timeout",
+        outcome: ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+        retryable: true,
+      });
+      expect(failedAt - started).toBe(25_000);
+      expect(methods).not.toContain("POST");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not cut off a write that already started", async () => {
+    vi.useFakeTimers();
+    try {
+      const client = summaryClient({
+        prewriteBudgetMs: 1_000,
+        fetchImpl: async (url, init) => {
+          if (init?.method !== "POST")
+            return response(String(url).endsWith("/user") ? { id: 42 } : []);
+          await new Promise((resolve) => setTimeout(resolve, 5_000));
+          throw new Error("socket closed");
+        },
+      });
+      const failure = client
+        .applyOperation({ operation, capability: {} as never })
+        .catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(6_000);
+      await expect(failure).resolves.toMatchObject({
+        outcome: ReviewV2ScmMutationFailureOutcome.EffectMayExist,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not treat a copied marker from a human as the bot's note", async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>
       String(url).endsWith("/user")
@@ -438,13 +531,13 @@ describe("GitLab V2 discussion publication", () => {
       },
       assertCurrent: async () => {},
       assertRevision: async () => {
-        throw new Error("revision_changed");
+        throw new Error("gitlab_publication_freshness_changed");
       },
       fetchImpl: fetchImpl as typeof fetch,
     });
     await expect(
       client.applyOperation({ operation, capability: {} as never }),
-    ).rejects.toThrow("revision_changed");
+    ).rejects.toThrow("gitlab_publication_freshness_changed");
   });
 
   it("reports a lost write response as ambiguous", async () => {
@@ -593,3 +686,24 @@ describe("GitLab V2 discussion publication", () => {
     });
   });
 });
+
+function summaryClient(
+  overrides: Partial<
+    ConstructorParameters<typeof GitLabReviewV2PublicationClient>[0]
+  >,
+) {
+  return new GitLabReviewV2PublicationClient({
+    projectId: "1",
+    botUserId: "42",
+    token: "bot-token",
+    permit,
+    payloads: {
+      async resolve() {
+        return { ...payload, kind: ReviewV2PublicationPayloadKind.Summary };
+      },
+    },
+    assertCurrent: async () => {},
+    assertRevision: async () => {},
+    ...overrides,
+  });
+}

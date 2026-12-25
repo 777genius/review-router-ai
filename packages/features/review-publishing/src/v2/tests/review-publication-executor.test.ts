@@ -389,6 +389,7 @@ describe("protocol v2 publication executor", () => {
   it.each([
     ReviewPublicationKind.Summary,
     ReviewPublicationKind.SubmittedReview,
+    ReviewPublicationKind.ThreadReply,
   ])(
     "publishes a GitLab %s once after temporary failures before the write",
     async (publicationKind) => {

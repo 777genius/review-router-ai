@@ -841,6 +841,7 @@ function isUnreplayableGitLabWrite(
   return (
     provider === ReviewV2ScmProvider.GitLab &&
     (operation.publicationKind === ReviewPublicationKind.Summary ||
-      operation.publicationKind === ReviewPublicationKind.SubmittedReview)
+      operation.publicationKind === ReviewPublicationKind.SubmittedReview ||
+      operation.publicationKind === ReviewPublicationKind.ThreadReply)
   );
 }

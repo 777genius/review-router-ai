@@ -43,6 +43,8 @@ type SupportedPayload = DiscussionPayload | LifecyclePayload;
 /** Server-side client. The token belongs to the provisioned project bot, never the model. */
 export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicationClientPort {
   private writesStarted = 0;
+  private readonly prewriteDeadline: number | null;
+  private abandonedBeforeWrite = false;
 
   constructor(
     private readonly input: {
@@ -54,10 +56,19 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       readonly assertCurrent: () => Promise<void>;
       /** Full live check. Runs once, directly before each write. */
       readonly assertRevision: () => Promise<void>;
+      /**
+       * Total time from creation to the first write, waits included. The caller
+       * must still hold its claim when it records that nothing was written.
+       */
+      readonly prewriteBudgetMs?: number;
       readonly fetchImpl?: typeof fetch;
       readonly sleep?: GitLabThrottleSleep;
     },
   ) {
+    this.prewriteDeadline =
+      input.prewriteBudgetMs === undefined
+        ? null
+        : Date.now() + input.prewriteBudgetMs;
     if (
       !positiveId(input.projectId) ||
       !positiveId(input.botUserId) ||
@@ -71,6 +82,13 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
   }
 
   async findAllByMarker(input: {
+    readonly operation: ReviewPublicationOperation;
+    readonly cursor: string | null;
+  }) {
+    return this.withinPrewriteBudget(() => this.findByMarker(input));
+  }
+
+  private async findByMarker(input: {
     readonly operation: ReviewPublicationOperation;
     readonly cursor: string | null;
   }) {
@@ -160,7 +178,7 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
   ) {
     const writesBefore = this.writesStarted;
     try {
-      return await this.apply(input);
+      return await this.withinPrewriteBudget(() => this.apply(input));
     } catch (error) {
       // Until a write request is sent, a failure cannot have changed GitLab.
       // Reporting it as unknown would lose the cause and block the operation.
@@ -323,6 +341,27 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
       },
     });
     return this.confirmObject(discussionId(result), firstNote(result), payload);
+  }
+
+  /** Stops waiting for reads once the budget is used up. Never cuts off a write. */
+  private async withinPrewriteBudget<T>(run: () => Promise<T>): Promise<T> {
+    if (this.prewriteDeadline === null || this.writesStarted > 0) return run();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => {
+          if (this.writesStarted > 0) return;
+          this.abandonedBeforeWrite = true;
+          reject(new Error("gitlab_publication_prewrite_timeout"));
+        },
+        Math.max(0, this.prewriteDeadline! - Date.now()),
+      );
+    });
+    try {
+      return await Promise.race([run(), expired]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async markStaleOrDelete() {
@@ -554,6 +593,9 @@ export class GitLabReviewV2PublicationClient implements ReviewV2ProviderPublicat
     body: unknown,
   ): Promise<unknown> {
     await this.input.assertCurrent();
+    // The caller was already told that nothing was written.
+    if (this.abandonedBeforeWrite)
+      throw noEffect("gitlab_publication_prewrite_timeout", true);
     this.writesStarted += 1;
     let response: Response;
     try {
@@ -607,18 +649,23 @@ function unknownEffect(code: string) {
     true,
   );
 }
+const PREWRITE_FAILED = "gitlab_publication_prewrite_failed";
 // GitLab gave no answer about the merge request, so the same write may be tried
 // again later. Every other pre-write failure is a definite refusal.
 const transientPrewriteFailures: ReadonlySet<string> = new Set([
   "gitlab_publication_read_unavailable",
   "gitlab_publication_freshness_unavailable",
+  "gitlab_publication_prewrite_timeout",
+  PREWRITE_FAILED,
 ]);
-// Only snake_case codes are recorded; free-form messages may carry details.
+// Deliberate refusals carry a gitlab_* code. Anything else is an interrupted
+// response or a database failure: its message may carry details, and it says
+// nothing about the merge request.
 function prewriteFailureCode(error: unknown) {
   return error instanceof Error &&
-    /^[a-z][a-z0-9_]{1,100}$/u.test(error.message)
+    /^gitlab_[a-z0-9_]{1,100}$/u.test(error.message)
     ? error.message
-    : "gitlab_publication_prewrite_failed";
+    : PREWRITE_FAILED;
 }
 function digest(value: string) {
   return createHash("sha256").update(value, "utf8").digest("hex");
