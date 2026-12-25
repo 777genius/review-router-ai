@@ -1,3 +1,4 @@
+import { gitLabDotCom, gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 
 /**
@@ -101,7 +102,7 @@ export class GitLabProtectedReviewConfigStore {
         JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId"
           AND g."workspaceId" = r."workspaceId"
         JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId"
-          AND p."workspaceId" = r."workspaceId"
+          AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
         JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId"
           AND u."userId" = p."userId"
         WHERE i."requestId" = ${input.requestId} AND i."version" = ${input.expectedVersion}
@@ -110,7 +111,7 @@ export class GitLabProtectedReviewConfigStore {
           AND i."claimFencingToken" = ${input.fencingToken} AND i."claimUntil" > clock_timestamp()
           AND i."headSha" = ${input.headSha} AND i."baseSha" = ${input.targetSha}
           AND i."mergeBaseSha" = ${input.mergeBaseSha} AND i."supersededByRequestId" IS NULL
-          AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
+          AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl}
           AND r."externalRepositoryId" = ${input.projectId}
           AND ((p."managedBranchState" IS NULL AND r."defaultBranch" = ${input.protectedBranch})
             OR (p."managedBranchState" = 'ready' AND p."managedBranchName" = ${input.protectedBranch}
@@ -124,7 +125,7 @@ export class GitLabProtectedReviewConfigStore {
       if (
         !row ||
         input.configRefUri !==
-          `gitlab.com/${row.fullName}//.gitlab-ci.yml@refs/heads/${input.protectedBranch}`
+          `${gitLabDotCom().ciHost}/${row.fullName}//.gitlab-ci.yml@refs/heads/${input.protectedBranch}`
       )
         throw new Error("gitlab_protected_config_claim_stale");
       await tx.$executeRaw`

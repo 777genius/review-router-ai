@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 
 export type GitLabReviewIngressScope = Readonly<{
@@ -41,16 +42,16 @@ export class GitLabReviewIngressScopes {
         p."managedBranchName", p."managedBranchCommitSha", p."managedBranchState", p."managedBranchRuntimeImage", p."managedBranchTargetImage"
       FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
-      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
+      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
       JOIN "ScmRepositoryIdentity" s ON s."scmRepositoryIdentityId" = r."scmRepositoryIdentityId"
         AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
-        AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = 'https://gitlab.com'
+        AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = r."sourceBaseUrl"
         AND s."externalRepositoryId" = r."externalRepositoryId" AND s."boundAt" IS NOT NULL AND s."unboundAt" IS NULL
-      WHERE r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND r."externalRepositoryId" = ${projectId}
+      WHERE r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl} AND r."externalRepositoryId" = ${projectId}
         AND r."selected" AND (${allowArchived} OR NOT r."archived") AND g."status"::text = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
-        AND u."sourceBaseUrl" = 'https://gitlab.com' AND u."clientId" = ${clientId}
+        AND u."sourceBaseUrl" = r."sourceBaseUrl" AND u."clientId" = ${clientId}
         AND u."status" IN ('active', 'refreshing') AND u."scope" = 'api'
     `;
     if (rows.length !== 1)

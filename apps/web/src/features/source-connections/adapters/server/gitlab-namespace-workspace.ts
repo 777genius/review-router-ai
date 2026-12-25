@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import {
   ensureSourceWorkspace,
   ensureWorkspaceOwner,
@@ -161,7 +162,12 @@ async function assertProjectAvailable(
 
 async function readProjectRecords(prisma: PrismaClient, projectId: string) {
   const provisioning = await prisma.gitLabProjectProvisioning.findUnique({
-    where: { projectId },
+    where: {
+      sourceBaseUrl_projectId: {
+        sourceBaseUrl: gitLabDotComBaseUrl,
+        projectId,
+      },
+    },
     select: { workspaceId: true, userId: true },
   });
   const repository = await prisma.repositoryConnection.findUnique({
@@ -169,7 +175,7 @@ async function readProjectRecords(prisma: PrismaClient, projectId: string) {
       provider_externalRepositoryId_sourceBaseUrl: {
         provider: "gitlab",
         externalRepositoryId: projectId,
-        sourceBaseUrl: "https://gitlab.com",
+        sourceBaseUrl: gitLabDotComBaseUrl,
       },
     },
     select: { workspaceId: true },

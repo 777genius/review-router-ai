@@ -703,4 +703,67 @@ SQL
   fail "worker could not suspend a selected GitLab project after permission loss"
 [ "$(scalar "SELECT p.phase || '|' || r.\"setupStatus\"::text FROM public.\"GitLabProjectProvisioning\" p JOIN public.\"RepositoryConnection\" r ON r.\"externalRepositoryId\"=p.\"projectId\" WHERE p.\"authorizationId\"='scope-auth'")" = 'suspended|needs_attention' ] ||
   fail "GitLab permission loss did not update the project state"
+# Two GitLab instances repeat project, user, account and token ids. Bind the
+# second one into the same workspace, the hardest case for every join.
+other=https://gitlab.acme.example
+database > "$WORK/gitlab-instance-seed.log" 2>&1 <<SQL || fail "second GitLab instance seed failed: $(tail -8 "$WORK/gitlab-instance-seed.log")"
+UPDATE public."GitLabProjectProvisioning" SET phase='completed', "webhookVerifiedAt"=NULL WHERE "authorizationId"='scope-auth';
+UPDATE public."GitLabUserAuthorization" SET status='active', revision=2, "accessTokenExpiresAt"=clock_timestamp()+interval '1 hour' WHERE id='scope-auth';
+UPDATE public."RepositoryConnection" SET selected=true, archived=false, "lastSyncedAt"=NULL WHERE id='scope-repository';
+INSERT INTO public."GitLabInstallation" (id, "workspaceId", "sourceBaseUrl", "namespacePath", "sourceKind", status, "installedByUserId", "updatedAt") VALUES ('b-installation', 'scope-workspace', '$other', 'b/project', 'project', 'active', 'scope-user', now());
+INSERT INTO public."RepositoryConnection" (id, "workspaceId", provider, "sourceBaseUrl", "externalRepositoryId", "gitlabInstallationId", owner, name, "fullName", "defaultBranch", visibility, selected, archived, "updatedAt") VALUES ('b-repository', 'scope-workspace', 'gitlab', '$other', '7654321', 'b-installation', 'b', 'project', 'b/project', 'main', 'private', true, false, now());
+BEGIN;
+INSERT INTO public."ScmRepositoryIdentity" ("scmRepositoryIdentityId", provider, "normalizedSourceBaseUrl", "externalRepositoryId", version, "currentWorkspaceId", "currentRepositoryConnectionId", "createdAt", "boundAt") VALUES ('b-identity', 'gitlab', '$other', '7654321', 1, 'scope-workspace', 'b-repository', now(), now());
+UPDATE public."RepositoryConnection" SET "scmRepositoryIdentityId" = 'b-identity' WHERE id = 'b-repository';
+COMMIT;
+INSERT INTO public."GitLabUserAuthorization" (id, "userId", "sourceBaseUrl", "clientId", "externalUserId", login, scope, revision, status, "encryptedAccessToken", "encryptedRefreshToken", "accessTokenExpiresAt", "createdAt", "updatedAt") VALUES ('b-auth', 'scope-user', '$other', 'client', '987654', 'scope-user', 'api', 2, 'active', 'fixture', 'fixture', now()+interval '1 hour', now(), now());
+INSERT INTO public."GitLabProjectProvisioning" (id, "userId", "workspaceId", "authorizationId", "authorizationRevision", "sourceBaseUrl", "projectId", username, phase, "accountId", "tokenId", "updatedAt") VALUES ('247f7ae7-4166-4244-9dcc-3306d1e77f76', 'scope-user', 'scope-workspace', 'b-auth', 2, '$other', '7654321', 'reviewrouter_247f7ae7416642449dcc3306d1e77f76', 'completed', '57', '88', now());
+INSERT INTO public."GitLabProjectPublisherCredential" ("provisioningId", "accountId", "tokenId", ciphertext, "expiresAt") VALUES ('247f7ae7-4166-4244-9dcc-3306d1e77f76', '57', '88', 'synthetic-fixture-ciphertext', now()+interval '1 hour');
+SQL
+if database -c "INSERT INTO public.\"GitLabProjectProvisioning\" (id, \"userId\", \"workspaceId\", \"authorizationId\", \"authorizationRevision\", \"sourceBaseUrl\", \"projectId\", username, phase, \"updatedAt\") VALUES ('347f7ae7-4166-4244-9dcc-3306d1e77f76', 'scope-user', 'scope-workspace', 'b-auth', 2, '$other', '7654321', 'reviewrouter_347f7ae7416642449dcc3306d1e77f76', 'installing', now())" > /dev/null 2>&1; then
+  fail "one instance accepted two publisher journals for a project"
+fi
+a_url=https://gitlab.com
+scope_a=$(scalar "SELECT jsonb_set('$rotation_scope'::jsonb,'{authorizationRevision}','2') || '{\"fullName\":\"renamed/sub/project\"}'::jsonb")
+scope_b=$(scalar "SELECT '$scope_a'::jsonb || jsonb_build_object('sourceBaseUrl','$other','repositoryConnectionId','b-repository','scmRepositoryIdentityId','b-identity','authorizationId','b-auth','fullName','b/project','installationId','b-installation','attemptId','247f7ae7-4166-4244-9dcc-3306d1e77f76')")
+worker() { database -U reviewrouter_worker -qAt -c "$1"; }
+locked() { worker "SELECT coalesce(string_agg(id, ','), '') FROM public.rr_gitlab_automation_lock('$1'::jsonb || '{\"purpose\":\"inventory\"}'::jsonb)"; }
+phases() { scalar "SELECT string_agg(\"sourceBaseUrl\" || '=' || phase, ',' ORDER BY \"sourceBaseUrl\") FROM public.\"GitLabProjectProvisioning\" WHERE \"projectId\"='7654321'"; }
+[ "$(database -U reviewrouter_api -qAt -c "SELECT repository_id FROM public.rr_gitlab_webhook_scope('7654321')")" = scope-repository ] &&
+  [ "$(scalar "SELECT repository_id FROM public.rr_gitlab_webhook_scope('7654321','$a_url')")" = scope-repository ] &&
+  [ "$(scalar "SELECT repository_id FROM public.rr_gitlab_webhook_scope('7654321','$other')")" = b-repository ] &&
+  [ "$(scalar "SELECT state FROM public.rr_gitlab_webhook_scope('7654321','https://gitlab.third.example')")" = absent ] ||
+  fail "webhook scope crossed GitLab instances"
+[ "$(locked "$scope_a")" = scope-auth ] && [ "$(locked "$scope_b")" = b-auth ] ||
+  fail "an instance could not lease its own grant"
+for crossed in \
+  "'$scope_b'::jsonb - 'sourceBaseUrl'" \
+  "'$scope_b'::jsonb || '{\"sourceBaseUrl\":\"$a_url\"}'::jsonb" \
+  "'$scope_a'::jsonb || '{\"sourceBaseUrl\":\"$other\"}'::jsonb" \
+  "'$scope_a'::jsonb || '{\"authorizationId\":\"b-auth\"}'::jsonb" \
+  "'$scope_b'::jsonb || '{\"authorizationId\":\"scope-auth\"}'::jsonb"; do
+  [ "$(locked "$(scalar "SELECT $crossed")")" = '' ] || fail "a grant was leased across instances: $crossed"
+done
+[ "$(worker "SELECT string_agg(id, ',' ORDER BY id) FROM public.rr_gitlab_rotation_candidates('',10)")" = 'b-repository,scope-repository' ] ||
+  fail "rotation candidates did not keep the instances separate"
+[ "$(worker "SELECT string_agg(\"provisioningId\", ',') FROM public.rr_gitlab_rotation_read('$scope_b'::jsonb)")" = 247f7ae7-4166-4244-9dcc-3306d1e77f76 ] ||
+  fail "rotation read crossed GitLab instances"
+[ "$(worker "SELECT public.rr_gitlab_rotation_change('$scope_b'::jsonb - 'sourceBaseUrl','claim','$rotation_claim'::jsonb)")" = f ] &&
+  [ "$(worker "SELECT public.rr_gitlab_rotation_change('$scope_b'::jsonb,'claim','$rotation_claim'::jsonb)")" = t ] &&
+  [ "$(phases)" = "$other=rotation_create_pending,$a_url=completed" ] ||
+  fail "rotation claim crossed GitLab instances: $(phases)"
+database -c "UPDATE public.\"GitLabProjectProvisioning\" SET phase='completed', \"rotationAttemptId\"=NULL, \"webhookVerifiedAt\"=now(), \"webhookConfigDigest\"=repeat('a',64), \"webhookCreatePending\"=false WHERE id='247f7ae7-4166-4244-9dcc-3306d1e77f76'" > /dev/null
+ready='{"webhookConfigDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
+[ "$(worker "SELECT public.rr_gitlab_activation_publisher_ready('$scope_b'::jsonb || '$ready'::jsonb)")" = t ] &&
+  [ "$(worker "SELECT public.rr_gitlab_activation_publisher_ready('$scope_a'::jsonb || '$ready'::jsonb)")" = f ] ||
+  fail "a webhook receipt of one instance qualified the other"
+# The GitLab.com identity rule never applies to ids reported by another instance.
+database -c "INSERT INTO public.\"User\" (id, \"updatedAt\") VALUES ('identity-owner', now()); INSERT INTO public.\"UserExternalIdentity\" (id, \"userId\", provider, \"externalUserId\", login, \"updatedAt\") VALUES ('identity-1', 'identity-owner', 'gitlab', '987654', 'someone', now())" > /dev/null
+[ "$(locked "$scope_a")" = '' ] && [ "$(locked "$scope_b")" = b-auth ] ||
+  fail "GitLab.com identity check was applied to the wrong instance"
+database -c "DELETE FROM public.\"UserExternalIdentity\" WHERE id='identity-1'" > /dev/null
+[ "$(worker "SELECT public.rr_gitlab_project_suspend('$scope_b'::jsonb,NULL)")" = t ] &&
+  [ "$(phases)" = "$other=suspended,$a_url=completed" ] ||
+  fail "suspending one instance's project touched the other: $(phases)"
+echo "ok - equal ids on two GitLab instances stay separate"
 echo "PASS - web GitLab inventory routine contract ($WORK)"

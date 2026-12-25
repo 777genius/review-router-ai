@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import {
   buildGitLabReviewRouterVariables,
   prepareProtectedGitLabPublisher,
@@ -91,7 +92,7 @@ export async function installProtectedGitLabAccountProject(
   const reusable = await dependencies.journal.findReusable(identity);
   await dependencies.inventory.assertProjectsNotOwned({
     workspaceId: input.workspaceId,
-    sourceBaseUrl: "https://gitlab.com",
+    sourceBaseUrl: gitLabDotComBaseUrl,
     namespacePath: selected.fullName,
     projects: [selected],
     ...(reusable?.recordedFullName
@@ -139,7 +140,7 @@ export async function installProtectedGitLabAccountProject(
     return dependencies.inventory.record({
       workspaceId: input.workspaceId,
       installedByUserId: lease.userId,
-      sourceBaseUrl: "https://gitlab.com",
+      sourceBaseUrl: gitLabDotComBaseUrl,
       namespacePath: selected.fullName,
       sourceKind: "project",
       requestStartedAt: requestedAt,

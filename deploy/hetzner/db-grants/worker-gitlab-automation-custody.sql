@@ -61,17 +61,17 @@ BEGIN
     RAISE EXCEPTION 'gitlab automation custody owner was untrusted';
   END IF;
   FOR signature, expected_hash IN SELECT * FROM (VALUES
-    ('public.rr_gitlab_automation_lock(jsonb)', 'e86f17fa5e2d47b4a9b1d65c3c49598665b5d1f3e296946fdb2526ed5f08c90d'),
+    ('public.rr_gitlab_automation_lock(jsonb)', 'b0f1d4e377c98e301900796d220997204973804be5dc6f0b80e41c8074c25236'),
     ('public.rr_gitlab_automation_transition(jsonb,text,jsonb)', '358c8bb75009aafe88cf135b886649256c74f05faba824485dbcf35e68715570'),
     ('public.rr_gitlab_automation_fail(text,integer,text,uuid)', 'b944e3cc55f0f2ecebd1b4ac745e382e21a4317b42eec7f144d8547c8382538c'),
-    ('public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)', '0e0759a128159ba15d46c08c3d0b5d02b09fd9f6e52008a4ec8bd13e14e59085'),
-    ('public.rr_gitlab_project_suspend(jsonb,timestamp without time zone)', '56c6d5bd39ca7f0c512aeb88e2ab89e8cce0129038ad1cf04c756724a9100995'),
-    ('public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)', 'a2f79f402a4626dcf4fdba057371340cf0484bbe710a203560f00dc925a3b635'),
-    ('public.rr_gitlab_activation_publisher_ready(jsonb)', '80b7c20815500ebfc02d5ebda554f13cfc5b24c54b30ff5478b5ef2e0f911949'),
-    ('public.rr_gitlab_rotation_candidates(text,integer)', 'd1b948101f1f1569ecfb6c17b4901dbd8708e6b68002594035db8c483b941b1c'),
-    ('public.rr_gitlab_rotation_read(jsonb)', 'd4a1b9b1b3874f15c40906afcf2cccb27902a93b787a55eeaef806083f7c8def'),
-    ('public.rr_gitlab_rotation_change(jsonb,text,jsonb)', '8b2f4e0c53c0c70028e4b71c28bee1e1f9b35669992fbff9ab39433355d848b1'),
-    ('public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)', '00f1aa4c88a7db786663c59caaee0268ec074c6517cf10c6f49803326d9482e7')
+    ('public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)', '6085439efdd9b503b7f7607e17a2b394029ece6fe99028c22d3e5f3dd6a102db'),
+    ('public.rr_gitlab_project_suspend(jsonb,timestamp without time zone)', '4415659248522962d4f8fa3fab5765fc43c4820d2ac5298706b38f5edb013f41'),
+    ('public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)', '220389bff121af8441905966d6b53fd039cab1cfec850b5b1dbe9837eebf5631'),
+    ('public.rr_gitlab_activation_publisher_ready(jsonb)', 'aeb38931be926f7b542b29b30f43556860b148ca4061b1634ced543c7fb01b6f'),
+    ('public.rr_gitlab_rotation_candidates(text,integer)', '6cdc8e5f899d15f8cf0943011f02b0e1742085135dbdec790dc35af678a194f4'),
+    ('public.rr_gitlab_rotation_read(jsonb)', 'd52035107fd7d7f7ebfc546e10b6943b09c47e437a75e0cbb48366beb4a2193c'),
+    ('public.rr_gitlab_rotation_change(jsonb,text,jsonb)', '16c8b2d825ff16a396c33b61c9d2533a25493442b65698f88f705c805f694b43'),
+    ('public.rr_gitlab_managed_branch_update(jsonb,text,jsonb)', 'd4adb442c7191b681f0153fd62cfabd7fe6fb9d4c662bcd87308beb52b3f40a3')
   ) AS expected(signature, digest) LOOP
     target := pg_catalog.to_regprocedure(signature);
     IF target IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
@@ -117,7 +117,7 @@ $verify$;
 GRANT SELECT, UPDATE ("status","revision","login","encryptedAccessToken","encryptedRefreshToken",
   "accessTokenExpiresAt","refreshAttemptId","refreshDeadline","updatedAt")
   ON public."GitLabUserAuthorization" TO reviewrouter;
-GRANT SELECT ("id","projectId","workspaceId","authorizationId","authorizationRevision","userId","phase","accountId","tokenId","rotationAttemptId","replacementTokenId","webhookCreatePending","webhookVerifiedAt","webhookConfigDigest","managedBranchName","managedBranchBaseSha","managedBranchCommitSha","managedBranchRuntimeImage","managedBranchBaseHasRootCi","managedBranchState","managedBranchTargetImage"),
+GRANT SELECT ("id","projectId","workspaceId","authorizationId","authorizationRevision","userId","phase","accountId","tokenId","rotationAttemptId","replacementTokenId","webhookCreatePending","webhookVerifiedAt","webhookConfigDigest","managedBranchName","managedBranchBaseSha","managedBranchCommitSha","managedBranchRuntimeImage","managedBranchBaseHasRootCi","managedBranchState","managedBranchTargetImage","sourceBaseUrl"),
   UPDATE ("phase","updatedAt","authorizationRevision","rotationAttemptId","replacementTokenId","tokenId","managedBranchCommitSha","managedBranchRuntimeImage","managedBranchState","managedBranchTargetImage")
   ON public."GitLabProjectProvisioning" TO reviewrouter;
 GRANT SELECT, INSERT, DELETE ON public."GitLabProjectPublisherCredential" TO reviewrouter;

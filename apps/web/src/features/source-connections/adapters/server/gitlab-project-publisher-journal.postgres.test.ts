@@ -45,6 +45,8 @@ describe.skipIf(!adminUrl)(
         "000192_gitlab_webhook_readiness",
         "000193_gitlab_managed_review_branch",
         "000197_gitlab_managed_branch_update",
+        "000184_gitlab_webhook_scope",
+        "000199_gitlab_instance_scope",
       ]) {
         await database.sql.query(
           await readFile(
@@ -271,7 +273,12 @@ describe.skipIf(!adminUrl)(
     it("atomically swaps only the journaled protected bot credential", async () => {
       const identity = await suspendedFixture();
       await database.prisma.gitLabProjectProvisioning.update({
-        where: { projectId: identity.projectId },
+        where: {
+          sourceBaseUrl_projectId: {
+            sourceBaseUrl: "https://gitlab.com",
+            projectId: identity.projectId,
+          },
+        },
         data: { phase: "completed" },
       });
       const receipt = await journal.findReusable(identity);
@@ -337,7 +344,12 @@ describe.skipIf(!adminUrl)(
       expect(
         (
           await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
-            where: { projectId: input.projectId },
+            where: {
+              sourceBaseUrl_projectId: {
+                sourceBaseUrl: "https://gitlab.com",
+                projectId: input.projectId,
+              },
+            },
           })
         ).tokenId,
       ).toBe("82");
@@ -365,7 +377,12 @@ describe.skipIf(!adminUrl)(
     it("suspends only the matching project on confirmed permission loss and allows validated recovery", async () => {
       const identity = await suspendedFixture();
       await database.prisma.gitLabProjectProvisioning.update({
-        where: { projectId: identity.projectId },
+        where: {
+          sourceBaseUrl_projectId: {
+            sourceBaseUrl: "https://gitlab.com",
+            projectId: identity.projectId,
+          },
+        },
         data: { phase: "completed" },
       });
       await journal.suspendForPermissionLoss({
@@ -376,7 +393,12 @@ describe.skipIf(!adminUrl)(
       expect(
         (
           await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
-            where: { projectId: identity.projectId },
+            where: {
+              sourceBaseUrl_projectId: {
+                sourceBaseUrl: "https://gitlab.com",
+                projectId: identity.projectId,
+              },
+            },
           })
         ).phase,
       ).toBe("completed");
@@ -396,7 +418,12 @@ describe.skipIf(!adminUrl)(
       expect(
         (
           await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
-            where: { projectId: identity.projectId },
+            where: {
+              sourceBaseUrl_projectId: {
+                sourceBaseUrl: "https://gitlab.com",
+                projectId: identity.projectId,
+              },
+            },
           })
         ).phase,
       ).toBe("suspended");
@@ -406,7 +433,12 @@ describe.skipIf(!adminUrl)(
       expect(
         (
           await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
-            where: { projectId: identity.projectId },
+            where: {
+              sourceBaseUrl_projectId: {
+                sourceBaseUrl: "https://gitlab.com",
+                projectId: identity.projectId,
+              },
+            },
           })
         ).phase,
       ).toBe("completed");
@@ -416,14 +448,24 @@ describe.skipIf(!adminUrl)(
       const identity = await suspendedFixture();
       const rotationAttemptId = randomUUID();
       await database.prisma.gitLabProjectProvisioning.update({
-        where: { projectId: identity.projectId },
+        where: {
+          sourceBaseUrl_projectId: {
+            sourceBaseUrl: "https://gitlab.com",
+            projectId: identity.projectId,
+          },
+        },
         data: { phase: "rotation_create_pending", rotationAttemptId },
       });
       const receipt = await journal.capturePermissionReceipt(identity);
       await journal.suspendForPermissionLoss({ ...identity, receipt });
       expect(
         await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
-          where: { projectId: identity.projectId },
+          where: {
+            sourceBaseUrl_projectId: {
+              sourceBaseUrl: "https://gitlab.com",
+              projectId: identity.projectId,
+            },
+          },
         }),
       ).toMatchObject({ phase: "repair_required", rotationAttemptId });
     });
@@ -431,12 +473,22 @@ describe.skipIf(!adminUrl)(
     it("does not suspend a receipt changed after the permission check began", async () => {
       const identity = await suspendedFixture();
       await database.prisma.gitLabProjectProvisioning.update({
-        where: { projectId: identity.projectId },
+        where: {
+          sourceBaseUrl_projectId: {
+            sourceBaseUrl: "https://gitlab.com",
+            projectId: identity.projectId,
+          },
+        },
         data: { phase: "completed" },
       });
       const receipt = await journal.capturePermissionReceipt(identity);
       await database.prisma.gitLabProjectProvisioning.update({
-        where: { projectId: identity.projectId },
+        where: {
+          sourceBaseUrl_projectId: {
+            sourceBaseUrl: "https://gitlab.com",
+            projectId: identity.projectId,
+          },
+        },
         data: { phase: "completed" },
       });
       await expect(
@@ -445,7 +497,12 @@ describe.skipIf(!adminUrl)(
       expect(
         (
           await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
-            where: { projectId: identity.projectId },
+            where: {
+              sourceBaseUrl_projectId: {
+                sourceBaseUrl: "https://gitlab.com",
+                projectId: identity.projectId,
+              },
+            },
           })
         ).phase,
       ).toBe("completed");
@@ -538,7 +595,12 @@ describe.skipIf(!adminUrl)(
       ).toMatchObject({ fullName: renamed.fullName, selected: true });
       expect(
         await database.prisma.gitLabProjectProvisioning.findUniqueOrThrow({
-          where: { projectId: old.projectId },
+          where: {
+            sourceBaseUrl_projectId: {
+              sourceBaseUrl: "https://gitlab.com",
+              projectId: old.projectId,
+            },
+          },
         }),
       ).toMatchObject({ phase: "completed", accountId: "57", tokenId: "81" });
     });

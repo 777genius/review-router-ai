@@ -11,7 +11,7 @@ import {
   type GitLabReviewIngressScope,
   type GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { gitLabDotCom, gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
 /** Longer than a GitLab request can run, so a refused retry also settles any
  * earlier attempt with an unknown outcome. */
@@ -73,8 +73,8 @@ export class GitLabManagedBranchUpdateSweep {
       SELECT r."id", r."externalRepositoryId" AS "projectId"
       FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
-      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
-      WHERE r."id" > ${this.after} AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
+      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
+      WHERE r."id" > ${this.after} AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl}
         AND r."selected" AND NOT r."archived" AND g."status"::text = 'active' AND p."phase" = 'completed'
         AND (p."managedBranchState" = 'update_pending'
           OR (p."managedBranchState" = 'ready' AND p."managedBranchRuntimeImage" <> ${this.d.currentImage}

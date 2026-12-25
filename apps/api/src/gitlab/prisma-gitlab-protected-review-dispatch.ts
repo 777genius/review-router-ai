@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type { GitLabProtectedReviewDispatchPort } from "@reviewrouter/features-gitlab-integration";
 
@@ -41,12 +42,12 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId"
         AND g."workspaceId" = r."workspaceId"
       JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId"
-        AND p."workspaceId" = r."workspaceId"
+        AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId"
         AND u."userId" = p."userId"
       JOIN "ScmRepositoryIdentity" s ON s."scmRepositoryIdentityId" = r."scmRepositoryIdentityId"
         AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
-        AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = 'https://gitlab.com'
+        AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = r."sourceBaseUrl"
         AND s."externalRepositoryId" = r."externalRepositoryId" AND s."boundAt" IS NOT NULL AND s."unboundAt" IS NULL
       LEFT JOIN "ReviewRunAuthorization" a ON a."authorizationId" = i."authorizationId"
         AND a."workspaceId" = i."workspaceId"
@@ -67,14 +68,14 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         AND c."targetBranch" IS NOT NULL
         AND c."runtimeImage" ~ '^ghcr[.]io/777genius/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$'
         AND i."pullRequestNumber" > 0
-        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
+        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl}
         AND r."selected" AND NOT r."archived" AND g."status" = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
-        AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
+        AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"
         AND ((p."managedBranchState" IS NULL AND r."defaultBranch" = c."protectedBranch")
           OR (p."managedBranchState" = 'ready' AND p."managedBranchName" = c."protectedBranch"
             AND p."managedBranchCommitSha" = c."configSha"))
-        AND c."configRefUri" = 'gitlab.com/' || r."fullName" || '//.gitlab-ci.yml@refs/heads/' || c."protectedBranch"
+        AND c."configRefUri" = regexp_replace(r."sourceBaseUrl", '^https://', '') || '/' || r."fullName" || '//.gitlab-ci.yml@refs/heads/' || c."protectedBranch"
         AND (
           (i."state" = 'awaiting_authorization' AND i."resolutionDeadlineAt" > clock_timestamp())
           OR (i."state" = 'dispatched' AND a."state" = 'active' AND a."expiresAt" > clock_timestamp())

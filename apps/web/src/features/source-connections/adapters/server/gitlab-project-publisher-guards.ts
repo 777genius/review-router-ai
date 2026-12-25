@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type { Prisma } from "@prisma/client";
 
 export type GitLabPublisherResumeIdentity = Readonly<{
@@ -20,7 +21,7 @@ export async function lockCurrentAuthorization(
   const rows = await tx.$queryRaw<Array<{ id: string }>>`
     SELECT "id" FROM "GitLabUserAuthorization"
     WHERE "id" = ${input.authorizationId} AND "userId" = ${input.userId}
-      AND "sourceBaseUrl" = 'https://gitlab.com' AND "scope" = 'api'
+      AND "sourceBaseUrl" = ${gitLabDotComBaseUrl} AND "scope" = 'api'
       AND "status" = 'active' AND "revision" = ${input.authorizationRevision}
       AND "accessTokenExpiresAt" > clock_timestamp()
     FOR UPDATE
@@ -38,7 +39,7 @@ export async function assertSelectedInventory(
       provider_externalRepositoryId_sourceBaseUrl: {
         provider: "gitlab",
         externalRepositoryId: input.projectId,
-        sourceBaseUrl: "https://gitlab.com",
+        sourceBaseUrl: gitLabDotComBaseUrl,
       },
     },
     select: {
@@ -67,7 +68,7 @@ export async function assertSelectedInventory(
     repo.gitlabInstallation?.status !== "active" ||
     repo.gitlabInstallation.workspaceId !== input.workspaceId ||
     repo.gitlabInstallation.namespacePath !== input.fullName ||
-    repo.gitlabInstallation.sourceBaseUrl !== "https://gitlab.com"
+    repo.gitlabInstallation.sourceBaseUrl !== gitLabDotComBaseUrl
   ) {
     throw new Error("gitlab_project_setup_repair_required");
   }

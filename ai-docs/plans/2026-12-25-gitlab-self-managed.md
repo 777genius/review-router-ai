@@ -313,7 +313,19 @@ Scores are confidence / reliability out of 10.
 
 ## 13. Progress
 
-- Step 0 (spike on a real CE/EE instance): **not run**. It needs a public host and stays the gate for step 4.
+- Step 0: run on 2026-12-25 against an unlicensed `gitlab-ee` 19.7.0 (`https://gitlab.176-9-7-209.sslip.io`). CE was not tested. The gate is passed:
+  - A non-admin Maintainer OAuth token with scope `api` created a project service account, added it as Developer, created its token and revoked it: as direct project Maintainer, as inherited group Maintainer and as personal namespace owner. The user OAuth token was issued through `gitlab-rails` (the password grant is gone), not through the consent screen.
+  - Protected branch, `ci_pipeline_variables_minimum_override_role`, secure files and reading the merge request with a job token all work. `?job_token=` works too.
+  - `iss` equals the external URL; JWKS at `/oauth/discovery/keys`; `ci_config_ref_uri`, `ci_config_sha` present; an own runner reports `runner_environment: self-hosted`.
+  - `/api/v4/metadata` gives the version; `is_admin` is `true` for an admin and absent otherwise; PKCE `S256`; refresh rotates the refresh token and reuse fails with `invalid_grant` without killing the new access token.
+  - Service account creation is rate limited to 10 per minute per user (429). Step 4 must treat 429 as retryable, not as `repair_required`. The 100 account limit was read in the source (`Authn::ServiceAccounts::LIMIT_FOR_FREE`, "subscription has reached its service account creation limit"), not reproduced.
 - Step 1: done, `packages/platform/safe-outbound`. Not wired to any caller yet.
 - Step 2: done for gateways, publication clients, API, worker and web: they take a `GitLabInstance`, and a lint rule forbids literal API URLs. Still GitLab.com-only and moving with later steps: SQL filters and stored URL comparisons (step 3), OAuth, OIDC and the server-wide env vars (steps 4 and 6), the review job's `CI_API_V4_URL` (step 5).
-- Steps 3-7: not started.
+- Step 3: done in migration `000199_gitlab_instance_scope` (not deployed).
+  - `GitLabProjectProvisioning.sourceBaseUrl`, unique per instance; origin constraints accept any canonical `https` host.
+  - Routines keep their signatures, so no API drain is needed for them. A caller without `sourceBaseUrl` in the `jsonb` scope means GitLab.com; every join is bound to the row's own URL; the identity rule applies to GitLab.com only. `rr_gitlab_webhook_scope(project, url)` is new and has no runtime grant yet: step 4 grants it to the API role with the instance route.
+  - API, worker and web queries are still anchored on `gitLabDotComBaseUrl`, because only GitLab.com clients exist. Step 4 replaces the anchor with the request's instance.
+  - Old images keep working during the swap, except that old Prisma clients address provisioning rows by `projectId` alone, which is unambiguous while only GitLab.com rows exist.
+  - Isolation test with equal project, user, account and token ids on two instances: end of `deploy/hetzner/db-grants/web-gitlab-inventory.test.sh`.
+  - Moved to step 4: the registry tables and `instanceAppId` of section 6 item 1 (nothing reads them yet, and their grants depend on that code), workspace slug, outbox and delivery keys, webhook lock key of the web provisioner, per-app `clientId`.
+- Steps 4-7: not started.

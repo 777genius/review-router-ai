@@ -11,7 +11,7 @@ import { canonicalJson } from "@reviewrouter/features-review-run-control";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import { PrismaGitLabProtectedReviewDispatch } from "./prisma-gitlab-protected-review-dispatch";
 import { PrismaGitLabProtectedPublisherCredentialReader } from "./prisma-gitlab-protected-publisher-credential";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { gitLabDotCom, gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
 type Candidate = Readonly<{
   requestId: string;
@@ -245,14 +245,14 @@ export class GitLabCurrentReviewRevision {
         AND a."headSha" = i."headSha" AND a."baseSha" = i."baseSha" AND a."mergeBaseSha" = i."mergeBaseSha"
         AND a."reviewRevisionHash" = i."reviewRevisionHash"
       JOIN "RepositoryConnection" r ON r."id" = i."repositoryConnectionId" AND r."workspaceId" = i."workspaceId"
-      JOIN "GitLabProjectProvisioning" p ON p."workspaceId" = r."workspaceId" AND p."projectId" = r."externalRepositoryId"
+      JOIN "GitLabProjectProvisioning" p ON p."workspaceId" = r."workspaceId" AND p."projectId" = r."externalRepositoryId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
       WHERE i."workspaceId" = ${scope.workspaceId} AND i."repositoryConnectionId" = ${scope.repositoryConnectionId}
         AND i."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId} AND i."pullRequestNumber" = ${scope.pullRequestNumber}
         AND i."admissionState" = 'admitted' AND i."supersededByRequestId" IS NULL
         AND ((i."state" = 'awaiting_authorization' AND i."authorizationId" IS NULL AND i."executionId" IS NULL
           AND i."resolutionDeadlineAt" > clock_timestamp())
           OR (i."state" = 'dispatched' AND i."authorizationId" = a."authorizationId"))
-        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com' AND p."accountId" IS NOT NULL
+        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl} AND p."accountId" IS NOT NULL
         AND a."state" = 'active' AND a."expiresAt" > clock_timestamp() AND a."maxExpiresAt" > clock_timestamp()
       ORDER BY a."createdAt" DESC, a."authorizationId" ASC LIMIT 1
     `;

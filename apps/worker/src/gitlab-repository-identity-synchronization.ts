@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import {
   ScmProvider,
@@ -26,7 +27,7 @@ export class GitLabRepositoryIdentitySynchronizer {
       where: {
         id: { gt: this.after },
         provider: "gitlab",
-        sourceBaseUrl: "https://gitlab.com",
+        sourceBaseUrl: gitLabDotComBaseUrl,
         selected: true,
         archived: false,
         scmRepositoryIdentityId: null,
@@ -53,7 +54,7 @@ export class GitLabRepositoryIdentitySynchronizer {
         const resolved =
           await this.identities.resolveOrRegisterScmRepositoryIdentity({
             provider: ScmProvider.GitLab,
-            sourceBaseUrl: "https://gitlab.com",
+            sourceBaseUrl: gitLabDotComBaseUrl,
             externalRepositoryId: row.externalRepositoryId,
           });
         const result = await this.identities.bindScmRepositoryIdentity({

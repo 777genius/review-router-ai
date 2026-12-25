@@ -197,6 +197,8 @@ describe.skipIf(!adminUrl)(
         "000192_gitlab_webhook_readiness",
         "000193_gitlab_managed_review_branch",
         "000197_gitlab_managed_branch_update",
+        "000184_gitlab_webhook_scope",
+        "000199_gitlab_instance_scope",
       ]) {
         await database.sql.query(
           await readFile(

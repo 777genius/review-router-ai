@@ -30,13 +30,15 @@ export class PrismaGitLabRepositoryRegistry implements GitLabRepositoryPort {
         gitlabInstallation: { select: { status: true } },
       },
     });
-    const setup =
-      identity.sourceBaseUrl === "https://gitlab.com"
-        ? await this.prisma.gitLabProjectProvisioning.findUnique({
-            where: { projectId: identity.gitlabProjectId },
-            select: { workspaceId: true, phase: true, accountId: true },
-          })
-        : null;
+    const setup = await this.prisma.gitLabProjectProvisioning.findUnique({
+      where: {
+        sourceBaseUrl_projectId: {
+          sourceBaseUrl: identity.sourceBaseUrl,
+          projectId: identity.gitlabProjectId,
+        },
+      },
+      select: { workspaceId: true, phase: true, accountId: true },
+    });
     // An unfinished managed setup is an authoritative denial even before an
     // inventory row exists. Do not allow a static fallback to bypass it.
     if (!repository) {

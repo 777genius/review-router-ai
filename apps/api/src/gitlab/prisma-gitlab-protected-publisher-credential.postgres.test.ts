@@ -72,8 +72,8 @@ describe.skipIf(!databaseUrl)(
       await client.query(`
       CREATE TABLE "GitLabUserAuthorization" ("id" text primary key, "userId" text, "status" text, "scope" text, "sourceBaseUrl" text, "revision" int, "accessTokenExpiresAt" timestamptz);
       CREATE TABLE "GitLabProjectProvisioning" ("id" uuid primary key, "projectId" text, "workspaceId" text, "userId" text, "authorizationId" text, "authorizationRevision" int, "phase" text, "accountId" text, "tokenId" text);
-      ALTER TABLE "GitLabProjectProvisioning" ADD COLUMN "managedBranchName" text, ADD COLUMN "managedBranchCommitSha" text, ADD COLUMN "managedBranchState" text;
-      CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text, "sourceKind" text DEFAULT 'project');
+      ALTER TABLE "GitLabProjectProvisioning" ADD COLUMN "managedBranchName" text, ADD COLUMN "managedBranchCommitSha" text, ADD COLUMN "managedBranchState" text, ADD COLUMN "sourceBaseUrl" text DEFAULT 'https://gitlab.com';
+      CREATE TABLE "GitLabInstallation" ("id" text primary key, "workspaceId" text, "status" text, "sourceKind" text DEFAULT 'project', "sourceBaseUrl" text DEFAULT 'https://gitlab.com');
       CREATE TABLE "WorkspaceMember" ("workspaceId" text, "userId" text, "role" text);
       CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text primary key, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "boundAt" timestamptz, "unboundAt" timestamptz);
       CREATE TABLE "RepositoryConnection" ("id" text primary key, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "fullName" text, "defaultBranch" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean);

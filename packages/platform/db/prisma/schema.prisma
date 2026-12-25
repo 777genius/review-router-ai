@@ -448,8 +448,9 @@ model GitLabProjectProvisioning {
   workspaceId           String
   authorizationId       String
   authorizationRevision Int
-  projectId             String   @unique @db.VarChar(32)
-  username              String   @unique @db.VarChar(64)
+  sourceBaseUrl         String   @default("https://gitlab.com")
+  projectId             String   @db.VarChar(32)
+  username              String   @db.VarChar(64)
   phase                 String   @db.VarChar(32)
   accountId             String?  @db.VarChar(32)
   tokenId               String?  @db.VarChar(32)
@@ -473,6 +474,8 @@ model GitLabProjectProvisioning {
   publisherCredential   GitLabProjectPublisherCredential?
 
   @@index([workspaceId, phase])
+  @@unique([sourceBaseUrl, projectId])
+  @@unique([sourceBaseUrl, username])
 }
 
 // Project bot credential encrypted with the existing server token key. The

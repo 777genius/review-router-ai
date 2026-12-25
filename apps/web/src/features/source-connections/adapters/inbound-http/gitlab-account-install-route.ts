@@ -31,7 +31,7 @@ import { PrismaGitLabInstallationInventory } from "../server/gitlab-installation
 import { PrismaGitLabPublisherJournal } from "../server/gitlab-project-publisher-journal";
 import { PrismaGitLabProjectWebhookProvisioner } from "../server/gitlab-project-webhook-provisioner";
 import { readGitLabReviewSetupStatus } from "../server/gitlab-review-setup-status";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { gitLabDotCom, gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
 const bodySchema = z
   .object({
@@ -163,7 +163,12 @@ export async function handleGitLabAccountInstallPost(
         // Only the caller's own receipt names a workspace here, so status and
         // access checks work after access is lost and reveal nothing else.
         const receipt = await prisma.gitLabProjectProvisioning.findUnique({
-          where: { projectId: body.projectId },
+          where: {
+            sourceBaseUrl_projectId: {
+              sourceBaseUrl: gitLabDotComBaseUrl,
+              projectId: body.projectId,
+            },
+          },
           select: { workspaceId: true, userId: true },
         });
         const ownWorkspaceId =

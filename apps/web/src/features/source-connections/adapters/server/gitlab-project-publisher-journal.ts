@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type {
@@ -204,7 +205,7 @@ export class PrismaGitLabPublisherJournal
     const rows = await this.prisma.$queryRaw<PermissionReceipt[]>`
       SELECT "id"::text AS id, xmin::text AS version
       FROM "GitLabProjectProvisioning"
-      WHERE "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
+      WHERE "sourceBaseUrl" = ${gitLabDotComBaseUrl} AND "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
         AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId}
     `;
     return rows[0] ?? null;
@@ -221,6 +222,7 @@ export class PrismaGitLabPublisherJournal
       if (!input.receipt) {
         const rows = await tx.gitLabProjectProvisioning.findMany({
           where: {
+            sourceBaseUrl: gitLabDotComBaseUrl,
             projectId: input.projectId,
             workspaceId: input.workspaceId,
             userId: input.userId,
@@ -319,7 +321,12 @@ export class PrismaGitLabPublisherJournal
     input: GitLabPublisherResumeIdentity,
   ): Promise<GitLabReusablePublisher | null> {
     const row = await this.prisma.gitLabProjectProvisioning.findUnique({
-      where: { projectId: input.projectId },
+      where: {
+        sourceBaseUrl_projectId: {
+          sourceBaseUrl: gitLabDotComBaseUrl,
+          projectId: input.projectId,
+        },
+      },
     });
     if (!row || (row.phase !== "suspended" && row.phase !== "completed"))
       return null;
@@ -336,7 +343,7 @@ export class PrismaGitLabPublisherJournal
         provider_externalRepositoryId_sourceBaseUrl: {
           provider: "gitlab",
           externalRepositoryId: input.projectId,
-          sourceBaseUrl: "https://gitlab.com",
+          sourceBaseUrl: gitLabDotComBaseUrl,
         },
       },
       select: {

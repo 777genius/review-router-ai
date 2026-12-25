@@ -2,7 +2,7 @@ import type { PrismaClient } from "@reviewrouter/platform-db";
 import { GitLabInstallationGateway } from "@reviewrouter/features-gitlab-integration";
 import type { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
 import type { GitLabReviewIngressScopes } from "./gitlab-review-ingress-scope";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { gitLabDotCom, gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
 /** Refresh an already selected project's metadata under its owner's OAuth lease. */
 export class GitLabRepositoryMetadataSynchronizer {
@@ -34,7 +34,7 @@ export class GitLabRepositoryMetadataSynchronizer {
       where: {
         id: { gt: this.after },
         provider: "gitlab",
-        sourceBaseUrl: "https://gitlab.com",
+        sourceBaseUrl: gitLabDotComBaseUrl,
         selected: true,
         scmRepositoryIdentityId: { not: null },
         gitlabInstallation: { status: "active", sourceKind: "project" },
@@ -170,22 +170,22 @@ export class GitLabRepositoryMetadataSynchronizer {
             "visibility" = CASE WHEN ${archived} THEN r."visibility" ELSE ${project?.visibility ?? null}::"RepositoryVisibility" END,
             "archived" = ${archived}, "lastSyncedAt" = clock_timestamp(), "updatedAt" = clock_timestamp()
           WHERE r."id" = ${row.id} AND r."workspaceId" = ${scope.workspaceId}
-            AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
+            AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl}
             AND r."externalRepositoryId" = ${scope.projectId} AND r."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId}
             AND r."fullName" = ${scope.fullName} AND r."selected" AND r."archived" = ${scope.archived}
             AND r."lastSyncedAt" IS NOT DISTINCT FROM ${row.lastSyncedAt}
             AND EXISTS (SELECT 1 FROM "GitLabInstallation" g JOIN "GitLabProjectProvisioning" p
-              ON p."workspaceId" = r."workspaceId" AND p."projectId" = r."externalRepositoryId"
+              ON p."workspaceId" = r."workspaceId" AND p."projectId" = r."externalRepositoryId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
               JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
               JOIN "ScmRepositoryIdentity" s ON s."scmRepositoryIdentityId" = r."scmRepositoryIdentityId"
               WHERE g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
                 AND g."status"::text = 'active' AND g."sourceKind" = 'project'
                 AND p."phase" = 'completed' AND p."userId" = ${scope.userId} AND p."authorizationId" = ${scope.authorizationId}
-                AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = 'https://gitlab.com'
+                AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"
                 AND u."clientId" = ${this.clientId} AND u."externalUserId" = ${scope.externalUserId} AND u."revision" = ${scope.authorizationRevision}
                 AND u."accessTokenExpiresAt" > clock_timestamp()
                 AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
-                AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = 'https://gitlab.com'
+                AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = r."sourceBaseUrl"
                 AND s."externalRepositoryId" = r."externalRepositoryId" AND s."version" = ${scope.bindingVersion}
                 AND s."boundAt" IS NOT NULL AND s."unboundAt" IS NULL)
         `;

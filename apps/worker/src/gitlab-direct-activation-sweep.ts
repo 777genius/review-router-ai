@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type { GitLabDirectActivation } from "./gitlab-direct-activation";
 
@@ -22,9 +23,9 @@ export class GitLabDirectActivationSweep {
       SELECT r."id", r."externalRepositoryId" AS "projectId", r."scmRepositoryIdentityId"
       FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
-      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId"
+      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
       LEFT JOIN "ReviewMutationAuthority" a ON a."scmRepositoryIdentityId" = r."scmRepositoryIdentityId" AND a."laneKind"::text = 'hosted_reviewrouter_app'
-      WHERE r."id" > ${this.after} AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = 'https://gitlab.com'
+      WHERE r."id" > ${this.after} AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${gitLabDotComBaseUrl}
         AND r."selected" AND NOT r."archived" AND r."scmRepositoryIdentityId" IS NOT NULL
         AND g."status"::text = 'active' AND g."sourceKind" = 'project' AND p."phase" = 'completed'
         AND a."scmRepositoryIdentityId" IS NULL

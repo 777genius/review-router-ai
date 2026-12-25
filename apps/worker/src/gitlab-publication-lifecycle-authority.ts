@@ -6,7 +6,7 @@ import type {
   GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
 import type { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { gitLabDotCom, gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
 /** Read GitLab lifecycle facts under the existing fenced server-side OAuth lease. */
 export class GitLabPublicationLifecycleAuthority {
@@ -31,7 +31,7 @@ export class GitLabPublicationLifecycleAuthority {
         workspaceId: scope.workspaceId,
         scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
         provider: "gitlab",
-        sourceBaseUrl: "https://gitlab.com",
+        sourceBaseUrl: gitLabDotComBaseUrl,
         selected: true,
         archived: false,
       },
@@ -65,7 +65,7 @@ export class GitLabPublicationLifecycleAuthority {
     const readBot = async () => {
       const rows = await this.prisma.$queryRaw<Array<{ accountId: string }>>`
         SELECT p."accountId" FROM "GitLabProjectProvisioning" p
-        WHERE p."projectId" = ${projectId} AND p."workspaceId" = ${current.workspaceId}
+        WHERE p."sourceBaseUrl" = ${gitLabDotComBaseUrl} AND p."projectId" = ${projectId} AND p."workspaceId" = ${current.workspaceId}
           AND p."userId" = ${current.userId} AND p."authorizationId" = ${current.authorizationId}
           AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
       `;

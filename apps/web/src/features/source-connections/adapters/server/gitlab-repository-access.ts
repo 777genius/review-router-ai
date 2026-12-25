@@ -12,9 +12,9 @@ import {
   createGitLabAccountConnectionDependencies,
   isGitLabAccountConnectionConfigured,
 } from "./gitlab-account-connection";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { gitLabDotCom, gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 
-const gitLabSource = "https://gitlab.com";
+const gitLabSource = gitLabDotComBaseUrl;
 // A check that matched no connected project has no rows to cache. The browser
 // keeps this note instead: it only stops repeated automatic checks and grants
 // nothing, so it needs no signature.
@@ -166,7 +166,11 @@ export async function refreshGitLabRepositoryAccess(input: {
           select: { id: true, externalRepositoryId: true },
         });
         await tx.repositoryPermissionCache.deleteMany({
-          where: { userId, githubInstallationId: null },
+          where: {
+            userId,
+            githubInstallationId: null,
+            repository: { sourceBaseUrl: gitLabSource },
+          },
         });
         await tx.repositoryPermissionCache.createMany({
           data: repositories.map((repository) => {

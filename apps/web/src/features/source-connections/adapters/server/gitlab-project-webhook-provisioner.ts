@@ -1,3 +1,4 @@
+import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import {
   deriveGitLabWebhookSecret,
@@ -45,7 +46,7 @@ export class PrismaGitLabProjectWebhookProvisioner {
           throw new Error("gitlab_webhook_setup_busy");
         const cleared = await this.prisma.$executeRaw`
           UPDATE "GitLabProjectProvisioning" SET "webhookVerifiedAt" = NULL, "webhookConfigDigest" = NULL
-          WHERE "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
+          WHERE "sourceBaseUrl" = ${gitLabDotComBaseUrl} AND "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
             AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId} AND "phase" = 'completed'
         `;
         if (cleared !== 1) throw new Error("gitlab_webhook_setup_changed");
@@ -59,7 +60,7 @@ export class PrismaGitLabProjectWebhookProvisioner {
             // unknown result cannot be safely retried merely because list is empty.
             const changed = await this.prisma.$executeRaw`
             UPDATE "GitLabProjectProvisioning" SET "webhookCreatePending" = true
-            WHERE "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
+            WHERE "sourceBaseUrl" = ${gitLabDotComBaseUrl} AND "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
               AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId}
               AND "phase" = 'completed' AND NOT "webhookCreatePending"
           `;
@@ -70,7 +71,7 @@ export class PrismaGitLabProjectWebhookProvisioner {
             const changed = await this.prisma.$executeRaw`
             UPDATE "GitLabProjectProvisioning" SET "webhookCreatePending" = false,
               "webhookVerifiedAt" = clock_timestamp(), "webhookConfigDigest" = ${digest}
-            WHERE "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
+            WHERE "sourceBaseUrl" = ${gitLabDotComBaseUrl} AND "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
               AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId} AND "phase" = 'completed'
           `;
             if (changed !== 1) throw new Error("gitlab_webhook_setup_changed");
