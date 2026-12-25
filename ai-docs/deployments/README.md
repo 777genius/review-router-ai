@@ -66,13 +66,14 @@ landing from the production host at its IP until a domain is attached;
 `deployed` (`28851407e`).
 
 [Home FAQ code backdrop](2026-12-12-home-faq-code-backdrop.md) makes the home
-FAQ full width with the code animation behind it; Web-only, reported installed as RR `6566d34c`; verification remains.
+FAQ full width with the code animation behind it; Web-only, `deployed`, verified on RR `f8b25265`.
 
 [Sign-in false error](2026-12-12-signin-false-error.md) redirects a browser that already has a session instead of showing "Sign-in didn't finish" after a repeated sign-in. Reported production release `9fc82926`; current version and final fix need verification.
 
 [GitLab account connections and managed reviews](2026-12-13-gitlab-account-connections.md)
 tracks the OAuth registration, database, API, Web and GitLab runtime prerequisites.
-Production remains `pending`; the workspace model path and complete E2E are not qualified.
+Production is `in_progress`: the account connection works, protected review is
+configured, and the complete E2E is not recorded.
 
 [GitLab install: first real run fixes](2026-12-13-gitlab-install-real-run.md) fixes the install provisioning defects found by the first real gitlab.com run (broken and duplicate setup MRs, replaced pipelines) and lets the web wizard record GitLab projects through an owner routine (migration 000175) and its post-ACL web grant. Production is `pending`.
 
@@ -245,8 +246,16 @@ Quality Gates jobs in attempt 2. The original failed attempt remains evidence;
 the retry does not qualify either later helper correction.
 
 [Paired Action 250](2026-12-25-paired-action-250.md) tracks producer registration,
-the Action refs, the GitLab runtime image and the `workflow-v1` promotion; staging
-and production are `pending`.
+the Action refs, the GitLab runtime image and the `workflow-v1` promotion. Production
+is `in_progress`: 250 is registered and selected, `workflow-v1` is promoted
+and the GitLab image is published; selecting that image and the E2E checks remain. Staging is `pending`.
+
+[Batch rollout f8b25265](2026-12-25-batch-f8b25265.md) - #1144, #1145 and #1147 with
+Action 250; production `installed`, previous release `9dd056a1`.
+
+[Batch rollout a4b71f34](2026-12-20-batch-a4b71f34.md) - #1125-#1128 with Gateway
+`efdcd87` and native `1e855791`; production `installed` on 2026-12-20, RR since
+replaced by later releases.
 
 [Paired Action 247 rollout](2026-12-07-paired-action-247.md) records the merged
 CI pairing and published public Action. Production was deployed on 2026-12-10
@@ -394,11 +403,11 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
-[Progress comment removal](2026-12-20-progress-comment-removal.md) - a finished review deletes the GitHub progress comment; failed or cancelled reviews get a separate outcome notice. Worker-only ordinary rollout; staging and production `pending`. No migration or configuration.
+[Progress comment removal](2026-12-20-progress-comment-removal.md) - a finished review deletes the GitHub progress comment; failed or cancelled reviews get a separate outcome notice. Worker-only ordinary rollout; staging `pending`; production `installed` (RR `2372422a`, 2026-12-20), feature acceptance unverified. No migration or configuration.
 
-[Review merge-risk score](2026-12-19-review-merge-risk-score.md) - summaries show "Review score N/5" with reasons and the banner shows the score; Web must ship before publishers send `risk`. Staging and production `pending`. No migration or configuration.
+[Review merge-risk score](2026-12-19-review-merge-risk-score.md) - summaries show "Review score N/5" with reasons and the banner shows the score; Web must ship before publishers send `risk`. Staging `pending`; production `installed` (RR `a4b71f34`, 2026-12-20), feature acceptance unverified. No migration or configuration.
 
-[Plain-language progress comment](2026-12-19-progress-comment-plain-language.md) - the GitHub progress comment shows a step bar while the review runs, ends as one short line, and explains unusual endings simply; counts move to a hidden state line read by the hosted canary. Worker-only ordinary rollout; staging and production `pending`. No migration or configuration.
+[Plain-language progress comment](2026-12-19-progress-comment-plain-language.md) - the GitHub progress comment shows a step bar while the review runs, ends as one short line, and explains unusual endings simply; counts move to a hidden state line read by the hosted canary. Worker-only ordinary rollout; staging `pending`; production `installed` (RR `a4b71f34`, 2026-12-20), feature acceptance unverified. No migration or configuration.
 
 [Identity GitHub/GitLab.com/Google sign-in](2026-12-01-identity-social-sign-in.md) — shared Identity contracts `0.1.0` are now published with verified registry integrity, signatures and attestations; ReviewRouter R6 production composition remains under exact-head native/actual-host qualification. Joint SSO uses the pinned GetTok consumer. Staging is pending. Production is `installed` on RR `5fc2a884` (2026-12-11) with the central selection and GitHub/GitLab brokers (Google is not offered); the owner's real GitHub sign-in is verified, a completed GitLab sign-in and real sign-ins of the 11 migrated owners are not. See the [adoption rollout](2026-12-04-shared-identity-adoption.md#production-rollout-2026-12-11-actual).
 
@@ -601,21 +610,21 @@ sign-in); erasure does not exist and was not exercised.
 [Identity R0 compatibility](2026-11-28-identity-r0-compatibility.md) — the original nine-case qualification remains historical. Ordinary run `46297744909` on consumer `2365b0d6` passed the current 15-browser, 25-PostgreSQL, three-workspace-unit and eight-closure-unit contract, strict before/after Next, owned cleanup and full source custody using checked-in source and the frozen lock. Natural resulting-main verification remains required. This task installs repository CI; it does not select production policy or activate application authentication.
 
 [Landing walkthrough update](2026-11-28-landing-video-update.md) — new Mux asset, Web rollout and production playback verification pending.
-[Landing walkthrough with GitLab sign-in](2026-12-19-landing-video-gitlab.md) — new Mux asset ready, Web rollout and production playback verification pending.
-[Already connected OAuth account sign-in](2026-12-20-oauth-already-connected-sign-in.md) - an unconfirmed new OAuth sign-in points to refreshing the existing connection. Web-only ordinary rollout; staging and production `pending`.
-[Unconfirmed sign-in never blocks the connect form](2026-12-20-unconfirmed-signin-never-blocks-connect.md) - an unconfirmed or declined request stays a status line above the form, rechecks itself and hides after 10 minutes; Add provider stays unlocked. Web-only ordinary rollout; staging and production `pending`.
+[Landing walkthrough with GitLab sign-in](2026-12-19-landing-video-gitlab.md) — production serves the new playback ID (RR `f8b25265`); browser playback verification pending.
+[Already connected OAuth account sign-in](2026-12-20-oauth-already-connected-sign-in.md) - an unconfirmed new OAuth sign-in points to refreshing the existing connection. Web-only ordinary rollout; staging `pending`; production `installed` (RR `2372422a`, 2026-12-20), feature acceptance unverified.
+[Unconfirmed sign-in never blocks the connect form](2026-12-20-unconfirmed-signin-never-blocks-connect.md) - an unconfirmed or declined request stays a status line above the form, rechecks itself and hides after 10 minutes; Add provider stays unlocked. Web-only ordinary rollout; staging `pending`; production `installed` (RR `6f2a83a9`, 2026-12-20), feature acceptance unverified.
 
-[Repository and connection experience](2026-12-21-repository-and-connection-experience.md) - repository controls, pause autosave and reconnect/recovery presentation; Web rollout `pending`. The principal conflict and Identity redirect remain separate.
+[Repository and connection experience](2026-12-21-repository-and-connection-experience.md) - repository controls, pause autosave and reconnect/recovery presentation; production `installed` (RR `f8b25265`, 2026-12-25), feature acceptance unverified. The principal conflict and Identity redirect remain separate.
 
-[Session return and Repositories page](2026-12-25-session-return-and-repositories-ui.md) - an open page returns by itself after the short session ends, and Repositories sources move into the Add workspace dialog. Web-only ordinary rollout; staging and production `pending`.
+[Session return and Repositories page](2026-12-25-session-return-and-repositories-ui.md) - an open page returns by itself after the short session ends, and Repositories sources move into the Add workspace dialog. Web-only ordinary rollout; staging `pending`; production `installed` (RR `f8b25265`, 2026-12-25), feature acceptance unverified.
 
-[Signed-out return to sign-in](2026-12-20-signed-out-return.md) - an ended Identity session returns through sign-in instead of the home page or a false "access changed". Web-only ordinary rollout; staging and production `pending`.
+[Signed-out return to sign-in](2026-12-20-signed-out-return.md) - an ended Identity session returns through sign-in instead of the home page or a false "access changed". Web-only ordinary rollout; staging `pending`; production `installed` (RR `6f2a83a9`, 2026-12-20), feature acceptance unverified.
 
-[Consistent GitLab sign-in and flat repository sources](2026-12-20-consistent-signin-flat-sources.md) - the landing GitLab CTA signs in with one click and lands on the dashboard, the account sign-in keeps its subsection, and Repository sources is a flat list. Web-only ordinary rollout; staging and production `pending`.
+[Consistent GitLab sign-in and flat repository sources](2026-12-20-consistent-signin-flat-sources.md) - the landing GitLab CTA signs in with one click and lands on the dashboard, the account sign-in keeps its subsection, and Repository sources is a flat list. Web-only ordinary rollout; staging `pending`; production `installed` (RR `2372422a`, 2026-12-20), feature acceptance unverified.
 
-[GitLab authority check transient retry](2026-12-20-gitlab-authority-transient-retry.md) - a throttled, erroring or timed-out gitlab.com revision check returns the retryable 503 instead of a final 401, and a successful check is shared for 10 s. API-only ordinary rollout; staging and production `pending`.
+[GitLab authority check transient retry](2026-12-20-gitlab-authority-transient-retry.md) - a throttled, erroring or timed-out gitlab.com revision check returns the retryable 503 instead of a final 401, and a successful check is shared for 10 s. API-only ordinary rollout; staging `pending`; production `installed` (RR `2372422a`, 2026-12-20), feature acceptance unverified.
 
-[NVIDIA relay GitLab source gate](2026-12-20-nvidia-gitlab-source-gate.md) - the NVIDIA relay gate accepts a bound gitlab.com repository (not only GitHub) and local refusals before native preparation are logged with `stage:"resolve"`. API-only ordinary rollout; staging and production `pending`.
+[NVIDIA relay GitLab source gate](2026-12-20-nvidia-gitlab-source-gate.md) - the NVIDIA relay gate accepts a bound gitlab.com repository (not only GitHub) and local refusals before native preparation are logged with `stage:"resolve"`. API-only ordinary rollout; staging `pending`; production `installed` (RR `6f2a83a9`, 2026-12-20), feature acceptance unverified.
 
 [GitLab publication on the managed review branch](2026-12-20-gitlab-publication-managed-branch.md) - migration 000194 admits the ready managed review branch; the subsequent custody ACL grant gives the trusted definer owner the exact configuration and pause reads it needs. Production image `9cf99cd3` and ACL `91fcb213` are `installed`; real GitLab publication acceptance remains pending; staging `pending`.
 

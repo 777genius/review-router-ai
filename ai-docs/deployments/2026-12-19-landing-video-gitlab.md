@@ -3,16 +3,16 @@
 - Task ID: `2026-12-19-landing-video-gitlab`.
 - Goal: the landing walkthrough shows GitHub and GitLab sign-in side by side, with the sign-in narration removed.
 - Affected target: Web at `https://reviewrouter.org` and its Mux video asset.
-- Implementation PR and exact commit: pending.
+- Implementation: [#1115](https://github.com/777genius/review-router-ai/pull/1115), merged as `a6e2a0dc`.
 - Dependencies: Mux asset `BN9LW502sAYA01WdK7XbT02RaWnFCwJh001ZckgRg02tGEX00` is ready (47 seconds, 1080p top rendition) with public playback ID `9Qpn9EszeGs6100pvUAMBVrdl9wOAwuqe00q3lvh5nJpI`; HLS and poster answered 200 on 2026-12-19.
-- Last updated: `2026-12-19`.
+- Last updated: `2026-12-25`.
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                              |
-| -------------------- | --------- | ------------------------------- | ------------------- | ----------------------------------------------------------------- |
-| Staging / Web        | `pending` | Not verified                    | Not verified        | Select a qualified release target.                                |
-| Production / Web     | `pending` | Not verified                    | Not verified        | Ship the playback ID change in the next Web release, then verify. |
+| Environment / target | Status      | Actual deployed version / image | Last verified (UTC) | Evidence / next step                                                                                                 |
+| -------------------- | ----------- | ------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Staging / Web        | `pending`   | Not verified                    | Not verified        | Select a qualified release target.                                                                                   |
+| Production / Web     | `installed` | RR `f8b25265`                   | 2026-12-25          | The home page serves the new playback ID. Browser playback is not verified; keep the previous Mux asset until it is. |
 
 ## Applicability and prerequisites
 
