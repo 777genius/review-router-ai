@@ -98,7 +98,7 @@ describe("protocol v2 provider-neutral SCM gateways", () => {
           : ["findAllByMarker", "markStaleOrDelete"],
       );
       expect(acquired).toEqual([
-        { purpose, permit: permit(), capability: capability() },
+        { purpose, permit: permit(), capability: capability(), claim: claim() },
       ]);
       expect(lifecycle).toEqual(["verify", "acquire"]);
       await session.close();

@@ -67,7 +67,7 @@ export async function loginThroughSocialBroker(
       await page.goto(
         origin +
           "/auth/signin?callbackUrl=" +
-          encodeURIComponent(origin + "/connections"),
+          encodeURIComponent(origin + "/account/repositories"),
       );
     const [response] = await Promise.all([
       page.waitForResponse((value) => {
@@ -102,9 +102,9 @@ export async function loginThroughSocialBroker(
     ]);
     assert.equal(response.status(), 302);
     assert.equal(authorizationHint, provider === "google" ? null : provider);
-    await page.waitForURL(origin + "/connections");
+    await page.waitForURL(origin + "/account/repositories");
     await page
-      .getByRole("heading", { name: "Source connections", exact: true })
+      .getByRole("heading", { name: "Repositories", exact: true })
       .waitFor();
     return { page, callbackStatus: response.status() };
   } finally {

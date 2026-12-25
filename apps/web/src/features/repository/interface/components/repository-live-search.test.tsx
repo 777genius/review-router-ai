@@ -46,6 +46,61 @@ afterEach(() => {
 });
 
 describe("RepositoryLiveSearch", () => {
+  it("combines source, setup and search filters and restores them from history", () => {
+    const gitlab = {
+      ...index[1]!,
+      provider: "gitlab" as const,
+      state: "ready" as const,
+    };
+    renderFixture({ searchIndex: [index[0]!, gitlab], selectedId: "repo_1" });
+    selectOption("Repository source", "GitLab");
+    selectOption("Repository filter", "Ready");
+    search("project-2");
+    expect(rowIds()).toEqual(["repo_2"]);
+    expect(window.location.search).toContain("provider=gitlab");
+    expect(window.location.search).toContain("setup=ready");
+    act(() => {
+      window.history.pushState(
+        {},
+        "",
+        "/dashboard?workspace=workspace_1&section=repositories&provider=github",
+      );
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(rowIds()).toEqual(["repo_1"]);
+    expect(
+      screen.getByRole("combobox", { name: "Repository source" }).textContent,
+    ).toContain("GitHub");
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(rowIds()).toEqual(["repo_1", "repo_2"]);
+    expect(window.location.search).not.toContain("provider=");
+  });
+  it("filters GitLab repositories awaiting review verification", () => {
+    const gitlab = {
+      ...index[1]!,
+      provider: "gitlab" as const,
+      providerStatus: "CI setup recorded",
+      state: "unverified" as const,
+    };
+    renderFixture({ searchIndex: [index[0]!, gitlab], richIds: ["repo_1"] });
+    selectOption("Repository filter", "Awaiting verification");
+    expect(rowIds()).toEqual(["repo_2"]);
+    expect(window.location.search).toContain("setup=unverified");
+  });
+  it("shows the GitLab status on compact rows instead of a GitHub setup step", () => {
+    const gitlab = {
+      ...index[1]!,
+      provider: "gitlab" as const,
+      providerStatus: "CI setup recorded",
+      state: "unverified" as const,
+    };
+    renderFixture({ searchIndex: [index[0]!, gitlab], richIds: ["repo_1"] });
+    expect(
+      screen.getByRole("button", {
+        name: /Open setup\/settings for personal\/project-2/,
+      }).textContent,
+    ).toBe("CI setup recorded");
+  });
   it("renders repository #395 immediately as a real summary", () => {
     const deep = {
       ...index[0]!,
@@ -226,26 +281,44 @@ describe("RepositoryLiveSearch", () => {
       ).value,
     ).toBe("");
     expect(
-      screen
-        .getByRole("button", { name: "Public" })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
+      screen.getByRole("combobox", { name: "Repository filter" }).textContent,
+    ).toContain("Public");
     expect(rowIds()).toEqual(["repo_40"]);
   });
 
   it("opens a summary with preserved URL state and row-local pending", () => {
     renderFixture();
     search("project-40");
-    fireEvent.click(screen.getByRole("button", { name: "Public" }));
+    selectOption("Repository filter", "Public");
     const button = screen.getByRole("button", {
       name: /Open setup\/settings for personal\/project-40/,
     });
     fireEvent.click(button);
     expect(routerMock.replace).toHaveBeenCalledWith(
-      "/dashboard?workspace=workspace_1&section=repositories&other=kept&q=project-40&visibility=public&repository=personal%2Fproject-40",
+      "/dashboard?workspace=workspace_1&section=repositories&other=kept&q=project-40&visibility=public&repository=personal%2Fproject-40&repository_id=repo_40",
       { scroll: false },
     );
     expect(button.textContent).toBe("Opening...");
+  });
+
+  it("opens the selected source when repositories share a name", () => {
+    const github = {
+      ...index[0]!,
+      fullName: "team/shared",
+      searchText: "team/shared",
+    };
+    const gitlab = { ...github, id: "gitlab_1", provider: "gitlab" as const };
+    renderFixture({ searchIndex: [github, gitlab], richIds: [] });
+    selectOption("Repository source", "GitLab");
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Open setup/settings for team/shared",
+      }),
+    );
+    expect(routerMock.replace).toHaveBeenCalledWith(
+      expect.stringContaining("repository_id=gitlab_1"),
+      { scroll: false },
+    );
   });
 
   it("replaces a stale pending search and clears locally", () => {
@@ -383,4 +456,11 @@ function rowIds(): string[] {
         !row.closest<HTMLElement>("[data-repository-result-slot]")?.hidden,
     )
     .map((row) => row.dataset.repositoryRowId ?? "");
+}
+
+function selectOption(label: string, option: string) {
+  fireEvent.click(screen.getByRole("combobox", { name: label }));
+  const choice = screen.getByRole("option", { name: option });
+  fireEvent.mouseMove(choice);
+  fireEvent.click(choice);
 }

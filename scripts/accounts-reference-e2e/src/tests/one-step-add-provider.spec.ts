@@ -95,8 +95,10 @@ test("Add provider connects an API-key account in place and saves it with its mo
   ).toBeChecked();
   const form = dialog.getByRole("region", { name: "Connect OpenRouter" });
   // Another spec in the same run may have left an OpenRouter connection here:
-  // then the form waits behind "New connection" instead of opening itself.
-  const newConnection = dialog.getByRole("button", { name: "New connection" });
+  // then the form waits behind "Connect another ... account" instead of opening itself.
+  const newConnection = dialog.getByRole("button", {
+    name: /^Connect another .+ account$/,
+  });
   await expect(form.or(newConnection)).toBeVisible();
   if (await newConnection.isVisible()) await newConnection.click();
   await expect(form).toBeVisible();
@@ -204,7 +206,9 @@ test("Add provider signs in to Grok in place and selects the new account", async
   const startUrl = page.url();
   await choose(page, "Provider", "Grok");
   const form = dialog.getByRole("region", { name: "Connect Grok" });
-  const newConnection = dialog.getByRole("button", { name: "New connection" });
+  const newConnection = dialog.getByRole("button", {
+    name: /^Connect another .+ account$/,
+  });
   await expect(form.or(newConnection)).toBeVisible();
   if (await newConnection.isVisible()) await newConnection.click();
   await expect(form).toBeVisible();
@@ -310,7 +314,7 @@ test("Add provider resets unsubmitted credentials when switching providers and p
     dialog.getByRole("region", { name: "Connect Codex", exact: true }),
   ).toHaveCount(0);
   await expect(
-    dialog.getByRole("button", { name: "New connection", exact: true }),
+    dialog.getByRole("button", { name: /^Connect another .+ account$/ }),
   ).toHaveCount(0);
 
   // Each provider needs a fresh form. MiMo already has a shared account here,
@@ -334,7 +338,7 @@ test("Add provider resets unsubmitted credentials when switching providers and p
     dialog.getByRole("combobox", { name: /^Account\b/ }),
   ).toContainText(FIXTURES.sourceLabels.otherPrimary);
   await dialog
-    .getByRole("button", { name: "New connection", exact: true })
+    .getByRole("button", { name: /^Connect another .+ account$/ })
     .click();
   const mimoKey = dialog
     .getByRole("region", { name: `Connect ${mimo.label}`, exact: true })
@@ -360,7 +364,7 @@ test("Add provider resets unsubmitted credentials when switching providers and p
     dialog.getByRole("region", { name: "Connect Codex", exact: true }),
   ).toHaveCount(0);
   await expect(
-    dialog.getByRole("button", { name: "New connection", exact: true }),
+    dialog.getByRole("button", { name: /^Connect another .+ account$/ }),
   ).toHaveCount(0);
   await expect(dialog.locator('input[name="credential"]')).toHaveCount(0);
   expect(page.url()).toBe(startUrl);

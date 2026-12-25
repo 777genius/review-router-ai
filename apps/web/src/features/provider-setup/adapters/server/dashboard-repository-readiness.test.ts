@@ -87,6 +87,43 @@ function updateRequired(input: {
   return result!.workflowUpdateRequired;
 }
 
+describe("GitLab repository readiness", () => {
+  it.each([
+    ["configured", true, false, "unverified"],
+    ["setup_pr_open", true, false, "setting_up"],
+    ["needs_attention", true, false, "attention"],
+    ["not_configured", true, false, "not_set_up"],
+    ["configured", false, false, "unavailable"],
+    ["configured", true, true, "unavailable"],
+  ] as const)(
+    "projects %s with selection %s and archive %s to %s",
+    (setupStatus, selected, archived, state) => {
+      const [result] = resolveDashboardRepositoryReadiness({
+        effectiveConfigs: new Map(),
+        repositories: [
+          {
+            id: "repo",
+            fullName: "team/project",
+            provider: "gitlab",
+            selected,
+            archived,
+            setupStatus,
+            setupNeedsAttention: false,
+            installedWorkflowRequirement: null,
+          },
+        ],
+        health: [],
+        providerSetup: [],
+        hostedRepositories: [],
+        gatewayAccounts: undefined,
+        gatewayReadiness: new Map(),
+        providerSecretCheckFailedRepositoryFullName: null,
+      });
+      expect(result?.state).toBe(state);
+    },
+  );
+});
+
 describe("dashboard repository readiness during a hosted pool switch", () => {
   const hosted = codexConfig("codex_subscription_oauth_hosted_pool");
   const rotating = codexConfig("codex_subscription_oauth_rotating");

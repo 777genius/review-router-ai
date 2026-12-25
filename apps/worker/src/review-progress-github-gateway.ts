@@ -58,6 +58,30 @@ export type UpsertReviewProgressCommentResult = {
   readonly duplicateCommentIds: readonly number[];
 };
 
+/**
+ * Settles a finished review's progress comment. The comment is removed so only
+ * the review results stay on the pull request. When GitHub refuses the DELETE,
+ * the comment keeps the short final text written just before it.
+ */
+export type RetireReviewProgressCommentResult =
+  | {
+      readonly outcome: "removed";
+      /** Null when no progress comment of ours was on the pull request. */
+      readonly deletedCommentId: number | null;
+      /** Whether this pass changed GitHub (final text and/or DELETE). */
+      readonly mutated: boolean;
+    }
+  | {
+      /** The DELETE was refused; the final text stays in place. */
+      readonly outcome: "kept_final";
+      readonly kept: UpsertReviewProgressCommentResult;
+    }
+  | {
+      /** Marked duplicates remain; removal continues on the next pass. */
+      readonly outcome: "cleanup_pending";
+      readonly kept: UpsertReviewProgressCommentResult;
+    };
+
 export class ReviewProgressGitHubGateway {
   private readonly maxCommentPages: number;
   private readonly now: () => Date;
@@ -82,6 +106,148 @@ export class ReviewProgressGitHubGateway {
   async upsert(
     input: UpsertReviewProgressCommentInput,
   ): Promise<UpsertReviewProgressCommentResult> {
+    const result = await this.upsertExisting(input, true);
+    // createIfMissing guarantees a comment.
+    return result!;
+  }
+
+  /**
+   * Writes the final body into our existing comment, then deletes it. Never
+   * creates a comment: a repeated pass after a landed DELETE finds nothing and
+   * settles, so redelivery or repair cannot bring the comment back. Only a
+   * comment authored by this App's bot and carrying the marker is touched.
+   */
+  async retire(
+    input: UpsertReviewProgressCommentInput,
+  ): Promise<RetireReviewProgressCommentResult> {
+    const kept = await this.upsertExisting(input, false);
+    if (!kept) {
+      return { outcome: "removed", deletedCommentId: null, mutated: false };
+    }
+    if (kept.duplicateCommentIds.length > 0) {
+      return { outcome: "cleanup_pending", kept };
+    }
+    try {
+      return await this.deleteFinalComment(input, kept);
+    } catch (error) {
+      if (kept.operation === "unchanged") throw error;
+      // The final body was written in this pass; a later failure must not
+      // hide that write from claim-loss repair.
+      const classified = this.classify(error, "github_unavailable");
+      throw new ReviewProgressGitHubError(
+        classified.kind,
+        classified.message,
+        { ...classified.metadata, mutationMayHaveLanded: true },
+        { cause: classified },
+      );
+    }
+  }
+
+  /**
+   * Deletes every comment of this bot carrying the marker, for example an
+   * earlier review's outcome notice. Needs a complete scan; a by-ID re-read
+   * before each DELETE skips a comment that changed since the scan.
+   */
+  async removeMarked(
+    input: Omit<UpsertReviewProgressCommentInput, "body" | "knownCommentId">,
+  ): Promise<Readonly<{ removed: number; refused: boolean }>> {
+    const target = { ...input, body: "" };
+    validateReviewProgressInput(target);
+    const repositoryId = await this.assertCurrentPullRequest(target);
+    const existing = await this.findMarkedComments(target, repositoryId);
+    let removed = 0;
+    for (const comment of existing) {
+      const [current] = await this.includeVerifiedKnownComment(
+        { ...target, knownCommentId: comment.id },
+        [],
+      );
+      if (!current) continue;
+      if (current.body !== comment.body) {
+        throw failure(
+          "pagination_inconclusive",
+          "github_marked_comment_changed_before_delete",
+          true,
+        );
+      }
+      await this.assertRepositoryId(target, repositoryId);
+      try {
+        await this.request(
+          "DELETE /repos/{owner}/{repo}/issues/comments/{comment_id}",
+          repositoryParameters(target, { comment_id: comment.id }),
+        );
+      } catch (error) {
+        const classified = this.classify(error, "ambiguous_mutation");
+        const status = classified.metadata.status;
+        if (status === 404 || status === 410) continue;
+        if (classified.kind === "revoked_app") {
+          return { removed, refused: true };
+        }
+        throw unconfirmedMutation(classified);
+      }
+      removed += 1;
+    }
+    return { removed, refused: false };
+  }
+
+  private async deleteFinalComment(
+    input: UpsertReviewProgressCommentInput,
+    kept: UpsertReviewProgressCommentResult,
+  ): Promise<RetireReviewProgressCommentResult> {
+    const commentId = kept.commentId;
+    const desiredBody = formatReviewProgressComment(input.body, input.marker);
+    const mutatedBefore = kept.operation !== "unchanged";
+    // Re-read by ID: delete only our own comment still showing the final text.
+    const [current] = await this.includeVerifiedKnownComment(
+      { ...input, knownCommentId: commentId },
+      [],
+    );
+    if (!current) {
+      return {
+        outcome: "removed",
+        deletedCommentId: null,
+        mutated: mutatedBefore,
+      };
+    }
+    if (current.body !== desiredBody) {
+      throw failure(
+        "pagination_inconclusive",
+        "github_final_comment_changed_before_delete",
+        true,
+      );
+    }
+    await this.assertCurrentPullRequest(input);
+    try {
+      await this.request(
+        "DELETE /repos/{owner}/{repo}/issues/comments/{comment_id}",
+        repositoryParameters(input, { comment_id: commentId }),
+      );
+    } catch (error) {
+      const classified = this.classify(error, "ambiguous_mutation");
+      const status = classified.metadata.status;
+      if (status === 404 || status === 410) {
+        // Already gone, for example removed by an earlier landed DELETE.
+        return {
+          outcome: "removed",
+          deletedCommentId: commentId,
+          mutated: true,
+        };
+      }
+      if (classified.kind === "revoked_app") {
+        // An unthrottled 403: the App may not delete here. The final text
+        // written above stays, so no stuck progress bar is left behind.
+        return { outcome: "kept_final", kept };
+      }
+      // Throttling and 5xx retry; other definite 4xx retry and count as on
+      // PATCH. Either way the final text is already in place.
+      throw unconfirmedMutation(classified);
+    }
+    return { outcome: "removed", deletedCommentId: commentId, mutated: true };
+  }
+
+  private async upsertExisting(
+    input: UpsertReviewProgressCommentInput,
+    createIfMissing: boolean,
+  ): Promise<UpsertReviewProgressCommentResult | null> {
     validateReviewProgressInput(input);
     const repositoryId = await this.assertCurrentPullRequest(input);
     // Only comments listed under this PR can be canonical.
@@ -106,6 +272,7 @@ export class ReviewProgressGitHubGateway {
         repositoryId,
       );
     }
+    if (!createIfMissing) return null;
     return this.createComment(input, desiredBody, repositoryId);
   }
 

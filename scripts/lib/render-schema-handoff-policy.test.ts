@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  existsSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -84,6 +85,10 @@ const repositoryWebhookAuthorityMigrationName =
   "000171_repository_webhook_mutation_authority";
 const centralLifecycleInboxName = "000172_central_identity_lifecycle_inbox";
 const centralOwnerAdoptionName = "000174_central_owner_adoption";
+const gitLabInventoryApplyName = "000175_gitlab_inventory_apply";
+const gitLabAccountConnectionName = "000176_gitlab_account_connection";
+const gitLabSetupName = "000177_gitlab_setup_consent";
+const gitLabRotationName = "000178_gitlab_publisher_rotation";
 const identityCheckoutMigrationNames = [
   "000169_central_identity_sessions",
   "000170_github_connection_consent",
@@ -104,11 +109,19 @@ const withdrawnGitLabMigrations = [
       "2601fc81e067cb0804f5e74011c3ac2e22af64da65880ecac144eca5dda35e4a",
   },
 ];
+// Later GitLab migrations (000179 onward) extend the checkout one row at a time.
+const isAfterGitLabRotation = (name: string) =>
+  name.slice(0, 6) > gitLabRotationName.slice(0, 6);
 const readJoinedCheckout182Inventory = () =>
   readRenderManagedCheckoutInventory().filter(
     (row) =>
+      !isAfterGitLabRotation(row.migrationName) &&
       row.migrationName !== "000173_review_scheduling_pause" &&
-      row.migrationName !== centralOwnerAdoptionName,
+      row.migrationName !== centralOwnerAdoptionName &&
+      row.migrationName !== gitLabInventoryApplyName &&
+      row.migrationName !== gitLabAccountConnectionName &&
+      row.migrationName !== gitLabSetupName &&
+      row.migrationName !== gitLabRotationName,
   );
 // Preserve the qualified Identity178 and main179 predecessors by their exact names.
 const readIdentityCheckout178Inventory = () =>
@@ -322,6 +335,10 @@ const canonicalPrismaMigrationNames =
       name !== centralLifecycleInboxName &&
       name !== "000173_review_scheduling_pause" &&
       name !== centralOwnerAdoptionName &&
+      name !== gitLabInventoryApplyName &&
+      name !== gitLabAccountConnectionName &&
+      name !== gitLabSetupName &&
+      name !== gitLabRotationName &&
       !runtimeAuthorityMigrationNames.includes(name) &&
       name !== usageMemberReportIndexName &&
       name !== verifiedReplyMigrationName &&
@@ -3710,12 +3727,19 @@ describe("complete filesystem checkout inventory", () => {
     );
     // Existing history fixtures intentionally retain their qualified Identity178 source.
     if (!withCurrentCheckout)
+      for (const name of readdirSync(migrations).filter(isAfterGitLabRotation))
+        rmSync(join(migrations, name), { recursive: true });
+    if (!withCurrentCheckout)
       for (const name of [
         ...runtimeAuthorityMigrationNames,
         repositoryWebhookAuthorityMigrationName,
         centralLifecycleInboxName,
         "000173_review_scheduling_pause",
         centralOwnerAdoptionName,
+        gitLabInventoryApplyName,
+        gitLabAccountConnectionName,
+        gitLabSetupName,
+        gitLabRotationName,
       ])
         rmSync(join(migrations, name), { recursive: true });
     if (count !== undefined) {
@@ -3813,7 +3837,11 @@ describe("complete filesystem checkout inventory", () => {
       });
       for (const name of canonicalPrismaMigrationNames
         .slice(count)
-        .filter((name) => name !== "000136_provider_usage"))
+        .filter(
+          (name) =>
+            name !== "000136_provider_usage" &&
+            existsSync(join(migrations, name)),
+        ))
         rmSync(join(migrations, name), { recursive: true });
       if (canonicalPrefix(count).includes(migration119.migrationName))
         writeFileSync(
@@ -3834,10 +3862,10 @@ describe("complete filesystem checkout inventory", () => {
     };
   }
 
-  it("reads the exact current184 SQL checkout with its canonical inventory", async () => {
+  it("reads the exact current186 SQL checkout with its canonical inventory", async () => {
     const fixture = await checkout(undefined, true);
     const inventory = readdirSync(fixture.migrations).sort();
-    expect(inventory).toHaveLength(184);
+    expect(inventory).toHaveLength(204);
     expect(inventory).toEqual(fixture.canonical.canonicalPrismaMigrationNames);
     expect(fixture.read()).toEqual(catalog);
     expect(
@@ -3847,12 +3875,20 @@ describe("complete filesystem checkout inventory", () => {
     ).toEqual([]);
   });
 
-  it("preserves main179 and Identity178 from the complete current184 SQL checkout", async () => {
+  it("preserves main179 and Identity178 from the complete current186 SQL checkout", async () => {
     const incoming = await checkout(undefined, true);
+    for (const name of readdirSync(incoming.migrations).filter(
+      isAfterGitLabRotation,
+    ))
+      rmSync(join(incoming.migrations, name), { recursive: true });
     for (const name of [
       ...centralIdentityMigrationNames,
       "000173_review_scheduling_pause",
       centralOwnerAdoptionName,
+      gitLabInventoryApplyName,
+      gitLabAccountConnectionName,
+      gitLabSetupName,
+      gitLabRotationName,
     ])
       rmSync(join(incoming.migrations, name), { recursive: true });
     expect(readdirSync(incoming.migrations)).toHaveLength(179);
@@ -3873,12 +3909,16 @@ describe("complete filesystem checkout inventory", () => {
     expect(identity.read()).toEqual(catalog);
   });
 
-  it("checks every current184 SQL tail before any historical projection", async () => {
+  it("checks every current186 SQL tail before any historical projection", async () => {
     const fixture = await checkout(undefined, true);
     for (const name of [
       ...joinedCheckoutMigrationNames,
       "000173_review_scheduling_pause",
       centralOwnerAdoptionName,
+      gitLabInventoryApplyName,
+      gitLabAccountConnectionName,
+      gitLabSetupName,
+      gitLabRotationName,
     ]) {
       const sql = join(fixture.migrations, name, "migration.sql");
       const original = readFileSync(sql);

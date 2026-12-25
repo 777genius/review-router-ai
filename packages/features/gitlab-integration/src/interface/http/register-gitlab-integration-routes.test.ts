@@ -1,9 +1,12 @@
 import Fastify from "fastify";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Clock } from "@reviewrouter/shared";
 import type { GitLabActionSessionTokenServicePort } from "../../application/ports/gitlab-action-session-token-service-port";
 import type { GitLabCiIdTokenVerifierPort } from "../../application/ports/gitlab-ci-id-token-verifier-port";
-import type { GitLabInstallationPort } from "../../application/ports/gitlab-installation-port";
+import type {
+  GitLabInstallationPort,
+  GitLabSetupMergeRequestValidation,
+} from "../../application/ports/gitlab-installation-port";
 import type {
   GitLabMergeRequestPort,
   GitLabRepositoryPort,
@@ -62,6 +65,7 @@ const mergeRequest: GitLabMergeRequestIdentity = {
   headSha,
   sourceProjectId: "123",
   targetProjectId: "123",
+  targetBranch: "main",
   state: "opened",
 };
 
@@ -174,6 +178,7 @@ class StaticInstallation implements GitLabInstallationPort {
       fullName: `group/project-${projectId}`,
       defaultBranch: "main",
       ciConfigPath: null,
+      hasRootCiConfig: false,
       canEditProjectSettings: true,
       canCreateMergeRequest: true,
     };
@@ -197,6 +202,13 @@ class StaticInstallation implements GitLabInstallationPort {
     this.variables.push(input.variable);
   }
 
+  async validateSetupMergeRequest(): Promise<GitLabSetupMergeRequestValidation> {
+    return {
+      status: "ready",
+      prepared: { baseSha: "a".repeat(40), files: [] },
+    };
+  }
+
   async createSetupMergeRequest() {
     return {
       iid: "8",
@@ -206,19 +218,275 @@ class StaticInstallation implements GitLabInstallationPort {
 }
 
 describe("registerGitLabIntegrationRoutes", () => {
-  it("exchanges GitLab CI ID tokens through the GitLab route", async () => {
-    const app = await createApp();
+  it("refuses protected requests without a durable dispatch store instead of falling back to MR admission", async () => {
+    const verify = vi.fn().mockResolvedValue(claims);
+    const app = await createApp({ verifier: { verify } });
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload: {
+        idToken: "token",
+        jobToken: "job",
+        requestId: "147f7ae7-4166-4244-9dcc-3306d1e77f76",
+        mergeRequestIid: "5",
+        headSha,
+      },
+    });
+    expect(response.statusCode).toBe(503);
+    expect(response.json().error.code).toBe(
+      "gitlab_protected_review_unavailable",
+    );
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("admits a protected request only through its bound durable dispatch", async () => {
+    const configSha = "b".repeat(40);
+    const requestId = `review-request-${"d".repeat(64)}`;
+    const configRefUri =
+      "gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main";
+    const app = await createApp({
+      verifier: {
+        verify: vi.fn().mockResolvedValue({
+          ...claims,
+          pipeline_source: "api",
+          runner_environment: "gitlab-hosted",
+          ref: "main",
+          ref_protected: "true",
+          sha: configSha,
+          ci_config_sha: configSha,
+          ci_config_ref_uri: configRefUri,
+        }),
+      },
+      protectedDispatches: {
+        findActive: vi.fn().mockResolvedValue({
+          requestId,
+          workspaceId: "workspace_1",
+          repositoryId: "repo_1",
+          projectId: "123",
+          pipelineId: "1001",
+          jobId: "2002",
+          mergeRequestIid: "5",
+          headSha,
+          targetBranch: "main",
+          targetSha: "c".repeat(40),
+          mergeBaseSha: "d".repeat(40),
+          protectedBranch: "main",
+          configSha,
+          configRefUri,
+          runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"e".repeat(64)}`,
+          expiresAt: new Date("2026-05-30T12:30:00.000Z"),
+        }),
+      },
+      repositories: {
+        findRepositoryByGitLabProjectIdentity: vi.fn().mockResolvedValue({
+          ...repository,
+          requiresJobToken: true,
+          publisherAccountId: "57",
+        }),
+      },
+    });
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload: {
+        idToken: "token",
+        jobToken: "job",
+        requestId,
+        mergeRequestIid: "5",
+        headSha,
+        targetBranch: "main",
+        targetSha: "c".repeat(40),
+        mergeBaseSha: "d".repeat(40),
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      repository: "group/project",
+      publisherAccountId: "57",
+    });
+    const missing = await app.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload: { idToken: "token", requestId, mergeRequestIid: "5", headSha },
+    });
+    expect(missing.statusCode).toBe(403);
+  });
+  it("does not issue a protected session when size admission is unavailable or refuses the run", async () => {
+    const dispatches = { findActive: vi.fn() };
+    const payload = {
+      idToken: "token",
+      jobToken: "job",
+      requestId: `review-request-${"d".repeat(64)}`,
+      mergeRequestIid: "5",
+      headSha,
+      targetBranch: "main",
+      targetSha: "c".repeat(40),
+      mergeBaseSha: "d".repeat(40),
+    };
+    const unavailable = await createApp({
+      protectedDispatches: dispatches,
+      omitProtectedReviewAdmission: true,
+    });
+    const missing = await unavailable.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload,
+    });
+    expect(missing.statusCode).toBe(503);
+    expect(missing.json().error.code).toBe(
+      "gitlab_review_admission_unavailable",
+    );
+    const refused = await createApp({
+      protectedDispatches: dispatches,
+      protectedReviewAdmission: {
+        evaluate: vi.fn().mockResolvedValue({ status: "skipped" }),
+      },
+    });
+    const response = await refused.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload,
+    });
+    expect(response.statusCode).toBe(422);
+    expect(response.json().error.code).toBe("gitlab_review_size_exceeded");
+    expect(response.json()).not.toHaveProperty("sessionToken");
+  });
+  it("rechecks protected admission and custody before releasing a bot token", async () => {
+    const configSha = "b".repeat(40);
+    const requestId = `review-request-${"d".repeat(64)}`;
+    const configRefUri =
+      "gitlab.com/group/project//.gitlab-ci.yml@refs/heads/main";
+    const read = vi.fn().mockResolvedValue("synthetic-bot-token");
+    const admission = {
+      evaluate: vi.fn().mockResolvedValue({ status: "admitted" }),
+    };
+    const dispatch = {
+      requestId,
+      workspaceId: "workspace_1",
+      repositoryId: "repo_1",
+      projectId: "123",
+      pipelineId: "1001",
+      jobId: "2002",
+      mergeRequestIid: "5",
+      headSha,
+      targetBranch: "main",
+      targetSha: "c".repeat(40),
+      mergeBaseSha: "d".repeat(40),
+      protectedBranch: "main",
+      configSha,
+      configRefUri,
+      runtimeImage: `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"e".repeat(64)}`,
+      expiresAt: new Date("2026-05-30T12:30:00.000Z"),
+    };
+    const findActive = vi.fn().mockResolvedValue(dispatch);
+    const app = await createApp({
+      verifier: {
+        verify: vi.fn().mockResolvedValue({
+          ...claims,
+          pipeline_source: "api",
+          runner_environment: "gitlab-hosted",
+          ref: "main",
+          ref_protected: "true",
+          sha: configSha,
+          ci_config_sha: configSha,
+          ci_config_ref_uri: configRefUri,
+        }),
+      },
+      protectedDispatches: { findActive },
+      protectedPublisherCredentials: { read },
+      protectedReviewAdmission: admission,
+      repositories: {
+        findRepositoryByGitLabProjectIdentity: vi.fn().mockResolvedValue({
+          ...repository,
+          requiresJobToken: true,
+          publisherAccountId: "57",
+        }),
+      },
+    });
+    const payload = {
+      idToken: "token",
+      jobToken: "job",
+      requestId,
+      mergeRequestIid: "5",
+      headSha,
+      targetBranch: "main",
+      targetSha: "c".repeat(40),
+      mergeBaseSha: "d".repeat(40),
+    };
+    const send = () =>
+      app.inject({
+        method: "POST",
+        url: "/api/gitlab/action/v1/publisher",
+        payload,
+      });
+    const response = await send();
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.json()).toEqual({
+      protocolVersion: 1,
+      publisherToken: "synthetic-bot-token",
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    read.mockClear();
+    admission.evaluate.mockResolvedValueOnce({ status: "skipped" });
+    const oversized = await send();
+    expect(oversized.statusCode).toBe(422);
+    expect(oversized.json().error.code).toBe("gitlab_review_size_exceeded");
+    expect(read).not.toHaveBeenCalled();
+    read
+      .mockReset()
+      .mockResolvedValueOnce("synthetic-bot-token")
+      .mockResolvedValueOnce("rotated-token");
+    const changed = await send();
+    expect(changed.statusCode).toBe(403);
+    expect(changed.body).not.toContain("synthetic-bot-token");
+    expect(changed.body).not.toContain("rotated-token");
+    findActive.mockResolvedValue(null);
+    read.mockClear();
+    const revoked = await send();
+    expect(revoked.statusCode).toBe(403);
+    expect(read).not.toHaveBeenCalled();
+  });
+  it("reports temporary JWKS unavailability as retryable", async () => {
+    const app = await createApp({
+      verifier: {
+        verify: vi
+          .fn()
+          .mockRejectedValue(new Error("gitlab_ci_jwks_unavailable")),
+      },
+    });
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/gitlab/action/v1/session/exchange",
+      payload: { idToken: "id-token", mergeRequestIid: "5", headSha },
+    });
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toMatchObject({
+      error: { code: "gitlab_ci_jwks_unavailable", retryable: true },
+    });
+  });
+  it("uses the configured audience when verifying the GitLab CI token", async () => {
+    const verify = vi.fn().mockResolvedValue(claims);
+    const app = await createApp({
+      defaultAudience: "reviewrouter-test",
+      verifier: { verify },
+    });
 
     const response = await app.inject({
       method: "POST",
       url: "/api/gitlab/action/v1/session/exchange",
       payload: {
         idToken: "id-token",
+        audience: "legacy-client-hint",
         mergeRequestIid: "5",
         headSha,
       },
     });
 
+    expect(verify).toHaveBeenCalledWith({
+      token: "id-token",
+      audience: "reviewrouter-test",
+    });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       protocolVersion: 1,
@@ -431,10 +699,7 @@ describe("registerGitLabIntegrationRoutes", () => {
       },
       exchange: {
         available: false,
-        missingEnv: [
-          "REVIEW_ROUTER_GITLAB_API_TOKEN",
-          "REVIEW_ROUTER_GITLAB_STATIC_REPOSITORIES_JSON",
-        ],
+        missingEnv: ["REVIEW_ROUTER_GITLAB_STATIC_REPOSITORIES_JSON"],
         registeredRepositoryCount: 0,
       },
       defaults: {
@@ -562,6 +827,19 @@ async function createApp(
   input: {
     readonly installation?: GitLabInstallationPort | undefined;
     readonly exchange?: boolean | undefined;
+    readonly verifier?: GitLabCiIdTokenVerifierPort;
+    readonly repositories?: GitLabRepositoryPort;
+    readonly protectedDispatches?: Parameters<
+      typeof registerGitLabIntegrationRoutes
+    >[1]["protectedDispatches"];
+    readonly protectedPublisherCredentials?: Parameters<
+      typeof registerGitLabIntegrationRoutes
+    >[1]["protectedPublisherCredentials"];
+    readonly protectedReviewAdmission?: Parameters<
+      typeof registerGitLabIntegrationRoutes
+    >[1]["protectedReviewAdmission"];
+    readonly omitProtectedReviewAdmission?: boolean;
+    readonly defaultAudience?: string;
     readonly installerAdminToken?: string | undefined;
     readonly environmentStatus?:
       | Parameters<
@@ -576,13 +854,22 @@ async function createApp(
     ...(includeExchange
       ? {
           exchange: {
-            verifier: new StaticVerifier(),
-            repositories: new StaticRepositories(),
+            verifier: input.verifier ?? new StaticVerifier(),
+            repositories: input.repositories ?? new StaticRepositories(),
             mergeRequests: new StaticMergeRequests(),
             sessions: new StaticSessions(),
           },
         }
       : {}),
+    defaultAudience: input.defaultAudience,
+    protectedDispatches: input.protectedDispatches,
+    protectedReviewAdmission: input.omitProtectedReviewAdmission
+      ? undefined
+      : (input.protectedReviewAdmission ??
+        (input.protectedDispatches
+          ? { evaluate: vi.fn().mockResolvedValue({ status: "admitted" }) }
+          : undefined)),
+    protectedPublisherCredentials: input.protectedPublisherCredentials,
     installation: input.installation,
     ...(input.environmentStatus
       ? { environmentStatus: input.environmentStatus }

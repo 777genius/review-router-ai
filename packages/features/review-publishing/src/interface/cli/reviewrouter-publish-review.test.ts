@@ -60,6 +60,7 @@ describe("reviewrouter-publish-review CLI", () => {
       "Bearer ghs-expired-token",
       "Bearer ghs-refreshed-token",
       "Bearer ghs-refreshed-token",
+      "Bearer ghs-refreshed-token",
     ]);
     expect(refreshBodies.map((body) => JSON.parse(body))).toEqual([
       {
@@ -110,7 +111,8 @@ describe("reviewrouter-publish-review CLI", () => {
       expect(posted.includes("<picture>")).toBe(banner);
       expect(posted.includes("Review incomplete")).toBe(incomplete);
       expect(posted).not.toContain("Untrusted model");
-      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      // Comment lookup, pull request files for the score, comment create.
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
     },
   );
 

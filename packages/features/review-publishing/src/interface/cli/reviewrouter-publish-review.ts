@@ -70,10 +70,12 @@ export async function runReviewPublisherCli(
       reviewFindingsArtifactFileName,
   );
   const target = buildTargetFromEnv({ provider, env });
+  const stderr = input.stderr ?? process.stderr;
   const publisher = buildPublisherFromEnv({
     provider,
     env,
     fetchImpl: input.fetchImpl ?? fetch,
+    onWarning: (code) => stderr.write(`warning:${code}\n`),
   });
   const artifactJson = await (input.readFileImpl ?? readFile)(
     artifactPath,
@@ -253,6 +255,7 @@ function buildPublisherFromEnv(input: {
   readonly provider: ScmProvider;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly fetchImpl: FetchLike;
+  readonly onWarning: (code: string) => void;
 }): ReviewPublisherPort {
   switch (input.provider) {
     case "github": {
@@ -282,6 +285,7 @@ function buildPublisherFromEnv(input: {
             }
           : {}),
         fetchImpl: input.fetchImpl,
+        onWarning: input.onWarning,
       });
     }
     case "gitlab":

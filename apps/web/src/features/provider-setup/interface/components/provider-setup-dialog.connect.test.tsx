@@ -598,15 +598,16 @@ describe("adding a provider and connecting its account in one dialog", () => {
     enterKey(form);
 
     await within(form).findByText("Declined");
-    // A request in progress holds the provider choice in place.
-    expectProviderChoiceDisabled(true);
-    fireEvent.click(
-      within(form).getByRole("button", { name: "Add another account" }),
-    );
+    // A finished request never replaces the form or holds the provider choice.
     await waitFor(() =>
       expect(form.querySelector('input[name="credential"]')).not.toBeNull(),
     );
     expectProviderChoiceDisabled(false);
+    fireEvent.click(within(form).getByRole("button", { name: "Dismiss" }));
+    await waitFor(() =>
+      expect(within(form).queryByText("Declined")).toBeNull(),
+    );
+    expect(form.querySelector('input[name="credential"]')).not.toBeNull();
     expect(attachConnectedPersonalAccount).not.toHaveBeenCalled();
   });
 
@@ -697,7 +698,9 @@ describe("adding a provider and connecting its account in one dialog", () => {
       screen.queryByRole("region", { name: "Connect NVIDIA Build" }),
     ).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "New connection" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Connect another .* account$/ }),
+    );
     const form = await screen.findByRole("region", {
       name: "Connect NVIDIA Build",
     });

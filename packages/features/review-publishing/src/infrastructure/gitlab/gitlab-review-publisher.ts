@@ -1,8 +1,8 @@
+import type { MergeRiskChangeFacts } from "@reviewrouter/shared";
 import {
   createReviewPublicationPlan,
   reviewFindingInlineSkipReason,
   type ReviewFinding,
-  type ReviewFindingLocation,
   type ReviewPublicationPlan,
   type ReviewPublicationTarget,
 } from "../../domain/review-publication";
@@ -14,6 +14,17 @@ import {
 } from "../../domain/review-publication-markdown";
 import type { ReviewPublicationSkippedInlineFinding } from "../../application/ports/review-publisher-port";
 import type { ReviewPublisherPort } from "../../application/ports/review-publisher-port";
+import { escapeGitLabQuickActions } from "../../v2/domain/gitlab-note-body";
+import {
+  findLocationInUnifiedDiff,
+  type GitLabDiff,
+  type GitLabDiffPosition,
+} from "../../v2/infrastructure/gitlab/gitlab-diff-position";
+export {
+  mapGitLabReviewCommentPosition,
+  type GitLabDiff,
+} from "../../v2/infrastructure/gitlab/gitlab-diff-position";
+export { escapeGitLabQuickActions } from "../../v2/domain/gitlab-note-body";
 
 type FetchLike = typeof fetch;
 
@@ -45,14 +56,6 @@ type GitLabMergeRequestVersion = {
   readonly state?: string | undefined;
 };
 
-type GitLabDiff = {
-  readonly old_path: string;
-  readonly new_path: string;
-  readonly diff?: string | undefined;
-  readonly collapsed?: boolean | undefined;
-  readonly too_large?: boolean | undefined;
-};
-
 type GitLabDiscussion = {
   readonly id: string;
   readonly notes?: readonly GitLabDiscussionNote[] | undefined;
@@ -60,6 +63,7 @@ type GitLabDiscussion = {
 
 type GitLabDiscussionNote = {
   readonly id: number;
+  readonly author?: { readonly id?: number | undefined } | null | undefined;
   readonly body?: string | null | undefined;
   readonly position?:
     | {
@@ -78,13 +82,6 @@ type GitLabDiscussionCreateResponse = {
   readonly notes?: readonly GitLabDiscussionNote[] | undefined;
 };
 
-type GitLabDiffPosition = {
-  readonly oldPath: string;
-  readonly newPath: string;
-  readonly oldLine?: number | undefined;
-  readonly newLine?: number | undefined;
-};
-
 type ExistingReviewNote = {
   readonly discussionId: string;
   readonly noteId: number;
@@ -92,6 +89,7 @@ type ExistingReviewNote = {
 
 const defaultGitLabApiBaseUrl = "https://gitlab.com/api/v4";
 const defaultMaxDiscussionPages = 10;
+const maxDiffPages = 100;
 
 export class GitLabReviewPublisher implements ReviewPublisherPort {
   private readonly token: string;
@@ -138,10 +136,15 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
       findings: plan.findings,
       ...(plan.outputLanguage ? { outputLanguage: plan.outputLanguage } : {}),
     });
-    const [existingDiscussions, diffs] = await Promise.all([
+    const [discussions, diffs] = await Promise.all([
       this.listMergeRequestDiscussions(plan.target),
       this.listMergeRequestDiffs(plan.target),
     ]);
+    // A marker is public text and can be copied by any MR participant. Only
+    // reuse notes authored by the identity behind this publisher credential.
+    const existingDiscussions = discussions.length
+      ? await this.retainPublisherNotes(discussions)
+      : discussions;
 
     const externalIds: string[] = [];
     const skippedInlineFindings: ReviewPublicationSkippedInlineFinding[] = [];
@@ -154,6 +157,7 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
       body: renderReviewSummaryMarkdown({
         plan: effectivePlan,
         sourceBaseUrl: this.apiBaseUrl.replace(/\/api\/v4$/, ""),
+        change: gitLabMergeRiskChangeFacts(diffs),
       }),
     });
     externalIds.push(`gitlab:summary:${summaryId}`);
@@ -241,15 +245,29 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
   private async listMergeRequestDiffs(
     target: ReviewPublicationTarget,
   ): Promise<readonly GitLabDiff[]> {
-    const diffs = await this.requestJson<GitLabDiff[]>({
-      method: "GET",
-      path: `/projects/${encodeURIComponent(target.repositoryExternalId)}/merge_requests/${encodeURIComponent(target.changeRequestExternalId)}/diffs?per_page=100`,
-      label: "gitlab_merge_request_diffs_fetch",
-    });
-    if (!Array.isArray(diffs)) {
-      throw new Error("gitlab_merge_request_diffs_invalid");
+    const diffs: GitLabDiff[] = [];
+    let nextPage = "1";
+    for (let page = 0; page < maxDiffPages; page += 1) {
+      if (nextPage !== String(page + 1)) {
+        throw new Error("gitlab_merge_request_diffs_pagination_invalid");
+      }
+      const response = await this.request({
+        method: "GET",
+        path: `/projects/${encodeURIComponent(target.repositoryExternalId)}/merge_requests/${encodeURIComponent(target.changeRequestExternalId)}/diffs?per_page=100${nextPage === "1" ? "" : `&page=${nextPage}`}`,
+        label: "gitlab_merge_request_diffs_fetch",
+      });
+      const body: unknown = await response.json();
+      if (!Array.isArray(body)) {
+        throw new Error("gitlab_merge_request_diffs_invalid");
+      }
+      diffs.push(...(body as GitLabDiff[]));
+      const header = response.headers.get("x-next-page")?.trim() ?? "";
+      // GitLab.com may omit pagination headers. A full page is ambiguous,
+      // so request the next page instead of silently dropping later files.
+      nextPage = header || (body.length === 100 ? String(page + 2) : "");
+      if (!nextPage) return diffs;
     }
-    return diffs;
+    throw new Error("gitlab_merge_request_diffs_limit_exceeded");
   }
 
   private async listMergeRequestDiscussions(
@@ -257,7 +275,12 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
   ): Promise<readonly GitLabDiscussion[]> {
     const discussions: GitLabDiscussion[] = [];
     let nextPage = "1";
+    const seenPages = new Set<string>();
     for (let page = 0; page < this.maxDiscussionPages; page += 1) {
+      if (!/^[1-9][0-9]*$/u.test(nextPage) || seenPages.has(nextPage)) {
+        throw new Error("gitlab_merge_request_discussions_pagination_invalid");
+      }
+      seenPages.add(nextPage);
       const response = await this.request({
         method: "GET",
         path: `/projects/${encodeURIComponent(target.repositoryExternalId)}/merge_requests/${encodeURIComponent(target.changeRequestExternalId)}/discussions?per_page=100&page=${nextPage}`,
@@ -268,12 +291,33 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
         throw new Error("gitlab_merge_request_discussions_invalid");
       }
       discussions.push(...(body as GitLabDiscussion[]));
-      nextPage = response.headers.get("x-next-page")?.trim() ?? "";
+      const header = response.headers.get("x-next-page")?.trim() ?? "";
+      // GitLab.com can omit pagination headers, including for discussions.
+      // A full page cannot prove that a matching note is not on the next page.
+      nextPage = header || (body.length === 100 ? String(page + 2) : "");
       if (!nextPage) {
-        break;
+        return discussions;
       }
     }
-    return discussions;
+    // An incomplete list cannot establish whether our existing note is on a
+    // later page. Refuse to write instead of creating a duplicate.
+    throw new Error("gitlab_merge_request_discussions_limit_exceeded");
+  }
+
+  private async retainPublisherNotes(
+    discussions: readonly GitLabDiscussion[],
+  ): Promise<readonly GitLabDiscussion[]> {
+    const user = await this.requestJson<{ readonly id?: unknown }>({
+      method: "GET",
+      path: "/user",
+      label: "gitlab_review_publisher_identity_fetch",
+    });
+    if (!Number.isSafeInteger(user?.id) || Number(user.id) <= 0)
+      throw new Error("gitlab_review_publisher_identity_invalid");
+    return discussions.map((discussion) => ({
+      ...discussion,
+      notes: discussion.notes?.filter((note) => note.author?.id === user.id),
+    }));
   }
 
   private async upsertDiscussionNote(input: {
@@ -282,17 +326,18 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
     readonly body: string;
     readonly position?: GitLabDiffPosition | undefined;
   }): Promise<string> {
+    const safeBody = escapeGitLabQuickActions(input.body);
     if (input.existing) {
       await this.requestJson({
         method: "PUT",
         path: `/projects/${encodeURIComponent(input.target.repositoryExternalId)}/merge_requests/${encodeURIComponent(input.target.changeRequestExternalId)}/discussions/${encodeURIComponent(input.existing.discussionId)}/notes/${input.existing.noteId}`,
         label: "gitlab_merge_request_discussion_update",
-        body: new URLSearchParams({ body: input.body }),
+        body: new URLSearchParams({ body: safeBody }),
       });
       return `${input.existing.discussionId}:${input.existing.noteId}`;
     }
 
-    const body = new URLSearchParams({ body: input.body });
+    const body = new URLSearchParams({ body: safeBody });
     if (input.position) {
       body.set("position[position_type]", "text");
       body.set("position[base_sha]", requireSha(input.target.baseSha));
@@ -339,6 +384,8 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
   }): Promise<Response> {
     const response = await this.fetchImpl(`${this.apiBaseUrl}${input.path}`, {
       method: input.method,
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
       headers: {
         accept: "application/json",
         "content-type": "application/x-www-form-urlencoded",
@@ -434,76 +481,30 @@ function mapFindingToGitLabPosition(input: {
   return null;
 }
 
-function findLocationInUnifiedDiff(input: {
-  readonly diff: string;
-  readonly location: ReviewFindingLocation;
-}): {
-  readonly oldLine?: number | undefined;
-  readonly newLine?: number | undefined;
-} | null {
-  let insideHunk = false;
-  let oldLine = 0;
-  let newLine = 0;
-  for (const line of input.diff.split("\n")) {
-    const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
-    if (hunk) {
-      insideHunk = true;
-      oldLine = Number(hunk[1]);
-      newLine = Number(hunk[2]);
+/** GitLab omits the text of collapsed or oversized diffs; mark them partial. */
+export function gitLabMergeRiskChangeFacts(
+  diffs: readonly GitLabDiff[],
+): MergeRiskChangeFacts {
+  let changedLines = 0;
+  let partial = false;
+  const paths = new Set<string>();
+  for (const diff of diffs) {
+    if (diff.old_path) paths.add(diff.old_path);
+    if (diff.new_path) paths.add(diff.new_path);
+    if (diff.collapsed || diff.too_large || typeof diff.diff !== "string") {
+      partial = true;
       continue;
     }
-    if (!insideHunk || line.startsWith("\\ No newline")) {
-      continue;
-    }
-    if (line.startsWith("+") && !line.startsWith("+++")) {
-      if (
-        input.location.newLine === newLine &&
-        input.location.oldLine === undefined
-      ) {
-        return { newLine };
-      }
-      newLine += 1;
-      continue;
-    }
-    if (line.startsWith("-") && !line.startsWith("---")) {
-      if (
-        input.location.oldLine === oldLine &&
-        input.location.newLine === undefined
-      ) {
-        return { oldLine };
-      }
-      oldLine += 1;
-      continue;
-    }
-    if (
-      contextLineMatchesLocation({ location: input.location, oldLine, newLine })
-    ) {
-      return { oldLine, newLine };
-    }
-    oldLine += 1;
-    newLine += 1;
+    // GitLab diffs start at the first hunk, without ---/+++ file headers.
+    for (const line of diff.diff.split("\n"))
+      if (line.startsWith("+") || line.startsWith("-")) changedLines += 1;
   }
-  return null;
-}
-
-function contextLineMatchesLocation(input: {
-  readonly location: ReviewFindingLocation;
-  readonly oldLine: number;
-  readonly newLine: number;
-}): boolean {
-  if (
-    input.location.oldLine !== undefined &&
-    input.location.newLine !== undefined
-  ) {
-    return (
-      input.location.oldLine === input.oldLine &&
-      input.location.newLine === input.newLine
-    );
-  }
-  if (input.location.oldLine !== undefined) {
-    return input.location.oldLine === input.oldLine;
-  }
-  return input.location.newLine === input.newLine;
+  return {
+    changedFiles: diffs.length,
+    changedLines,
+    partial,
+    paths: [...paths],
+  };
 }
 
 function findExistingNote(input: {

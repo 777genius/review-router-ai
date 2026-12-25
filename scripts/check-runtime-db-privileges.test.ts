@@ -74,7 +74,9 @@ pg.Client = class extends EventEmitter {
       else if (peer) allowed = f.peerMembership === name;
       else if (wholeTable) allowed = f.tableAuthority === privilege;
       else {
-        allowed = !((f.role === "reviewrouter_api" && ((name === 'public."RepositoryConnection"' && privilege === "UPDATE") || name.includes("rr_installation_inventory_advance"))) ||
+        allowed = !((["reviewrouter_api", "reviewrouter_worker"].includes(f.role) && name.includes("rr_gitlab_inventory_apply")) ||
+          (f.role === "reviewrouter_web" && name === 'public."RepositoryConnection"') ||
+          (f.role === "reviewrouter_api" && ((name === 'public."RepositoryConnection"' && privilege === "UPDATE") || name.includes("rr_installation_inventory_advance"))) ||
           (f.role === "reviewrouter_worker" && ((name === 'public."GitHubInstallation"' && privilege === "UPDATE") || name.includes("rr_removed_installation_unselect_repositories") || name.includes("rr_repository_webhook_apply"))));
         if (f.missingPermission === name || f.missingReadColumn === name + "." + parameters[1]) allowed = false;
         if (f.excessAuthority === name) allowed = true;
@@ -168,7 +170,7 @@ describe("runtime capability verifier stdin contract", () => {
     const result = runCheck({}, "file");
     expect(result.status, result.stderr).toBe(0);
     expect(result.report?.currentPrivileges.status).toBe("pass");
-    expect(result.state).toEqual({ probes: 59, historyReads: 1, closed: true });
+    expect(result.state).toEqual({ probes: 61, historyReads: 1, closed: true });
   });
 
   it("matches the artifact emitted by the pinned TypeScript compiler", () => {
@@ -181,9 +183,10 @@ describe("runtime capability verifier stdin contract", () => {
   }, 65_000);
 
   it.each([
-    ["reviewrouter_worker", 59],
-    ["reviewrouter_api", 22],
-    ["reviewrouter", 61],
+    ["reviewrouter_web", 10],
+    ["reviewrouter_worker", 61],
+    ["reviewrouter_api", 24],
+    ["reviewrouter", 62],
   ] as const)(
     "accepts the adopted capabilities for %s from another working directory",
     (role, checked) => {

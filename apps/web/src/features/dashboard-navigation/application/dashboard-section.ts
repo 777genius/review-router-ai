@@ -39,14 +39,14 @@ export const DASHBOARD_NAV_SECTIONS = DASHBOARD_SECTIONS.filter(
 export const dashboardSectionMeta: Record<
   DashboardSection,
   {
-    readonly eyebrow: string;
+    /** Small line above the title; omitted when it only repeats the title. */
+    readonly eyebrow?: string;
     readonly title: string;
     readonly description: string;
     readonly navDescription: string;
   }
 > = {
   repositories: {
-    eyebrow: "Repository setup",
     title: "Repositories",
     description:
       "Choose a provider and follow each repository's setup steps. Finish its connection and workflow setup here.",

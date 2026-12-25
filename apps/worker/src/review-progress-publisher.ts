@@ -1,15 +1,20 @@
 import { createHash } from "node:crypto";
 import {
   formatGithubProgressComment,
+  formatGithubReviewOutcomeNotice,
   githubProgressCommentMarker,
+  githubReviewOutcomeNoticeMarker,
+  type ProgressSnapshot,
 } from "@reviewrouter/features-review-progress";
 import type { Clock } from "@reviewrouter/shared";
 import {
   ReviewProgressGitHubError,
   ReviewProgressGitHubGateway,
   type ReviewProgressGitHubRequester,
+  type UpsertReviewProgressCommentInput,
   type UpsertReviewProgressCommentResult,
 } from "./review-progress-github-gateway";
+import { isCapacityLimitedScan } from "./review-progress-github-comment-policy";
 import { publicationRetryPlan } from "./review-progress-publication-retry-policy";
 import { classifyGitHubFailure } from "./review-progress-github-retry-policy";
 import { parseSnapshot } from "./review-progress-snapshot-policy";
@@ -38,6 +43,14 @@ export type ReviewProgressPublicationStore = Pick<
   | "suppress"
   | "releaseOwnStaleNoWriteClaim"
 >;
+
+type ProgressGitHub = Readonly<{
+  gateway: ReviewProgressGitHubGateway;
+  target: Omit<
+    UpsertReviewProgressCommentInput,
+    "body" | "knownCommentId" | "marker"
+  >;
+}>;
 
 export type ReviewProgressPublisherResult = Readonly<{
   claimed: number;
@@ -137,9 +150,11 @@ export class ReviewProgressPublisher {
     signal: AbortSignal,
   ): Promise<void> {
     const now = this.clock.now();
+    let snapshot: ProgressSnapshot;
     let body: string;
     try {
-      body = formatGithubProgressComment(parseSnapshot(publication.snapshot));
+      snapshot = parseSnapshot(publication.snapshot);
+      body = formatGithubProgressComment(snapshot);
     } catch {
       await this.suppressPublication(
         publication,
@@ -152,18 +167,50 @@ export class ReviewProgressPublisher {
     const bodyHash = sha256(body);
     if (await this.deferForBusyInstallation(publication, now, result)) return;
     let published: UpsertReviewProgressCommentResult | null = null;
+    let noticeMutated = false;
     try {
-      published = await this.upsertProgressComment(publication, body, signal);
+      const github = await this.openGateway(publication, signal);
+      const progress = {
+        ...github.target,
+        ...(publication.commentId === null
+          ? {}
+          : { knownCommentId: Number(publication.commentId) }),
+        marker: githubProgressCommentMarker,
+        body,
+      };
+      if (snapshot.phase !== "terminal") {
+        published = await github.gateway.upsert(progress);
+      } else {
+        const notice = await this.settleOutcomeNotice(github, snapshot);
+        noticeMutated = notice.mutated;
+        if (notice.keepProgress) {
+          // No notice could be posted; the progress comment's final text
+          // stays as the pull request's only account of the outcome.
+          published = await github.gateway.upsert(progress);
+        } else {
+          const retired = await github.gateway.retire(progress);
+          if (retired.outcome === "removed") {
+            await this.settleRemovedComment(
+              publication,
+              retired.mutated || noticeMutated,
+              result,
+            );
+            return;
+          }
+          published = retired.kept;
+        }
+      }
       await this.settlePublishedMutation(
         publication,
         published,
         bodyHash,
         result,
+        noticeMutated,
       );
     } catch (error) {
       await this.handlePublishFailure(
         publication,
-        error,
+        noticeMutated ? mutationMayHaveLanded(error) : error,
         result,
         published,
         signal.aborted,
@@ -172,11 +219,10 @@ export class ReviewProgressPublisher {
   }
 
   /** Keep installation-scoped GitHub effects separate from store settlement. */
-  private async upsertProgressComment(
+  private async openGateway(
     publication: ClaimedReviewProgress,
-    body: string,
     signal: AbortSignal,
-  ): Promise<UpsertReviewProgressCommentResult> {
+  ): Promise<ProgressGitHub> {
     let installation: Awaited<
       ReturnType<ReviewProgressInstallationRequesterFactory>
     >;
@@ -212,18 +258,77 @@ export class ReviewProgressPublisher {
         now: () => this.clock.now(),
       },
     );
-    return gateway.upsert({
-      owner: publication.repository.owner,
-      repo: publication.repository.name,
-      pullNumber: publication.scope.pullRequestNumber,
-      expectedHeadSha: publication.headSha,
-      expectedBotLogin: installation.botLogin,
-      ...(publication.commentId === null
-        ? {}
-        : { knownCommentId: Number(publication.commentId) }),
-      marker: githubProgressCommentMarker,
-      body,
+    return {
+      gateway,
+      target: {
+        owner: publication.repository.owner,
+        repo: publication.repository.name,
+        pullNumber: publication.scope.pullRequestNumber,
+        expectedHeadSha: publication.headSha,
+        expectedBotLogin: installation.botLogin,
+      },
+    };
+  }
+
+  /**
+   * A finished review's progress comment is removed, so the pull request must
+   * still show its outcome. Complete and incomplete reviews have their summary
+   * and a replaced one hands over to the newer review; a failed or cancelled
+   * one gets an outcome notice first. Any older notice of an earlier review is
+   * removed, so the pull request never shows a stale failure.
+   */
+  private async settleOutcomeNotice(
+    github: ProgressGitHub,
+    snapshot: ProgressSnapshot,
+  ): Promise<Readonly<{ keepProgress: boolean; mutated: boolean }>> {
+    const noticeBody = formatGithubReviewOutcomeNotice(snapshot);
+    const notice = {
+      ...github.target,
+      marker: githubReviewOutcomeNoticeMarker,
+    };
+    try {
+      if (noticeBody === null) {
+        const removed = await github.gateway.removeMarked(notice);
+        return { keepProgress: false, mutated: removed.removed > 0 };
+      }
+      const posted = await github.gateway.upsert({
+        ...notice,
+        body: noticeBody,
+      });
+      return { keepProgress: false, mutated: posted.operation !== "unchanged" };
+    } catch (error) {
+      // A pull request with too many comments to scan, or an App that may not
+      // write here: keep the progress comment's final text instead.
+      if (
+        isCapacityLimitedScan(error) ||
+        (error instanceof ReviewProgressGitHubError &&
+          error.kind === "revoked_app")
+      ) {
+        return { keepProgress: noticeBody !== null, mutated: false };
+      }
+      throw error;
+    }
+  }
+
+  /** The comment is gone; record that no comment of ours remains on the PR. */
+  private async settleRemovedComment(
+    publication: ClaimedReviewProgress,
+    mutated: boolean,
+    result: { published: number; deferred: number },
+  ): Promise<void> {
+    const completed = await this.store.complete({
+      publication,
+      commentId: null,
+      bodyHash: null,
+      now: this.clock.now(),
+      // A stale DELETE may have removed a successor's comment; repair it.
+      repairOnFenceLoss: mutated,
     });
+    if (!completed) {
+      result.deferred += 1;
+      return;
+    }
+    result.published += 1;
   }
 
   /** Preserve installation-budget deferral independently of GitHub writes. */
@@ -262,6 +367,8 @@ export class ReviewProgressPublisher {
     published: UpsertReviewProgressCommentResult,
     bodyHash: string,
     result: { published: number; deferred: number },
+    /** The outcome notice changed GitHub in this pass. */
+    otherMutation = false,
   ): Promise<void> {
     if (published.duplicateCommentIds.length > 0) {
       const retryOutcome = await this.store.retry({
@@ -278,7 +385,8 @@ export class ReviewProgressPublisher {
       });
       if (
         retryOutcome === "stale" &&
-        (published.operation === "updated" ||
+        (otherMutation ||
+          published.operation === "updated" ||
           published.operation === "reconciled" ||
           published.operation === "duplicate_deleted")
       ) {
@@ -297,7 +405,7 @@ export class ReviewProgressPublisher {
       commentId: BigInt(published.commentId),
       bodyHash,
       now: this.clock.now(),
-      repairOnFenceLoss: published.operation !== "unchanged",
+      repairOnFenceLoss: otherMutation || published.operation !== "unchanged",
     });
     if (!completed) {
       result.deferred += 1;
@@ -423,6 +531,17 @@ export class ReviewProgressPublisher {
       result.failed += 1;
     }
   }
+}
+
+/** Mark a failure that follows an earlier GitHub write in the same pass. */
+function mutationMayHaveLanded(error: unknown): unknown {
+  if (!(error instanceof ReviewProgressGitHubError)) return error;
+  return new ReviewProgressGitHubError(
+    error.kind,
+    error.message,
+    { ...error.metadata, mutationMayHaveLanded: true },
+    { cause: error },
+  );
 }
 
 function sha256(value: string): string {

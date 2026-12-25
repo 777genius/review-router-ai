@@ -1,6 +1,4 @@
-import { Agent as HttpAgent } from "node:http";
-import { Agent as HttpsAgent } from "node:https";
-import { performance } from "node:perf_hooks";
+import { requestDeadlineAgent } from "../oauth/request-deadline-agent";
 import {
   Issuer,
   custom,
@@ -46,7 +44,7 @@ export class OpenIdGitHubConnectionOAuth implements GitHubConnectionOAuthPort {
     });
     this.client[custom.http_options] = (url) => ({
       timeout: requestTimeoutMs,
-      agent: requestDeadlineAgent(url),
+      agent: requestDeadlineAgent(url, requestTimeoutMs),
     });
   }
 
@@ -203,28 +201,4 @@ function accessDeadline(tokens: TokenSet): Date | null {
   )
     throw new GitHubConnectionFailure("provider-invalid");
   return deadline;
-}
-
-/** One private connection owns the request deadline, including response reads. */
-function requestDeadlineAgent(url: URL): HttpAgent {
-  const expiresAt = performance.now() + requestTimeoutMs;
-  const agent: HttpAgent =
-    url.protocol === "https:"
-      ? new HttpsAgent({ keepAlive: false })
-      : new HttpAgent({ keepAlive: false });
-  const createConnection = agent.createConnection.bind(agent);
-  agent.createConnection = (options, callback) => {
-    // The public native HTTP/HTTPS agents synchronously return their socket.
-    const socket = createConnection(options, callback);
-    if (socket === null || socket === undefined)
-      throw new GitHubConnectionFailure("provider-unavailable");
-    const deadline = setTimeout(
-      () => socket.destroy(new Error("github_connection_deadline")),
-      Math.max(0, expiresAt - performance.now()),
-    );
-    deadline.unref();
-    socket.once("close", () => clearTimeout(deadline));
-    return socket;
-  };
-  return agent;
 }

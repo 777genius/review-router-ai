@@ -115,8 +115,21 @@ export async function createConnectionTestDatabase(adminUrl: string) {
         "CentralAccountBinding", "CentralClosedAccountFence", "WorkspaceEntitlement", "WorkspaceMember", "Workspace",
         "UserExternalIdentity", "User" CASCADE`);
     },
-    async owner(): Promise<GitHubConnectionActor> {
-      const admission = await centralAdmission(database.sql);
+    async owner(options?: {
+      sessionLifetimeMs: number;
+    }): Promise<GitHubConnectionActor> {
+      const deadline = options
+        ? new Date(Date.now() + options.sessionLifetimeMs)
+        : undefined;
+      const admission = await centralAdmission(
+        database.sql,
+        deadline
+          ? {
+              admissionExpiresAt: deadline,
+              sessionDeadline: deadline,
+            }
+          : {},
+      );
       let userId: string | undefined;
       let sessionId: string | undefined;
       const committed = await database.store.withLogin(

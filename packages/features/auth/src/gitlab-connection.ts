@@ -1,0 +1,22 @@
+export type * from "./domain/gitlab-connection";
+export type * from "./application/ports/gitlab-connection-oauth-port";
+export { OpenIdGitLabConnectionOAuth } from "./infrastructure/gitlab/openid-gitlab-connection-oauth";
+export {
+  deriveGitLabWebhookSecret,
+  gitLabWebhookConfigurationDigest,
+  verifyGitLabWebhookSecret,
+} from "./infrastructure/gitlab/gitlab-webhook-secret";
+export type { ScmConsentActor } from "./domain/scm-consent-actor";
+export type * from "./application/ports/gitlab-connection-store-port";
+export {
+  beginGitLabConnection,
+  completeGitLabConnection,
+  disconnectGitLabConnection,
+  withGitLabConnection,
+} from "./application/use-cases/gitlab-connection-consent";
+export { PrismaGitLabConnectionStore } from "./infrastructure/prisma/prisma-gitlab-connection-store";
+export {
+  PrismaGitLabAutomationStore,
+  type GitLabAutomationIdentity,
+  type GitLabAutomationProjectIdentity,
+} from "./infrastructure/prisma/prisma-gitlab-automation-store";

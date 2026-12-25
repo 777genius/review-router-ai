@@ -1,3 +1,11 @@
+import {
+  assessMergeRisk,
+  formatMergeRiskReason,
+  mergeRiskLabel,
+  type MergeRiskAssessment,
+  type MergeRiskChangeFacts,
+  type MergeRiskPriorFindings,
+} from "@reviewrouter/shared";
 import type {
   ReviewFinding,
   ReviewFindingSeverity,
@@ -131,6 +139,9 @@ export function renderFindingsSummaryMarkdown(input: {
   readonly sourceBaseUrl?: string | undefined;
   readonly reviewState?: ReviewSummaryState | undefined;
   readonly bannerBaseUrl?: string | undefined;
+  /** Measured diff facts for the merge-risk score; omit when unknown. */
+  readonly change?: MergeRiskChangeFacts | undefined;
+  readonly priorFindings?: MergeRiskPriorFindings | undefined;
   readonly maxBytes?: number | undefined;
 }): string {
   const maxBytes = input.maxBytes ?? maxPublicationBodyBytes;
@@ -149,7 +160,14 @@ export function renderFindingsSummaryMarkdown(input: {
           : "⚪";
   const lines = [`${icon} **${heading}**`];
   if (input.reviewState === "incomplete") lines.push("", copy.incomplete);
-  const banner = renderBanner(input, counts);
+  const risk = assessMergeRisk({
+    findings: counts,
+    reviewState: input.reviewState,
+    change: input.change,
+    priorFindings: input.priorFindings,
+  });
+  lines.push("", renderMergeRisk(risk));
+  const banner = renderBanner(input, counts, risk);
   if (banner) lines.push("", banner);
   const sorted = [...input.findings].sort(compareFindings);
   let omitted = 0;
@@ -434,6 +452,7 @@ function renderBanner(
     readonly reviewState?: ReviewSummaryState | undefined;
   },
   counts: SeverityCounts,
+  risk: MergeRiskAssessment,
 ): string {
   const base = safeHttpsBase(input.bannerBaseUrl ?? "");
   if (
@@ -453,6 +472,7 @@ function renderBanner(
       major: String(counts.major),
       minor: String(counts.minor),
       info: String(counts.info),
+      risk: String(risk.score),
       theme: "auto",
       layout,
     });
@@ -465,6 +485,14 @@ function renderBanner(
     `<source media="(max-width: 600px)" srcset="${url("compact")}">`,
     `<img src="${url("wide")}" alt="${alt}" width="100%">`,
     "</picture>",
+  ].join("\n");
+}
+
+/** Banner-style chrome stays English, like the review banner image. */
+function renderMergeRisk(risk: MergeRiskAssessment): string {
+  return [
+    `**Review score: ${risk.score}/5 · ${mergeRiskLabel(risk.score)}**`,
+    `<sub>Why this score: ${escapeHtml(risk.reasons.map(formatMergeRiskReason).join("; "))}.</sub>`,
   ].join("\n");
 }
 

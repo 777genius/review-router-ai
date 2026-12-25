@@ -40,6 +40,8 @@ function repositoryFilterResultLabel(filter: RepositorySetupFilter): string {
       return "repositories need attention";
     case "setting_up":
       return "repositories setting up";
+    case "unverified":
+      return "repositories awaiting review verification";
     case "ready":
       return "ready repositories";
     case "not_set_up":

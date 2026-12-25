@@ -1,4 +1,5 @@
 import { HomeFaq } from "./home-faq";
+import { HomeFaqBackdrop } from "./home-faq-backdrop";
 import { HomeFeatures } from "./home-features";
 import { HomeFinalCta } from "./home-final-cta";
 import "./home-landing.css";
@@ -97,6 +98,7 @@ export async function HomePage(): Promise<React.ReactElement> {
   const ctaContext = {
     appInstallUrl,
     hasConnectedApp,
+    signedIn: mutationStatus.signedIn,
     githubHref,
     githubLabel,
   };
@@ -111,6 +113,7 @@ export async function HomePage(): Promise<React.ReactElement> {
       <HomeHero {...ctaContext} />
       <HomeFeatures />
       <div className="rr-home-faq-wrap rr-home-motion">
+        <HomeFaqBackdrop />
         <HomeFaq />
       </div>
       <HomeFinalCta {...ctaContext} />

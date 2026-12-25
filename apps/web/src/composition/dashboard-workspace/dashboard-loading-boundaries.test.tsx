@@ -1337,6 +1337,50 @@ describe("dashboard server loading boundaries", () => {
     },
   );
 
+  it("shows GitLab setup facts without rendering GitHub setup controls", async () => {
+    const loaded = await loadDashboardSectionData(
+      workspace,
+      "repositories",
+      access,
+    );
+    const repository = loaded.repositories[0]!;
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <WorkspaceCard
+          data={{
+            ...loaded,
+            repositories: [
+              {
+                ...repository,
+                provider: "gitlab",
+                externalRepositoryId: "42",
+                sourceBaseUrl: "https://gitlab.com",
+                setupStatus: "configured",
+              },
+            ],
+          }}
+          mutationsEnabled
+          selectedSection="repositories"
+          params={{}}
+          repositoryAccess={access}
+          workspaceKey="acme"
+          appInstallUrl={null}
+          modelOptions={[]}
+        />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("CI setup recorded");
+    expect(html).toContain("Review not verified");
+    expect(html).toContain("Recheck GitLab setup");
+    expect(html).toContain("projectId=42&amp;workspaceId=workspace-a");
+    expect(html).not.toContain(
+      'aria-label="Pause reviews for this repository"',
+    );
+    expect(html).not.toContain(
+      "Choosing a provider for GitLab projects is not available yet",
+    );
+  });
+
   it("renders Other without model configuration or repository health", async () => {
     const data = await loadDashboardSectionData(workspace, "setup", access);
     const html = renderToStaticMarkup(

@@ -1,13 +1,16 @@
 import {
   GitHubAppInstallPermissionDialog,
-  GitLabBetaConnectButton,
+  GitLabConnectButton,
 } from "../../../source-connections/ui";
+import { GitLabSignInButton } from "../../../auth/ui";
 import { LoadingLinkButton } from "../../../site-chrome/ui";
 import { SourceProviderLabel } from "../../../provider-catalog/ui";
 
 export type HomeCtaClusterProps = {
   appInstallUrl: string | null;
   hasConnectedApp: boolean;
+  /** Signed-out visitors sign in with GitLab and land on the dashboard. */
+  signedIn: boolean;
   githubHref: string;
   githubLabel: string;
   size?: "md" | "lg";
@@ -19,6 +22,7 @@ export type HomeCtaClusterProps = {
 export function HomeCtaCluster({
   appInstallUrl,
   hasConnectedApp,
+  signedIn,
   githubHref,
   githubLabel,
   size = "lg",
@@ -56,12 +60,27 @@ export function HomeCtaCluster({
           />
         </LoadingLinkButton>
       )}
-      <GitLabBetaConnectButton
-        size={size}
-        variant="solid"
-        className={`${ctaClassName} home-install-cta--gitlab`}
-        labelClassName={labelClassName}
-      />
+      {signedIn ? (
+        <GitLabConnectButton
+          size={size}
+          variant="solid"
+          className={`${ctaClassName} home-install-cta--gitlab`}
+          labelClassName={labelClassName}
+        />
+      ) : (
+        <GitLabSignInButton
+          callbackUrl="/dashboard"
+          size={size}
+          variant="solid"
+          className={`${ctaClassName} home-install-cta--gitlab`}
+        >
+          <SourceProviderLabel
+            provider="gitlab"
+            label="Connect GitLab"
+            className={labelClassName}
+          />
+        </GitLabSignInButton>
+      )}
     </div>
   );
 }

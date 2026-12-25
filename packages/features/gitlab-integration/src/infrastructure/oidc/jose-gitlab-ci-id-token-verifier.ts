@@ -1,4 +1,9 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import {
+  createRemoteJWKSet,
+  errors,
+  jwtVerify,
+  type JWTVerifyGetKey,
+} from "jose";
 import type { GitLabCiIdTokenVerifierPort } from "../../application/ports/gitlab-ci-id-token-verifier-port";
 import {
   defaultGitLabIssuer,
@@ -32,11 +37,19 @@ export class JoseGitLabCiIdTokenVerifier implements GitLabCiIdTokenVerifierPort 
     readonly token: string;
     readonly audience: string;
   }): Promise<GitLabCiIdTokenClaims> {
-    const verified = await jwtVerify(input.token, this.jwks, {
-      issuer: this.issuer,
-      audience: input.audience,
-      clockTolerance: this.clockToleranceSeconds,
-    });
+    let verified;
+    try {
+      verified = await jwtVerify(input.token, this.jwks, {
+        issuer: this.issuer,
+        audience: input.audience,
+        clockTolerance: this.clockToleranceSeconds,
+      });
+    } catch (error) {
+      if (error instanceof errors.JWKSTimeout) {
+        throw new Error("gitlab_ci_jwks_unavailable", { cause: error });
+      }
+      throw error;
+    }
 
     return gitLabCiIdTokenClaimsSchema.parse(verified.payload);
   }

@@ -70,6 +70,7 @@ model Workspace {
   members                      WorkspaceMember[]
   installations                GitHubInstallation[]
   gitLabInstallations          GitLabInstallation[]
+  gitLabProjectProvisioning   GitLabProjectProvisioning[]
   repositories                 RepositoryConnection[]
   provisioning                 WorkflowProvisioning[]
   orgRulesets                  OrgRulesetProvisioning[]
@@ -111,7 +112,10 @@ model User {
   centralAdoptionIntents          CentralAdoptionIntent[]
   githubAuthorizations            GitHubUserAuthorization[]
   githubConnectionIntents         GitHubConnectionIntent[]
+  gitLabAuthorizations            GitLabUserAuthorization[]
+  gitLabConnectionIntents         GitLabConnectionIntent[]
   gitLabInstallations             GitLabInstallation[]
+  gitLabProjectProvisioning      GitLabProjectProvisioning[]
   repositoryPermissionCaches      RepositoryPermissionCache[]
   memoryItems                     MemoryItem[]
   memorySuggestions               MemorySuggestion[]
@@ -408,6 +412,98 @@ model UserExternalIdentity {
 
 // A logout generation cannot create new SCM consent after pending work is cancelled.
 // Retain this denial independently from identity sessions and established grants.
+model GitLabUserAuthorization {
+  id                    String    @id @default(cuid())
+  userId                String
+  sourceBaseUrl         String    @db.VarChar(2048)
+  clientId              String    @db.VarChar(256)
+  externalUserId        String    @db.VarChar(32)
+  login                 String    @db.VarChar(256)
+  scope                 String    @db.VarChar(16)
+  revision              Int       @default(0)
+  status                String    @db.VarChar(24)
+  encryptedAccessToken  String?
+  encryptedRefreshToken String?
+  accessTokenExpiresAt  DateTime  @db.Timestamptz(3)
+  refreshAttemptId      String?   @db.Uuid
+  refreshDeadline       DateTime? @db.Timestamptz(3)
+  createdAt             DateTime  @db.Timestamptz(3)
+  updatedAt             DateTime  @db.Timestamptz(3)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectProvisioning   GitLabProjectProvisioning[]
+
+  @@unique([id, userId])
+  @@unique([userId, sourceBaseUrl])
+  @@unique([sourceBaseUrl, externalUserId])
+}
+
+// Non-secret receipt for uncertain provider mutations. A pending phase is
+// never replayed automatically after a crash or lost GitLab response.
+model GitLabProjectProvisioning {
+  id                    String   @id @db.Uuid
+  userId                String
+  workspaceId           String
+  authorizationId       String
+  authorizationRevision Int
+  projectId             String   @unique @db.VarChar(32)
+  username              String   @unique @db.VarChar(64)
+  phase                 String   @db.VarChar(32)
+  accountId             String?  @db.VarChar(32)
+  tokenId               String?  @db.VarChar(32)
+  rotationAttemptId     String?  @db.Uuid
+  replacementTokenId    String?  @db.VarChar(32)
+  webhookCreatePending  Boolean  @default(false)
+  webhookVerifiedAt     DateTime? @db.Timestamptz(3)
+  webhookConfigDigest   String? @db.VarChar(64)
+  managedBranchName     String? @db.VarChar(64)
+  managedBranchBaseSha  String? @db.Char(40)
+  managedBranchCommitSha String? @db.Char(40)
+  managedBranchRuntimeImage String? @db.VarChar(256)
+  managedBranchBaseHasRootCi Boolean?
+  managedBranchState    String? @db.VarChar(24)
+  createdAt             DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @db.Timestamptz(3)
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  workspace             Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  authorization         GitLabUserAuthorization @relation(fields: [authorizationId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  publisherCredential   GitLabProjectPublisherCredential?
+
+  @@index([workspaceId, phase])
+}
+
+// Project bot credential encrypted with the existing server token key. The
+// human OAuth grant and the credential are distinct and never sent to a model.
+model GitLabProjectPublisherCredential {
+  provisioningId String   @id @db.Uuid
+  accountId      String   @db.VarChar(32)
+  tokenId        String   @db.VarChar(32)
+  ciphertext     String
+  expiresAt      DateTime @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  provisioning   GitLabProjectProvisioning @relation(fields: [provisioningId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+}
+
+model GitLabConnectionIntent {
+  stateDigest       String    @id @db.Char(64)
+  userId            String
+  sessionDigest     String    @db.Char(64)
+  sourceBaseUrl     String    @db.VarChar(2048)
+  clientId          String    @db.VarChar(256)
+  callbackUrl       String    @db.VarChar(2048)
+  requestedScope    String    @default("read_api") @db.VarChar(16)
+  expectedRevision  Int?
+  encryptedVerifier String?
+  status            String    @db.VarChar(16)
+  createdAt         DateTime  @db.Timestamptz(3)
+  expiresAt         DateTime  @db.Timestamptz(3)
+  claimedAt         DateTime? @db.Timestamptz(3)
+  completedAt       DateTime? @db.Timestamptz(3)
+  user              User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, sourceBaseUrl, expiresAt])
+  @@index([sessionDigest, status])
+}
+
 model GitHubConsentSessionFence {
   sessionDigest String   @id @db.Char(64)
   closedAt      DateTime @db.Timestamptz(3)
@@ -1745,6 +1841,19 @@ model ReviewRequestedIntent {
   @@index([repositoryConnectionId, sourceRunId, sourceRunAttempt])
   @@index([rerunPredecessorRequestId])
   @@index([claimUntil, requestId])
+}
+
+// Trusted protected-pipeline configuration captured under the existing
+// review-request dispatch claim. No credential material is stored here.
+model GitLabProtectedReviewConfig {
+  requestId       String   @id
+  protectedBranch String
+  targetBranch    String?
+  configSha       String
+  configRefUri    String
+  runtimeImage    String?
+  capturedAt      DateTime @default(now())
+  submittedPipelineId String? @unique
 }
 
 model ReviewExecutionStreamV2 {

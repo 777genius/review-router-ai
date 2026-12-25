@@ -1,3 +1,4 @@
+import type { MergeRiskChangeFacts } from "@reviewrouter/shared";
 import type {
   ReviewPublicationSkippedInlineFinding,
   ReviewPublisherPort,
@@ -22,7 +23,22 @@ export type GitHubSummaryReviewPublisherOptions = {
   readonly apiBaseUrl?: string | undefined;
   readonly fetchImpl?: FetchLike | undefined;
   readonly tokenRefresh?: GitHubCommentTokenRefresh | undefined;
+  /** Diff facts the caller already has; when set, no file list is read. */
+  readonly changeFacts?: MergeRiskChangeFacts | undefined;
+  /** Receives a stable code when optional score facts are unavailable. */
+  readonly onWarning?: ((code: string) => void) | undefined;
 };
+
+type GitHubPullRequestFile = {
+  readonly filename?: unknown;
+  readonly previous_filename?: unknown;
+  readonly additions?: unknown;
+  readonly deletions?: unknown;
+};
+
+// Beyond 1000 files the change is large anyway; mark it partial instead of
+// spending up to 30 requests on GitHub's 3000-file listing limit.
+const maxPullRequestFilePages = 10;
 
 type GitHubIssueComment = {
   readonly id: number;
@@ -43,6 +59,13 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
   private readonly fetchImpl: FetchLike;
   private readonly tokenRefresh: GitHubCommentTokenRefresh | null;
   private tokenRefreshAttempted = false;
+  private readonly changeFacts: MergeRiskChangeFacts | undefined;
+  private readonly onWarning: ((code: string) => void) | undefined;
+  /** One file-list read per pull request head, however often it republishes. */
+  private readonly changeFactsByHead = new Map<
+    string,
+    MergeRiskChangeFacts | undefined
+  >();
 
   constructor(options: GitHubSummaryReviewPublisherOptions) {
     const token = options.token.trim();
@@ -58,6 +81,8 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
     );
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.tokenRefresh = options.tokenRefresh ?? null;
+    this.changeFacts = options.changeFacts;
+    this.onWarning = options.onWarning;
   }
 
   async publishReview(plan: ReviewPublicationPlan) {
@@ -75,6 +100,12 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
       issueNumber,
       marker,
     });
+    // Sequential on purpose: only one request may perform the token refresh.
+    const change = await this.changeFactsFor(plan, {
+      owner,
+      repo,
+      issueNumber,
+    });
     const externalId = await this.upsertComment({
       owner,
       repo,
@@ -84,6 +115,7 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
         plan,
         bannerBaseUrl: this.bannerBaseUrl,
         reviewState: this.reviewState,
+        change,
       }),
     });
 
@@ -111,6 +143,77 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
       skippedInlineFindings,
       externalIds: [`github:summary:${externalId}`],
     };
+  }
+
+  /**
+   * Read the file list only when it can affect the score: never when the
+   * caller supplied facts, never for a critical finding (always 1/5), and at
+   * most once per pull request head.
+   */
+  private async changeFactsFor(
+    plan: ReviewPublicationPlan,
+    input: {
+      readonly owner: string;
+      readonly repo: string;
+      readonly issueNumber: number;
+    },
+  ): Promise<MergeRiskChangeFacts | undefined> {
+    if (this.changeFacts) return this.changeFacts;
+    if (plan.findings.some((finding) => finding.severity === "critical"))
+      return undefined;
+    const key = `${plan.target.repositoryFullName}#${input.issueNumber}@${plan.target.headSha}`;
+    if (this.changeFactsByHead.has(key)) return this.changeFactsByHead.get(key);
+    const facts = await this.readChangeFacts(input);
+    this.changeFactsByHead.set(key, facts);
+    return facts;
+  }
+
+  /**
+   * Diff facts only refine the merge-risk score, so an unreadable file list
+   * must not block the summary; the score then omits size and paths and the
+   * failure is reported through `onWarning`.
+   */
+  private async readChangeFacts(input: {
+    readonly owner: string;
+    readonly repo: string;
+    readonly issueNumber: number;
+  }): Promise<MergeRiskChangeFacts | undefined> {
+    try {
+      let changedLines = 0;
+      let changedFiles = 0;
+      const paths = new Set<string>();
+      for (let page = 1; page <= maxPullRequestFilePages; page += 1) {
+        const files = await this.requestJson<GitHubPullRequestFile[]>({
+          method: "GET",
+          path: `/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/pulls/${input.issueNumber}/files?per_page=100&page=${page}`,
+          label: "github_pull_request_files_lookup",
+        });
+        if (!Array.isArray(files))
+          return this.warn("github_pull_request_files_invalid");
+        for (const file of files) {
+          if (typeof file.filename !== "string")
+            return this.warn("github_pull_request_files_invalid");
+          paths.add(file.filename);
+          if (typeof file.previous_filename === "string")
+            paths.add(file.previous_filename);
+          changedFiles += 1;
+          changedLines += count(file.additions) + count(file.deletions);
+        }
+        if (files.length < 100)
+          return { changedFiles, changedLines, paths: [...paths] };
+      }
+      return { changedFiles, changedLines, partial: true, paths: [...paths] };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "unknown_error";
+      return this.warn(
+        `github_pull_request_files_unavailable:${reason.replaceAll(/[^a-zA-Z0-9_:-]/g, "_").slice(0, 120)}`,
+      );
+    }
+  }
+
+  private warn(code: string): undefined {
+    this.onWarning?.(code);
+    return undefined;
   }
 
   private async findExistingComment(input: {
@@ -214,6 +317,12 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
     }
     return token;
   }
+}
+
+function count(value: unknown): number {
+  return Number.isSafeInteger(value) && (value as number) >= 0
+    ? (value as number)
+    : 0;
 }
 
 function splitRepositoryFullName(fullName: string): readonly [string, string] {

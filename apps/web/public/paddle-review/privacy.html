@@ -52,16 +52,19 @@
           Sign-in uses session cookies and GitHub or GitLab OAuth. Depending on
           the integration and permissions, account data includes provider
           identifiers and login, email, avatar, and workspace or organization
-          memberships. The server stores encrypted GitHub access tokens where
-          needed for the integration.
+          memberships. The server stores encrypted GitHub or GitLab access
+          tokens where needed for the integration. For managed GitLab reviews,
+          it also stores an encrypted project service-account token used to
+          publish review comments.
         </p>
         <p>
           The service processes repository and installation identifiers and
           settings, workflow configuration and setup metadata, review run status
           and normalized findings, repository health information, audit events,
-          and support diagnostics. Normalized findings may contain source
-          excerpts. We do not promise that code never enters or is never stored
-          by the service.
+          and support diagnostics. For managed GitLab reviews, findings and the
+          finalized review content are stored for publication and recovery.
+          Findings may contain file paths and source excerpts. We do not promise
+          that code never enters or is never stored by the service.
         </p>
         <p>
           When Memory is enabled, it processes user-confirmed guidance and

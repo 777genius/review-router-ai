@@ -1,0 +1,54 @@
+import { describe, expect, it, vi } from "vitest";
+import { readGitLabReviewSetupStatus } from "./gitlab-review-setup-status";
+
+const scope = {
+  workspaceId: "workspace",
+  projectId: "123",
+  userId: "user",
+  authorizationId: "grant",
+  webhookConfigDigest: "fixture",
+};
+const ready = {
+  phase: "completed",
+  selected: true,
+  archived: false,
+  installationActive: true,
+  publisherReady: true,
+  webhookReady: true,
+  managedBranchReady: true,
+  sentinel: true,
+  paused: false,
+  mode: "v2_active",
+};
+describe("GitLab review setup status", () => {
+  it.each([
+    [ready, "active"],
+    [{ ...ready, mode: null }, "pending"],
+    [{ ...ready, sentinel: false }, "pending"],
+    [{ ...ready, paused: true }, "paused"],
+    [{ ...ready, mode: "paused" }, "paused"],
+    [{ ...ready, publisherReady: false }, "needs_attention"],
+    [{ ...ready, webhookReady: false }, "needs_attention"],
+    [{ ...ready, managedBranchReady: false }, "needs_attention"],
+    [{ ...ready, phase: "suspended" }, "needs_attention"],
+  ])(
+    "returns a safe status from the scoped projection",
+    async (row, expected) => {
+      const $queryRaw = vi.fn().mockResolvedValue([row]);
+      await expect(
+        readGitLabReviewSetupStatus({ $queryRaw }, scope),
+      ).resolves.toBe(expected);
+      expect($queryRaw).toHaveBeenCalledOnce();
+    },
+  );
+  it("does not claim readiness for an inaccessible or ambiguous project", async () => {
+    const $queryRaw = vi.fn().mockResolvedValue([]);
+    await expect(
+      readGitLabReviewSetupStatus({ $queryRaw }, scope),
+    ).resolves.toBe("needs_attention");
+    $queryRaw.mockResolvedValue([ready, ready]);
+    await expect(
+      readGitLabReviewSetupStatus({ $queryRaw }, scope),
+    ).resolves.toBe("needs_attention");
+  });
+});

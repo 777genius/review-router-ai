@@ -91,6 +91,11 @@ describe.skipIf(!databaseUrl)(
             throw new Error("fixture_ci_config_path_missing");
           ciConfigPath = value.ci_config_path;
           respond(200, project());
+        } else if (
+          method === "GET" &&
+          path.startsWith(`/api/v4/projects/${projectId}/repository/files/`)
+        ) {
+          respond(404, { message: "404 File Not Found" });
         } else {
           respond(500, { message: "Unexpected fixture request" });
         }

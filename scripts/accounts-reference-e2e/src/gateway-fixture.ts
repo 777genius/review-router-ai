@@ -125,6 +125,7 @@ export async function startGatewayFixture(input: {
   const accountModels = process.argv.includes("--account-models-fixture")
     ? createAccountModelsFixture(accounts)
     : null;
+  let deviceSignInEnabled = false;
   const connectionProfiles = [
     ...new Map(
       [
@@ -238,7 +239,12 @@ export async function startGatewayFixture(input: {
       ],
       methods:
         profile.profileId === CODEX_MODEL_PROFILE && accountModels
-          ? accountModels.methods()
+          ? [
+              ...accountModels.methods(),
+              ...(deviceSignInEnabled
+                ? [{ kind: "device_code", create: true, reconnect: true }]
+                : []),
+            ]
           : profile.methods,
       accountInfo: profile.profileId === CODEX_MODEL_PROFILE,
       limitsContract: profile.limitsContract,
@@ -248,6 +254,29 @@ export async function startGatewayFixture(input: {
     catalog: () => nativeFixtureCatalog(capabilities()),
     account: (accountRef) =>
       accounts.find((account) => account.accountRef === accountRef),
+    completeDevice({ operationRef, ownerRef, displayName, accountRef }) {
+      const previous = accounts.find(
+        (account) => account.accountRef === accountRef,
+      );
+      const account: WireAccount = {
+        accountRef:
+          accountRef ??
+          `codex-device-${createHash("sha256").update(operationRef).digest("hex").slice(0, 20)}`,
+        ownerRef,
+        profileId: CODEX_MODEL_PROFILE,
+        displayName,
+        state: "active",
+        metadataRevision: (previous?.metadataRevision ?? 0) + 1,
+        authorizationEpoch: (previous?.authorizationEpoch ?? 0) + 1,
+      };
+      if (previous) accounts.splice(accounts.indexOf(previous), 1, account);
+      else accounts.push(account);
+      return {
+        accountRef: account.accountRef,
+        metadataRevision: account.metadataRevision,
+        authorizationEpoch: account.authorizationEpoch,
+      };
+    },
     async legacy(method, path, body) {
       const imported = accountModels?.import(path, body);
       if (imported) return imported;
@@ -360,6 +389,23 @@ export async function startGatewayFixture(input: {
     if (accountModels && requestUrl.pathname === "/__account-models-fixture") {
       if (request.method === "POST") accountModels.configure(await read());
       send(response, 200, accountModels.stats());
+      return;
+    }
+    if (
+      accountModels &&
+      subscriptions &&
+      requestUrl.pathname === "/__device-signin-fixture"
+    ) {
+      if (request.method === "POST") {
+        const config = await read();
+        if (typeof config.enabled === "boolean")
+          deviceSignInEnabled = config.enabled;
+        if (config.complete === true) nativeConnections.completeDevices();
+      }
+      send(response, 200, {
+        enabled: deviceSignInEnabled,
+        ...nativeConnections.deviceStats(),
+      });
       return;
     }
     if (subscriptions && requestUrl.pathname === "/__subscription-fixture") {

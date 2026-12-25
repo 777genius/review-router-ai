@@ -101,6 +101,7 @@ import {
   registerGitLabIntegrationRoutes,
   StaticGitLabRepositoryRegistry,
   normalizeGitLabSourceBaseUrl,
+  defaultGitLabAudience,
   type GitLabRepositoryContext,
   type RegisterGitLabIntegrationRoutesDependencies,
 } from "@reviewrouter/features-gitlab-integration";
@@ -150,7 +151,10 @@ import {
 } from "@reviewrouter/platform-logger";
 import { bestEffortDiagnostic, SystemClock } from "@reviewrouter/shared";
 import { AdmitLegacyReviewMutation } from "@reviewrouter/features-review-run-control";
-import { createPrismaReviewRunControlRepositories } from "@reviewrouter/features-review-run-control/composition";
+import {
+  createPrismaReviewRunControlRepositories,
+  PrismaScmRepositoryIdentityRepository,
+} from "@reviewrouter/features-review-run-control/composition";
 import { PrismaActionEntitlementPolicy } from "./action-entitlement-policy.js";
 import { ActionRateLimitPolicy } from "./action-rate-limit-policy.js";
 import { ReviewRunControlLegacyMutationAdmission } from "./review-action-v1-mutation-admission.js";
@@ -161,6 +165,11 @@ import { PrismaGitHubUserReviewThreadResolver } from "./github/prisma-github-use
 import { ReviewV2RequestIngressOutbox } from "./review-v2-request-ingress-outbox.js";
 import { FallbackGitLabRepositoryRegistry } from "./gitlab/fallback-gitlab-repository-registry.js";
 import { PrismaGitLabRepositoryRegistry } from "./gitlab/prisma-gitlab-repository-registry.js";
+import { createGitLabProtectedReviewStores } from "./gitlab/protected-review-composition.js";
+import { GitLabReviewSizeAdmission } from "./gitlab/gitlab-review-size-admission.js";
+import { registerGitLabReviewRunAuthorizationRoute } from "./gitlab/gitlab-review-run-authorization-route.js";
+import { registerGitLabWebhookRoute } from "./gitlab/gitlab-webhook-route.js";
+import { PrismaGitLabWebhookInbox } from "./gitlab/prisma-gitlab-webhook-inbox.js";
 import { PrismaHealthDependency } from "./prisma-health-dependency.js";
 import {
   registerActionMemoryRoutes,
@@ -649,10 +658,41 @@ export async function createApiApp(
       clock,
       env: process.env,
       prisma,
+      requestedIntents:
+        prisma &&
+        process.env.REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED === "true"
+          ? new PrismaReviewRequestedIntentStore(
+              prisma,
+              historyFeature
+                ? {
+                    historyCapture: {
+                      register: (tx, intent, metadata) =>
+                        historyFeature.writer.register(tx, intent, metadata),
+                      changed: (tx, intent, previous) =>
+                        historyFeature.writer.captureIntent(
+                          tx,
+                          intent,
+                          previous,
+                        ),
+                    },
+                  }
+                : {},
+            )
+          : undefined,
     });
 
   if (gitLabIntegrationDependencies) {
     await registerGitLabIntegrationRoutes(app, gitLabIntegrationDependencies);
+  }
+  if (
+    prisma &&
+    process.env.REVIEW_ROUTER_GITLAB_PROTECTED_REVIEW_ENABLED === "true"
+  ) {
+    await registerGitLabWebhookRoute(app, {
+      inbox: new PrismaGitLabWebhookInbox(prisma),
+      env: process.env,
+      now: () => clock.now(),
+    });
   }
 
   const actionControlPlaneDependencies =
@@ -990,6 +1030,18 @@ export async function createApiApp(
     disabledReviewActionV2RuntimeDependencies
       ? composeReviewActionV2ProductionRoutes({
           enabled: true,
+          ...(gitLabIntegrationDependencies?.exchange &&
+          gitLabIntegrationDependencies.protectedDispatches &&
+          gitLabIntegrationDependencies.protectedPublisherCredentials
+            ? {
+                gitlab: {
+                  exchange: gitLabIntegrationDependencies.exchange,
+                  dispatches: gitLabIntegrationDependencies.protectedDispatches,
+                  credentials:
+                    gitLabIntegrationDependencies.protectedPublisherCredentials,
+                },
+              }
+            : {}),
           ...(historyFeature ? { historyWriter: historyFeature.writer } : {}),
           ...(memoryRuntime
             ? {
@@ -1030,6 +1082,31 @@ export async function createApiApp(
           logger,
         })
       : undefined;
+  if (productionReviewActionV2Dependencies?.gitlabReviewAuthorization) {
+    await registerGitLabReviewRunAuthorizationRoute(app, {
+      service: productionReviewActionV2Dependencies.gitlabReviewAuthorization,
+      audience:
+        gitLabIntegrationDependencies?.defaultAudience ?? defaultGitLabAudience,
+    });
+  }
+  if (productionReviewActionV2Dependencies?.gitlabGatewayRuntimeConfig) {
+    await registerReviewRunCheckoutRoute(
+      app,
+      productionReviewActionV2Dependencies.gitlabGatewayRuntimeConfig,
+    );
+  }
+  if (productionReviewActionV2Dependencies?.gitlabReviewMetadata) {
+    await registerReviewRunCheckoutRoute(
+      app,
+      productionReviewActionV2Dependencies.gitlabReviewMetadata,
+    );
+  }
+  if (productionReviewActionV2Dependencies?.gitlabReviewLifecycle) {
+    await registerReviewRunCheckoutRoute(
+      app,
+      productionReviewActionV2Dependencies.gitlabReviewLifecycle,
+    );
+  }
   const standaloneUsagePrivateKey =
     !productionReviewActionV2Dependencies?.providerUsage &&
     prisma &&
@@ -1422,6 +1499,7 @@ function createDefaultGitLabIntegrationDependencies(input: {
   readonly clock: SystemClock;
   readonly env: NodeJS.ProcessEnv;
   readonly prisma?: PrismaClient | undefined;
+  readonly requestedIntents?: PrismaReviewRequestedIntentStore | undefined;
 }): RegisterGitLabIntegrationRoutesDependencies | undefined {
   const repositories = readGitLabStaticRepositories(
     input.env.REVIEW_ROUTER_GITLAB_STATIC_REPOSITORIES_JSON,
@@ -1461,7 +1539,7 @@ function createDefaultGitLabIntegrationDependencies(input: {
         ])
       : (prismaRepositoryRegistry ?? staticRepositoryRegistry);
   const exchange =
-    input.actionSessionSecret && apiToken && repositoryRegistry
+    input.actionSessionSecret && repositoryRegistry
       ? {
           verifier: new JoseGitLabCiIdTokenVerifier({
             ...(input.env.REVIEW_ROUTER_GITLAB_OIDC_ISSUER
@@ -1473,7 +1551,7 @@ function createDefaultGitLabIntegrationDependencies(input: {
           }),
           repositories: repositoryRegistry,
           mergeRequests: new GitLabMergeRequestGateway({
-            token: apiToken,
+            ...(apiToken ? { token: apiToken } : {}),
             ...(apiBaseUrl ? { apiBaseUrl } : {}),
           }),
           sessions: new JoseGitLabActionSessionTokenService(
@@ -1488,6 +1566,31 @@ function createDefaultGitLabIntegrationDependencies(input: {
           ...(apiBaseUrl ? { apiBaseUrl } : {}),
         })
       : undefined;
+  const protectedStores = createGitLabProtectedReviewStores({
+    env: input.env,
+    prisma: input.prisma,
+    exchangeConfigured: !!exchange,
+  });
+  const protectedReviewAdmission =
+    protectedStores && input.prisma && input.requestedIntents && exchange
+      ? (() => {
+          const intents = input.requestedIntents!;
+          return new GitLabReviewSizeAdmission({
+            ...exchange,
+            dispatches: protectedStores.protectedDispatches,
+            identities: new PrismaScmRepositoryIdentityRepository(
+              input.prisma!,
+            ),
+            intents,
+            commands: intents,
+            credentials: protectedStores.protectedPublisherCredentials,
+            clock: input.clock,
+            maxChangedLines: readHostedReviewMaxChangedLines(
+              input.env.REVIEW_ROUTER_HOSTED_MAX_CHANGED_LINES,
+            ),
+          });
+        })()
+      : undefined;
   if (!exchange && !installation && !installerAdminToken) {
     return undefined;
   }
@@ -1496,6 +1599,8 @@ function createDefaultGitLabIntegrationDependencies(input: {
     clock: input.clock,
     environmentStatus,
     ...(exchange ? { exchange } : {}),
+    ...(protectedStores ?? {}),
+    ...(protectedReviewAdmission ? { protectedReviewAdmission } : {}),
     ...(input.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE
       ? { defaultAudience: input.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE }
       : {}),

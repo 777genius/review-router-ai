@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   connectionRowStatus,
+  neverConnected,
   removedFromWorkspaceText,
   removeFromWorkspaceCopy,
 } from "./accounts-copy";
@@ -57,6 +58,18 @@ describe("connectionRowStatus", () => {
       "Needs attention",
     ],
     [
+      "an account that was never activated",
+      {
+        account: {
+          state: "quarantined",
+          readiness: "unavailable",
+          gatewayRevision: 1,
+        },
+      },
+      "attention",
+      "Not connected",
+    ],
+    [
       "a retired account",
       { account: { state: "tombstoned" } },
       "retired",
@@ -66,6 +79,20 @@ describe("connectionRowStatus", () => {
   ] as const)("%s", (_name, input, kind, text) => {
     expect(connectionRowStatus(input)).toEqual({ kind, text });
   });
+});
+
+test("only a quarantined account at its first revision was never connected", () => {
+  expect(neverConnected({ state: "quarantined", gatewayRevision: 1 })).toBe(
+    true,
+  );
+  // Activated before, still signing in, or not read from the Gateway.
+  expect(neverConnected({ state: "quarantined", gatewayRevision: 2 })).toBe(
+    false,
+  );
+  expect(neverConnected({ state: "staging", gatewayRevision: 1 })).toBe(false);
+  expect(neverConnected({ state: "quarantined", gatewayRevision: 0 })).toBe(
+    false,
+  );
 });
 
 describe("removedFromWorkspaceText", () => {

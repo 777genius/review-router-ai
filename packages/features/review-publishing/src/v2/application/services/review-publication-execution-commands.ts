@@ -1,5 +1,6 @@
 import {
   ReviewPublicationReceiptStatus,
+  isReleasedBeforeWrite,
   planPublicationSiblingTerminalizations,
   type ReviewPublicationClaimTerm,
   type ReviewPublicationExternalEffect,
@@ -71,8 +72,16 @@ export function buildBeginCommand(
     readonly signingKeyId: string;
   },
 ) {
+  // An attempt released before its write is closed; the next one under the same
+  // claim needs its own identity instead of replaying the closed one.
+  const released = input.view.operationAttempts.filter(
+    (attempt) =>
+      attempt.publicationOperationId ===
+        input.operation.publicationOperationId &&
+      isReleasedBeforeWrite(attempt),
+  ).length;
   const acquireRequestIdHash = digestUtf8(
-    `rr.publication-operation-begin.v2\0${input.operation.publicationOperationId}\0${input.claim.claimId}\0${input.claim.fencingToken}`,
+    `rr.publication-operation-begin.v2\0${input.operation.publicationOperationId}\0${input.claim.claimId}\0${input.claim.fencingToken}${released > 0 ? `\0released:${released}` : ""}`,
   );
   const operationAttemptId = deterministicId(
     digestUtf8,

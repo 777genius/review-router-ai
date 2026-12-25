@@ -3269,6 +3269,101 @@ describe("ReviewProgressGitHubGateway", () => {
     });
     expect(commentReads).toBe(2);
   });
+
+  describe("retire", () => {
+    const deleteRoute =
+      "DELETE /repos/{owner}/{repo}/issues/comments/{comment_id}";
+
+    it("writes the final text, then deletes our comment", async () => {
+      const fixture = githubFixture([{ id: 8, body: `old\n${marker}` }]);
+      await expect(gateway(fixture.request).retire(input())).resolves.toEqual({
+        outcome: "removed",
+        deletedCommentId: 8,
+        mutated: true,
+      });
+      expect(mutations(fixture.calls).map(({ route }) => route)).toEqual([
+        "PATCH /repos/{owner}/{repo}/issues/comments/{comment_id}",
+        deleteRoute,
+      ]);
+    });
+
+    it("never creates a comment, so a repeated pass stays removed", async () => {
+      const fixture = githubFixture([]);
+      await expect(gateway(fixture.request).retire(input())).resolves.toEqual({
+        outcome: "removed",
+        deletedCommentId: null,
+        mutated: false,
+      });
+      expect(mutations(fixture.calls)).toEqual([]);
+    });
+
+    it("does not touch a marked comment of another author", async () => {
+      const fixture = githubFixture([
+        { id: 8, body: `quoted\n${marker}`, authorLogin: "octocat" },
+      ]);
+      await expect(gateway(fixture.request).retire(input())).resolves.toEqual({
+        outcome: "removed",
+        deletedCommentId: null,
+        mutated: false,
+      });
+      expect(mutations(fixture.calls)).toEqual([]);
+    });
+
+    it("treats an already deleted comment as removed", async () => {
+      const fixture = githubFixture([{ id: 8, body: `working\n\n${marker}` }]);
+      const request: ReviewProgressGitHubRequester = async (route, params) => {
+        if (route === deleteRoute) throw { status: 404 };
+        return fixture.request(route, params);
+      };
+      await expect(gateway(request).retire(input())).resolves.toMatchObject({
+        outcome: "removed",
+        deletedCommentId: 8,
+      });
+    });
+
+    it("keeps the final text when GitHub refuses the DELETE", async () => {
+      const fixture = githubFixture([{ id: 8, body: `old\n${marker}` }]);
+      const request: ReviewProgressGitHubRequester = async (route, params) => {
+        if (route === deleteRoute) throw { status: 403 };
+        return fixture.request(route, params);
+      };
+      await expect(gateway(request).retire(input())).resolves.toMatchObject({
+        outcome: "kept_final",
+        kept: { commentId: 8, operation: "updated" },
+      });
+      expect(
+        fixture.calls.find(({ route }) => route.startsWith("PATCH"))?.parameters
+          .body,
+      ).toBe(`working\n\n${marker}`);
+    });
+
+    it("marks a failed DELETE after the final write as possibly landed", async () => {
+      const fixture = githubFixture([{ id: 8, body: `old\n${marker}` }], {
+        deleteFailureId: 8,
+      });
+      await expect(
+        gateway(fixture.request).retire(input()),
+      ).rejects.toMatchObject({
+        metadata: { retryable: true, mutationMayHaveLanded: true },
+      });
+    });
+  });
+
+  it("removeMarked deletes only this bot's comments with the marker", async () => {
+    const fixture = githubFixture([
+      { id: 7, body: `failed\n${marker}` },
+      { id: 8, body: `quoted\n${marker}`, authorLogin: "octocat" },
+      { id: 9, body: "unrelated" },
+    ]);
+    await expect(
+      gateway(fixture.request).removeMarked(input()),
+    ).resolves.toEqual({ removed: 1, refused: false });
+    expect(mutations(fixture.calls)).toEqual([
+      expect.objectContaining({
+        parameters: expect.objectContaining({ comment_id: 7 }),
+      }),
+    ]);
+  });
 });
 
 function input() {

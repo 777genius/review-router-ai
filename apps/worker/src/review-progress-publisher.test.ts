@@ -224,6 +224,56 @@ describe("ReviewProgressPublisher", () => {
     );
   });
 
+  it.each([
+    // An earlier notice is reused in place, so a retry adds no new comment.
+    ["failed", ["PATCH", "PATCH", "DELETE 77"]],
+    ["complete", ["DELETE 5", "PATCH", "DELETE 77"]],
+  ] as const)(
+    "removes the progress comment of a %s review and keeps one outcome",
+    async (terminal, expectedMutations) => {
+      const publication = claimed({
+        ...progressSnapshot(),
+        phase: "terminal",
+        terminal,
+        counts: {
+          ...progressSnapshot().counts,
+          ...(terminal === "complete"
+            ? { requiredCompleted: 2, completed: 2, running: 0 }
+            : {}),
+        },
+      });
+      const store = fakeStore({ ...publication, commentId: 77n });
+      const github = inMemoryComments([
+        { id: 5, body: "old notice\n<!-- review-router-review-outcome -->" },
+        { id: 77, body: "running\n<!-- review-router-live-progress -->" },
+      ]);
+      const publisher = createPublisher(store, async () => ({
+        botLogin: "review-router[bot]",
+        request: github.request,
+      }));
+
+      await expect(publisher.runMaintenance()).resolves.toMatchObject({
+        published: 1,
+        failed: 0,
+      });
+      expect(github.mutations).toEqual(expectedMutations);
+      expect(store.complete).toHaveBeenCalledWith(
+        expect.objectContaining({ commentId: null, bodyHash: null }),
+      );
+      const remaining = github.bodies();
+      expect(
+        remaining.some((body) => body.includes("review-router-live-progress")),
+      ).toBe(false);
+      if (terminal === "failed") {
+        expect(remaining).toEqual([
+          expect.stringContaining("## Review failed"),
+        ]);
+      } else {
+        expect(remaining).toEqual([]);
+      }
+    },
+  );
+
   it("continues maintenance after an unavailable candidate was deferred", async () => {
     const publication = claimed();
     const store = fakeStore(publication);
@@ -1873,6 +1923,51 @@ function progressSnapshot(): ProgressSnapshot {
     fileCoverage: { valid: false },
     sourceIdentity: { sourceRunId: "700001", sourceRunAttempt: "2" },
   };
+}
+
+/** A small GitHub issue-comment store for end-to-end publisher passes. */
+function inMemoryComments(initial: Array<{ id: number; body: string }>) {
+  const comments = initial.map((comment) => ({ ...comment }));
+  const mutations: string[] = [];
+  let nextId = 100;
+  const view = (comment: { id: number; body: string }) => ({
+    id: comment.id,
+    body: comment.body,
+    user: { login: "review-router[bot]" },
+    issue_url: targetIssueUrl,
+  });
+  const request = async (
+    route: string,
+    parameters: Readonly<Record<string, unknown>> = {},
+  ) => {
+    if (route.includes("/pulls/")) return pull();
+    if (route === "GET /repos/{owner}/{repo}/issues/{issue_number}/comments")
+      return { data: comments.map(view) };
+    const target = comments.find(({ id }) => id === parameters.comment_id);
+    if (route === "GET /repos/{owner}/{repo}/issues/comments/{comment_id}") {
+      if (!target) throw { status: 404 };
+      return { data: view(target) };
+    }
+    if (route.startsWith("POST")) {
+      mutations.push("POST");
+      const created = { id: nextId++, body: String(parameters.body) };
+      comments.push(created);
+      return { data: view(created) };
+    }
+    if (route.startsWith("PATCH")) {
+      mutations.push("PATCH");
+      target!.body = String(parameters.body);
+      return { data: view(target!) };
+    }
+    if (route.startsWith("DELETE")) {
+      mutations.push(`DELETE ${String(parameters.comment_id)}`);
+      if (!target) throw { status: 404 };
+      comments.splice(comments.indexOf(target), 1);
+      return { data: undefined };
+    }
+    throw new Error(`unexpected:${route}`);
+  };
+  return { request, mutations, bodies: () => comments.map(({ body }) => body) };
 }
 
 function pull() {

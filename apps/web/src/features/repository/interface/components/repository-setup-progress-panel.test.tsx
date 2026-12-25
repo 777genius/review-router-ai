@@ -478,6 +478,13 @@ describe("RepositorySetupProgressPanel", () => {
         />,
       );
       expect(screen.getByRole("button", { name: label })).toBeTruthy();
+      if (runtimeCompatibility === "update_required") {
+        expect(
+          screen.getByRole("status", {
+            name: "",
+          }).textContent,
+        ).toContain("installed review workflow needs an update");
+      }
       if (runtimeCompatibility === "unknown") {
         expect(screen.getByText("1 of 4 - verification needed")).toBeTruthy();
         expect(

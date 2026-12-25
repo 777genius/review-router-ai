@@ -22,6 +22,8 @@ import {
   ProviderUsageError,
   providerUsageKey,
 } from "../../adapters/outbound-http/provider-usage-api";
+const returnThroughSignIn = vi.hoisted(() => vi.fn());
+vi.mock("../../../auth/ui", () => ({ returnThroughSignIn }));
 vi.mock("../../adapters/outbound-http/provider-usage-api", async () => ({
   ...(await vi.importActual<
     typeof import("../../adapters/outbound-http/provider-usage-api")
@@ -192,6 +194,7 @@ function Harness({
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 beforeEach(() => {
+  returnThroughSignIn.mockClear();
   vi.clearAllMocks();
   router.refresh.mockClear();
   client = new QueryClient({
@@ -585,11 +588,12 @@ describe("provider usage interactive report", () => {
         new ProviderUsageError(status),
       );
       fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
-      await waitFor(() =>
-        expect(screen.getByRole("alert").textContent).toContain(
-          "access is no longer available",
-        ),
+      await screen.findByText(
+        status === 401
+          ? /Signing you back in/
+          : /access is no longer available/,
       );
+      expect(returnThroughSignIn).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
       await waitFor(() =>
         expect(
           client

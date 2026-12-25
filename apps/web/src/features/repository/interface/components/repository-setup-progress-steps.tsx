@@ -186,7 +186,7 @@ export function buildSetupSteps({
         : position > setupStepNumber.setup_pr
           ? "Setup PR exists."
           : workflowRefresh
-            ? repositoryWorkflowUpdateCopy.helper
+            ? repositoryWorkflowUpdateCopy.status
             : providerUnavailableReason
               ? providerUnavailableReason
               : providerSetupBeforeWorkflow
@@ -304,7 +304,18 @@ export function RepositorySetupProgressStepItem({
             {step.title}
           </p>
           {step.helper ? (
-            <p className="mt-1 text-xs leading-5 text-slate-500">
+            <p
+              role={
+                step.helper === repositoryWorkflowUpdateCopy.status
+                  ? "status"
+                  : undefined
+              }
+              className={
+                step.helper === repositoryWorkflowUpdateCopy.status
+                  ? "mt-1 text-xs leading-5 text-amber-200"
+                  : "mt-1 text-xs leading-5 text-slate-500"
+              }
+            >
               {step.helper}
             </p>
           ) : null}

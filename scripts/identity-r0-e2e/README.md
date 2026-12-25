@@ -712,7 +712,7 @@ contains completed case names and source provenance, not cookies or tokens.
 
 Owner scope decision (2026-11-30): the PR/push workflow accepts only
 `RR_R0_ACTUAL_HOST_SCOPE=identity` (27 actual-host observations plus six joint
-cases). The 15 ordinary-lifecycle PostgreSQL cases remain mandatory. The 18
+cases). The 16 ordinary-lifecycle PostgreSQL cases remain mandatory. The 18
 baseline, four actual Web and four joint screenshots (26 total) require visual
 review. Standalone export binds the same `RR_EXPORT_ACTUAL_HOST_SCOPE=identity`;
 the reusable `actual-host-scope` input also accepts only `identity`.
@@ -723,7 +723,7 @@ GitLab product PG phase and no GitLab product OAuth qualification claim.
 
 The dependent actual-host job directly runs the real Web/worker qualification
 described in the [actual Web composition task](../../ai-docs/deployments/2026-11-29-identity-actual-web-composition.md).
-Its 27 Identity observations and 15 focused ordinary-lifecycle PostgreSQL cases
+Its 27 Identity observations and 16 focused ordinary-lifecycle PostgreSQL cases
 remain separate from the isolated R3 compatibility result above.
 The actual-host setup builds the owning Web workspace dependency graph through
 Turbo before Webpack selects its production exports. The Web host itself is

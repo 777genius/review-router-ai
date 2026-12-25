@@ -3,6 +3,7 @@ export * from "./errors/index";
 export * from "./ids/index";
 export * from "./result/index";
 export * from "./safe-payload/index";
+export * from "./security/sealed-secret";
 export * from "./scm/index";
 export * from "./time/index";
 export * from "./validation/index";
@@ -35,4 +36,5 @@ export {
 export * from "./review-lifecycle-verification-v2";
 export * from "./review-model-route-policy";
 
+export * from "./review-merge-risk";
 export * from "./review-reviewer-plan";

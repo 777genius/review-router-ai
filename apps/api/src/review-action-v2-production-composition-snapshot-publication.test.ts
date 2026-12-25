@@ -34,6 +34,8 @@ import {
   ReviewPublicationAdjudicationEvidenceStatus,
   ReviewPublicationCapability,
   ReviewPublicationAttemptState,
+  ReviewPublicationKind,
+  ReviewPublicationEffectStrategy,
   CurrentPublicationLifecycleStatus,
   LiveReviewPublicationLifecycleStatus,
   type LiveReviewPublicationLifecyclePort,
@@ -648,6 +650,57 @@ describe("Review Action v2 snapshot/publication production handlers", () => {
         publicationAttemptId,
       },
     });
+  });
+
+  it("plans a GitLab inline finding as one submitted discussion", async () => {
+    const source = {
+      ...publishing,
+      inlineReviewChunks: [
+        {
+          chunkIndex: 0,
+          marker: "<!-- chunk -->",
+          bodyHash: hash("b"),
+          comments: [
+            {
+              lineageId: "lineage-1",
+              marker: "<!-- finding -->",
+              path: "src/example.ts",
+              line: 5,
+              body: "/merge\nFinding",
+            },
+          ],
+        },
+      ],
+    };
+    const finalized = finalizedArtifactWithPublishing(source, hash("c"));
+    const repository = new InMemoryReviewPublicationRepository();
+    const routes = createRoutes(repository, undefined, finalized, undefined, {
+      providerForScope: async () => "gitlab",
+    });
+    const token = await capabilityAdapter().issuePublicationPermit(
+      finalized.publicationPermit,
+      now,
+    );
+    const accepted = await routes.publication.request!.execute(
+      await publicationRequest(
+        token,
+        canonicalJson(source),
+        finalized.projectionHash,
+      ),
+    );
+    expect(accepted.statusCode).toBe(201);
+    const stored = await repository.findById(
+      accepted.result.publicationAttemptId!,
+    );
+    expect(
+      stored?.attempt.operations.map((operation) => operation.publicationKind),
+    ).toEqual([
+      ReviewPublicationKind.Summary,
+      ReviewPublicationKind.SubmittedReview,
+    ]);
+    expect(stored?.attempt.operations[1]?.effectStrategy).toBe(
+      ReviewPublicationEffectStrategy.AppendOnlyCanonicalReceipt,
+    );
   });
 
   it.each([
@@ -2270,6 +2323,7 @@ function createRoutes(
     readonly executions?: Pick<ReviewExecutionQueryPort, "findExecution"> &
       Partial<Pick<ReviewExecutionQueryPort, "findLease">>;
     readonly limits?: ReviewProtocolLimitsV2;
+    readonly providerForScope?: () => Promise<"github" | "gitlab">;
   } = {},
 ) {
   const publicationApplication = createReviewPublicationV2Application({
@@ -2339,6 +2393,9 @@ function createRoutes(
     requestPublication: publicationApplication.request,
     capabilities: capabilityAdapter(),
     digest,
+    ...(overrides.providerForScope
+      ? { providerForScope: overrides.providerForScope }
+      : {}),
     contextPolicy,
     ...(overrides.liveLifecycle
       ? { liveLifecycle: overrides.liveLifecycle }

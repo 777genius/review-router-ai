@@ -18,6 +18,7 @@ type HomeHeroProps = Omit<
 export function HomeHero({
   appInstallUrl,
   hasConnectedApp,
+  signedIn,
   githubHref,
   githubLabel,
 }: HomeHeroProps): React.ReactElement {
@@ -41,6 +42,7 @@ export function HomeHero({
             <HomeCtaCluster
               appInstallUrl={appInstallUrl}
               hasConnectedApp={hasConnectedApp}
+              signedIn={signedIn}
               githubHref={githubHref}
               githubLabel={githubLabel}
               className="rr-home-hero__install"

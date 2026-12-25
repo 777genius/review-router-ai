@@ -14,6 +14,8 @@ import {
   publishedSummaryIncomplete,
   resolveReviewPublicationRenderPolicyVersion,
   renderCanonicalReviewPublication,
+  renderCanonicalGitLabReviewPublication,
+  canonicalReviewPublicationJson,
   type ReviewPublicationRenderingSource,
 } from "../index";
 
@@ -55,6 +57,110 @@ describe("published summary verdict", () => {
 });
 
 describe("canonical review publication renderer", () => {
+  it("renders each GitLab finding as a separately reconciled, safe discussion", () => {
+    const base = source({ summaryBody: "/approve\r\nPlease review" });
+    const first = base.inlineReviewChunks[0]!;
+    const input = {
+      coverage: ReviewPublicationProjectionCoverage.Completed,
+      renderPolicyVersion:
+        CanonicalReviewPublicationRenderPolicyVersion.HiddenMarkersV3,
+      targetCommitId: "a".repeat(40),
+      occurrenceStates: [ReviewPublicationOccurrenceState.New],
+      source: {
+        ...base,
+        inlineReviewChunks: [
+          {
+            ...first,
+            comments: [
+              {
+                ...first.comments[0]!,
+                marker: "finding-1",
+                body: "/merge\r\nDo not merge",
+              },
+              {
+                ...first.comments[0]!,
+                marker: "finding-2",
+                line: 9,
+                body: "Second",
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const result = renderCanonicalGitLabReviewPublication(input, primitives);
+    expect(result.summary.body).toContain("\\/approve\n");
+    expect(result.summary.bodyHash).toBe(hash(result.summary.body));
+    expect(result.inlineReviews.map((entry) => entry.chunkIndex)).toEqual([
+      0, 1,
+    ]);
+    expect(
+      result.inlineReviews.every((entry) => entry.delivery === "submitted"),
+    ).toBe(true);
+    const firstBody = result.inlineReviews[0]!.body;
+    expect(firstBody.text).toContain("\\/merge\n");
+    expect(firstBody.text).toContain("<!-- finding-1 -->");
+    const canonical = canonicalReviewPublicationJson({
+      body: firstBody.text,
+      commitId: input.targetCommitId,
+      line: 7,
+      path: "src/index.ts",
+      startLine: null,
+    });
+    expect(firstBody.bodyHash).toBe(hash(canonical));
+    expect(firstBody.bodyByteCount).toBe(Buffer.byteLength(canonical));
+    expect(result.inlineReviews[1]!.body.markerHash).not.toBe(
+      firstBody.markerHash,
+    );
+    const singleLine = {
+      ...input,
+      source: {
+        ...input.source,
+        inlineReviewChunks: [
+          {
+            ...input.source.inlineReviewChunks[0]!,
+            comments: [
+              {
+                ...input.source.inlineReviewChunks[0]!.comments[0]!,
+                startLine: 7,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    expect(
+      renderCanonicalGitLabReviewPublication(singleLine, primitives)
+        .inlineReviews[0]?.body.startLine,
+    ).toBeNull();
+    expect(renderCanonicalGitLabReviewPublication(input, primitives)).toEqual(
+      result,
+    );
+    const duplicate = {
+      ...input,
+      source: {
+        ...input.source,
+        inlineReviewChunks: [
+          {
+            ...input.source.inlineReviewChunks[0]!,
+            comments: [
+              input.source.inlineReviewChunks[0]!.comments[0]!,
+              input.source.inlineReviewChunks[0]!.comments[0]!,
+            ],
+          },
+        ],
+      },
+    };
+    expect(() =>
+      renderCanonicalGitLabReviewPublication(duplicate, primitives),
+    ).toThrow("gitlab_publication_marker_invalid");
+    expect(
+      renderCanonicalGitLabReviewPublication(
+        { ...input, coverage: ReviewPublicationProjectionCoverage.Partial },
+        primitives,
+      ).inlineReviews,
+    ).toEqual([]);
+  });
   it("renders immutable pre-effect fix candidates without native-closed counts or reopen operations", () => {
     const base = source({
       summaryBody:
@@ -236,6 +342,22 @@ describe("canonical review publication renderer", () => {
       "<!-- reviewrouter:fix-verified:v1:rrt_verified_1 -->",
     );
     expect(completed.lifecycle[0]?.body).not.toContain("thread resolved");
+    const gitlab = renderCanonicalGitLabReviewPublication(
+      {
+        coverage: ReviewPublicationProjectionCoverage.Completed,
+        renderPolicyVersion:
+          CanonicalReviewPublicationRenderPolicyVersion.LifecycleVerificationV6,
+        targetCommitId: "a".repeat(40),
+        occurrenceStates: [ReviewPublicationOccurrenceState.New],
+        source: { ...base, lifecycle: [verified] },
+      },
+      primitives,
+    ).lifecycle[0]!;
+    expect(gitlab.body).toContain("GitLab discussion resolution");
+    expect(gitlab.body).not.toContain("GitHub");
+    expect(gitlab.bodyHash).toBe(hash(gitlab.body));
+    expect(gitlab.bodyByteCount).toBe(Buffer.byteLength(gitlab.body));
+    expect(gitlab.markerHash).toBe(completed.lifecycle[0]?.markerHash);
     expect(render(ReviewPublicationProjectionCoverage.Completed)).toEqual(
       completed,
     );

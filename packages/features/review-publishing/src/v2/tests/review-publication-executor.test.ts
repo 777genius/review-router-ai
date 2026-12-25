@@ -30,6 +30,7 @@ import {
   ReviewV2PublicationEffectGateDecision,
   ReviewV2PublicationFreshnessReadStatus,
   ReviewV2ScmCredentialPurpose,
+  ReviewV2ScmInventoryReadError,
   ReviewV2ScmMutationError,
   ReviewV2ScmMutationFailureOutcome,
   ReviewV2ScmProvider,
@@ -346,6 +347,103 @@ describe("protocol v2 publication executor", () => {
         ReviewV2ScmCredentialPurpose.Mutate,
         ReviewV2ScmCredentialPurpose.ReconcileOnly,
       ]);
+    },
+  );
+
+  it.each([
+    ReviewPublicationKind.Summary,
+    ReviewPublicationKind.SubmittedReview,
+  ])(
+    "does not duplicate an ambiguous GitLab %s discussion when it is not visible yet",
+    async (publicationKind) => {
+      const fixture = await createFixture({
+        operations: [
+          {
+            ...operationPlan(),
+            publicationKind,
+            effectStrategy:
+              publicationKind === ReviewPublicationKind.Summary
+                ? ReviewPublicationEffectStrategy.MutableSingleton
+                : ReviewPublicationEffectStrategy.AppendOnlyCanonicalReceipt,
+          },
+        ],
+      });
+      const command = {
+        ...executionCommand(),
+        provider: ReviewV2ScmProvider.GitLab,
+      };
+      fixture.gateway.applyError = new ReviewV2ScmMutationError(
+        "scm_timeout",
+        ReviewV2ScmMutationFailureOutcome.EffectMayExist,
+        true,
+      );
+      await fixture.executor.execute(command);
+      fixture.gateway.applyError = null;
+      await expect(fixture.executor.execute(command)).resolves.toMatchObject({
+        status: ReviewV2PublicationExecutionStatus.Retryable,
+        safeReason: "gitlab_discussion_write_outcome_unknown",
+      });
+      expect(fixture.gateway.applyCalls).toBe(1);
+    },
+  );
+
+  it.each([
+    ReviewPublicationKind.Summary,
+    ReviewPublicationKind.SubmittedReview,
+    ReviewPublicationKind.ThreadReply,
+  ])(
+    "publishes a GitLab %s once after temporary failures before the write",
+    async (publicationKind) => {
+      const fixture = await createFixture({
+        operations: [
+          {
+            ...operationPlan(),
+            publicationKind,
+            effectStrategy:
+              publicationKind === ReviewPublicationKind.Summary
+                ? ReviewPublicationEffectStrategy.MutableSingleton
+                : ReviewPublicationEffectStrategy.AppendOnlyCanonicalReceipt,
+          },
+        ],
+      });
+      const command = {
+        ...executionCommand(),
+        provider: ReviewV2ScmProvider.GitLab,
+      };
+      // The client cannot read the live facts right before its write.
+      fixture.gateway.applyError = new ReviewV2ScmMutationError(
+        "gitlab_publication_freshness_unavailable",
+        ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+        true,
+      );
+      await expect(fixture.executor.execute(command)).resolves.toEqual({
+        status: ReviewV2PublicationExecutionStatus.Retryable,
+        safeReason: "gitlab_publication_freshness_unavailable",
+      });
+
+      // The next run reaches GitLab, which throttles the write itself.
+      fixture.gateway.applyError = new ReviewV2ScmMutationError(
+        "gitlab_publication_write_throttled",
+        ReviewV2ScmMutationFailureOutcome.DefinitelyNoEffect,
+        true,
+      );
+      await expect(fixture.executor.execute(command)).resolves.toEqual({
+        status: ReviewV2PublicationExecutionStatus.Retryable,
+        safeReason: "gitlab_publication_write_throttled",
+      });
+
+      fixture.gateway.applyError = null;
+      await expect(fixture.executor.execute(command)).resolves.toMatchObject({
+        status: ReviewV2PublicationExecutionStatus.Completed,
+      });
+      expect(fixture.gateway.applyCalls).toBe(3);
+      const view = await fixture.repository.findById("publication-1");
+      expect(view?.operationAttempts.map(({ state }) => state)).toEqual([
+        "no_effect_proven",
+        "no_effect_proven",
+        "completed",
+      ]);
+      expect(view?.receipts).toHaveLength(1);
     },
   );
 
@@ -1748,6 +1846,40 @@ describe("protocol v2 publication executor", () => {
     expect(cursorCycle.gateway.applyCalls).toBe(0);
   });
 
+  it("retries only a temporary GitLab inventory failure", async () => {
+    const command = {
+      ...executionCommand(),
+      provider: ReviewV2ScmProvider.GitLab,
+    };
+    const operations = [
+      {
+        ...operationPlan(),
+        publicationKind: ReviewPublicationKind.Summary,
+        effectStrategy: ReviewPublicationEffectStrategy.MutableSingleton,
+      },
+    ];
+    const throttled = await createFixture({ operations });
+    throttled.gateway.inventoryError = new ReviewV2ScmInventoryReadError(
+      "gitlab_publication_read_unavailable",
+      true,
+    );
+    await expect(throttled.executor.execute(command)).resolves.toEqual({
+      status: ReviewV2PublicationExecutionStatus.Retryable,
+      safeReason: "publication_marker_inventory_unavailable",
+    });
+
+    const refused = await createFixture({ operations });
+    refused.gateway.inventoryError = new ReviewV2ScmInventoryReadError(
+      "gitlab_publication_read_rejected",
+      false,
+    );
+    await expect(refused.executor.execute(command)).resolves.toEqual({
+      status: ReviewV2PublicationExecutionStatus.ManualRequired,
+      safeReason: "publication_marker_inventory_invalid",
+    });
+    expect(refused.gateway.applyCalls).toBe(0);
+  });
+
   it("fences a claim takeover immediately before apply", async () => {
     const fixture = await createFixture();
     fixture.freshness.onRead = (readCount) => {
@@ -2238,6 +2370,7 @@ class FakeGateway implements ReviewV2ProviderPublicationClientPort {
     readonly objects: readonly ReviewPublicationGatewayObject[];
     readonly nextCursor: string | null;
   }> = [{ objects: [], nextCursor: null }];
+  inventoryError: Error | null = null;
   applyError: Error | null = null;
   objectsOnApplyError: readonly ReviewPublicationGatewayObject[] = [];
   postApplyObjects: readonly ReviewPublicationGatewayObject[] = [];
@@ -2248,6 +2381,7 @@ class FakeGateway implements ReviewV2ProviderPublicationClientPort {
 
   async findAllByMarker(input: { readonly cursor: string | null }) {
     this.requestedCursors.push(input.cursor);
+    if (this.inventoryError) throw this.inventoryError;
     if (input.cursor === null && this.inventorySnapshots.length > 0) {
       return {
         objects: this.inventorySnapshots.shift() ?? [],

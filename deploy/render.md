@@ -185,7 +185,28 @@ same source. Each explicit deploy uses `imageUrl` and must reach Render `live`
 with the exact provider-reported `image.ref` and resolved `image.sha`. Any mismatch is fatal and no
 cutover flag is enabled.
 
-For GitLab support, `reviewrouter-api` also needs API-side integration values:
+For the GitLab.com account-connection path, configure a separate product OAuth
+application on `reviewrouter-web` (distinct from the sign-in application):
+
+```text
+GITLAB_CONNECTION_CLIENT_ID=<GitLab product OAuth application ID>
+GITLAB_CONNECTION_CLIENT_SECRET=<GitLab product OAuth application secret>
+```
+
+Register the public web origin's `/api/connections/gitlab/callback` as its
+redirect URI. The existing stable `AUTH_SECRET` and token-encryption key are
+also required. Apply the GitLab account and setup migrations before enabling
+the path. The API uses its existing database connection and
+`REVIEW_ROUTER_ACTION_SESSION_SECRET` to register the GitLab session exchange;
+managed projects prove the live job and MR with GitLab's job token. They do not
+need a shared GitLab API token or a static repository list. The installer and
+API must agree on `REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE` (default `reviewrouter`)
+and the public API URL. The CI template and runtime image containing this
+integration must be released before the path is enabled. AI provider access
+is a separate requirement; the current GitLab runtime does not yet obtain the
+workspace's configured provider through the exchange.
+
+The legacy operator/manual GitLab integration has optional API-side values:
 
 ```text
 REVIEW_ROUTER_GITLAB_API_TOKEN=<GitLab token used by the API to read MR metadata>
@@ -199,8 +220,9 @@ REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE=ghcr.io/777genius/review-router-gitlab-runtim
 `REVIEW_ROUTER_GITLAB_INSTALLER_ADMIN_TOKEN` by itself enables only the
 operator install endpoints, including the control-project CI config download.
 Project provisioning additionally requires `REVIEW_ROUTER_GITLAB_INSTALLER_TOKEN`.
-Runtime session exchange additionally requires `REVIEW_ROUTER_GITLAB_API_TOKEN`
-and `REVIEW_ROUTER_GITLAB_STATIC_REPOSITORIES_JSON`.
+Without a database-backed inventory, the static registry is required for a
+session exchange; the API token is a legacy fallback for requests without a
+GitLab job token. It is not a prerequisite for managed account installations.
 
 Check the live GitLab setup without exposing secret values:
 

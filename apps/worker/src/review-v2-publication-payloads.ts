@@ -13,10 +13,12 @@ import {
   ReviewPublicationSummarySemantic,
   publishedReviewProjectionPublicationEnvelopeVersion,
   renderCanonicalReviewPublication,
+  renderCanonicalGitLabReviewPublication,
   resolveReviewPublicationRenderPolicyVersion,
   type PublishedReviewProjectionPublicationEnvelope,
   type ReviewPublicationOperation,
   type ReviewPublicationPermitIdentity,
+  type ReviewPublicationScope,
 } from "@reviewrouter/features-review-publishing/v2";
 import type { ReviewCompletionProjectionMapperPort } from "./review-v2-context-adapters";
 import {
@@ -44,7 +46,12 @@ export class CanonicalReviewV2ProjectionAdapter
     ReviewCompletionProjectionMapperPort,
     ReviewV2PublicationPayloadPort
 {
-  constructor(private readonly artifacts: ReviewV2FinalizedArtifactQueryPort) {}
+  constructor(
+    private readonly artifacts: ReviewV2FinalizedArtifactQueryPort,
+    private readonly providerForScope?: (
+      scope: ReviewPublicationScope,
+    ) => Promise<"github" | "gitlab">,
+  ) {}
 
   async publicationEnvelope(
     artifact: FinalizedReviewProjectionArtifact,
@@ -53,7 +60,9 @@ export class CanonicalReviewV2ProjectionAdapter
     const loaded = await this.loadMatching(artifact.publicationPermit);
     if (!loaded) return null;
     const projection = parseProjection(artifact.projectionEnvelopeJson);
-    const catalog = buildCatalog(projection, artifact, options);
+    const provider =
+      (await this.providerForScope?.(artifact.publicationPermit)) ?? "github";
+    const catalog = buildCatalog(projection, artifact, options, provider);
     const partial = artifact.coverageState === "partial";
     return {
       envelopeVersion: publishedReviewProjectionPublicationEnvelopeVersion,
@@ -87,12 +96,21 @@ export class CanonicalReviewV2ProjectionAdapter
         catalog.managedCheck === null ? null : facts(catalog.managedCheck),
       inlineReviews: partial
         ? []
-        : catalog.inlineChunks.map((chunk) => ({
-            chunkIndex: chunk.chunkIndex,
-            delivery: ReviewPublicationInlineReviewDelivery.PendingThenSubmit,
-            create: facts(chunk.create),
-            submit: facts(chunk.submit),
-          })),
+        : catalog.inlineChunks.map((chunk) =>
+            chunk.delivery === "submitted"
+              ? {
+                  chunkIndex: chunk.chunkIndex,
+                  delivery: ReviewPublicationInlineReviewDelivery.Submitted,
+                  body: facts(chunk.body),
+                }
+              : {
+                  chunkIndex: chunk.chunkIndex,
+                  delivery:
+                    ReviewPublicationInlineReviewDelivery.PendingThenSubmit,
+                  create: facts(chunk.create),
+                  submit: facts(chunk.submit),
+                },
+          ),
       lifecycle: partial
         ? []
         : catalog.lifecycle.map((entry, chunkIndex) => ({
@@ -126,6 +144,8 @@ export class CanonicalReviewV2ProjectionAdapter
     const catalog = buildCatalog(
       parseProjection(loaded.artifact.projectionEnvelopeJson),
       loaded.artifact,
+      undefined,
+      (await this.providerForScope?.(input.permit)) ?? "github",
     );
     const payload = payloadForOperation(catalog, input.operation);
     if (
@@ -159,11 +179,18 @@ type PublicationCatalog = {
   readonly prDescription: PayloadOfKind<ReviewV2PublicationPayloadKind.PrDescription> | null;
   readonly summary: PayloadOfKind<ReviewV2PublicationPayloadKind.Summary>;
   readonly managedCheck: PayloadOfKind<ReviewV2PublicationPayloadKind.ManagedCheck> | null;
-  readonly inlineChunks: readonly {
-    readonly chunkIndex: number;
-    readonly create: PayloadOfKind<ReviewV2PublicationPayloadKind.PendingReviewCreate>;
-    readonly submit: PayloadOfKind<ReviewV2PublicationPayloadKind.PendingReviewSubmit>;
-  }[];
+  readonly inlineChunks:
+    | readonly {
+        readonly chunkIndex: number;
+        readonly delivery: "pending";
+        readonly create: PayloadOfKind<ReviewV2PublicationPayloadKind.PendingReviewCreate>;
+        readonly submit: PayloadOfKind<ReviewV2PublicationPayloadKind.PendingReviewSubmit>;
+      }[]
+    | readonly {
+        readonly chunkIndex: number;
+        readonly delivery: "submitted";
+        readonly body: PayloadOfKind<ReviewV2PublicationPayloadKind.SubmittedReview>;
+      }[];
   readonly lifecycle: readonly {
     readonly payload:
       | PayloadOfKind<ReviewV2PublicationPayloadKind.ThreadLifecycle>
@@ -175,37 +202,41 @@ function buildCatalog(
   projection: ProjectionEnvelope,
   artifact: FinalizedReviewProjectionArtifact,
   options?: Readonly<{ includeVerifiedFixReplies?: boolean }>,
+  provider: "github" | "gitlab" = "github",
 ): PublicationCatalog {
-  const rendered = renderCanonicalReviewPublication(
-    {
-      coverage:
-        artifact.coverageState === "partial"
-          ? ReviewPublicationProjectionCoverage.Partial
-          : ReviewPublicationProjectionCoverage.Completed,
-      renderPolicyVersion: resolveReviewPublicationRenderPolicyVersion(
-        artifact.projectionPolicyVersion,
-      ),
-      ...(options?.includeVerifiedFixReplies === undefined
-        ? {}
-        : { includeVerifiedFixReplies: options.includeVerifiedFixReplies }),
-      targetCommitId: artifact.reviewedHeadSha,
-      occurrenceStates: projection.occurrences.map((occurrence) =>
-        reviewPublicationOccurrenceState(occurrence.state),
-      ),
-      source: projection.publishing,
-    },
-    {
-      digestUtf8: sha256,
-      utf8ByteLength: (value) => Buffer.byteLength(value, "utf8"),
-    },
-  );
+  const renderInput = {
+    coverage:
+      artifact.coverageState === "partial"
+        ? ReviewPublicationProjectionCoverage.Partial
+        : ReviewPublicationProjectionCoverage.Completed,
+    renderPolicyVersion: resolveReviewPublicationRenderPolicyVersion(
+      artifact.projectionPolicyVersion,
+    ),
+    ...(options?.includeVerifiedFixReplies === undefined
+      ? {}
+      : { includeVerifiedFixReplies: options.includeVerifiedFixReplies }),
+    targetCommitId: artifact.reviewedHeadSha,
+    occurrenceStates: projection.occurrences.map((occurrence) =>
+      reviewPublicationOccurrenceState(occurrence.state),
+    ),
+    source: projection.publishing,
+  };
+  const primitives = {
+    digestUtf8: sha256,
+    utf8ByteLength: (value: string) => Buffer.byteLength(value, "utf8"),
+  };
+  const rendered = renderCanonicalReviewPublication(renderInput, primitives);
+  const gitlab =
+    provider === "gitlab"
+      ? renderCanonicalGitLabReviewPublication(renderInput, primitives)
+      : null;
   const summary: PayloadOfKind<ReviewV2PublicationPayloadKind.Summary> = {
     kind: ReviewV2PublicationPayloadKind.Summary,
-    ...payloadFields(rendered.summary),
-    body: rendered.summary.body,
+    ...payloadFields(gitlab?.summary ?? rendered.summary),
+    body: (gitlab?.summary ?? rendered.summary).body,
   };
   const managedCheck: PublicationCatalog["managedCheck"] =
-    rendered.managedCheck === null
+    gitlab || rendered.managedCheck === null
       ? null
       : {
           kind: ReviewV2PublicationPayloadKind.ManagedCheck as const,
@@ -215,21 +246,40 @@ function buildCatalog(
           summary: rendered.managedCheck.summary,
           conclusion: rendered.managedCheck.conclusion,
         };
-  const inlineChunks = rendered.inlineReviews.map((chunk) => ({
-    chunkIndex: chunk.chunkIndex,
-    create: {
-      kind: ReviewV2PublicationPayloadKind.PendingReviewCreate,
-      ...payloadFields(chunk.create),
-      body: chunk.create.reviewBody,
-      comments: chunk.create.comments,
-    } as const,
-    submit: {
-      kind: ReviewV2PublicationPayloadKind.PendingReviewSubmit,
-      ...payloadFields(chunk.submit),
-      body: chunk.submit.reviewBody,
-    } as const,
-  }));
-  const lifecycle = rendered.lifecycle.map((entry) => ({
+  const inlineChunks: PublicationCatalog["inlineChunks"] = gitlab
+    ? gitlab.inlineReviews.map((chunk) => ({
+        chunkIndex: chunk.chunkIndex,
+        delivery: "submitted" as const,
+        body: {
+          kind: ReviewV2PublicationPayloadKind.SubmittedReview as const,
+          ...payloadFields(chunk.body),
+          body: chunk.body.text,
+          comments: [
+            {
+              path: chunk.body.path,
+              line: chunk.body.line,
+              startLine: chunk.body.startLine,
+              body: chunk.body.text,
+            },
+          ],
+        },
+      }))
+    : rendered.inlineReviews.map((chunk) => ({
+        chunkIndex: chunk.chunkIndex,
+        delivery: "pending" as const,
+        create: {
+          kind: ReviewV2PublicationPayloadKind.PendingReviewCreate,
+          ...payloadFields(chunk.create),
+          body: chunk.create.reviewBody,
+          comments: chunk.create.comments,
+        } as const,
+        submit: {
+          kind: ReviewV2PublicationPayloadKind.PendingReviewSubmit,
+          ...payloadFields(chunk.submit),
+          body: chunk.submit.reviewBody,
+        } as const,
+      }));
+  const lifecycle = (gitlab?.lifecycle ?? rendered.lifecycle).map((entry) => ({
     payload:
       entry.semantic === ReviewPublicationLifecycleSemantic.ConfirmReply
         ? ({
@@ -247,7 +297,7 @@ function buildCatalog(
           } as const),
   }));
   const prDescription: PublicationCatalog["prDescription"] =
-    rendered.prDescription === undefined
+    gitlab || rendered.prDescription === undefined
       ? null
       : {
           kind: ReviewV2PublicationPayloadKind.PrDescription,
@@ -296,19 +346,20 @@ function payloadForOperation(
     case ReviewPublicationKind.ManagedCheck:
       return operation.chunkIndex === 0 ? catalog.managedCheck : null;
     case ReviewPublicationKind.PendingReviewCreate:
-      return (
-        catalog.inlineChunks.find(
-          (entry) => entry.chunkIndex === operation.chunkIndex,
-        )?.create ?? null
-      );
     case ReviewPublicationKind.PendingReviewSubmit:
-      return (
-        catalog.inlineChunks.find(
-          (entry) => entry.chunkIndex === operation.chunkIndex,
-        )?.submit ?? null
+    case ReviewPublicationKind.SubmittedReview: {
+      const chunk = catalog.inlineChunks.find(
+        (entry) => entry.chunkIndex === operation.chunkIndex,
       );
-    case ReviewPublicationKind.SubmittedReview:
-      return null;
+      if (!chunk) return null;
+      if (operation.publicationKind === ReviewPublicationKind.SubmittedReview)
+        return chunk.delivery === "submitted" ? chunk.body : null;
+      if (chunk.delivery !== "pending") return null;
+      return operation.publicationKind ===
+        ReviewPublicationKind.PendingReviewCreate
+        ? chunk.create
+        : chunk.submit;
+    }
     case ReviewPublicationKind.ThreadLifecycle:
     case ReviewPublicationKind.ThreadReply: {
       // Existing V6 attempts retain their original chunk indexes. The marker

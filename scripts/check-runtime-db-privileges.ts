@@ -1,11 +1,12 @@
 // Maintained source for the self-contained check-runtime-db-privileges.mjs transport.
 // Required source contract: PostgreSQL 17+ and adopted migrations
-// 000169, 000170 and 000171.
+// 000169, 000170, 000171 and 000175.
 import { pathToFileURL } from "node:url";
 import pg from "pg";
 
 export type RuntimeRole =
   | "reviewrouter_api"
+  | "reviewrouter_web"
   | "reviewrouter_worker"
   | "reviewrouter";
 type Capability = Readonly<{
@@ -70,6 +71,11 @@ const inventory: Capability = {
   name: "public.rr_installation_inventory_advance(text,text,bigint)",
   privilege: "EXECUTE",
 };
+const gitlabInventory: Capability = {
+  kind: "function",
+  name: "public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)",
+  privilege: "EXECUTE",
+};
 const resolution: Capability = {
   kind: "function",
   name: "public.rr_review_resolution_repository_lock(text,text)",
@@ -87,6 +93,7 @@ const repositoryWebhook: Capability = {
 };
 const helperOwnerPrivileges = [
   inventory,
+  gitlabInventory,
   resolution,
   removal,
   repositoryWebhook,
@@ -203,6 +210,20 @@ const worker: readonly Capability[] = [
 export const requiredPrivileges: Readonly<
   Record<RuntimeRole, readonly Capability[]>
 > = Object.freeze({
+  reviewrouter_web: [
+    schema,
+    gitlabInventory,
+    ...helperOwnerPrivileges,
+    ...(["INSERT", "UPDATE", "DELETE"] as const).map<Capability>(
+      (privilege) => ({
+        kind: "table",
+        name: 'public."RepositoryConnection"',
+        privilege,
+        ...(privilege === "DELETE" && { tableLevel: true }),
+        forbidden: true,
+      }),
+    ),
+  ],
   reviewrouter_worker: [
     ...worker,
     ...(["INSERT", "UPDATE", "DELETE"] as const).map<Capability>(
@@ -215,6 +236,7 @@ export const requiredPrivileges: Readonly<
       }),
     ),
     ...helperOwnerPrivileges,
+    { ...gitlabInventory, forbidden: true },
     {
       kind: "role",
       name: "reviewrouter_api",
@@ -235,6 +257,7 @@ export const requiredPrivileges: Readonly<
     schema,
     ...repositoryWebhookReads,
     ...helperOwnerPrivileges,
+    { ...gitlabInventory, forbidden: true },
     {
       kind: "role",
       name: "reviewrouter_worker",
@@ -256,6 +279,7 @@ export const requiredPrivileges: Readonly<
   // still need the adopted helper signatures and effective EXECUTE.
   reviewrouter: [
     ...worker,
+    gitlabInventory,
     ...repositoryWebhookReads,
     resolution,
     removal,

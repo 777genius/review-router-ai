@@ -4,7 +4,7 @@ import { issuer, origin } from "./config.ts";
 import type { SocialBrowserOrigins } from "./actual-web-social-fixture.ts";
 
 const poster =
-  "https://image.mux.com/tOiEMS00iLuVtkCfCSgmtjYw00NCQYXh3QmdHJdnVuV3w/thumbnail.webp?time=2.5&width=1280&fit_mode=preserve";
+  "https://image.mux.com/9Qpn9EszeGs6100pvUAMBVrdl9wOAwuqe00q3lvh5nJpI/thumbnail.webp?time=2.5&width=1280&fit_mode=preserve";
 const image =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#102033"/></svg>';
 
