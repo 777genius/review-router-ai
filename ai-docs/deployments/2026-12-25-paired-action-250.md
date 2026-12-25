@@ -48,7 +48,8 @@ review-action-v2 contract manifest and `reviewrouter-runtime.yml`.
      is unchanged);
    - set `REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE` to the attested image digest and
      append its row to `REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON` on
-     API, worker and Web. Keep the old row while old jobs can still run.
+     API, worker and Web. Keep the old row while old jobs can still run or any
+     managed branch still uses the old image.
 4. Register the producer through the trusted materializer and read it back.
    Stop if the read-back does not show the 250 commit as registered.
 5. Only then promote `workflow-v1` to `v1.0.250` with the

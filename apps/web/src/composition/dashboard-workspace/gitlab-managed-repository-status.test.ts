@@ -8,9 +8,13 @@ type Repository = Parameters<
 describe("GitLab managed publisher status", () => {
   it("projects blocked receipts onto visible GitLab.com repositories only", async () => {
     const findMany = vi.fn().mockResolvedValue([
-      { projectId: "1", phase: "suspended" },
-      { projectId: "2", phase: "completed" },
-      { projectId: "3", phase: "repair_required" },
+      { projectId: "1", phase: "suspended", managedBranchRuntimeImage: null },
+      { projectId: "2", phase: "completed", managedBranchRuntimeImage: "old" },
+      {
+        projectId: "3",
+        phase: "completed",
+        managedBranchRuntimeImage: "retired",
+      },
     ]);
     const prisma = {
       gitLabProjectProvisioning: { findMany },
@@ -38,10 +42,11 @@ describe("GitLab managed publisher status", () => {
       prisma,
       "workspace",
       repositories,
+      new Set(["new", "old"]),
     );
     expect(findMany).toHaveBeenCalledWith({
       where: { workspaceId: "workspace", projectId: { in: ["1", "2", "3"] } },
-      select: { projectId: true, phase: true },
+      select: { projectId: true, phase: true, managedBranchRuntimeImage: true },
     });
     expect(result.map((item) => item.setupStatus)).toEqual([
       "needs_attention",
@@ -61,6 +66,7 @@ describe("GitLab managed publisher status", () => {
       prisma,
       "workspace",
       [],
+      null,
     );
     expect(result).toEqual([]);
     expect(findMany).not.toHaveBeenCalled();

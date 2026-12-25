@@ -312,7 +312,7 @@ describe.skipIf(!enabled)("real GitLab ingress through durable worker", () => {
             "client",
           ),
           new GitLabProtectedReviewConfigStore(worker),
-          runtimeImage,
+          { current: runtimeImage, supported: new Set([runtimeImage]) },
         );
         const digest = {
           digestUtf8: async (value: string) =>

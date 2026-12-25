@@ -12,6 +12,8 @@ import type {
 export async function ensureGitLabManagedReviewBranch(
   input: GitLabPublisherRotationIdentity & {
     readonly runtimeImage: string;
+    /** Images that still have a trusted release binding. */
+    readonly trustedRuntimeImages?: readonly string[] | undefined;
     readonly baseSha: string;
     readonly baseHasRootCi: boolean;
   },
@@ -82,8 +84,7 @@ export async function ensureGitLabManagedReviewBranch(
     } catch {
       throw new Error("gitlab_managed_branch_repair_required");
     }
-    if (receipt.runtimeImage !== input.runtimeImage)
-      throw new Error("gitlab_managed_branch_update_required");
+    assertSupportedRuntimeImage(receipt.runtimeImage, input);
     return;
   }
   if (!receipt) throw new Error("gitlab_managed_branch_repair_required");
@@ -117,6 +118,21 @@ export async function ensureGitLabManagedReviewBranch(
   } catch {
     throw new Error("gitlab_managed_branch_repair_required");
   }
-  if (receipt.runtimeImage !== input.runtimeImage)
+  assertSupportedRuntimeImage(receipt.runtimeImage, input);
+}
+
+/** The branch keeps the image it was created with. Reviews continue on that
+ * image until its release binding is retired. */
+function assertSupportedRuntimeImage(
+  image: string,
+  input: {
+    readonly runtimeImage: string;
+    readonly trustedRuntimeImages?: readonly string[] | undefined;
+  },
+): void {
+  if (
+    image !== input.runtimeImage &&
+    !input.trustedRuntimeImages?.includes(image)
+  )
     throw new Error("gitlab_managed_branch_update_required");
 }

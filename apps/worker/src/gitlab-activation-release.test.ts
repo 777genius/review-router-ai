@@ -36,25 +36,19 @@ describe("GitLab activation release", () => {
     };
     const resolve = new GitLabActivationRelease(
       JSON.stringify([binding]),
-      image,
       attestations,
       materializer,
     );
-    await expect(resolve.inspect()).resolves.toBe(release);
+    await expect(resolve.inspect(image)).resolves.toBe(release);
     expect(materializer.ensureRegistered).toHaveBeenCalledWith(release);
     attestations.attest.mockResolvedValue({
       status: ProducerReleaseAttestationStatus.Revoked,
     });
-    await expect(resolve.inspect()).rejects.toThrow(
+    await expect(resolve.inspect(image)).rejects.toThrow(
       "gitlab_runtime_release_unavailable",
     );
     await expect(
-      new GitLabActivationRelease(
-        JSON.stringify([binding]),
-        image.replace("a".repeat(64), "e".repeat(64)),
-        attestations,
-        materializer,
-      ).inspect(),
+      resolve.inspect(image.replace("a".repeat(64), "e".repeat(64))),
     ).rejects.toThrow("gitlab_runtime_release_unavailable");
   });
 });

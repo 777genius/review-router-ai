@@ -89,7 +89,7 @@ export class GitLabDirectActivation {
       initialFacts.facts.managedWorkflowInventoryHash
     )
       return "blocked";
-    await d.release.inspect();
+    await d.release.inspect(inventory.runtimeImage);
     const target = {
       workspaceId: inventory.workspaceId,
       repositoryConnectionId: inventory.repositoryConnectionId,

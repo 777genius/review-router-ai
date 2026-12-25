@@ -84,6 +84,7 @@ export class GitLabReviewDispatchAuthorityAdapter implements GitLabReviewDispatc
       fullName: scope.fullName,
       expectedTargetBranch: scope.targetBranch ?? undefined,
       ...(managedBranch ? { managedBranch } : {}),
+      managedBranchRuntimeImage: scope.managedBranchRuntimeImage,
       installation: new GitLabInstallationGateway({
         token: lease.accessToken,
         tokenAuthMode: "bearer",

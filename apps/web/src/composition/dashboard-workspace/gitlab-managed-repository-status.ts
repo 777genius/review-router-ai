@@ -1,15 +1,34 @@
 import type { PrismaClient } from "@reviewrouter/platform-db";
+import { resolveGitLabRuntimeImages } from "@reviewrouter/features-gitlab-integration";
 import type { PrismaRepositoryConnectionRepository } from "@reviewrouter/features-repositories";
 
 type Repository = Awaited<
   ReturnType<PrismaRepositoryConnectionRepository["listWorkspaceRepositories"]>
 >[number];
 
+/** Images the worker accepts, or null when this process has no runtime image.
+ * Invalid bindings support nothing, because reviews cannot be authorized. */
+export function readSupportedGitLabRuntimeImages(
+  env: Readonly<Record<string, string | undefined>>,
+): ReadonlySet<string> | null {
+  const current = env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE?.trim();
+  if (!current) return null;
+  try {
+    return resolveGitLabRuntimeImages({
+      current,
+      rawBindings: env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
+    }).supported;
+  } catch {
+    return new Set();
+  }
+}
+
 /** Show the same managed-publisher admission state that the CI registry uses. */
 export async function projectGitLabManagedRepositoryStatus(
   prisma: Pick<PrismaClient, "gitLabProjectProvisioning">,
   workspaceId: string,
   repositories: readonly Repository[],
+  supportedRuntimeImages: ReadonlySet<string> | null,
 ): Promise<readonly Repository[]> {
   const projectIds = repositories
     .filter(
@@ -21,11 +40,17 @@ export async function projectGitLabManagedRepositoryStatus(
   if (projectIds.length === 0) return repositories;
   const receipts = await prisma.gitLabProjectProvisioning.findMany({
     where: { workspaceId, projectId: { in: projectIds } },
-    select: { projectId: true, phase: true },
+    select: { projectId: true, phase: true, managedBranchRuntimeImage: true },
   });
   const blocked = new Set(
     receipts
-      .filter((receipt) => receipt.phase !== "completed")
+      .filter(
+        (receipt) =>
+          receipt.phase !== "completed" ||
+          (supportedRuntimeImages !== null &&
+            receipt.managedBranchRuntimeImage !== null &&
+            !supportedRuntimeImages.has(receipt.managedBranchRuntimeImage)),
+      )
       .map((receipt) => receipt.projectId),
   );
   return repositories.map((repository) =>

@@ -69,7 +69,7 @@ export class GitLabDirectActivationFacts implements ReviewMutationDirectV2Initia
         d.prisma.reviewRunAuthorization.count({
           where: { scmRepositoryIdentityId: input.scmRepositoryIdentityId },
         }),
-        d.release.inspect(),
+        d.release.inspect(inventory.runtimeImage),
         d.safety.resolveReviewSafetyPolicy({
           decisionKind: ReviewSafetyDecisionKind.MutationEpochActivation,
           target,

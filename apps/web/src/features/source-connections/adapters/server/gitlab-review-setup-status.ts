@@ -9,6 +9,8 @@ export async function readGitLabReviewSetupStatus(
     readonly userId: string;
     readonly authorizationId: string;
     readonly webhookConfigDigest: string;
+    /** Images the worker accepts; null when this process has no runtime image. */
+    readonly supportedRuntimeImages: ReadonlySet<string> | null;
   },
 ): Promise<"active" | "pending" | "paused" | "needs_attention"> {
   const rows = await prisma.$queryRaw<
@@ -20,6 +22,7 @@ export async function readGitLabReviewSetupStatus(
       publisherReady: boolean;
       webhookReady: boolean;
       managedBranchReady: boolean;
+      managedBranchRuntimeImage: string | null;
       sentinel: boolean;
       paused: boolean;
       mode: string | null;
@@ -28,6 +31,7 @@ export async function readGitLabReviewSetupStatus(
     SELECT p."phase", r."selected", r."archived", (g."status"::text = 'active') AS "installationActive",
       (p."webhookVerifiedAt" IS NOT NULL AND NOT p."webhookCreatePending" AND p."webhookConfigDigest" = ${scope.webhookConfigDigest}) AS "webhookReady",
       (p."managedBranchState" IS NULL OR p."managedBranchState" = 'ready') AS "managedBranchReady",
+      p."managedBranchRuntimeImage",
       EXISTS (SELECT 1 FROM "GitLabProjectPublisherCredential" c WHERE c."provisioningId" = p."id"
         AND c."accountId" = p."accountId" AND c."tokenId" = p."tokenId" AND c."expiresAt" > clock_timestamp()) AS "publisherReady",
       EXISTS (SELECT 1 FROM "ReviewSchedulingPause" s WHERE s."workspaceId" = r."workspaceId" AND s."scopeKey" = 'workspace') AS sentinel,
@@ -51,7 +55,10 @@ export async function readGitLabReviewSetupStatus(
     !row.installationActive ||
     !row.publisherReady ||
     !row.webhookReady ||
-    !row.managedBranchReady
+    !row.managedBranchReady ||
+    (scope.supportedRuntimeImages !== null &&
+      row.managedBranchRuntimeImage !== null &&
+      !scope.supportedRuntimeImages.has(row.managedBranchRuntimeImage))
   )
     return "needs_attention";
   if (row.paused || row.mode === "paused") return "paused";

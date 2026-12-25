@@ -37,6 +37,10 @@ vi.mock("@reviewrouter/features-gitlab-integration", () => ({
         row,
       ]),
     ),
+  resolveGitLabRuntimeImages: ({ current }: { current: string }) => ({
+    current,
+    supported: new Set([current]),
+  }),
 }));
 vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({}),
@@ -226,6 +230,9 @@ describe("GitLab installation HTTP boundary", () => {
       userId: "owner",
       authorizationId: "grant",
       webhookConfigDigest: "synthetic-digest",
+      supportedRuntimeImages: new Set([
+        `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
+      ]),
     });
     expect(mocks.install).not.toHaveBeenCalled();
   });

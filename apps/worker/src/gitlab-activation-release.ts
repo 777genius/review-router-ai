@@ -17,7 +17,6 @@ export class GitLabActivationRelease {
 
   constructor(
     rawBindings: string,
-    private readonly image: string,
     private readonly attestations: ProducerReleaseAttestationPort,
     private readonly materializer: {
       ensureRegistered(release: ProducerRelease): Promise<void>;
@@ -26,8 +25,9 @@ export class GitLabActivationRelease {
     this.bindings = parseGitLabRuntimeReleaseBindings(rawBindings);
   }
 
-  async inspect(): Promise<ProducerRelease> {
-    const binding = this.bindings.get(this.image);
+  /** Image must be the one attested on the project's protected branch. */
+  async inspect(image: string): Promise<ProducerRelease> {
+    const binding = this.bindings.get(image);
     if (!binding) throw new Error("gitlab_runtime_release_unavailable");
     return resolveBoundProducerRelease({
       binding,

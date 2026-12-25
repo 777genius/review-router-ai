@@ -1,13 +1,19 @@
 import { createHash } from "node:crypto";
 import type { PrismaClient } from "@reviewrouter/platform-db";
-import { GitLabInstallationGateway } from "@reviewrouter/features-gitlab-integration";
+import {
+  GitLabInstallationGateway,
+  type GitLabRuntimeImages,
+} from "@reviewrouter/features-gitlab-integration";
 import { canonicalJson } from "@reviewrouter/features-review-run-control";
 import type { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
 import type {
   GitLabReviewIngressScope,
   GitLabReviewIngressScopes,
 } from "./gitlab-review-ingress-scope";
-import { resolveGitLabManagedBranch } from "./gitlab-managed-branch-scope";
+import {
+  resolveGitLabManagedBranch,
+  resolveGitLabManagedRuntimeImage,
+} from "./gitlab-managed-branch-scope";
 
 /** Evidence for direct V2 initialization, captured from the protected project. */
 export class GitLabProtectedActivationInventory {
@@ -19,7 +25,7 @@ export class GitLabProtectedActivationInventory {
       "acquireProject"
     >,
     private readonly clientId: string,
-    private readonly runtimeImage: string,
+    private readonly runtimeImages: GitLabRuntimeImages,
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly webhookDigest?: (scope: {
       projectId: string;
@@ -34,6 +40,7 @@ export class GitLabProtectedActivationInventory {
     readonly scmRepositoryIdentityId: string;
   }): Promise<{
     readonly inventoryHash: string;
+    readonly runtimeImage: string;
     readonly workspaceId: string;
     readonly repositoryConnectionId: string;
     readonly scmRepositoryIdentityId: string;
@@ -80,10 +87,14 @@ export class GitLabProtectedActivationInventory {
       fetchImpl: this.fetchImpl,
     });
     const managedBranch = resolveGitLabManagedBranch(current);
+    const runtimeImage = resolveGitLabManagedRuntimeImage(
+      current.managedBranchRuntimeImage,
+      this.runtimeImages,
+    );
     const setup = await gateway.prepareProtectedReviewSetup({
       projectId: current.projectId,
       fullName: current.fullName,
-      runtimeImage: this.runtimeImage,
+      runtimeImage,
       ...(managedBranch ? { managedBranch } : {}),
     });
     if (setup.changed) throw new Error("gitlab_activation_setup_not_merged");
@@ -115,7 +126,7 @@ export class GitLabProtectedActivationInventory {
       authorizationId: current.authorizationId,
       authorizationRevision: current.authorizationRevision,
       fullName: current.fullName,
-      runtimeImage: this.runtimeImage,
+      runtimeImage,
       protectedBranch: setup.protectedBranch,
       configSha: setup.configSha,
       configRefUri: setup.configRefUri,
@@ -124,6 +135,7 @@ export class GitLabProtectedActivationInventory {
       inventoryHash: createHash("sha256")
         .update(canonicalJson(inventory))
         .digest("hex"),
+      runtimeImage,
       workspaceId: current.workspaceId,
       repositoryConnectionId: current.repositoryConnectionId,
       scmRepositoryIdentityId: current.scmRepositoryIdentityId,
@@ -150,6 +162,7 @@ function sameIdentity(
     a.externalUserId === b.externalUserId &&
     a.managedBranchName === b.managedBranchName &&
     a.managedBranchCommitSha === b.managedBranchCommitSha &&
-    a.managedBranchState === b.managedBranchState
+    a.managedBranchState === b.managedBranchState &&
+    a.managedBranchRuntimeImage === b.managedBranchRuntimeImage
   );
 }

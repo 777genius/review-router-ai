@@ -164,14 +164,25 @@ describe("managed GitLab review branch provisioning", () => {
     });
     await ensureGitLabManagedReviewBranch(input, f as never);
     expect(f.branch.create).not.toHaveBeenCalled();
+    const runtimeImage = input.runtimeImage.replace(/d{64}/u, "e".repeat(64));
     await expect(
       ensureGitLabManagedReviewBranch(
-        {
-          ...input,
-          runtimeImage: input.runtimeImage.replace(/d{64}/u, "e".repeat(64)),
-        },
+        { ...input, runtimeImage, trustedRuntimeImages: [runtimeImage] },
         f as never,
       ),
     ).rejects.toThrow("gitlab_managed_branch_update_required");
+    // A previous image with a retained binding keeps working unchanged.
+    await ensureGitLabManagedReviewBranch(
+      {
+        ...input,
+        runtimeImage,
+        trustedRuntimeImages: [runtimeImage, input.runtimeImage],
+      },
+      f as never,
+    );
+    expect(f.installation.prepareProtectedReviewSetup).toHaveBeenLastCalledWith(
+      expect.objectContaining({ runtimeImage: input.runtimeImage }),
+    );
+    expect(f.branch.create).not.toHaveBeenCalled();
   });
 });

@@ -7,7 +7,11 @@ import {
   gitLabWebhookConfigurationDigest,
   type GitLabConnectionConfiguration,
 } from "@reviewrouter/features-auth/gitlab-connection";
-import { renderGitLabProtectedReviewCiConfig } from "@reviewrouter/features-gitlab-integration";
+import {
+  renderGitLabProtectedReviewCiConfig,
+  resolveGitLabRuntimeImages,
+  type GitLabRuntimeImages,
+} from "@reviewrouter/features-gitlab-integration";
 import { GitLabAutomationCredentialLeases } from "./gitlab-automation-credential-leases";
 import { GitLabProtectedReviewConfigStore } from "./gitlab-protected-review-config-store";
 import { GitLabReviewDispatchAuthorityAdapter } from "./gitlab-review-dispatch-authority";
@@ -42,6 +46,7 @@ export function createGitLabReviewComponents(input: {
   )
     throw new Error("gitlab_review_dispatch_config_invalid");
   let callbackUrl: string;
+  let runtimeImages: GitLabRuntimeImages;
   try {
     const url = new URL(webUrl);
     if (
@@ -54,6 +59,10 @@ export function createGitLabReviewComponents(input: {
       throw new Error();
     callbackUrl = new URL("/api/connections/gitlab/callback", url).toString();
     renderGitLabProtectedReviewCiConfig({ runtimeImage });
+    runtimeImages = resolveGitLabRuntimeImages({
+      current: runtimeImage,
+      rawBindings: env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
+    });
   } catch {
     throw new Error("gitlab_review_dispatch_config_invalid");
   }
@@ -79,7 +88,7 @@ export function createGitLabReviewComponents(input: {
     dispatch: new GitLabReviewRequestedDispatchGateway(
       authority,
       new GitLabProtectedReviewConfigStore(input.prisma),
-      runtimeImage,
+      runtimeImages,
     ),
     ingressAuthority: new GitLabReviewIngressAuthorityAdapter(
       ingressScopes,
@@ -111,7 +120,7 @@ export function createGitLabReviewComponents(input: {
       ingressScopes,
       leases,
       clientId,
-      runtimeImage,
+      runtimeImages,
       fetch,
       (scope) =>
         gitLabWebhookConfigurationDigest(
