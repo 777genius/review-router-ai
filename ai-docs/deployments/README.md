@@ -247,8 +247,8 @@ the retry does not qualify either later helper correction.
 
 [Paired Action 250](2026-12-25-paired-action-250.md) tracks producer registration,
 the Action refs, the GitLab runtime image and the `workflow-v1` promotion. Production
-is `in_progress`: 250 is registered and selected, the GitLab image and the channel
-promotion remain. Staging is `pending`.
+is `in_progress`: 250 is registered and selected, `workflow-v1` is promoted
+and the GitLab image is published; selecting that image and the E2E checks remain. Staging is `pending`.
 
 [Batch rollout f8b25265](2026-12-25-batch-f8b25265.md) - #1144, #1145 and #1147 with
 Action 250; production `installed`, previous release `9dd056a1`.

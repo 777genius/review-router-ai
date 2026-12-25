@@ -13,7 +13,7 @@
 | Environment / target | Status        | Actual deployed version / image  | Last verified (UTC) | Evidence / next step                                                                                                                                     |
 | -------------------- | ------------- | -------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | staging              | `pending`     | Not verified                     | Not verified        | Reconcile actual state before rollout.                                                                                                                   |
-| production           | `in_progress` | RR `f8b25265`, Action `v1.0.250` | 2026-12-25          | Steps 2 and 4 are done; step 3 is done except the GitLab runtime image. Left: publish and select that image, promote `workflow-v1`, run both E2E checks. |
+| production | `in_progress` | RR `f8b25265`, Action `v1.0.250` | 2026-12-25 | Steps 1, 2, 4 and 5 are done; step 3 is done except the GitLab runtime image. Left: select the published image and append its binding row on API, worker and Web, then run both E2E checks. |
 
 ## Applicability and prerequisites
 
@@ -87,4 +87,7 @@ follow the [rollback procedure](../operations/07-environments-and-release-manage
 | ---------------- | ----------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | 2026-12-25 12:16 | production  | RR `f8b25265`, Action 250 | The 250 row is in the registry file of API, worker and Web, the Action refs and the installer select 250, and 247 stays allowed. | Register the producer.    |
 | 2026-12-25 12:16 | production  | RR `f8b25265`, Action 250 | The materializer returned `registered_and_read_back` for `0fd13aee` with 77 configured rows; the old producer is unchanged.      | Publish the GitLab image. |
-| 2026-12-25 12:27 | production  | RR `f8b25265`, Action 250 | Read-back: the GitLab runtime image is still `sha256:a8a717eb` (Action 248 engine), and `workflow-v1` is still `18486cd6` (247). | Finish steps 1, 3 and 5.  |
+| 2026-12-25 12:27 | production  | RR `f8b25265`, Action 250 | Read-back: the GitLab runtime image is still `sha256:a8a717eb` (Action 248 engine), and `workflow-v1` is still `18486cd6` (247). | Finish steps 1, 3 and 5. |
+| 2026-12-25 13:10 | public Action | `workflow-v1` at `0fd13aee` | [Promotion run](https://github.com/777genius/review-router/actions/runs/51788260723) succeeded; the tag now resolves to `v1.0.250`. | Run the GitHub E2E. |
+| 2026-12-25 14:04 | GitLab image | `sha256:5f59967faf55bc230a22c6b0211f0342abd8e10a945d38e79bcb7158e73e294b` | [Publish run](https://github.com/777genius/review-router-ai/actions/runs/51795881431) published and attested the image from `f8b25265`. | Select it on production. |
+| 2026-12-25 14:07 | production | RR `f8b25265`, Action 250 | Read-back: API, worker and Web still select the previous image `sha256:a8a717eb`. | Finish step 3. |
