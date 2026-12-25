@@ -179,4 +179,67 @@ describe("GitLab publication credential provider", () => {
     ).rejects.toThrow("gitlab_publication_freshness_unavailable");
     expect(fetchImpl).toHaveBeenCalled();
   });
+  it("never sends a write from a reconciliation client, even with current facts", async () => {
+    const row = {
+      ...identity,
+      ciphertext: encryptGitLabPublisherCredential(
+        identity,
+        "synthetic-bot-token",
+        env,
+      ),
+    };
+    const currentPermit = {
+      ...permit,
+      publicationNotAfter: new Date("2030-01-01T00:00:00Z"),
+    };
+    const methods: unknown[] = [];
+    const provider = new GitLabPublicationCredentialProvider(
+      { $queryRaw: vi.fn().mockResolvedValue([row]) } as never,
+      {
+        async resolve() {
+          return {
+            kind: ReviewV2PublicationPayloadKind.Summary as const,
+            marker: "marker",
+            markerHash: "m",
+            bodyHash: "b",
+            bodyByteCount: 1,
+            body: "marker",
+          };
+        },
+      },
+      {
+        async read() {
+          return {
+            status: ReviewV2PublicationFreshnessReadStatus.Available,
+            snapshot: {
+              ...currentPermit,
+              baseSha: "b".repeat(40),
+              mergeBaseSha: "c".repeat(40),
+            },
+          } as const;
+        },
+      },
+      env,
+      (async (url: string | URL | Request, init?: RequestInit) => {
+        methods.push(init?.method);
+        return Response.json(String(url).endsWith("/user") ? { id: 57 } : []);
+      }) as typeof fetch,
+    );
+    const session = await provider.acquireClient({
+      ...input,
+      permit: currentPermit,
+      purpose: ReviewV2ScmCredentialPurpose.ReconcileOnly,
+    });
+    await expect(
+      session.client.applyOperation({
+        operation: {
+          markerHash: "m",
+          bodyHash: "b",
+          targetCommitId: permit.reviewedHeadSha,
+        } as never,
+        capability,
+      }),
+    ).rejects.toThrow("gitlab_publication_client_read_only");
+    expect(new Set(methods)).toEqual(new Set(["GET"]));
+  });
 });

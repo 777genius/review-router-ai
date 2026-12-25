@@ -1172,15 +1172,16 @@ function productionPublicationDecisions(input: {
               ...identity,
             };
           }
-          if (authorization.state === ReviewRunAuthorizationState.Revoked) {
-            return {
-              status: ReviewPublicationRunControlStatus.AuthorizationRevoked,
-              ...identity,
-            };
-          }
+          // The stronger denial first: a revoked release must not look like a revoked run.
           if (release.state === ProducerReleaseState.Revoked) {
             return {
               status: ReviewPublicationRunControlStatus.ProducerReleaseRevoked,
+              ...identity,
+            };
+          }
+          if (authorization.state === ReviewRunAuthorizationState.Revoked) {
+            return {
+              status: ReviewPublicationRunControlStatus.AuthorizationRevoked,
               ...identity,
             };
           }
