@@ -17,6 +17,7 @@ import {
 import {
   accountsCopy,
   connectionRowStatus,
+  neverConnected,
 } from "../../application/accounts-copy";
 import type {
   AccountView,
@@ -133,11 +134,17 @@ export function AccountGatewayOwnInventory({
                   pendingChange: account.binding?.fencePending,
                 })}
               />
-              {personal ? null : (
+              {personal || neverConnected(account) ? null : (
                 <WorkspaceUseLine use={bindingWorkspaceUse(account.binding)} />
               )}
             </div>
-            <AccountConnectionWarning account={account} />
+            <AccountConnectionWarning
+              account={account}
+              listed={accounts}
+              unsettled={
+                pageFailed || lifecycleActivities.has(account.connectionId)
+              }
+            />
           </div>
           <div className="space-y-2">
             {!personal &&

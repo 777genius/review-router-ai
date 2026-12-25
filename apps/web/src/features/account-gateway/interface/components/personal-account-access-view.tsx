@@ -33,6 +33,7 @@ import { AccountConnectionWarning } from "./account-connection-warning";
 import { accountsGridColumns } from "../../application/accounts-grid";
 import {
   accountsCopy,
+  neverConnected,
   connectionRowStatus,
 } from "../../application/accounts-copy";
 import type {
@@ -314,6 +315,7 @@ export function PersonalAccountAccessView({
                   organization.workspaceId === currentWorkspaceId,
               ),
             );
+            const notConnected = Boolean(account && neverConnected(account));
             const usedRow = overview?.bySource.get(id);
             const addHere = Boolean(
               listing?.canAddHere && use === "not_added" && canAdd,
@@ -400,7 +402,11 @@ export function PersonalAccountAccessView({
                       account?.state === "tombstoned"
                     }
                   />
-                  <AccountConnectionWarning account={account} />
+                  <AccountConnectionWarning
+                    account={account}
+                    listed={managementRows}
+                    unsettled={sources.isError || lifecycleActivities.has(id)}
+                  />
                   {source?.state === "disabled" ||
                   account?.state === "tombstoned" ? (
                     <p className="mt-2 text-xs text-slate-400">
@@ -434,8 +440,13 @@ export function PersonalAccountAccessView({
                 )}
                 <div className="text-sm text-slate-300">
                   <AccountStatusLine {...status} />
-                  {listing ? <WorkspaceUseLine use={use} /> : null}
-                  {listing && use === "not_added" && !listing.canAddHere ? (
+                  {listing && !notConnected ? (
+                    <WorkspaceUseLine use={use} />
+                  ) : null}
+                  {listing &&
+                  !notConnected &&
+                  use === "not_added" &&
+                  !listing.canAddHere ? (
                     <span className="mt-1 block text-xs text-slate-400">
                       {accountsCopy.addHereAdminsOnly}
                     </span>
