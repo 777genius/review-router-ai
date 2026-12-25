@@ -41,49 +41,19 @@ export function DashboardSectionHeader(
     <section className="rounded-[1.5rem] border border-cyan-200/10 bg-slate-950/62 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start">
         <div className="min-w-0">
-          <p className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-cyan-100">
-            {meta.eyebrow}
-          </p>
-          <h2 className="mt-2 text-2xl font-bold tracking-[-0.025em] text-cyan-50 sm:text-3xl">
+          {meta.eyebrow ? (
+            <p className="mb-2 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-cyan-100">
+              {meta.eyebrow}
+            </p>
+          ) : null}
+          <h2 className="text-2xl font-bold tracking-[-0.025em] text-cyan-50 sm:text-3xl">
             {meta.title}
           </h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
             {meta.description}
           </p>
           {selectedSection === "repositories" ? (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {props.workspaceHealth.attention > 0 ? (
-                <ReadinessInlineStat
-                  label="Need attention"
-                  value={props.workspaceHealth.attention}
-                  tone="danger"
-                />
-              ) : null}
-              {props.workspaceHealth.settingUp > 0 ? (
-                <ReadinessInlineStat
-                  label="Setting up"
-                  value={props.workspaceHealth.settingUp}
-                  tone="warning"
-                />
-              ) : null}
-              {props.workspaceHealth.unverified > 0 ? (
-                <ReadinessInlineStat
-                  label="Review not verified"
-                  value={props.workspaceHealth.unverified}
-                  tone="warning"
-                />
-              ) : null}
-              <ReadinessInlineStat
-                label="Ready"
-                value={props.workspaceHealth.ready}
-                tone={props.workspaceHealth.ready > 0 ? "success" : "neutral"}
-              />
-              <ReadinessInlineStat
-                label="Not set up"
-                value={props.workspaceHealth.notSetUp}
-                tone="neutral"
-              />
-            </div>
+            <RepositoryStatusCounts health={props.workspaceHealth} />
           ) : null}
         </div>
         {selectedSection === "repositories" ||
@@ -108,35 +78,25 @@ export function DashboardSectionHeader(
   );
 }
 
-function ReadinessInlineStat({
-  label,
-  value,
-  tone,
+function RepositoryStatusCounts({
+  health,
 }: {
-  readonly label: string;
-  readonly value: number;
-  readonly tone: "success" | "warning" | "danger" | "neutral";
+  readonly health: RepositorySetupSummary;
 }): React.ReactElement {
-  const toneClass =
-    tone === "success"
-      ? "border-lime-300/25 text-lime-100"
-      : tone === "warning"
-        ? "border-amber-300/25 text-amber-100"
-        : tone === "danger"
-          ? "border-red-300/25 text-red-100"
-          : "border-slate-500/30 text-slate-300";
-
+  const counts = [
+    { label: "Need attention", value: health.attention, always: false },
+    { label: "Setting up", value: health.settingUp, always: false },
+    { label: "Review not verified", value: health.unverified, always: false },
+    { label: "Ready", value: health.ready, always: true },
+    { label: "Not set up", value: health.notSetUp, always: true },
+  ].filter(({ value, always }) => always || value > 0);
   return (
-    <span
-      className={[
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold",
-        toneClass,
-      ].join(" ")}
-    >
-      <span className="font-mono text-[0.68rem] uppercase tracking-[0.14em]">
-        {label}
-      </span>
-      <span className="text-sm text-cyan-50">{value}</span>
-    </span>
+    <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+      {counts.map(({ label, value }) => (
+        <span key={label}>
+          {label} {value}
+        </span>
+      ))}
+    </p>
   );
 }

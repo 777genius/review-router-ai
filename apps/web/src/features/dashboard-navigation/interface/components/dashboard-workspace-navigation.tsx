@@ -64,8 +64,11 @@ export function WorkspaceSwitcher({
   appInstallUrl,
   pendingOrganizationInstallRequest,
   fallbackUser,
+  connectedSources,
   part = "all",
 }: {
+  /** The selected workspace's sources, listed in the Add workspace dialog. */
+  readonly connectedSources?: React.ReactNode;
   readonly part?: "all" | "intro" | "tabs";
   readonly workspaces: readonly DashboardWorkspaceSummary[];
   readonly selectedWorkspaceId: string;
@@ -89,6 +92,7 @@ export function WorkspaceSwitcher({
             triggerVariant="ghost"
             triggerSize="sm"
             triggerClassName={workspaceAddTabClass}
+            connectedSources={connectedSources}
           />
         </div>
       </section>
@@ -147,6 +151,7 @@ export function WorkspaceSwitcher({
                 triggerVariant="ghost"
                 triggerSize="sm"
                 triggerClassName={workspaceAddTabClass}
+                connectedSources={connectedSources}
               />
             }
           />

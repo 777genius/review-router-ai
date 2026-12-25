@@ -9,6 +9,7 @@ import {
   normalizeUsageFilters,
   isProviderUsageAccessFailure,
   isProviderUsageScopeMismatch,
+  isProviderUsageSignedOut,
   providerUsageKey,
 } from "../../adapters/outbound-http/provider-usage-api";
 import type {
@@ -92,6 +93,7 @@ function ProviderUsageContext({
     },
     isProviderUsageAccessFailure,
     isProviderUsageScopeMismatch,
+    isProviderUsageSignedOut,
   );
   const identity = { actorId, workspaceId, effectiveAccess, seedId };
   const matchesInitial =
@@ -390,8 +392,9 @@ function ProviderUsageContext({
       ) : null}
       {unavailable ? (
         <p role="alert" className="py-10 text-sm text-amber-200">
-          Usage access is no longer available. Use Refresh to open an authorized
-          workspace report again.
+          {scope.returning
+            ? "Signing you back in..."
+            : "Usage access is no longer available. Use Refresh to open an authorized workspace report again."}
         </p>
       ) : !data ? (
         <p

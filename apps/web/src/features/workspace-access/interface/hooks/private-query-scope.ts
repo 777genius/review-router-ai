@@ -2,6 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { returnThroughSignIn } from "../../../auth/ui";
 
 type Identity = {
   namespace: "review-statistics" | "provider-usage";
@@ -45,6 +46,7 @@ export function usePrivateQueryScope(
   identity: Identity,
   isAccessFailure: (error: unknown) => boolean,
   isScopeMismatch: (error: unknown) => boolean,
+  isSignedOut: (error: unknown) => boolean,
 ) {
   const client = useQueryClient();
   const { namespace, actorId, workspaceId, seedId, effectiveAccess } = identity;
@@ -56,6 +58,8 @@ export function usePrivateQueryScope(
       client.getQueryData(hadDenialKey(identity)) !== true &&
       client.getQueryData(consumedKey(identity)) !== true,
   );
+  /** The session ended: the page is on its way through sign-in and back. */
+  const [returning, setReturning] = useState(false);
   const active = useRef(true);
   const rejected = useRef(denied);
   const isActive = useCallback(() => active.current && !rejected.current, []);
@@ -109,12 +113,11 @@ export function usePrivateQueryScope(
         });
         return data;
       } catch (error) {
-        if (
-          isAccessFailure(error) &&
-          rejectAccess() &&
-          isScopeMismatch(error) &&
-          onRejected
-        ) {
+        const rejectedNow = isAccessFailure(error) && rejectAccess();
+        if (rejectedNow && isSignedOut(error)) {
+          setReturning(true);
+          returnThroughSignIn();
+        } else if (rejectedNow && isScopeMismatch(error) && onRejected) {
           const key = recoveryKey({ namespace, actorId, workspaceId });
           if (client.getQueryData(key) !== true) {
             client.setQueryDefaults(key, { gcTime: Infinity });
@@ -128,6 +131,7 @@ export function usePrivateQueryScope(
     [
       isAccessFailure,
       isScopeMismatch,
+      isSignedOut,
       rejectAccess,
       client,
       namespace,
@@ -135,5 +139,5 @@ export function usePrivateQueryScope(
       workspaceId,
     ],
   );
-  return { denied, seedTrusted, rejectAccess, request, isActive };
+  return { denied, returning, seedTrusted, rejectAccess, request, isActive };
 }

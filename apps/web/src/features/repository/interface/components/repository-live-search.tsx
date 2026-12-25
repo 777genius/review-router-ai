@@ -82,6 +82,10 @@ const repositoryFilterOptions = [
   readonly icon: unknown;
 }[];
 
+// One label style, so the search and both selects share a baseline.
+const toolbarLabelClass =
+  "font-mono text-[0.62rem] font-semibold uppercase leading-4 tracking-[0.22em] text-slate-500";
+
 export function RepositoryLiveSearch({
   workspaceKey,
   initialWorkspaceParam,
@@ -208,39 +212,37 @@ export function RepositoryLiveSearch({
 
   const searchControls = (
     <section
-      className="bg-transparent px-4 py-4 sm:px-5 sm:py-5 xl:px-7 xl:py-6"
+      className="@container bg-transparent px-4 py-4 sm:px-5 sm:py-5 xl:px-7 xl:py-6"
       data-repository-live-search
     >
-      <p className="mb-3 font-mono text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-slate-500">
-        Find repository
-      </p>
-
-      <div className="grid gap-3 xl:grid-cols-[minmax(20rem,1fr)_auto] xl:items-start">
+      <div className="grid gap-3 @min-[40rem]:grid-cols-[minmax(14rem,1fr)_auto] @min-[40rem]:items-start">
         <div className="grid min-w-0 gap-2">
-          <label className="relative block min-w-0">
-            <span className="sr-only">Find repository</span>
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-              strokeWidth={2}
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPendingRepositoryId(null);
-              }}
-              placeholder="repo, branch, setup status..."
-              className="h-11 w-full rounded-xl border border-cyan-300/45 bg-slate-950/70 pl-10 pr-3 text-sm font-medium text-cyan-50 shadow-[0_0_44px_-34px_rgba(103,232,249,0.95),inset_0_1px_0_rgba(255,255,255,0.04)] outline-none transition placeholder:text-slate-600 hover:border-cyan-300/70 focus:border-cyan-200 focus:ring-2 focus:ring-cyan-300/20 2xl:pr-14"
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <span
-              aria-hidden="true"
-              className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-cyan-200/12 bg-cyan-200/[0.035] px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold text-slate-500 2xl:inline-flex"
-            >
-              ⌘ K
+          <label className="grid min-w-0 gap-2">
+            <span className={toolbarLabelClass}>Find repository</span>
+            <span className="relative block min-w-0">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+                strokeWidth={2}
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPendingRepositoryId(null);
+                }}
+                placeholder="repo, branch, setup status..."
+                className="h-11 w-full rounded-xl border border-cyan-300/45 bg-slate-950/70 pl-10 pr-3 text-sm font-medium text-cyan-50 shadow-[0_0_44px_-34px_rgba(103,232,249,0.95),inset_0_1px_0_rgba(255,255,255,0.04)] outline-none transition placeholder:text-slate-600 hover:border-cyan-300/70 focus:border-cyan-200 focus:ring-2 focus:ring-cyan-300/20 2xl:pr-14"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <span
+                aria-hidden="true"
+                className="absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-cyan-200/12 bg-cyan-200/[0.035] px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold text-slate-500 2xl:inline-flex"
+              >
+                ⌘ K
+              </span>
             </span>
           </label>
 
@@ -284,9 +286,10 @@ export function RepositoryLiveSearch({
           ) : null}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:flex sm:items-end">
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:items-start">
           <SelectField
             label="Repository source"
+            labelClassName={toolbarLabelClass}
             value={provider}
             options={[
               { value: "all", label: "All sources" },
@@ -300,6 +303,7 @@ export function RepositoryLiveSearch({
           />
           <SelectField
             label="Repository filter"
+            labelClassName={toolbarLabelClass}
             value={activeFilter}
             options={repositoryFilterOptions.map(
               ({ value, label, icon: Icon }) => ({
