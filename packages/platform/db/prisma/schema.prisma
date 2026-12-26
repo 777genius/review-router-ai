@@ -125,6 +125,7 @@ model User {
   createdProviderProfiles         WorkspaceProviderProfile[]
   gitlabInstances GitLabInstance[]
   gitlabInstanceApps GitLabInstanceApp[]
+  gitlabInstanceRegistrationAttempts GitLabInstanceRegistrationAttempt[]
 
   @@index([githubLogin])
 }
@@ -426,6 +427,7 @@ model GitLabInstance {
   disabledAt      DateTime?           @db.Timestamptz(3)
   createdBy       User                @relation(fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   apps            GitLabInstanceApp[]
+  registrationAttempts GitLabInstanceRegistrationAttempt[]
 }
 
 // An OAuth application on that instance. The secret is write-only in the UI.
@@ -437,6 +439,8 @@ model GitLabInstanceApp {
   clientId              String         @db.VarChar(256)
   encryptedClientSecret String
   isInstanceDefault     Boolean        @default(false)
+  autoRegistered        Boolean        @default(false)
+  expectedExternalUserId String?        @db.VarChar(256)
   createdAt             DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime       @updatedAt @db.Timestamptz(3)
   instance              GitLabInstance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -446,6 +450,22 @@ model GitLabInstanceApp {
 
   @@unique([instanceId, ownerUserId])
   @@index([ownerUserId])
+}
+
+// A durable single-writer reservation. An uncertain external effect never expires.
+model GitLabInstanceRegistrationAttempt {
+  id                 String   @id
+  instanceId         String
+  ownerUserId        String
+  externalUserId     String   @db.VarChar(256)
+  recoveredClientId  String?  @db.VarChar(256)
+  instance           GitLabInstance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner              User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  status             String   @db.VarChar(16)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([instanceId, ownerUserId])
 }
 
 model GitLabUserAuthorization {

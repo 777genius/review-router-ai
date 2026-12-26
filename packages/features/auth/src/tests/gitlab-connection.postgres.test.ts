@@ -212,6 +212,7 @@ describe.skipIf(!adminUrl)(
         "000199_gitlab_instance_scope",
         "000200_gitlab_instance_registry",
         "000203_gitlab_managed_branch_runner_tag",
+        "000204_gitlab_automatic_app_registration",
       ]) {
         await database.sql.query(
           await readFile(
@@ -692,6 +693,35 @@ describe.skipIf(!adminUrl)(
         const admin = await consent(target, { isAdmin: true });
         await completeGitLabConnection(admin.callback, admin.own);
         expect(await isDefault(target)).toBe(true);
+      });
+
+      it("keeps automatically registered admin apps personal after consent and reconnect", async () => {
+        const target = await instanceTarget("automatic", actor.userId);
+        await database.prisma.gitLabInstanceApp.update({
+          where: { id: target.instanceAppId },
+          data: { autoRegistered: true, expectedExternalUserId: "42" },
+        });
+        const first = await consent(target, { isAdmin: true });
+        await completeGitLabConnection(first.callback, first.own);
+        expect(await isDefault(target)).toBe(false);
+        await database.prisma.gitLabUserAuthorization.deleteMany();
+        const again = await consent(target, { isAdmin: true });
+        await completeGitLabConnection(again.callback, again.own);
+        expect(await isDefault(target)).toBe(false);
+      });
+
+      it("refuses consent by a different personal registration owner before activating a grant", async () => {
+        const target = await instanceTarget("automatic", actor.userId);
+        await database.prisma.gitLabInstanceApp.update({
+          where: { id: target.instanceAppId },
+          data: { autoRegistered: true, expectedExternalUserId: "43" },
+        });
+        const attempt = await consent(target, { isAdmin: true });
+        await expect(
+          completeGitLabConnection(attempt.callback, attempt.own),
+        ).rejects.toThrow("gitlab_connection_intent_unavailable");
+        expect(await database.prisma.gitLabUserAuthorization.count()).toBe(0);
+        expect(await isDefault(target)).toBe(false);
       });
 
       it("refuses an instance older than 19.0", async () => {

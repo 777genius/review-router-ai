@@ -2782,7 +2782,7 @@ BEGIN
       JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace
       JOIN pg_attribute attribute ON attribute.attrelid=relation.oid
       WHERE namespace.nspname='public' AND relation.relname IN (
-        'GitLabInstance','GitLabInstanceApp','RepositoryConnection','GitLabUserAuthorization','GitLabProjectProvisioning','GitLabProjectPublisherCredential','CodexOAuthChildIdentityQuarantine','CodexOAuthLease',
+        'GitLabInstance','GitLabInstanceApp','GitLabInstanceRegistrationAttempt','RepositoryConnection','GitLabUserAuthorization','GitLabProjectProvisioning','GitLabProjectPublisherCredential','CodexOAuthChildIdentityQuarantine','CodexOAuthLease',
         'CodexOAuthProviderIdentityQuarantine','CodexOAuthProviderInstance','CodexOAuthSecretNamespace',
         'CodexOAuthSetupDispatchAttempt','CodexOAuthSetupManifest','CodexOAuthSetupPayloadClaim',
         'CodexOAuthSetupRecoveryRequest','CodexOAuthWritebackIntent','CodexOAuthWorkflowCompatibility',
@@ -2833,7 +2833,7 @@ BEGIN
          OR has_schema_privilege(role_name,'public','CREATE'))
        OR EXISTS (SELECT 1 FROM table_facts WHERE
          can_select IS DISTINCT FROM (CASE
-         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabInstance','GitLabInstanceApp') THEN role_kind='web'
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabInstance','GitLabInstanceApp','GitLabInstanceRegistrationAttempt') THEN role_kind='web'
          WHEN relname='GitLabProjectPublisherCredential' THEN role_kind IN ('api','web')
          WHEN relname='GitLabProjectProvisioning' THEN role_kind IN ('api','web')
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
@@ -2851,7 +2851,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind IN ('api','web'))
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_insert IS DISTINCT FROM (CASE
-         WHEN relname IN ('GitLabInstance','GitLabInstanceApp') THEN role_kind='web'
+         WHEN relname IN ('GitLabInstance','GitLabInstanceApp','GitLabInstanceRegistrationAttempt') THEN role_kind='web'
          WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning','GitLabProjectPublisherCredential') THEN role_kind='web'
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','worker')
@@ -2871,7 +2871,7 @@ BEGIN
          OR can_update IS DISTINCT FROM (CASE
          WHEN relname='GitLabProjectPublisherCredential' THEN false
          WHEN relname='GitLabInstance' THEN false
-         WHEN relname='GitLabInstanceApp' THEN role_kind='web'
+         WHEN relname IN ('GitLabInstanceApp','GitLabInstanceRegistrationAttempt') THEN role_kind='web'
          WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning') THEN role_kind='web'
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','web','worker')
@@ -2889,7 +2889,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind = 'web')
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_delete IS DISTINCT FROM (CASE
-         WHEN relname IN ('GitLabInstance','GitLabInstanceApp') THEN false
+         WHEN relname IN ('GitLabInstance','GitLabInstanceApp','GitLabInstanceRegistrationAttempt') THEN false
          WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning','GitLabProjectPublisherCredential') THEN role_kind='web'
          WHEN relname IN ('${conversationMetadataTable}',${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN false
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan') THEN role_kind='worker'
@@ -5249,6 +5249,7 @@ export function runtimeGrantStatements(
     "GitLabProjectPublisherCredential",
     "GitLabInstance",
     "GitLabInstanceApp",
+    "GitLabInstanceRegistrationAttempt",
     ...rotatingEvidenceTables,
     ...fullyProtectedRuntimeTables,
     ...runtimeAuthorityReadOnlyTables,
@@ -5557,6 +5558,10 @@ BEGIN
     GRANT SELECT, INSERT, UPDATE ON TABLE public."GitLabInstanceApp" TO ${username};`
         : ""
     }
+  END IF;
+  IF pg_catalog.to_regclass('public."GitLabInstanceRegistrationAttempt"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public."GitLabInstanceRegistrationAttempt" FROM ${username};
+    ${role === "web" ? `GRANT SELECT, INSERT, UPDATE ON TABLE public."GitLabInstanceRegistrationAttempt" TO ${username};` : ""}
   END IF;
 END
 $gitlab_instance_registry_acl$;

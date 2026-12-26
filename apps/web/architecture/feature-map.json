@@ -7316,6 +7316,24 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/dashboard-shell/application/shell-ui-store.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-personal-app-registration-store.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-personal-app-registration-store.ts"
+    },
+    "src/features/source-connections/application/register-gitlab-personal-app.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/application/register-gitlab-personal-app.ts"
+    },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-personal-app-form.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-personal-app-form.tsx"
     }
   }
 }
