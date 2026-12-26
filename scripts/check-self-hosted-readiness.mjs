@@ -372,7 +372,9 @@ function requireProviderVoteLanes(name) {
     lanes.every((lane) => {
       if (
         !isExactRecord(lane, ["providerKind", "providerVoteIdentityHash"]) ||
-        !["codex", "claude_code", "openrouter"].includes(lane.providerKind) ||
+        !["codex", "claude_code", "openrouter", "ocr"].includes(
+          lane.providerKind,
+        ) ||
         !isSha256(lane.providerVoteIdentityHash) ||
         providers.has(lane.providerKind)
       ) {
