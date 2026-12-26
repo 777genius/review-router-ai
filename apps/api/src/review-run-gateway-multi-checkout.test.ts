@@ -336,6 +336,29 @@ describe("multi-reviewer checkout projection", () => {
     f.revokeParent();
     await expect(f.issueGitLab()).rejects.toThrow("authorization_denied");
   });
+  it("refuses GitLab configuration when authority is revoked during model settings discovery", async () => {
+    const f = fixture();
+    const settings = f.settings.getMockImplementation()!;
+    f.settings.mockImplementationOnce(async (input) => {
+      const result = await settings(input);
+      f.revokeParent();
+      return result;
+    });
+    await expect(f.issueGitLab()).rejects.toThrow("authorization_denied");
+    expect(f.issuer).not.toHaveBeenCalled();
+  });
+  it("keeps the admitted snapshot on both SCMs after the current default changes", async () => {
+    const f = fixture();
+    const before = await f.issueGitLab();
+    f.configuration.providers.reverse();
+    expect(await f.issueGitLab()).toEqual(before);
+    expect((await f.issue()).runtimeConfig).toEqual(before);
+    expect(Object.keys(before).sort()).toEqual([
+      "configVersion",
+      "protocolVersion",
+      "runtimeEnv",
+    ]);
+  });
   it("exports each authorized profile by exact reviewer despite later config and environment changes", async () => {
     const profiles = [
       "openrouter-openai-responses-apikey-v1",

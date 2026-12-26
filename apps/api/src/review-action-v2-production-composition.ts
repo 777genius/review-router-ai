@@ -28,8 +28,8 @@ import { attestCompiledReviewActionV2ProducerContract } from "./review-action-v2
 import {
   validateReviewPublicationLifecycleVerification,
   lifecycleVerificationReviewProjectionPolicyVersion,
-  LiveReviewPublicationLifecycleStatus,
 } from "@reviewrouter/features-review-publishing/v2";
+import { createScmPublicationLifecycleRouter } from "./review-publication-lifecycle-routing.js";
 import {
   createReviewRunCompanionDispatchAdmission,
   assertLifecycleVerificationDispatchEvidence,
@@ -1109,23 +1109,23 @@ export function composeReviewActionV2ProductionRoutes(input: {
     executions: executionStore,
     capabilities,
     digest,
-    liveLifecycle: {
-      async resolve(scope) {
+    liveLifecycle: createScmPublicationLifecycleRouter({
+      github: githubLiveLifecycle,
+      ...(gitlabLiveLifecycle ? { gitlab: gitlabLiveLifecycle } : {}),
+      async provider(scope) {
         const repository = await prisma.repositoryConnection.findFirst({
           where: {
             id: scope.repositoryConnectionId,
             workspaceId: scope.workspaceId,
             scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
+            selected: true,
+            archived: false,
           },
           select: { provider: true },
         });
-        if (repository?.provider === "gitlab")
-          return gitlabLiveLifecycle
-            ? gitlabLiveLifecycle.resolve(scope)
-            : { status: LiveReviewPublicationLifecycleStatus.Unavailable };
-        return githubLiveLifecycle.resolve(scope);
+        return repository?.provider ?? null;
       },
-    },
+    }),
     contextPolicy: contextReplay,
     now: () => clock.now(),
   });

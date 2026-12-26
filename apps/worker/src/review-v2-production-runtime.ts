@@ -586,14 +586,12 @@ export function createProductionReviewV2WorkerRuntime(input: {
       reviewRouterWorkflowPath,
   );
   const gitlabIntentGateway = gitlabComponents?.dispatch;
-  const providerIntentGateway = gitlabIntentGateway
-    ? new ReviewRequestedProviderGateway(
-        input.prisma,
-        githubIntentGateway,
-        gitlabIntentGateway,
-      )
-    : undefined;
-  const intentGateway = providerIntentGateway ?? githubIntentGateway;
+  const providerIntentGateway = new ReviewRequestedProviderGateway(
+    input.prisma,
+    githubIntentGateway,
+    gitlabIntentGateway,
+  );
+  const intentGateway = providerIntentGateway;
   const scmIdentities = new PrismaScmRepositoryIdentityRepository(input.prisma);
   const gitlabRepositoryIdentities = gitlabIntentGateway
     ? new GitLabRepositoryIdentitySynchronizer(
