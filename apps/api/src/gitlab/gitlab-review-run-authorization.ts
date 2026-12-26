@@ -6,6 +6,7 @@ import {
   type ReviewRequestedIntentQueryPort,
 } from "@reviewrouter/features-review-executions";
 import {
+  ReviewRunAuthorizationDenialReason,
   ReviewRunAuthorizationUseCaseStatus,
   ReviewRunAuthorizationTokenResolutionStatus,
   ReviewTrustDomain,
@@ -40,6 +41,9 @@ export class GitLabReviewRunAuthorization {
         | "resolveReviewRunAuthorizationToken"
         | "renewReviewRunAuthorization"
       >;
+      readonly onDenied?: (
+        reason: ReviewRunAuthorizationDenialReason | "unavailable",
+      ) => void;
       readonly providerVoteLanes: readonly ProviderVoteLane[];
       readonly authorizationTtlMs: number;
       readonly maxAuthorizationLifetimeMs: number;
@@ -103,8 +107,17 @@ export class GitLabReviewRunAuthorization {
     if (
       outcome.status !== ReviewRunAuthorizationUseCaseStatus.Authorized &&
       outcome.status !== ReviewRunAuthorizationUseCaseStatus.Restored
-    )
+    ) {
+      const reason =
+        outcome.status === ReviewRunAuthorizationUseCaseStatus.Denied &&
+        Object.values(ReviewRunAuthorizationDenialReason).includes(
+          outcome.reason,
+        )
+          ? outcome.reason
+          : "unavailable";
+      d.onDenied?.(reason);
       throw new Error("gitlab_review_authorization_denied");
+    }
     const authorized = outcome.authorization;
     if (
       Object.entries(identity).some(

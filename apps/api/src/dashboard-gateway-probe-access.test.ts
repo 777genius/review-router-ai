@@ -97,6 +97,9 @@ afterEach(() => vi.restoreAllMocks());
 function authorizedProbeFixture(
   profileId: string,
   env: Readonly<Record<string, string | undefined>> = {},
+  nativeSource?: Parameters<
+    typeof createDashboardGatewayProbeAccess
+  >[0]["nativeSource"],
 ) {
   let available = true;
   let foreign = false;
@@ -196,6 +199,7 @@ function authorizedProbeFixture(
         authKinds: ["oauth"],
       },
     ],
+    nativeSource,
     control: { get, runAccess },
     executionOrigin: "http://localhost:1234",
     env,
@@ -314,4 +318,19 @@ it("starts native dashboard probes without granting static model access", async 
     REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER: "run-control-test-bearer",
   });
   expect(issue).toBeTypeOf("function");
+});
+
+it("refuses a native probe when discovery is unavailable even if a static profile matches", async () => {
+  const read = vi.fn(async () => undefined);
+  const f = authorizedProbeFixture(
+    "fixed-profile",
+    {},
+    { read, isFresh: () => false },
+  );
+  const body = { ...request(), model: "frozen-anchor" };
+  const result = await f.issuer(body, signGatewayProbeAccess(body, secret));
+  expect(result.status).toBe(403);
+  expect(read).toHaveBeenCalledOnce();
+  expect(f.get).not.toHaveBeenCalled();
+  expect(f.runAccess).not.toHaveBeenCalled();
 });

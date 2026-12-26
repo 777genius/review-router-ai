@@ -1860,6 +1860,10 @@ export function composeReviewActionV2ProductionRoutes(input: {
             clock,
           };
           return new GitLabReviewRunAuthorization({
+            onDenied: (reason) =>
+              input.logger?.warn("GitLab review authorization denied", {
+                reason,
+              }),
             facts,
             admission: new GitLabReviewSizeAdmission({
               ...facts,
