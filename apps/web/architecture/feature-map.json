@@ -2882,6 +2882,18 @@
       "kind": "vendor",
       "target": "vendor/react-bits/acid-squares.tsx"
     },
+    "app/vendor/react-bits/gooey-nav.css": {
+      "feature": "vendor",
+      "sub": null,
+      "kind": "asset",
+      "target": "vendor/react-bits/gooey-nav.css"
+    },
+    "app/vendor/react-bits/gooey-nav.tsx": {
+      "feature": "vendor",
+      "sub": null,
+      "kind": "vendor",
+      "target": "vendor/react-bits/gooey-nav.tsx"
+    },
     "app/vendor/react-bits/letter-glitch.css": {
       "feature": "vendor",
       "sub": null,

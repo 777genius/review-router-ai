@@ -3,6 +3,8 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { LogIn, Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import GooeyNav from "../../../../../vendor/react-bits/gooey-nav";
 import { LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "./github-account-avatar";
 import { GitHubSignOutButton } from "../../../auth/ui";
@@ -32,47 +34,70 @@ export function PrimaryNav({
 }: {
   readonly signedIn: boolean;
 }): React.ReactElement {
-  return (
-    <PrimaryNavLinks
-      signedIn={signedIn}
-      ariaLabel="Primary navigation"
-      className="hidden w-full min-w-0 flex-wrap gap-2 font-mono text-xs uppercase tracking-[0.16em] lg:flex lg:w-auto lg:justify-center"
-    />
-  );
-}
-
-function PrimaryNavLinks({
-  signedIn,
-  ariaLabel,
-  className,
-}: {
-  readonly signedIn: boolean;
-  readonly ariaLabel: string;
-  readonly className: string;
-}): React.ReactElement {
   const pathname = usePathname();
   const items =
     signedIn || isDashboardOperatorPreviewPath(pathname)
       ? signedInPrimaryNav
       : signedOutPrimaryNav;
+  const theme = useGooeyTheme();
+  // The clicked item takes the pill at once, until the route catches up.
+  const [pending, setPending] = useState<{
+    readonly index: number;
+    readonly from: string | null;
+  } | null>(null);
+  const activeIndex =
+    pending && pending.from === pathname
+      ? pending.index
+      : items.findIndex((item) =>
+          isActivePath(pathname, item.activePath ?? item.href),
+        );
 
   return (
-    <nav aria-label={ariaLabel} className={className}>
-      {items.map((item) => {
-        const active = isActivePath(pathname, item.activePath ?? item.href);
-        return (
-          <a
-            key={item.href}
-            aria-current={active ? "page" : undefined}
-            href={item.href}
-            className={navLinkClass(active)}
-          >
-            {item.label}
-          </a>
-        );
-      })}
-    </nav>
+    <GooeyNav
+      ariaLabel="Primary navigation"
+      className="rr-header-nav"
+      items={[...items]}
+      activeIndex={activeIndex}
+      onChange={(index) => setPending({ index, from: pathname })}
+      theme={theme.palette}
+      color={theme.accent}
+      size="md"
+      particleCount={15}
+      spread={20}
+      animationTime={600}
+      timeVariance={300}
+      gooeyness={0.5}
+      wobble={0.5}
+      hoverEffect
+      frame
+    />
   );
+}
+
+/** The canvas needs real colour values: follow the theme switch. */
+function useGooeyTheme(): {
+  readonly palette: "dark" | "light";
+  readonly accent: string;
+} {
+  const [theme, setTheme] = useState<{
+    readonly palette: "dark" | "light";
+    readonly accent: string;
+  }>({ palette: "dark", accent: "" });
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () =>
+      setTheme({
+        palette: root.dataset.theme === "light" ? "light" : "dark",
+        accent: getComputedStyle(root)
+          .getPropertyValue("--rr-color-cyan")
+          .trim(),
+      });
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  return theme;
 }
 
 export function MobilePrimaryNav({
@@ -160,17 +185,6 @@ function isActivePath(pathname: string | null, href: string): boolean {
   const path = href.split("#")[0] || "/";
   if (path === "/") return pathname === path;
   return pathname === path || pathname.startsWith(`${path}/`);
-}
-
-function navLinkClass(active: boolean): string {
-  const base =
-    "relative inline-flex min-h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border px-3 py-1.5 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300";
-
-  if (active) {
-    return `${base} border-cyan-300/45 bg-cyan-300/[0.11] text-cyan-50 shadow-[inset_0_-1px_0_rgba(103,232,249,0.4),0_0_30px_-16px_rgba(0,240,255,0.95)] after:absolute after:inset-x-3 after:-bottom-px after:h-px after:bg-cyan-200`;
-  }
-
-  return `${base} border-transparent text-slate-300 hover:border-cyan-200/20 hover:bg-cyan-300/[0.055] hover:text-cyan-100`;
 }
 
 function mobileNavLinkClass(active: boolean): string {

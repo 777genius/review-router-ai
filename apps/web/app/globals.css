@@ -140,6 +140,29 @@ body::after {
   transition: width 120ms ease-out;
 }
 
+/* Desktop header navigation: GooeyNav in our type and theme tokens. */
+.rr-header-nav.gooey-nav {
+  --gn-pad: 3px;
+  --gn-font: 0.75rem;
+  --gn-x: 8px;
+  --gn-y: 9px;
+  --gn-frame: color-mix(in srgb, var(--rr-color-cyan) 6%, transparent);
+  font-family: var(--font-mono), monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 1280px) {
+  .rr-header-nav.gooey-nav {
+    --gn-x: 12px;
+    letter-spacing: 0.14em;
+  }
+}
+
+.rr-header-nav .gooey-nav__link:focus-visible {
+  outline-color: var(--rr-color-cyan);
+}
+
 /* Header menus open and close like the select popups. */
 @media (prefers-reduced-motion: no-preference) {
   .rr-menu-motion {

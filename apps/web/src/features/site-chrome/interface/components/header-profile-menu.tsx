@@ -42,7 +42,7 @@ export function HeaderProfileMenu({
           aria-label={`Open profile menu for ${login}`}
           className={`${headerControlClass} group inline-flex min-h-10 items-center gap-2 px-2 py-1.5 text-left lg:min-h-9`}
         >
-          <span className="hidden max-w-32 truncate font-mono text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-cyan-100 sm:inline">
+          <span className="hidden max-w-32 truncate font-mono text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-cyan-100 sm:inline lg:hidden xl:inline">
             {login}
           </span>
           <ProfileAvatar
