@@ -2,6 +2,7 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { usePathname } from "next/navigation";
+import { LayoutDashboard, LogOut, Settings } from "lucide-react";
 import { LinkButton } from "@reviewrouter/ui";
 import { headerControlClass, softFocusClass } from "./header-control";
 import { GitHubAccountAvatar } from "./github-account-avatar";
@@ -14,7 +15,7 @@ type HeaderProfileMenuProps = {
   readonly provider: "github" | "gitlab" | null;
 };
 
-const menuItemClass = `mt-2 w-full justify-center rounded-xl border-transparent text-cyan-100 hover:bg-cyan-300/[0.08] ${softFocusClass}`;
+const menuItemClass = `mt-2 w-full justify-start gap-3 rounded-xl border-0 px-3 text-cyan-100 hover:bg-cyan-300/[0.08] ${softFocusClass}`;
 
 export function HeaderProfileMenu({
   login,
@@ -84,6 +85,7 @@ export function HeaderProfileMenu({
               size="sm"
               className={menuItemClass}
             >
+              <LayoutDashboard aria-hidden="true" className="size-4" />
               Dashboard
             </LinkButton>
           </DropdownMenu.Item>
@@ -94,6 +96,7 @@ export function HeaderProfileMenu({
               size="sm"
               className={menuItemClass}
             >
+              <Settings aria-hidden="true" className="size-4" />
               Account settings
             </LinkButton>
           </DropdownMenu.Item>
@@ -102,7 +105,10 @@ export function HeaderProfileMenu({
               variant="ghost"
               size="sm"
               className={menuItemClass}
-            />
+            >
+              <LogOut aria-hidden="true" className="size-4" />
+              Sign out
+            </GitHubSignOutButton>
           </DropdownMenu.Item>
           <DropdownMenu.Arrow className="fill-[var(--rr-surface-menu)]" />
         </DropdownMenu.Content>

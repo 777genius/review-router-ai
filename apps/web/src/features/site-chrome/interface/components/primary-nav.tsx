@@ -1,7 +1,16 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { LogIn, Menu } from "lucide-react";
+import {
+  BookOpen,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Menu,
+  Plug,
+  Scale,
+  ShieldCheck,
+} from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
 import GooeyNav from "../../../../../vendor/react-bits/gooey-nav";
@@ -9,7 +18,7 @@ import { LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "./github-account-avatar";
 import { GitHubSignOutButton } from "../../../auth/ui";
 import { isDashboardOperatorPreviewPath } from "../../application/dashboard-preview-path";
-import { headerIconControlClass } from "./header-control";
+import { headerIconControlClass, softFocusClass } from "./header-control";
 
 type PrimaryNavItem = {
   readonly href: string;
@@ -24,6 +33,15 @@ const signedInPrimaryNav: readonly PrimaryNavItem[] = [
   { href: "/security", label: "Security" },
   { href: "/compare", activePath: "/compare", label: "Compare" },
 ] as const;
+
+/** Mobile menu only: the header navigation stays text. */
+const mobileNavIcons: Record<string, typeof Menu> = {
+  "/dashboard": LayoutDashboard,
+  "/getting-started": BookOpen,
+  "/providers": Plug,
+  "/security": ShieldCheck,
+  "/compare": Scale,
+};
 
 const signedOutPrimaryNav = signedInPrimaryNav.filter(
   (item) => item.href !== "/dashboard",
@@ -159,6 +177,8 @@ export function MobilePrimaryNav({
                 item.activePath ?? item.href,
               );
 
+              const Icon = mobileNavIcons[item.href];
+
               return (
                 <DropdownMenu.Item asChild key={item.href}>
                   <a
@@ -166,6 +186,9 @@ export function MobilePrimaryNav({
                     href={item.href}
                     className={mobileNavLinkClass(active)}
                   >
+                    {Icon ? (
+                      <Icon aria-hidden="true" className="size-4" />
+                    ) : null}
                     {item.label}
                   </a>
                 </DropdownMenu.Item>
@@ -177,8 +200,11 @@ export function MobilePrimaryNav({
               <GitHubSignOutButton
                 variant="ghost"
                 size="sm"
-                className="mt-3 w-full justify-center rounded-xl border border-white/10 text-cyan-100 hover:border-cyan-200/30 hover:bg-cyan-300/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
-              />
+                className={`mt-3 w-full justify-start gap-3 rounded-xl border-0 px-3 font-mono text-xs uppercase tracking-[0.14em] text-cyan-100 hover:bg-cyan-300/[0.08] ${softFocusClass}`}
+              >
+                <LogOut aria-hidden="true" className="size-4" />
+                Sign out
+              </GitHubSignOutButton>
             </DropdownMenu.Item>
           ) : null}
           <DropdownMenu.Arrow className="fill-[var(--rr-surface-menu)]" />
@@ -197,7 +223,7 @@ function isActivePath(pathname: string | null, href: string): boolean {
 
 function mobileNavLinkClass(active: boolean): string {
   const base =
-    "flex min-h-12 items-center justify-between gap-3 rounded-xl border px-3 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300";
+    "flex min-h-12 items-center gap-3 rounded-xl border px-[11px] py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.14em] transition focus-visible:bg-cyan-300/[0.12] focus-visible:outline-none";
 
   if (active) {
     return `${base} border-cyan-300/40 bg-cyan-300/[0.11] text-cyan-50 shadow-[inset_0_-1px_0_rgba(103,232,249,0.28)]`;
