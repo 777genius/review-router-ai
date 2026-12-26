@@ -13,7 +13,10 @@ import {
   resolveGitLabRuntimeImages,
   type GitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
-import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
+import {
+  gitLabDotComBaseUrl,
+  gitLabRunnerTagPattern,
+} from "@reviewrouter/shared/scm";
 import { assertDashboardSignedInMutationActor } from "../../../workspace-access/server";
 import {
   resolveReviewRouterPublicWebUrl,
@@ -55,6 +58,7 @@ const bodySchema = z
   .object({
     projectId: z.string().regex(/^[1-9][0-9]{0,15}$/u),
     operation: z.enum(["check_access", "check_status"]).optional(),
+    runnerTag: z.string().max(256).optional(),
   })
   .strict();
 const headers = {
@@ -199,6 +203,12 @@ async function installPost(
     const actor = await assertDashboardSignedInMutationActor();
     const { connection, instance } = await projectContext();
     const sourceBaseUrl = instance.baseUrl;
+    if (
+      body.runnerTag !== undefined &&
+      (sourceBaseUrl === gitLabDotComBaseUrl ||
+        !new RegExp(`^${gitLabRunnerTagPattern}$`, "u").test(body.runnerTag))
+    )
+      throw new Error("gitlab_runner_tag_invalid");
     const result = await withGitLabConnection(
       connection,
       async (lease, assertLease) => {
@@ -316,6 +326,7 @@ async function installPost(
             lease,
             runtimeImage,
             trustedRuntimeImages,
+            runnerTag: body.runnerTag,
             apiBaseUrl: resolveWorkflowPublicApiUrl(),
             audience:
               process.env.REVIEW_ROUTER_GITLAB_OIDC_AUDIENCE ?? "reviewrouter",
@@ -376,6 +387,8 @@ async function installPost(
       "gitlab_protected_ci_changed",
       "gitlab_managed_branch_repair_required",
       "gitlab_managed_branch_update_required",
+      "gitlab_runner_tag_invalid",
+      "gitlab_runner_tag_unchangeable",
       "gitlab_webhook_setup_repair_required",
       "gitlab_webhook_setup_busy",
     ].includes(message)

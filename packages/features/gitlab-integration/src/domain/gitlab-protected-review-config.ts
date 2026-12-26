@@ -1,3 +1,5 @@
+import { gitLabRunnerTagPattern } from "@reviewrouter/shared/scm";
+
 /**
  * Standalone protected-pipeline configuration. The installer must merge its
  * header and job with the project's existing CI, then attest the effective
@@ -8,6 +10,8 @@ export const gitLabProtectedReviewJobName = "reviewrouter:protected-review";
 
 export function renderGitLabProtectedReviewCiConfig(input: {
   readonly runtimeImage: string;
+  /** Pins the job to a self-managed runner with this tag. */
+  readonly runnerTag?: string | undefined;
 }): string {
   if (
     !/^ghcr\.io\/777genius\/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$/u.test(
@@ -15,6 +19,12 @@ export function renderGitLabProtectedReviewCiConfig(input: {
     )
   )
     throw new Error("gitlab_protected_runtime_image_invalid");
+  const { runnerTag } = input;
+  if (
+    runnerTag !== undefined &&
+    !new RegExp(`^${gitLabRunnerTagPattern}$`, "u").test(runnerTag)
+  )
+    throw new Error("gitlab_runner_tag_invalid");
   return [
     "spec:",
     "  inputs:",
@@ -45,6 +55,7 @@ export function renderGitLabProtectedReviewCiConfig(input: {
     "---",
     `${gitLabProtectedReviewJobName}:`,
     `  image: '${input.runtimeImage}'`,
+    ...(runnerTag === undefined ? [] : ["  tags:", `    - '${runnerTag}'`]),
     "  inherit:",
     "    default: false",
     "    variables: false",

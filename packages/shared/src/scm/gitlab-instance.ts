@@ -13,6 +13,10 @@ export type GitLabInstance = {
 
 export const gitLabDotComBaseUrl = "https://gitlab.com";
 
+/** Tag of a user's own runner. It is written into CI YAML, so only these
+ * characters are allowed. Also valid as an HTML input pattern. */
+export const gitLabRunnerTagPattern = "[A-Za-z0-9][A-Za-z0-9._\\-]{0,63}";
+
 export function gitLabInstance(
   baseUrl: string,
   fetchImpl: typeof fetch = fetch,

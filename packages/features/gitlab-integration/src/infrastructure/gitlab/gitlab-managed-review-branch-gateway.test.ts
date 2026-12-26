@@ -30,7 +30,7 @@ describe("managed GitLab review branch effects", () => {
           return Response.json(
             String(url).includes("/branches/")
               ? { commit: { id: posted ? after : commitSha } }
-              : { last_commit_id: commitSha },
+              : { last_commit_id: commitSha, content: "" },
           );
         }),
       ).updateRuntimeImage({

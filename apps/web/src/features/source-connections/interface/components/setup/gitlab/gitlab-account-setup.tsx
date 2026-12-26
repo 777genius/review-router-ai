@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, LinkButton } from "@reviewrouter/ui";
+import { gitLabRunnerTagPattern } from "@reviewrouter/shared/scm";
+import { Button, LinkButton, TextField } from "@reviewrouter/ui";
 import {
   GitLabTargetNotes,
   parseTarget,
   type Target,
 } from "./gitlab-account-target";
+import { GitLabRunnerGuide } from "./gitlab-runner-guide";
 import {
   gitLabPrivilegedRunnerWarning,
   gitLabRunnerWarning,
@@ -189,6 +191,7 @@ export function GitLabAccountSetup({
     target.connectedByOther ||
     target.connectedElsewhere !== null;
   const [pending, setPending] = useState(false);
+  const [runnerTag, setRunnerTag] = useState("");
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [error, setError] = useState<{
     projectId: string;
@@ -317,7 +320,10 @@ export function GitLabAccountSetup({
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId }),
+        body: JSON.stringify({
+          projectId,
+          ...(instance && runnerTag ? { runnerTag } : {}),
+        }),
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
@@ -378,6 +384,10 @@ export function GitLabAccountSetup({
             "The ReviewRouter review branch needs repair before setup can continue.",
           gitlab_managed_branch_update_required:
             "ReviewRouter is updating this project's review branch to the current runtime. Try again in a few minutes.",
+          gitlab_runner_tag_invalid:
+            "Use a runner tag of up to 64 letters, digits, dots, underscores or hyphens.",
+          gitlab_runner_tag_unchangeable:
+            "This project's review branch already exists, so its runner tag cannot be changed here. Clear the field and retry.",
           gitlab_connection_reconnect_required:
             "Reconnect GitLab and try again.",
           gitlab_connection_requires_sign_in: "Sign in again and retry.",
@@ -456,7 +466,22 @@ export function GitLabAccountSetup({
           </Button>
         </div>
       ) : null}
+      {instance ? <GitLabRunnerGuide baseUrl={instance.baseUrl} /> : null}
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+        {instance ? (
+          <TextField
+            className="w-full max-w-sm"
+            label="Runner tag (optional)"
+            value={runnerTag}
+            onChange={(event) => setRunnerTag(event.target.value.trim())}
+            pattern={gitLabRunnerTagPattern}
+            maxLength={64}
+            placeholder="reviewrouter"
+            autoComplete="off"
+            spellCheck={false}
+            hint="Set it before the first setup: the review job then runs only on runners with this tag."
+          />
+        ) : null}
         <Button type="submit" disabled={pending || checkingAccess || blocked}>
           {pending
             ? "Checking setup…"

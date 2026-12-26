@@ -8,7 +8,10 @@ import { z } from "zod";
 import type { GitLabAccountProjectsPort } from "../../application/ports/gitlab-account-projects-port";
 import { mapGitLabAccountProjects } from "./gitlab-account-projects";
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
-import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
+import {
+  mergeGitLabProtectedReviewCi,
+  readGitLabRunnerTag,
+} from "./gitlab-protected-ci-merge";
 import { attestGitLabProtectedReviewJob } from "./gitlab-protected-ci-attestation";
 import { GitLabProtectedBranchPolicyGateway } from "./gitlab-protected-branch-policy-gateway";
 import {
@@ -232,6 +235,7 @@ export class GitLabInstallationGateway
     readonly configRefUri: string;
     readonly changed: boolean;
     readonly prepared: GitLabPreparedSetup;
+    readonly runnerTag: string | undefined;
   }> {
     this.assertProductOAuthProject(input.projectId);
     const policy = new GitLabProtectedBranchPolicyGateway(
@@ -246,8 +250,14 @@ export class GitLabInstallationGateway
       path: ".gitlab-ci.yml",
       ref: before.configSha,
     });
+    // Only the managed branch is pinned to our own commit, so only its tag
+    // is preserved. Elsewhere a tag stays a conflict.
+    const runnerTag = input.managedBranch
+      ? readGitLabRunnerTag(existing?.content ?? "")
+      : undefined;
     const merged = mergeGitLabProtectedReviewCi({
       existingContent: existing?.content ?? "",
+      runnerTag,
       runtimeImage: input.runtimeImage,
       ...(input.trustedRuntimeImages
         ? { trustedRuntimeImages: input.trustedRuntimeImages }
@@ -268,6 +278,7 @@ export class GitLabInstallationGateway
       rootContent: merged.content,
       mergedYaml: lint.merged_yaml,
       runtimeImage: input.runtimeImage,
+      runnerTag,
     });
     await this.assertCurrent?.();
     const after = await policy.inspect(input);
@@ -283,6 +294,7 @@ export class GitLabInstallationGateway
       configSha: before.configSha,
       configRefUri: before.configRefUri,
       changed: merged.changed,
+      runnerTag,
       prepared: {
         baseSha: before.configSha,
         files: [
@@ -302,6 +314,7 @@ export class GitLabInstallationGateway
     readonly projectId: string;
     readonly fullName: string;
     readonly runtimeImage: string;
+    readonly runnerTag?: string | undefined;
   }): Promise<{ readonly baseSha: string; readonly baseHasRootCi: boolean }> {
     this.assertProductOAuthProject(input.projectId);
     const policy = new GitLabProtectedBranchPolicyGateway(
@@ -317,6 +330,7 @@ export class GitLabInstallationGateway
     });
     const content = renderGitLabProtectedReviewCiConfig({
       runtimeImage: input.runtimeImage,
+      runnerTag: input.runnerTag,
     });
     const lint = await this.requestJson<GitLabCiLintApiResponse>({
       method: "POST",
@@ -329,6 +343,7 @@ export class GitLabInstallationGateway
       rootContent: content,
       mergedYaml: lint.merged_yaml,
       runtimeImage: input.runtimeImage,
+      runnerTag: input.runnerTag,
     });
     await this.assertCurrent?.();
     const after = await policy.inspectManagedBase(input);

@@ -1,6 +1,10 @@
 import { parseAllDocuments } from "yaml";
 import { describe, expect, it } from "vitest";
 import { renderGitLabProtectedReviewCiConfig } from "./gitlab-protected-review-config";
+import {
+  mergeGitLabProtectedReviewCi,
+  readGitLabRunnerTag,
+} from "../infrastructure/gitlab/gitlab-protected-ci-merge";
 
 const runtimeImage = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`;
 
@@ -73,5 +77,36 @@ describe("protected GitLab review CI", () => {
     expect(() => renderGitLabProtectedReviewCiConfig({ runtimeImage })).toThrow(
       "gitlab_protected_runtime_image_invalid",
     );
+  });
+
+  it("keeps a runner tag through an image update and rejects YAML injection", () => {
+    const next = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"b".repeat(64)}`;
+    for (const runnerTag of [
+      "a'\n  script: [id]",
+      "$CI_JOB_TOKEN",
+      "-x",
+      "a b",
+    ])
+      expect(() =>
+        renderGitLabProtectedReviewCiConfig({ runtimeImage, runnerTag }),
+      ).toThrow("gitlab_runner_tag_invalid");
+    const committed = renderGitLabProtectedReviewCiConfig({
+      runtimeImage,
+      runnerTag: "reviewrouter",
+    });
+    const upgraded = mergeGitLabProtectedReviewCi({
+      existingContent: committed,
+      runtimeImage: next,
+      runnerTag: readGitLabRunnerTag(committed),
+      trustedRuntimeImages: [runtimeImage, next],
+    });
+    expect(readGitLabRunnerTag(upgraded.content)).toBe("reviewrouter");
+    // Without the preserved tag the job no longer matches the template.
+    expect(() =>
+      mergeGitLabProtectedReviewCi({
+        existingContent: committed,
+        runtimeImage,
+      }),
+    ).toThrow("gitlab_protected_ci_merge_conflict");
   });
 });

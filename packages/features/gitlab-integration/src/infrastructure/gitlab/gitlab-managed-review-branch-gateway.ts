@@ -1,5 +1,6 @@
 import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protected-review-config";
 import { type GitLabInstance } from "@reviewrouter/shared/scm";
+import { readGitLabRunnerTag } from "./gitlab-protected-ci-merge";
 
 /** Single external effects only. The caller must persist a unique branch claim
  * before creation and each returned receipt before starting the next effect.
@@ -23,6 +24,7 @@ export class GitLabManagedReviewBranchGateway {
     readonly baseSha: string;
     readonly baseHasRootCi: boolean;
     readonly runtimeImage: string;
+    readonly runnerTag?: string | undefined;
   }): Promise<{ readonly commitSha: string }> {
     validate(input);
     if (
@@ -33,6 +35,7 @@ export class GitLabManagedReviewBranchGateway {
       throw new Error("gitlab_managed_branch_input_invalid");
     const content = renderGitLabProtectedReviewCiConfig({
       runtimeImage: input.runtimeImage,
+      runnerTag: input.runnerTag,
     });
     const value = await this.mutate(
       `/projects/${input.projectId}/repository/commits`,
@@ -63,7 +66,6 @@ export class GitLabManagedReviewBranchGateway {
   }): Promise<{ readonly commitSha: string }> {
     const { projectId, branch, commitSha, runtimeImage } = input;
     validate({ projectId, branch, baseSha: commitSha });
-    const content = renderGitLabProtectedReviewCiConfig({ runtimeImage });
     const root = `/projects/${projectId}/repository`;
     const readHead = async () => {
       const current = await this.readJson(
@@ -74,12 +76,20 @@ export class GitLabManagedReviewBranchGateway {
         : null;
     };
     let lastCommitId: unknown;
+    let runnerTag: string | undefined;
     try {
-      if ((await readHead()) === commitSha) {
-        const file = await this.readJson(
-          `${root}/files/${encodeURIComponent(".gitlab-ci.yml")}?ref=${commitSha}`,
-        );
-        lastCommitId = isRecord(file) ? file.last_commit_id : null;
+      const head = await readHead();
+      // The recorded commit is ours: its runner tag survives the update.
+      const file = await this.readJson(
+        `${root}/files/${encodeURIComponent(".gitlab-ci.yml")}?ref=${commitSha}`,
+      );
+      if (!isRecord(file) || typeof file.content !== "string")
+        throw new Error();
+      runnerTag = readGitLabRunnerTag(
+        Buffer.from(file.content, "base64").toString("utf8"),
+      );
+      if (head === commitSha) {
+        lastCommitId = file.last_commit_id;
         if (
           typeof lastCommitId !== "string" ||
           !/^[a-f0-9]{40}$/u.test(lastCommitId)
@@ -96,7 +106,12 @@ export class GitLabManagedReviewBranchGateway {
         baseSha: commitSha,
         baseHasRootCi: true,
         runtimeImage,
+        runnerTag: runnerTag ?? null,
       });
+    const content = renderGitLabProtectedReviewCiConfig({
+      runtimeImage,
+      runnerTag,
+    });
     let refused = false;
     const value = await this.mutate(
       `${root}/commits`,
@@ -152,6 +167,8 @@ export class GitLabManagedReviewBranchGateway {
     readonly baseSha: string;
     readonly baseHasRootCi: boolean;
     readonly runtimeImage: string;
+    /** Absent: take it from the commit being reconciled. Null: no tag. */
+    readonly runnerTag?: string | null | undefined;
   }): Promise<{ readonly commitSha: string }> {
     validate(input);
     if (
@@ -160,9 +177,6 @@ export class GitLabManagedReviewBranchGateway {
       typeof input.baseHasRootCi !== "boolean"
     )
       throw new Error("gitlab_managed_branch_input_invalid");
-    const expected = renderGitLabProtectedReviewCiConfig({
-      runtimeImage: input.runtimeImage,
-    });
     try {
       const root = `/projects/${input.projectId}/repository`;
       const branch = await this.readJson(
@@ -189,6 +203,13 @@ export class GitLabManagedReviewBranchGateway {
           `${root}/files/${encodeURIComponent(".gitlab-ci.yml")}/raw?ref=${sha}`,
         ),
       ]);
+      const expected = renderGitLabProtectedReviewCiConfig({
+        runtimeImage: input.runtimeImage,
+        runnerTag:
+          input.runnerTag === undefined
+            ? readGitLabRunnerTag(content)
+            : (input.runnerTag ?? undefined),
+      });
       if (content !== expected) throw new Error();
       const ciBefore = before.get(".gitlab-ci.yml");
       const ciAfter = after.get(".gitlab-ci.yml");

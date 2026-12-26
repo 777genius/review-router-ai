@@ -47,15 +47,51 @@ field. Without it, self-managed setup reports the runtime as unavailable.
 
 ## Self-managed instances of users
 
-Off by default. A user connects their own GitLab on `/setup/gitlab/instance`
+Off by default, see [Enabling for operators](#enabling-for-operators). A user connects their own GitLab on `/setup/gitlab/instance`
 with an OAuth app of that instance (full flow, 19.0+) or with a token ("Basic
 setup": manual CI variables, `include: remote`, no protected review, branch
-update, rotation or "Repo access"). Set
-`REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED` and `..._DENIED_CIDRS` on web, API and
-worker, and `..._ALLOWED_USERS` on web. The allowlist only limits who can
+update, rotation or "Repo access"). Reviews run on the customer's runners, whose
+administrators can read the review credentials.
+
+### Enabling for operators
+
+| Variable                                       | Set on           | Value                                         |
+| ---------------------------------------------- | ---------------- | --------------------------------------------- |
+| `REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED`       | web, API, worker | `1`                                           |
+| `REVIEW_ROUTER_GITLAB_INSTANCES_DENIED_CIDRS`  | web, API, worker | your own servers' public addresses, see below |
+| `REVIEW_ROUTER_GITLAB_INSTANCES_ALLOWED_USERS` | web              | `all`, or comma separated user ids            |
+
+An empty `ALLOWED_USERS` means nobody. The allowlist only limits who can
 connect: it does not stop instances already connected. The kill switch is
-`REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED=0` on all three processes. Reviews run on the customer's
-runners, whose administrators can read the review credentials.
+`REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED=0` on all three processes.
+
+A user chooses the instance address, so ReviewRouter sends requests to a host it
+does not control. Private, loopback, link-local and other special ranges are
+always refused. Your own servers have public addresses that would pass that
+check, so a user could point a DNS name at one of them and make ReviewRouter
+call your own services. `DENIED_CIDRS` closes this: a comma separated list of
+CIDRs (a bare address means `/32` or `/128`). Include the IPv4 and IPv6
+addresses of every server you run (application, database, build runners,
+proxies), plus floating, load balancer and outbound NAT addresses. If a provider
+routes a whole IPv6 `/64` to a server, deny the `/64`. Update the list when you
+add a server. With an empty list the feature stays off, and an invalid entry
+makes it fail.
+
+```bash
+REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED="1"
+REVIEW_ROUTER_GITLAB_INSTANCES_ALLOWED_USERS="all"
+# Documentation addresses: replace with your own.
+REVIEW_ROUTER_GITLAB_INSTANCES_DENIED_CIDRS="203.0.113.10/32,2001:db8:1234::/64"
+```
+
+The GitLab integration itself must already work (the `GITLAB_CONNECTION_*`
+settings, token encryption and `REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE`), with a
+release binding marked `"supportsSelfManaged": true` as described above.
+
+Requirements for the user's side: GitLab on a public HTTPS address on port 443
+with a trusted certificate, 19.0+ for the OAuth method, `ghcr.io` and the
+ReviewRouter API reachable from the runner, and for protected review the runner
+below.
 
 ### Protected review needs a privileged Docker runner
 
@@ -83,10 +119,34 @@ were not measured.
 This reduces runner isolation: any job on a privileged runner can take over the
 runner host. The sandbox inside the job does not protect the host from the job.
 Use a dedicated runner on a dedicated host, registered as a project runner of
-the connected project only, with "Protected" and "Run untagged jobs" enabled.
-The generated job has no tags, so it cannot be pinned by tag: other untagged
-jobs on protected branches of that project may also land on the privileged
-runner, and other untagged runners may pick up the review job and fail it.
+the connected project only, with "Protected" enabled. In the GitLab UI create
+the runner, then register it with the token it shows:
+
+```bash
+sudo gitlab-runner register --non-interactive \
+  --url https://gitlab.example.com --token RUNNER_TOKEN \
+  --executor docker --docker-image alpine:latest --docker-privileged
+```
+
+For an existing runner set in `config.toml`:
+
+```toml
+[[runners]]
+  executor = "docker"
+  [runners.docker]
+    privileged = true
+```
+
+Project setup of a self-managed instance has an optional runner tag (letters,
+digits, `.`, `_`, `-`, up to 64 characters). With a tag, the generated job runs
+only on runners that have it, and managed branch updates keep it. Give the
+runner the same tag. The tag is fixed when the review branch is created; setup
+refuses a different one later. A tag is routing, not a security boundary: other
+jobs on protected branches of the project can request it too.
+
+Without a tag, enable "Run untagged jobs": other untagged jobs on protected
+branches may then land on the privileged runner, and other untagged runners may
+pick up the review job and fail it.
 
 The token setup of the web app no longer reads
 `REVIEW_ROUTER_GITLAB_API_BASE_URL` or `REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_*`:

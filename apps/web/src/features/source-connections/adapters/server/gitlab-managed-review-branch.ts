@@ -16,6 +16,7 @@ export async function ensureGitLabManagedReviewBranch(
     readonly trustedRuntimeImages?: readonly string[] | undefined;
     readonly baseSha: string;
     readonly baseHasRootCi: boolean;
+    readonly runnerTag?: string | undefined;
   },
   dependencies: {
     readonly journal: Pick<
@@ -37,6 +38,7 @@ export async function ensureGitLabManagedReviewBranch(
   let receipt = await dependencies.journal.readManagedBranch(input);
   const create = !receipt;
   if (create) receipt = await dependencies.journal.claimManagedBranch(input);
+  let committedTag: string | undefined;
   if (receipt?.state === "create_pending") {
     try {
       await dependencies.assertCurrent();
@@ -46,6 +48,7 @@ export async function ensureGitLabManagedReviewBranch(
         baseSha: receipt.baseSha,
         baseHasRootCi: receipt.baseHasRootCi,
         runtimeImage: receipt.runtimeImage,
+        ...(create ? { runnerTag: input.runnerTag } : {}),
       };
       const created = create
         ? await dependencies.branch.create(details)
@@ -81,9 +84,11 @@ export async function ensureGitLabManagedReviewBranch(
         commitSha: created.commitSha,
         from: "protect_pending",
       });
+      committedTag = candidate.runnerTag;
     } catch {
       throw new Error("gitlab_managed_branch_repair_required");
     }
+    assertRunnerTag(committedTag, input.runnerTag);
     assertSupportedRuntimeImage(receipt.runtimeImage, input);
     return;
   }
@@ -110,6 +115,7 @@ export async function ensureGitLabManagedReviewBranch(
       candidate.protectedBranch !== receipt.name
     )
       throw new Error("gitlab_managed_branch_attestation_invalid");
+    committedTag = candidate.runnerTag;
     await dependencies.assertCurrent();
     if (receipt.state === "protect_pending")
       await dependencies.journal.advanceManagedBranch({
@@ -121,7 +127,17 @@ export async function ensureGitLabManagedReviewBranch(
   } catch {
     throw new Error("gitlab_managed_branch_repair_required");
   }
+  assertRunnerTag(committedTag, input.runnerTag);
   assertSupportedRuntimeImage(receipt.runtimeImage, input);
+}
+
+/** An existing branch keeps its tag; never report a different one as saved. */
+function assertRunnerTag(
+  committed: string | undefined,
+  requested: string | undefined,
+): void {
+  if (requested !== undefined && requested !== committed)
+    throw new Error("gitlab_runner_tag_unchangeable");
 }
 
 /** The branch keeps the image it was created with. Reviews continue on that

@@ -12,6 +12,7 @@ import {
   gitLabPrivilegedRunnerWarning,
   gitLabRunnerWarning,
 } from "./gitlab-runner-warnings";
+import { GitLabRunnerGuide } from "./gitlab-runner-guide";
 import { FormSubmitButton } from "../../../../../dashboard-mutations/ui";
 import {
   gitLabInstanceCallbackUrl,
@@ -174,6 +175,7 @@ export async function GitLabInstanceAppPage({
           <p className="text-sm leading-6 text-amber-100">
             {gitLabPrivilegedRunnerWarning}
           </p>
+          <GitLabRunnerGuide baseUrl={baseUrl} />
           <form
             method="post"
             action="/api/connections/gitlab/instances"
