@@ -230,7 +230,11 @@ export function ProviderChoiceStep(
             <RadioCard
               value={newProviderChoice}
               title="Add a new provider"
-              description="Connect an account, a key or a subscription. It is added to this workspace's providers."
+              description={
+                view.gatewayOnly
+                  ? "Connect a Gateway account to this workspace."
+                  : "Connect an account, a key or a subscription. It is added to this workspace's providers."
+              }
               disabled={!firstAllowedSource(visibleSources)}
               disabledReason={reasonOf(newProviderDecision)}
             />

@@ -226,10 +226,11 @@ function ProviderSetupDialogBody({
   });
   const completion = useProviderSetupCompletion(workspaceId);
   const repository = target.kind === "repository" ? target.repository : null;
+  const gitLab = repository?.provider === "gitlab";
   const [step, setStep] = useState<
     "provider" | "credentials" | "results" | "workspace_saved"
   >(
-    initialStep === "credentials" && repository?.effective
+    !gitLab && initialStep === "credentials" && repository?.effective
       ? "credentials"
       : "provider",
   );
@@ -283,7 +284,7 @@ function ProviderSetupDialogBody({
   >([]);
   const effective = saved ?? repository?.effective ?? null;
   const credentialStep =
-    repository && effective ? credentialStepOf(effective) : null;
+    !gitLab && repository && effective ? credentialStepOf(effective) : null;
 
   if (openedRoster.current === null && view.data) {
     const current =
@@ -323,9 +324,11 @@ function ProviderSetupDialogBody({
     : target.kind === "workspace"
       ? "Repositories without a provider of their own inherit this choice. Finish their connection and workflow setup in Repositories."
       : target.kind === "repository"
-        ? step === "credentials"
-          ? "Add the credential this provider needs in this repository."
-          : "Choose which AI provider reviews pull requests in this repository."
+        ? gitLab
+          ? "Choose a connected account to review merge requests in this project."
+          : step === "credentials"
+            ? "Add the credential this provider needs in this repository."
+            : "Choose which AI provider reviews pull requests in this repository."
         : "Every selected repository gets this provider. The workspace default does not change.";
 
   return (
@@ -535,7 +538,9 @@ function ProviderSetupDialogBody({
                   }
                   onSaved={async (outcome) => {
                     const credentialStep =
-                      outcome.kind === "repository" && outcome.provider
+                      !gitLab &&
+                      outcome.kind === "repository" &&
+                      outcome.provider
                         ? credentialStepOf(outcome.provider)
                         : null;
                     // Refreshing the server-rendered parent while this dialog
@@ -569,7 +574,11 @@ function ProviderSetupDialogBody({
                       setStep("results");
                       return;
                     }
-                    if (outcome.kind === "repository" && outcome.provider) {
+                    if (
+                      !gitLab &&
+                      outcome.kind === "repository" &&
+                      outcome.provider
+                    ) {
                       setSaved(outcome.provider);
                       if (credentialStep) {
                         setStep("credentials");

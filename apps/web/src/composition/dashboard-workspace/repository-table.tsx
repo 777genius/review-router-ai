@@ -9,6 +9,7 @@ import {
   RepositorySelectionProvider,
   RepositoryLiveSearch,
   RepositorySetupDisclosureToggle,
+  SetupDisclosureChevron,
   RepositorySetupReadyGate,
   RepositorySetupStatusRefresher,
   RepositoryScanStatus,
@@ -358,9 +359,12 @@ export function RepositoryTable({
                           {repository.provider === "gitlab" ? (
                             <label
                               htmlFor={setupDisclosureId}
-                              className="setup-toggle cursor-pointer rounded-full border border-cyan-300/25 px-3 py-1 text-xs text-cyan-50"
+                              title={`Review settings for ${repository.fullName}`}
+                              className="setup-toggle inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-cyan-300/25 bg-cyan-300/[0.035] px-3 py-1 text-xs text-cyan-50 transition-colors hover:border-cyan-300/50 hover:bg-cyan-300/[0.075]"
                             >
                               {gitLabRepositoryStatus(repository)}
+                              <span className="sr-only">{` · Review settings for ${repository.fullName}`}</span>
+                              <SetupDisclosureChevron />
                             </label>
                           ) : (
                             <RepositorySetupDisclosureToggle

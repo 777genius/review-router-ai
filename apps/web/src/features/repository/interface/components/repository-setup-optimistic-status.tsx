@@ -320,7 +320,7 @@ const repositoryRowInteractiveSelector = [
   "[data-ignore-repository-row-toggle]",
 ].join(",");
 
-function SetupDisclosureChevron(): React.ReactElement {
+export function SetupDisclosureChevron(): React.ReactElement {
   return (
     <svg
       aria-hidden="true"

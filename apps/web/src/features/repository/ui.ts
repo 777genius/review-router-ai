@@ -26,6 +26,7 @@ export {
 } from "./interface/components/repository-scan-status";
 export {
   RepositorySetupDisclosureToggle,
+  SetupDisclosureChevron,
   RepositorySetupReadyGate,
 } from "./interface/components/repository-setup-optimistic-status";
 export { RepositorySetupProgressPanel } from "./interface/components/repository-setup-progress-panel";

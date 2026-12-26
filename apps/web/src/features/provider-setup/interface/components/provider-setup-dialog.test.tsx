@@ -354,6 +354,22 @@ function gatewayFixture(): AccountsResult<AccountsPage> {
 }
 
 describe("ProviderSetupDialog", () => {
+  it("offers only connected account setup for GitLab with an inherited secret", async () => {
+    if (repositoryTarget.kind !== "repository")
+      throw new Error("Invalid fixture");
+    view = { ...view, gatewayOnly: true };
+    renderDialog(
+      {
+        kind: "repository",
+        repository: { ...repositoryTarget.repository, provider: "gitlab" },
+      },
+      { initialStep: "credentials" },
+    );
+    expect(await screen.findByText(/Connect a Gateway account/)).toBeTruthy();
+    expect(screen.getByText(/review merge requests/)).toBeTruthy();
+    expect(screen.queryByText(/Add secret|a key or a subscription/)).toBeNull();
+  });
+
   it("saves a reusable provider without claiming repository readiness and focuses its next step", async () => {
     view = { ...view, target: "workspace", sources: apiSources() };
     renderDialog({ kind: "workspace" }, { mode: "add" });
