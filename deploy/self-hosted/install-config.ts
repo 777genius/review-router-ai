@@ -262,7 +262,7 @@ export function createEnvironment(
       },
     ]),
     REVIEW_ROUTER_REVIEW_V2_PROVIDER_VOTE_LANES_JSON: JSON.stringify(
-      ["codex", "claude_code", "openrouter"].map((providerKind) => ({
+      ["codex", "claude_code", "openrouter", "ocr"].map((providerKind) => ({
         providerKind,
         providerVoteIdentityHash: randomBytes(32).toString("hex"),
       })),
