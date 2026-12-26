@@ -7,22 +7,29 @@ import {
   Activity,
   Brain,
   BookOpen,
+  ChartColumnIncreasing,
   Cpu,
-  GitPullRequest,
+  FolderGit2,
+  Gauge,
   History,
   Layers,
   Plug,
   Settings2,
   ShieldCheck,
+  SlidersHorizontal,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { useNavigationFeedback } from "../../../site-chrome/ui";
 import { dashboardClientNavigationHref } from "../../application/dashboard-section";
+import "./section-icon-motion.css";
 
 const dashboardSectionIcons: Record<string, LucideIcon> = {
-  repositories: GitPullRequest,
+  repositories: FolderGit2,
   reviews: History,
+  statistics: ChartColumnIncreasing,
+  usage: Gauge,
+  other: SlidersHorizontal,
   skills: BookOpen,
   "context-tools": Plug,
   memory: Brain,
@@ -135,7 +142,7 @@ export function DashboardSectionCompactNav({
             title={item.description}
             aria-current={active ? "page" : undefined}
             className={[
-              "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300",
+              "rr-section-nav-item inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300",
               active
                 ? "border-cyan-300/45 bg-cyan-300/[0.11] text-cyan-50"
                 : "border-transparent text-slate-300 hover:border-cyan-200/20 hover:bg-cyan-300/[0.055] hover:text-cyan-100",
@@ -191,7 +198,7 @@ export function DashboardSectionTabs({
               }
               className={({ active }) =>
                 [
-                  "group relative -ml-[0.82rem] grid min-h-14 border-l-2 px-4 py-2.5 text-left transition duration-200 ease-out hover:translate-x-0.5 hover:saturate-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200 active:translate-x-0",
+                  "rr-section-nav-item group relative -ml-[0.82rem] grid min-h-12 content-center border-l-2 px-4 py-1.5 text-left transition duration-200 ease-out hover:translate-x-0.5 hover:saturate-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200 active:translate-x-0",
                   active
                     ? "border-cyan-200 text-cyan-50"
                     : "border-transparent text-slate-300 hover:border-cyan-300/35 hover:text-cyan-50",
@@ -208,7 +215,7 @@ export function DashboardSectionTabs({
                     {item.label}
                   </span>
                   {
-                    <span className="mt-1 overflow-hidden text-xs leading-4 text-slate-500 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] group-hover:text-slate-300 group-data-[active]:text-cyan-100/80">
+                    <span className="mt-0.5 overflow-hidden text-[0.7rem] leading-4 text-slate-500 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] group-hover:text-slate-300 group-data-[active]:text-cyan-100/80">
                       {item.description}
                     </span>
                   }

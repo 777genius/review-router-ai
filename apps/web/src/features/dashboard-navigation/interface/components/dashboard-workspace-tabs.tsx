@@ -130,17 +130,19 @@ export function DashboardWorkspaceTabs({
                   avatarUrl={item.avatarUrl}
                   login={item.label}
                   size="sm"
-                  className="-my-1"
                 />
               )}
-              <span>{item.label}</span>
-              <span
-                className={[
-                  "font-mono text-xs group-hover:text-slate-300 group-data-[active]:text-cyan-100/80",
-                  item.statusLabel ? "text-amber-200/85" : "text-slate-500",
-                ].join(" ")}
-              >
-                {item.statusLabel ?? `${item.repositoryCount ?? 0} repos`}
+              <span className="grid text-left">
+                <span className="leading-4">{item.label}</span>
+                <span
+                  className={[
+                    "font-mono text-[0.68rem] font-medium leading-3.5 group-hover:text-slate-300 group-data-[active]:text-cyan-100/80",
+                    item.statusLabel ? "text-amber-200/85" : "text-slate-500",
+                  ].join(" ")}
+                >
+                  {item.statusLabel ??
+                    repositoryCountLabel(item.repositoryCount ?? 0)}
+                </span>
               </span>
             </Tabs.Tab>
           );
@@ -149,6 +151,10 @@ export function DashboardWorkspaceTabs({
       {addWorkspace}
     </Tabs.Root>
   );
+}
+
+function repositoryCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "repo" : "repos"}`;
 }
 
 function isLikelyGitHubRedirect(): boolean {
