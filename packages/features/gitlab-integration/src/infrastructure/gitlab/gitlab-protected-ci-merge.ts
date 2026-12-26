@@ -211,18 +211,6 @@ export function mergeGitLabProtectedReviewCi(input: {
   return { content: print(header) + print(body), changed: true };
 }
 
-/** The tag of the managed job in a file ReviewRouter committed itself. Never
- * read it from a branch whose head is not pinned to a recorded commit. */
-export function readGitLabRunnerTag(content: string): string | undefined {
-  const job = parseAllDocuments(content, options).at(-1)?.toJS({
-    maxAliasCount: 100,
-  }) as Record<string, { tags?: unknown } | undefined> | null | undefined;
-  const tags = job?.[jobName]?.tags;
-  return Array.isArray(tags) && tags.length === 1 && typeof tags[0] === "string"
-    ? tags[0]
-    : undefined;
-}
-
 function print(document: Document.Parsed): string {
   return document.toString(printOptions);
 }

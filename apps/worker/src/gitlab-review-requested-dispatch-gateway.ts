@@ -29,7 +29,7 @@ export interface GitLabReviewDispatchAuthority {
     /** The immutable target from the dispatch receipt, required on recovery. */
     readonly expectedTargetBranch?: string | undefined;
     readonly managedBranch?:
-      | Readonly<{ name: string; commitSha: string }>
+      | Readonly<{ name: string; commitSha: string; runnerTag?: string }>
       | undefined;
     readonly managedBranchRuntimeImage?: string | null | undefined;
     readonly installation: Pick<

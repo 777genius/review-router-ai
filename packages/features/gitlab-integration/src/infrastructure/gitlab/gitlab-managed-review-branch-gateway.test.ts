@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GitLabManagedReviewBranchGateway } from "./gitlab-managed-review-branch-gateway";
 import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protected-review-config";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { gitLabDotCom, gitLabInstance } from "@reviewrouter/shared/scm";
 
 const branch = `reviewrouter/managed-${"a".repeat(32)}`;
 const baseSha = "b".repeat(40);
@@ -30,7 +30,7 @@ describe("managed GitLab review branch effects", () => {
           return Response.json(
             String(url).includes("/branches/")
               ? { commit: { id: posted ? after : commitSha } }
-              : { last_commit_id: commitSha, content: "" },
+              : { last_commit_id: commitSha },
           );
         }),
       ).updateRuntimeImage({
@@ -223,5 +223,26 @@ describe("managed GitLab review branch effects", () => {
     await expect(gateway.reconcileCreate(input)).rejects.toThrow(
       "gitlab_managed_branch_outcome_unknown",
     );
+    // A substituted runner tag cannot confirm itself.
+    raw = renderGitLabProtectedReviewCiConfig({
+      runtimeImage: input.runtimeImage,
+      runnerTag: "attacker",
+    });
+    const selfManaged = new GitLabManagedReviewBranchGateway(
+      "fixture",
+      async () => {},
+      gitLabInstance("https://gitlab.example.com", fetchImpl),
+    );
+    await expect(
+      selfManaged.reconcileCreate({ ...input, runnerTag: "attacker" }),
+    ).resolves.toEqual({ commitSha });
+    for (const runnerTag of [undefined, "reviewrouter"])
+      await expect(
+        selfManaged.reconcileCreate({ ...input, runnerTag }),
+      ).rejects.toThrow("gitlab_managed_branch_outcome_unknown");
+    // GitLab.com never takes a tag.
+    await expect(
+      gateway.reconcileCreate({ ...input, runnerTag: "attacker" }),
+    ).rejects.toThrow("gitlab_runner_tag_invalid");
   });
 });

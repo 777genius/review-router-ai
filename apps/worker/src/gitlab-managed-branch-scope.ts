@@ -5,7 +5,8 @@ export function resolveGitLabManagedBranch(scope: {
   readonly managedBranchName?: string | null;
   readonly managedBranchCommitSha?: string | null;
   readonly managedBranchState?: string | null;
-}): { name: string; commitSha: string } | undefined {
+  readonly managedBranchRunnerTag?: string | null;
+}): { name: string; commitSha: string; runnerTag?: string } | undefined {
   if (
     scope.managedBranchState == null &&
     scope.managedBranchName == null &&
@@ -21,6 +22,9 @@ export function resolveGitLabManagedBranch(scope: {
   return {
     name: scope.managedBranchName,
     commitSha: scope.managedBranchCommitSha,
+    ...(scope.managedBranchRunnerTag
+      ? { runnerTag: scope.managedBranchRunnerTag }
+      : {}),
   };
 }
 

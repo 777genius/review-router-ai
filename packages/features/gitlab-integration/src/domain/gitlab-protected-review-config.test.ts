@@ -1,10 +1,7 @@
 import { parseAllDocuments } from "yaml";
 import { describe, expect, it } from "vitest";
 import { renderGitLabProtectedReviewCiConfig } from "./gitlab-protected-review-config";
-import {
-  mergeGitLabProtectedReviewCi,
-  readGitLabRunnerTag,
-} from "../infrastructure/gitlab/gitlab-protected-ci-merge";
+import { mergeGitLabProtectedReviewCi } from "../infrastructure/gitlab/gitlab-protected-ci-merge";
 
 const runtimeImage = `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`;
 
@@ -97,16 +94,18 @@ describe("protected GitLab review CI", () => {
     const upgraded = mergeGitLabProtectedReviewCi({
       existingContent: committed,
       runtimeImage: next,
-      runnerTag: readGitLabRunnerTag(committed),
+      runnerTag: "reviewrouter",
       trustedRuntimeImages: [runtimeImage, next],
     });
-    expect(readGitLabRunnerTag(upgraded.content)).toBe("reviewrouter");
-    // Without the preserved tag the job no longer matches the template.
-    expect(() =>
-      mergeGitLabProtectedReviewCi({
-        existingContent: committed,
-        runtimeImage,
-      }),
-    ).toThrow("gitlab_protected_ci_merge_conflict");
+    expect(upgraded.content).toContain("- 'reviewrouter'");
+    // A tag we did not record, or a substituted one, is not our job.
+    for (const runnerTag of [undefined, "expected"])
+      expect(() =>
+        mergeGitLabProtectedReviewCi({
+          existingContent: committed,
+          runtimeImage,
+          runnerTag,
+        }),
+      ).toThrow("gitlab_protected_ci_merge_conflict");
   });
 });

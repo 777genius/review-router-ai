@@ -20,7 +20,7 @@ export async function prepareGitLabProtectedReview(
     readonly fullName: string;
     readonly runtimeImage: string;
     readonly managedBranch?:
-      | Readonly<{ name: string; commitSha: string }>
+      | Readonly<{ name: string; commitSha: string; runnerTag?: string }>
       | undefined;
     readonly signal?: AbortSignal | undefined;
   },

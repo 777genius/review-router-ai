@@ -51,6 +51,7 @@ describe.skipIf(!adminUrl)(
         "000191_gitlab_publisher_rotation_worker",
         "000199_gitlab_instance_scope",
         "000200_gitlab_instance_registry",
+        "000203_gitlab_managed_branch_runner_tag",
       ]) {
         await database.sql.query(
           await readFile(

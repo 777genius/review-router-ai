@@ -38,7 +38,10 @@ export async function ensureGitLabManagedReviewBranch(
   let receipt = await dependencies.journal.readManagedBranch(input);
   const create = !receipt;
   if (create) receipt = await dependencies.journal.claimManagedBranch(input);
-  let committedTag: string | undefined;
+  // The recorded tag is authoritative; never report a different one as saved.
+  const runnerTag = receipt?.runnerTag ?? undefined;
+  if (input.runnerTag !== undefined && input.runnerTag !== runnerTag)
+    throw new Error("gitlab_runner_tag_unchangeable");
   if (receipt?.state === "create_pending") {
     try {
       await dependencies.assertCurrent();
@@ -48,7 +51,7 @@ export async function ensureGitLabManagedReviewBranch(
         baseSha: receipt.baseSha,
         baseHasRootCi: receipt.baseHasRootCi,
         runtimeImage: receipt.runtimeImage,
-        ...(create ? { runnerTag: input.runnerTag } : {}),
+        runnerTag,
       };
       const created = create
         ? await dependencies.branch.create(details)
@@ -69,7 +72,11 @@ export async function ensureGitLabManagedReviewBranch(
           projectId: input.projectId,
           fullName: input.fullName,
           runtimeImage: receipt.runtimeImage,
-          managedBranch: { name: receipt.name, commitSha: created.commitSha },
+          managedBranch: {
+            name: receipt.name,
+            commitSha: created.commitSha,
+            runnerTag,
+          },
         });
       if (
         candidate.changed ||
@@ -84,11 +91,9 @@ export async function ensureGitLabManagedReviewBranch(
         commitSha: created.commitSha,
         from: "protect_pending",
       });
-      committedTag = candidate.runnerTag;
     } catch {
       throw new Error("gitlab_managed_branch_repair_required");
     }
-    assertRunnerTag(committedTag, input.runnerTag);
     assertSupportedRuntimeImage(receipt.runtimeImage, input);
     return;
   }
@@ -107,7 +112,11 @@ export async function ensureGitLabManagedReviewBranch(
         projectId: input.projectId,
         fullName: input.fullName,
         runtimeImage: receipt.runtimeImage,
-        managedBranch: { name: receipt.name, commitSha: receipt.commitSha },
+        managedBranch: {
+          name: receipt.name,
+          commitSha: receipt.commitSha,
+          runnerTag,
+        },
       });
     if (
       candidate.changed ||
@@ -115,7 +124,6 @@ export async function ensureGitLabManagedReviewBranch(
       candidate.protectedBranch !== receipt.name
     )
       throw new Error("gitlab_managed_branch_attestation_invalid");
-    committedTag = candidate.runnerTag;
     await dependencies.assertCurrent();
     if (receipt.state === "protect_pending")
       await dependencies.journal.advanceManagedBranch({
@@ -127,17 +135,7 @@ export async function ensureGitLabManagedReviewBranch(
   } catch {
     throw new Error("gitlab_managed_branch_repair_required");
   }
-  assertRunnerTag(committedTag, input.runnerTag);
   assertSupportedRuntimeImage(receipt.runtimeImage, input);
-}
-
-/** An existing branch keeps its tag; never report a different one as saved. */
-function assertRunnerTag(
-  committed: string | undefined,
-  requested: string | undefined,
-): void {
-  if (requested !== undefined && requested !== committed)
-    throw new Error("gitlab_runner_tag_unchangeable");
 }
 
 /** The branch keeps the image it was created with. Reviews continue on that

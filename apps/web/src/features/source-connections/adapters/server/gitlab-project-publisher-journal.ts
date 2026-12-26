@@ -1,3 +1,4 @@
+import type { GitLabManagedBranchReceipt } from "./gitlab-managed-branch-receipt";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import type {
@@ -46,19 +47,6 @@ export type GitLabPublisherRotationIdentity = GitLabPublisherResumeIdentity &
     tokenId: string;
     installationId: string;
   }>;
-export type GitLabManagedBranchReceipt = Readonly<{
-  name: string;
-  baseSha: string;
-  commitSha: string | null;
-  runtimeImage: string;
-  baseHasRootCi: boolean;
-  state:
-    | "create_pending"
-    | "protect_pending"
-    | "ready"
-    | "update_pending"
-    | "repair_required";
-}>;
 type PermissionReceipt = Readonly<{ id: string; version: string }>;
 export interface GitLabPublisherResumeJournal {
   capturePermissionReceipt(
@@ -104,9 +92,11 @@ export class PrismaGitLabPublisherJournal
       readonly baseSha: string;
       readonly runtimeImage: string;
       readonly baseHasRootCi: boolean;
+      readonly runnerTag?: string | undefined;
     },
   ): Promise<GitLabManagedBranchReceipt> {
     const attempt = input.attemptId.replaceAll("-", "");
+    const runnerTag = input.runnerTag ?? null; // checked by the column
     if (
       !/^[a-f0-9]{32}$/u.test(attempt) ||
       !/^[a-f0-9]{40}$/u.test(input.baseSha) ||
@@ -128,6 +118,7 @@ export class PrismaGitLabPublisherJournal
         UPDATE "GitLabProjectProvisioning" SET "managedBranchName" = ${name},
           "managedBranchBaseSha" = ${input.baseSha}, "managedBranchRuntimeImage" = ${input.runtimeImage},
           "managedBranchBaseHasRootCi" = ${input.baseHasRootCi}, "managedBranchState" = 'create_pending',
+          "managedBranchRunnerTag" = ${runnerTag},
           "updatedAt" = clock_timestamp()
         WHERE "id" = ${input.attemptId}::uuid AND "projectId" = ${input.projectId} AND "sourceBaseUrl" = ${this.sourceBaseUrl}
           AND "workspaceId" = ${input.workspaceId} AND "userId" = ${input.userId}
@@ -145,6 +136,7 @@ export class PrismaGitLabPublisherJournal
       commitSha: null,
       runtimeImage: input.runtimeImage,
       baseHasRootCi: input.baseHasRootCi,
+      runnerTag,
       state: "create_pending",
     };
   }
@@ -165,7 +157,8 @@ export class PrismaGitLabPublisherJournal
       >`
         SELECT "managedBranchName" AS name, "managedBranchBaseSha" AS "baseSha",
           "managedBranchCommitSha" AS "commitSha", "managedBranchRuntimeImage" AS "runtimeImage",
-          "managedBranchBaseHasRootCi" AS "baseHasRootCi", "managedBranchState" AS state
+          "managedBranchBaseHasRootCi" AS "baseHasRootCi", "managedBranchState" AS state,
+          "managedBranchRunnerTag" AS "runnerTag"
         FROM "GitLabProjectProvisioning" WHERE "id" = ${input.attemptId}::uuid
           AND "projectId" = ${input.projectId} AND "workspaceId" = ${input.workspaceId}
           AND "userId" = ${input.userId} AND "authorizationId" = ${input.authorizationId}

@@ -8,10 +8,8 @@ import { z } from "zod";
 import type { GitLabAccountProjectsPort } from "../../application/ports/gitlab-account-projects-port";
 import { mapGitLabAccountProjects } from "./gitlab-account-projects";
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
-import {
-  mergeGitLabProtectedReviewCi,
-  readGitLabRunnerTag,
-} from "./gitlab-protected-ci-merge";
+import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
+import { assertGitLabRunnerTagScope } from "./gitlab-runner-tag-scope";
 import { attestGitLabProtectedReviewJob } from "./gitlab-protected-ci-attestation";
 import { GitLabProtectedBranchPolicyGateway } from "./gitlab-protected-branch-policy-gateway";
 import {
@@ -227,7 +225,12 @@ export class GitLabInstallationGateway
     readonly runtimeImage: string;
     readonly trustedRuntimeImages?: readonly string[] | undefined;
     readonly managedBranch?:
-      | Readonly<{ name: string; commitSha: string }>
+      | Readonly<{
+          name: string;
+          commitSha: string;
+          /** As recorded at setup, never read from the branch. */
+          runnerTag?: string | undefined;
+        }>
       | undefined;
   }): Promise<{
     readonly protectedBranch: string;
@@ -235,9 +238,10 @@ export class GitLabInstallationGateway
     readonly configRefUri: string;
     readonly changed: boolean;
     readonly prepared: GitLabPreparedSetup;
-    readonly runnerTag: string | undefined;
   }> {
     this.assertProductOAuthProject(input.projectId);
+    const runnerTag = input.managedBranch?.runnerTag;
+    assertGitLabRunnerTagScope(this.instance, runnerTag);
     const policy = new GitLabProtectedBranchPolicyGateway(
       this.token,
       this.instance,
@@ -250,11 +254,6 @@ export class GitLabInstallationGateway
       path: ".gitlab-ci.yml",
       ref: before.configSha,
     });
-    // Only the managed branch is pinned to our own commit, so only its tag
-    // is preserved. Elsewhere a tag stays a conflict.
-    const runnerTag = input.managedBranch
-      ? readGitLabRunnerTag(existing?.content ?? "")
-      : undefined;
     const merged = mergeGitLabProtectedReviewCi({
       existingContent: existing?.content ?? "",
       runnerTag,
@@ -294,7 +293,6 @@ export class GitLabInstallationGateway
       configSha: before.configSha,
       configRefUri: before.configRefUri,
       changed: merged.changed,
-      runnerTag,
       prepared: {
         baseSha: before.configSha,
         files: [
@@ -317,6 +315,7 @@ export class GitLabInstallationGateway
     readonly runnerTag?: string | undefined;
   }): Promise<{ readonly baseSha: string; readonly baseHasRootCi: boolean }> {
     this.assertProductOAuthProject(input.projectId);
+    assertGitLabRunnerTagScope(this.instance, input.runnerTag);
     const policy = new GitLabProtectedBranchPolicyGateway(
       this.token,
       this.instance,

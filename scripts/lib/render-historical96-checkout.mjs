@@ -32,6 +32,7 @@ const gitLabApplicationTail = Object.freeze({
   209: "000199_gitlab_instance_scope",
   210: "000200_gitlab_instance_registry",
   211: "000201_gitlab_worker_instances",
+  212: "000203_gitlab_managed_branch_runner_tag",
 });
 const checkoutOnlyMigrations = Object.freeze([
   "000098_certified_fork_effect_archive",
@@ -149,6 +150,7 @@ const checkoutOnlyMigrations = Object.freeze([
   "000199_gitlab_instance_scope",
   "000200_gitlab_instance_registry",
   "000201_gitlab_worker_instances",
+  "000203_gitlab_managed_branch_runner_tag",
 ]);
 
 /** @returns {ReadonlyArray<Readonly<{migrationName: string, checksum: string}>>} */
