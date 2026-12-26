@@ -1,101 +1,145 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { gitLabWebhookConfigurationDigest } from "@reviewrouter/features-auth/gitlab-connection";
+import { gitLabWebhookInstanceId } from "@reviewrouter/features-gitlab-integration";
 import { projectGitLabManagedRepositoryStatus } from "./gitlab-managed-repository-status";
 
 type Repository = Parameters<
   typeof projectGitLabManagedRepositoryStatus
 >[2][number];
-
+beforeEach(() =>
+  vi.stubEnv("REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY", "a".repeat(64)),
+);
+afterEach(() => vi.unstubAllEnvs());
+const apiBaseUrl = "https://api.example";
+const images = {
+  current: "new",
+  supported: new Set(["new", "old"]),
+  selfManaged: new Set(["old"]),
+};
+const repo = (id: string, sourceBaseUrl = "https://gitlab.com") =>
+  ({
+    id,
+    provider: "gitlab",
+    sourceBaseUrl,
+    externalRepositoryId: id,
+    setupStatus: "configured",
+  }) as Repository;
+const ready = (repository: Repository) => ({
+  repositoryId: repository.id,
+  userId: "owner",
+  authorizationId: "grant",
+  phase: "completed",
+  selected: true,
+  archived: false,
+  installationActive: true,
+  publisherReady: true,
+  webhookReady: true,
+  managedBranchReady: true,
+  managedBranchRuntimeImage: "old",
+  sentinel: true,
+  paused: false,
+  mode: "v2_active",
+  webhookConfigDigest: gitLabWebhookConfigurationDigest({
+    projectId: repository.externalRepositoryId,
+    instanceId: gitLabWebhookInstanceId(repository.sourceBaseUrl),
+    apiBaseUrl,
+    workspaceId: "workspace",
+    userId: "owner",
+    authorizationId: "grant",
+  }),
+});
 describe("GitLab managed publisher status", () => {
-  it("projects blocked receipts onto the project of the same instance only", async () => {
-    const findMany = vi.fn().mockResolvedValue([
-      {
-        sourceBaseUrl: "https://gitlab.com",
-        projectId: "1",
-        phase: "suspended",
-        managedBranchState: null,
-        managedBranchRuntimeImage: null,
-      },
-      {
-        sourceBaseUrl: "https://gitlab.com",
-        projectId: "2",
-        phase: "completed",
-        managedBranchState: "ready",
-        managedBranchRuntimeImage: "old",
-      },
-      {
-        sourceBaseUrl: "https://gitlab.com",
-        projectId: "3",
-        phase: "completed",
-        managedBranchState: "ready",
-        managedBranchRuntimeImage: "retired",
-      },
-    ]);
-    const prisma = {
-      gitLabProjectProvisioning: { findMany },
-    } as unknown as Parameters<typeof projectGitLabManagedRepositoryStatus>[0];
-    const repo = (
-      id: string,
-      provider: "gitlab" | "github" = "gitlab",
-      sourceBaseUrl = "https://gitlab.com",
-    ) =>
-      ({
-        id,
-        provider,
-        sourceBaseUrl,
-        externalRepositoryId: id,
-        setupStatus: "configured",
-      }) as Repository;
+  it("keeps eligible old branches but refuses self-managed images without qualification", async () => {
     const repositories = [
       repo("1"),
-      repo("2"),
-      repo("3"),
-      repo("1", "github"),
-      repo("1", "gitlab", "https://gitlab.example"),
+      repo("2", "https://gitlab.example"),
+      repo("3", "https://gitlab.example"),
     ];
+    const $queryRaw = vi
+      .fn()
+      .mockResolvedValue([
+        ready(repositories[0]!),
+        ready(repositories[1]!),
+        { ...ready(repositories[2]!), managedBranchRuntimeImage: "new" },
+      ]);
     const result = await projectGitLabManagedRepositoryStatus(
-      prisma,
+      { $queryRaw },
       "workspace",
       repositories,
-      new Set(["new", "old"]),
+      images,
+      "owner",
+      apiBaseUrl,
     );
-    expect(findMany).toHaveBeenCalledWith({
-      where: {
-        workspaceId: "workspace",
-        sourceBaseUrl: {
-          in: ["https://gitlab.com", "https://gitlab.example"],
-        },
-        projectId: { in: ["1", "2", "3", "1"] },
-      },
-      select: {
-        sourceBaseUrl: true,
-        projectId: true,
-        phase: true,
-        managedBranchState: true,
-        managedBranchRuntimeImage: true,
-        userId: true,
-      },
-    });
-    expect(result.map((item) => item.setupStatus)).toEqual([
+    expect(result.map((item) => item.gitLabReviewSetupStatus)).toEqual([
+      "active",
+      "active",
       "needs_attention",
-      "configured",
-      "needs_attention",
-      "configured",
-      "configured",
     ]);
-  });
-
-  it("does not query managed receipts without visible GitLab.com projects", async () => {
-    const findMany = vi.fn();
-    const prisma = {
-      gitLabProjectProvisioning: { findMany },
-    } as unknown as Parameters<typeof projectGitLabManagedRepositoryStatus>[0];
-    const result = await projectGitLabManagedRepositoryStatus(
-      prisma,
-      "workspace",
-      [],
-      null,
+    expect(result.map((item) => item.setupStatus)).toEqual([
+      "configured",
+      "configured",
+      "needs_attention",
+    ]);
+    expect(result[1]?.gitLabConnectedByViewer).toBe(true);
+    expect(result[1]?.gitLabReviewPresentation?.reason).toBe(
+      "configuration_status_unavailable",
     );
-    expect(result).toEqual([]);
-    expect(findMany).not.toHaveBeenCalled();
+    expect($queryRaw).toHaveBeenCalledOnce();
+  });
+  it("distinguishes user pause, broken integration and read failure", async () => {
+    const repository = repo("1");
+    const $queryRaw = vi
+      .fn()
+      .mockResolvedValue([{ ...ready(repository), paused: true }]);
+    const project = () =>
+      projectGitLabManagedRepositoryStatus(
+        { $queryRaw },
+        "workspace",
+        [repository],
+        images,
+        "owner",
+        apiBaseUrl,
+      );
+    expect((await project())[0]?.gitLabReviewSetupStatus).toBe("paused");
+    $queryRaw.mockResolvedValue([
+      { ...ready(repository), paused: true, publisherReady: false },
+    ]);
+    expect((await project())[0]?.gitLabReviewSetupStatus).toBe(
+      "needs_attention",
+    );
+    $queryRaw.mockRejectedValue(new Error("unavailable"));
+    expect((await project())[0]?.gitLabReviewSetupStatus).toBe("unknown");
+    expect((await project())[0]?.setupStatus).toBe("configured");
+  });
+  it("uses one batch for one or fifty authorized repositories and skips other SCMs", async () => {
+    const $queryRaw = vi.fn().mockResolvedValue([]);
+    for (const count of [1, 50]) {
+      $queryRaw.mockClear();
+      const repositories = Array.from({ length: count }, (_, index) =>
+        repo(String(index + 1)),
+      );
+      expect(
+        await projectGitLabManagedRepositoryStatus(
+          { $queryRaw },
+          "workspace",
+          repositories,
+          images,
+        ),
+      ).toEqual(repositories);
+      expect($queryRaw).toHaveBeenCalledOnce();
+      expect($queryRaw.mock.calls[0]?.[2]).toEqual(
+        repositories.map((item) => item.id),
+      );
+    }
+    $queryRaw.mockClear();
+    expect(
+      await projectGitLabManagedRepositoryStatus(
+        { $queryRaw },
+        "workspace",
+        [],
+        null,
+      ),
+    ).toEqual([]);
+    expect($queryRaw).not.toHaveBeenCalled();
   });
 });

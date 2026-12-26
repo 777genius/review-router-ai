@@ -291,3 +291,29 @@ describe("provider setup view", () => {
     expect(sourceOf(view, "repository_rotating")).toBeUndefined();
   });
 });
+
+it("offers only Gateway profiles and sources for mixed GitHub and GitLab selections", () => {
+  const view = buildProviderSetupView(
+    facts({
+      repositories: [
+        repository("repo_a", { provider: "github" }),
+        repository("repo_b", { provider: "gitlab" }),
+      ],
+      profiles: [
+        profile("other"),
+        profile("team", {
+          authMode: "claude_code_oauth",
+          credentialKind: "user_ci_secret",
+        }),
+      ],
+    }),
+  );
+  expect(view.gatewayOnly).toBe(true);
+  expect(view.profiles.map((item) => item.id)).toEqual(["other"]);
+  expect(view.sources.map((item) => item.key)).toEqual(["gateway_binding"]);
+  expect(view.repositories[0]?.useDefault).toEqual({ allowed: true });
+  expect(view.repositories[1]?.useDefault).toEqual({
+    allowed: false,
+    reason: "gitlab_provider_incompatible",
+  });
+});

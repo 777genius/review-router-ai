@@ -35,3 +35,5 @@ export {
   githubApiStatus,
   verifyProviderSecrets,
 } from "./adapters/server/dashboard-github-verification";
+
+export { isGatewayProviderSetupReady } from "./application/dashboard-provider-setup-readiness";

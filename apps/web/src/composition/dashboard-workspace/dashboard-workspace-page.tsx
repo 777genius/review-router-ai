@@ -236,6 +236,9 @@ export function WorkspaceCard({
         <WorkspaceOtherSettings
           workspaceId={workspace.id}
           reviewsPaused={data.reviewsPaused === true}
+          {...(data.reviewPauseRevision !== undefined
+            ? { reviewPauseRevision: data.reviewPauseRevision }
+            : {})}
           reviewDraftPullRequests={data.reviewDraftPullRequests === true}
           providerManagementAdminOnly={
             data.providerManagementAdminOnly === true

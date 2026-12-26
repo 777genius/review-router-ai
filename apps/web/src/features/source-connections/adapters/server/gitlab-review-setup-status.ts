@@ -29,7 +29,7 @@ export async function readGitLabReviewSetupStatus(
       mode: string | null;
     }>
   >`
-    SELECT p."phase", r."selected", r."archived", (g."status"::text = 'active') AS "installationActive",
+    SELECT p."phase", r."selected", r."archived", (g."status"::text = 'active' AND u."status" IN ('active', 'refreshing') AND u."scope" = 'api') AS "installationActive",
       (p."webhookVerifiedAt" IS NOT NULL AND NOT p."webhookCreatePending" AND p."webhookConfigDigest" = ${scope.webhookConfigDigest}) AS "webhookReady",
       (p."managedBranchState" IS NULL OR p."managedBranchState" = 'ready') AS "managedBranchReady",
       p."managedBranchRuntimeImage",
@@ -41,14 +41,37 @@ export async function readGitLabReviewSetupStatus(
       (SELECT a."mode"::text FROM "ReviewMutationAuthority" a WHERE a."scmRepositoryIdentityId" = r."scmRepositoryIdentityId"
         AND a."laneKind"::text = 'hosted_reviewrouter_app') AS mode
     FROM "RepositoryConnection" r
-    JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
+    JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId" AND g."sourceBaseUrl" = r."sourceBaseUrl"
     JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
+    JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId" AND u."sourceBaseUrl" = r."sourceBaseUrl"
     WHERE r."workspaceId" = ${scope.workspaceId} AND r."provider"::text = 'gitlab'
       AND r."sourceBaseUrl" = ${scope.sourceBaseUrl} AND r."externalRepositoryId" = ${scope.projectId}
       AND p."userId" = ${scope.userId} AND p."authorizationId" = ${scope.authorizationId}
   `;
-  if (rows.length !== 1) return "needs_attention";
-  const row = rows[0]!;
+  return rows.length === 1
+    ? resolveGitLabReviewSetupStatus(rows[0]!, scope.supportedRuntimeImages)
+    : "needs_attention";
+}
+
+export type GitLabReviewSetupFacts = Readonly<{
+  phase: string;
+  selected: boolean;
+  archived: boolean;
+  installationActive: boolean;
+  publisherReady: boolean;
+  webhookReady: boolean;
+  managedBranchReady: boolean;
+  managedBranchRuntimeImage: string | null;
+  sentinel: boolean;
+  paused: boolean;
+  mode: string | null;
+}>;
+
+/** Technical suspension takes precedence over a user's scheduling pause. */
+export function resolveGitLabReviewSetupStatus(
+  row: GitLabReviewSetupFacts,
+  supportedRuntimeImages: ReadonlySet<string> | null,
+): "active" | "pending" | "paused" | "needs_attention" {
   if (
     row.phase !== "completed" ||
     !row.selected ||
@@ -57,9 +80,9 @@ export async function readGitLabReviewSetupStatus(
     !row.publisherReady ||
     !row.webhookReady ||
     !row.managedBranchReady ||
-    (scope.supportedRuntimeImages !== null &&
+    (supportedRuntimeImages !== null &&
       row.managedBranchRuntimeImage !== null &&
-      !scope.supportedRuntimeImages.has(row.managedBranchRuntimeImage))
+      !supportedRuntimeImages.has(row.managedBranchRuntimeImage))
   )
     return "needs_attention";
   if (row.paused || row.mode === "paused") return "paused";

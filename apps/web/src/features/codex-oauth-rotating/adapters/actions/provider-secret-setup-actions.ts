@@ -13,7 +13,7 @@ import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/ser
 import {
   assertDashboardEntitlement,
   assertRepositoryConfigMutable,
-  loadDashboardRepository,
+  loadDashboardGitHubRepository,
 } from "../../../repository/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/server";
@@ -61,7 +61,7 @@ async function confirmProviderSecretSetupMutation(
 
   try {
     const writerSchemaPolicy = createCodexRotatingWriterSchemaPolicy();
-    const repository = await loadDashboardRepository({
+    const repository = await loadDashboardGitHubRepository({
       prisma,
       workspaceId,
       repositoryId,

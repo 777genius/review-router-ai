@@ -2,14 +2,19 @@
 // This is a server-only helper, not a Next.js Server Actions entrypoint.
 import type { ProviderSecretScope } from "@reviewrouter/features-provider-setup";
 import type { createGitHubAppInstallationOctokit } from "../../../workspace-access/server";
-import type { loadDashboardRepository } from "../../../repository/server";
+type GitHubVerificationRepository = Readonly<{
+  visibility: string;
+  owner: string;
+  name: string;
+  githubRepositoryId: bigint;
+}>;
 import { providerSecretAvailabilityStatusForError } from "../../../dashboard-mutations/public";
 
 export async function verifyProviderSecrets(input: {
   readonly octokit: Awaited<
     ReturnType<typeof createGitHubAppInstallationOctokit>
   >;
-  readonly repository: Awaited<ReturnType<typeof loadDashboardRepository>>;
+  readonly repository: GitHubVerificationRepository;
   readonly secretNames: readonly string[];
   readonly secretScope: ProviderSecretScope;
 }): Promise<void> {
@@ -34,7 +39,7 @@ export async function checkProviderSecretAvailability(input: {
   readonly octokit: Awaited<
     ReturnType<typeof createGitHubAppInstallationOctokit>
   >;
-  readonly repository: Awaited<ReturnType<typeof loadDashboardRepository>>;
+  readonly repository: GitHubVerificationRepository;
   readonly secretNames: readonly string[];
   readonly allowOrganizationSecrets?: boolean;
 }): Promise<{
@@ -77,7 +82,7 @@ async function checkOrganizationProviderSecretAvailability(input: {
   readonly octokit: Awaited<
     ReturnType<typeof createGitHubAppInstallationOctokit>
   >;
-  readonly repository: Awaited<ReturnType<typeof loadDashboardRepository>>;
+  readonly repository: GitHubVerificationRepository;
   readonly secretName: string;
 }): Promise<{
   readonly status:
@@ -106,7 +111,7 @@ export async function assertRepositoryVisibleToGitHubApp(input: {
   readonly octokit: Awaited<
     ReturnType<typeof createGitHubAppInstallationOctokit>
   >;
-  readonly repository: Awaited<ReturnType<typeof loadDashboardRepository>>;
+  readonly repository: GitHubVerificationRepository;
 }): Promise<void> {
   try {
     await input.octokit.request("GET /repos/{owner}/{repo}", {
@@ -158,7 +163,7 @@ async function verifyRepositorySecret(input: {
   readonly octokit: Awaited<
     ReturnType<typeof createGitHubAppInstallationOctokit>
   >;
-  readonly repository: Awaited<ReturnType<typeof loadDashboardRepository>>;
+  readonly repository: GitHubVerificationRepository;
   readonly secretName: string;
 }): Promise<void> {
   await requestProviderSecretMetadata(async () => {
@@ -177,7 +182,7 @@ async function verifyOrganizationSecret(input: {
   readonly octokit: Awaited<
     ReturnType<typeof createGitHubAppInstallationOctokit>
   >;
-  readonly repository: Awaited<ReturnType<typeof loadDashboardRepository>>;
+  readonly repository: GitHubVerificationRepository;
   readonly secretName: string;
 }): Promise<void> {
   const secret = await requestProviderSecretMetadata(async () => {

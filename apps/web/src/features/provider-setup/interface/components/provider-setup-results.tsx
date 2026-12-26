@@ -86,10 +86,12 @@ export function AssignmentResults({
   results,
   deliveryResults,
   onDone,
+  onRetry,
 }: {
   readonly results: readonly ProviderSetupAssignmentResult[];
   readonly deliveryResults: readonly ProviderApiKeyRepositoryResult[];
   readonly onDone: () => void;
+  readonly onRetry?: (() => void) | undefined;
 }): React.ReactElement {
   const applied = results.filter((result) => result.status === "applied");
   return (
@@ -144,7 +146,12 @@ export function AssignmentResults({
           </li>
         ))}
       </ul>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {onRetry && applied.length < results.length ? (
+          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+            Retry unsuccessful repositories ({results.length - applied.length})
+          </Button>
+        ) : null}
         <Button type="button" size="sm" onClick={onDone}>
           Done
         </Button>

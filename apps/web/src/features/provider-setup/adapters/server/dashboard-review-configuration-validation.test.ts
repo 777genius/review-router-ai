@@ -93,6 +93,44 @@ const repositoryTarget = {
 } as const;
 
 describe("dashboard selection validator", () => {
+  it("checks every effective GitLab reviewer before catalog IO or writes, including an inherited default", async () => {
+    const beforeWrite = vi.fn(async () => {});
+    const validator = dashboardSelectionValidator({
+      workspaceId: "workspace_1",
+      repositories: new Map([
+        [
+          "repo_1",
+          {
+            provider: "gitlab",
+            fullName: "group/project",
+            visibility: "private",
+          },
+        ],
+      ]),
+      beforeWrite,
+    });
+    const gateway = gatewayConfig(true);
+    mocks.catalogChecked.mockClear();
+    for (const config of [
+      workspacePolicyFixture,
+      {
+        ...gateway,
+        providers: [...gateway.providers, ...workspacePolicyFixture.providers],
+      },
+    ]) {
+      await expect(
+        validator.validate({ target: repositoryTarget, config }),
+      ).rejects.toThrow("gitlab_provider_incompatible");
+    }
+    expect(mocks.catalogChecked).not.toHaveBeenCalled();
+    expect(beforeWrite).not.toHaveBeenCalled();
+    mocks.agentProfiles.mockReturnValue([
+      { profileRef: "ocr-managed-v2", agentKind: "ocr" },
+    ]);
+    await validator.validate({ target: repositoryTarget, config: gateway });
+    expect(beforeWrite).toHaveBeenCalledExactlyOnceWith(repositoryTarget);
+  });
+
   it("applies the dashboard's save rules to every selection candidate", async () => {
     mocks.agentProfiles.mockReturnValue([
       { profileRef: "ocr-managed-v2", agentKind: "ocr" },
@@ -100,7 +138,14 @@ describe("dashboard selection validator", () => {
     const validator = dashboardSelectionValidator({
       workspaceId: "workspace_1",
       repositories: new Map([
-        ["repo_1", { fullName: "acme/repo", visibility: "private" }],
+        [
+          "repo_1",
+          {
+            provider: "github" as const,
+            fullName: "acme/repo",
+            visibility: "private",
+          },
+        ],
       ]),
     });
     await expect(
@@ -127,7 +172,14 @@ describe("dashboard selection validator", () => {
     const validator = dashboardSelectionValidator({
       workspaceId: "workspace_1",
       repositories: new Map([
-        ["repo_1", { fullName: "acme/repo", visibility: "private" }],
+        [
+          "repo_1",
+          {
+            provider: "github" as const,
+            fullName: "acme/repo",
+            visibility: "private",
+          },
+        ],
       ]),
       afterGatewayCatalogCheck: recheck,
     });
@@ -162,7 +214,14 @@ describe("dashboard provider model edit validator", () => {
     dashboardProfileModelChangeValidator({
       workspaceId: "workspace_1",
       repositories: new Map([
-        ["repo_1", { fullName: "acme/repo", visibility: "private" }],
+        [
+          "repo_1",
+          {
+            provider: "github" as const,
+            fullName: "acme/repo",
+            visibility: "private",
+          },
+        ],
       ]),
     });
 

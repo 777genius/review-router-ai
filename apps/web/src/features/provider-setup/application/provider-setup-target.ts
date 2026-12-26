@@ -11,6 +11,7 @@ export type ProviderSetupRepositoryContext = Readonly<{
   id: string;
   fullName: string;
   visibility: string;
+  provider?: "github" | "gitlab";
   /** Write access, needed to add or confirm its credentials. */
   canManageCredentials: boolean;
   /** The provider it reviews with now; null when none applies. */

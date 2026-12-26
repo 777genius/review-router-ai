@@ -1354,7 +1354,7 @@ describe("dashboard server loading boundaries", () => {
   );
 
   it.each(["github", "gitlab"] as const)(
-    "offers repository review pause only for supported GitHub repositories: %s",
+    "offers repository review pause for both SCM providers: %s",
     async (provider) => {
       spies.audit.mockResolvedValueOnce({
         reviewSchedulingPauses: [{ paused: true }],
@@ -1366,6 +1366,22 @@ describe("dashboard server loading boundaries", () => {
       );
       expect(loaded.reviewsPaused).toBe(true);
       const repository = loaded.repositories[0]!;
+      const { githubRepositoryId: _githubRepositoryId, ...commonRepository } =
+        repository;
+      const testRepository =
+        provider === "gitlab"
+          ? {
+              ...commonRepository,
+              provider: "gitlab" as const,
+              gitLabReviewSetupStatus: "active" as const,
+              sourceBaseUrl: "https://gitlab.com",
+            }
+          : {
+              ...commonRepository,
+              provider: "github" as const,
+              githubRepositoryId: _githubRepositoryId ?? "42",
+              sourceBaseUrl: "https://github.com",
+            };
       const html = renderToStaticMarkup(
         <QueryClientProvider client={new QueryClient()}>
           <WorkspaceCard
@@ -1373,14 +1389,9 @@ describe("dashboard server loading boundaries", () => {
               ...loaded,
               repositories: [
                 {
-                  ...repository,
-                  provider,
+                  ...testRepository,
                   name: "test",
                   setupStatus: "not_configured",
-                  sourceBaseUrl:
-                    provider === "gitlab"
-                      ? "https://gitlab.com"
-                      : "https://github.com",
                 },
               ],
             }}
@@ -1396,7 +1407,7 @@ describe("dashboard server loading boundaries", () => {
       );
       expect(
         html.includes('aria-label="Pause reviews for this repository"'),
-      ).toBe(provider === "github");
+      ).toBe(true);
       expect(html).toContain(repository.fullName);
     },
   );
@@ -1408,6 +1419,9 @@ describe("dashboard server loading boundaries", () => {
       access,
     );
     const repository = loaded.repositories[0]!;
+    const { githubRepositoryId: _githubRepositoryId, ...gitLabRepository } =
+      repository;
+    void _githubRepositoryId;
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
         <WorkspaceCard
@@ -1415,12 +1429,15 @@ describe("dashboard server loading boundaries", () => {
             ...loaded,
             repositories: [
               {
-                ...repository,
+                ...gitLabRepository,
                 provider: "gitlab",
                 externalRepositoryId: "42",
                 sourceBaseUrl: "https://gitlab.com",
                 setupStatus: "configured",
-                ...{ gitLabConnectedByViewer: true },
+                ...{
+                  gitLabConnectedByViewer: true,
+                  gitLabReviewSetupStatus: "active" as const,
+                },
               },
             ],
           }}
@@ -1434,13 +1451,12 @@ describe("dashboard server loading boundaries", () => {
         />
       </QueryClientProvider>,
     );
-    expect(html).toContain("CI setup recorded");
-    expect(html).toContain("Review not verified");
+    expect(html).not.toContain("Using workspace default: Claude");
     expect(html).toContain("Recheck GitLab setup");
     expect(html).toContain("projectId=42&amp;workspaceId=workspace-a");
-    expect(html).not.toContain(
-      'aria-label="Pause reviews for this repository"',
-    );
+    expect(html).toContain('aria-label="Pause reviews for this repository"');
+    expect(html).toContain("Edit settings");
+    expect(html).not.toContain("Install workflow");
     expect(html).not.toContain(
       "Choosing a provider for GitLab projects is not available yet",
     );

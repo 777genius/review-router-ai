@@ -24,39 +24,45 @@ vi.mock("@reviewrouter/features-auth/gitlab-connection", () => ({
   withGitLabConnection: mocks.connection,
   gitLabWebhookConfigurationDigest: () => "synthetic-digest",
 }));
-vi.mock("@reviewrouter/features-gitlab-integration", () => ({
-  defaultReviewRouterRemoteCiConfig:
-    "https://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml",
-  GitLabInstallationGateway: class {
-    resolveSelectedAccountProject = mocks.selected;
-  },
-  GitLabManagedReviewBranchGateway: class {},
-  GitLabProjectServiceAccounts: class {},
-  GitLabProjectReviewWebhook: class {},
-  gitLabWebhookInstanceId: () => undefined,
-  gitLabInstanceId: () => "",
-  createUserGitLabFetch: () => fetch,
-  parseGitLabRuntimeReleaseBindings: (raw: string) =>
-    new Map(
-      (JSON.parse(raw) as Array<{ image: string }>).map((row) => [
-        row.image,
-        row,
+vi.mock(
+  "@reviewrouter/features-gitlab-integration",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@reviewrouter/features-gitlab-integration")
+    >()),
+    defaultReviewRouterRemoteCiConfig:
+      "https://raw.githubusercontent.com/777genius/review-router-ai/main/deploy/gitlab/reviewrouter.yml",
+    GitLabInstallationGateway: class {
+      resolveSelectedAccountProject = mocks.selected;
+    },
+    GitLabManagedReviewBranchGateway: class {},
+    GitLabProjectServiceAccounts: class {},
+    GitLabProjectReviewWebhook: class {},
+    gitLabWebhookInstanceId: () => undefined,
+    gitLabInstanceId: () => "",
+    createUserGitLabFetch: () => fetch,
+    parseGitLabRuntimeReleaseBindings: (raw: string) =>
+      new Map(
+        (JSON.parse(raw) as Array<{ image: string }>).map((row) => [
+          row.image,
+          row,
+        ]),
+      ),
+    resolveGitLabRuntimeImages: (input: {
+      current: string;
+      rawBindings?: string;
+    }) => ({
+      current: input.current,
+      supported: new Set([
+        input.current,
+        ...(
+          JSON.parse(input.rawBindings || "[]") as Array<{ image: string }>
+        ).map((row) => row.image),
       ]),
-    ),
-  resolveGitLabRuntimeImages: (input: {
-    current: string;
-    rawBindings?: string;
-  }) => ({
-    current: input.current,
-    supported: new Set([
-      input.current,
-      ...(
-        JSON.parse(input.rawBindings || "[]") as Array<{ image: string }>
-      ).map((row) => row.image),
-    ]),
-    selfManaged: new Set(),
+      selfManaged: new Set(),
+    }),
   }),
-}));
+);
 vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({
     gitLabProjectProvisioning: { findUnique: mocks.receipt },
@@ -78,8 +84,8 @@ vi.mock("../server/gitlab-namespace-workspace", () => ({
 vi.mock("../server/gitlab-project-access", () => ({
   checkGitLabAccountProjectAccess: mocks.check,
 }));
-vi.mock("../server/gitlab-review-setup-status", () => ({
-  readGitLabReviewSetupStatus: mocks.status,
+vi.mock("../server/gitlab-project-review-status", () => ({
+  readGitLabProjectReviewStatus: mocks.status,
 }));
 vi.mock("../server/gitlab-protected-account-install", () => ({
   installProtectedGitLabAccountProject: mocks.install,
@@ -138,7 +144,11 @@ beforeEach(() => {
     result: { mode: "ci_config_path" },
   });
   mocks.check.mockResolvedValue({ projectId: "42", fullName: "team/project" });
-  mocks.status.mockResolvedValue("active");
+  mocks.status.mockResolvedValue({
+    mode: "review_status",
+    status: "active",
+    presentation: { status: "ready" },
+  });
   mocks.workspace.mockResolvedValue({ workspaceId: "w" });
   mocks.target.mockResolvedValue({ workspaceName: "team" });
   mocks.receipt.mockResolvedValue({ workspaceId: "w", userId: "owner" });
@@ -202,6 +212,11 @@ describe("GitLab installation HTTP boundary", () => {
       projectId: "42",
       fullName: "team/project",
       target: { workspaceName: "team" },
+      reviewStatus: {
+        mode: "review_status",
+        status: "active",
+        presentation: { status: "ready" },
+      },
     });
     expect(mocks.selected).toHaveBeenCalledWith({
       projectId: "42",
@@ -260,7 +275,11 @@ describe("GitLab installation HTTP boundary", () => {
       request({ projectId: "42", operation: "check_status" }),
     );
     expect(await response.json()).toEqual({
-      result: { mode: "review_status", status: "needs_attention" },
+      result: {
+        mode: "review_status",
+        status: "needs_attention",
+        presentation: expect.objectContaining({ status: "needs_attention" }),
+      },
     });
     expect(mocks.status).not.toHaveBeenCalled();
   });
@@ -278,24 +297,40 @@ describe("GitLab installation HTTP boundary", () => {
     );
     expect(mocks.install).not.toHaveBeenCalled();
   });
+  it("does not show a previous owner publication details after losing project access", async () => {
+    mocks.selected.mockRejectedValueOnce(
+      new Error("gitlab_project_permission_required"),
+    );
+    const response = await handleGitLabAccountInstallPost(
+      request({ projectId: "42", operation: "check_status" }),
+    );
+    expect(response.status).toBe(403);
+    expect(mocks.status).not.toHaveBeenCalled();
+    expect(mocks.check).not.toHaveBeenCalled();
+    expect(mocks.install).not.toHaveBeenCalled();
+  });
   it("checks only the authenticated owner's workspace status without provisioning", async () => {
     const response = await handleGitLabAccountInstallPost(
       request({ projectId: "42", operation: "check_status" }),
     );
     expect(await response.json()).toEqual({
-      result: { mode: "review_status", status: "active" },
+      result: {
+        mode: "review_status",
+        status: "active",
+        presentation: { status: "ready" },
+      },
     });
-    expect(mocks.status).toHaveBeenCalledWith(expect.anything(), {
-      workspaceId: "w",
-      projectId: "42",
-      sourceBaseUrl: "https://gitlab.com",
-      userId: "owner",
-      authorizationId: "grant",
-      webhookConfigDigest: "synthetic-digest",
-      supportedRuntimeImages: new Set([
-        `ghcr.io/777genius/review-router-gitlab-runtime@sha256:${"a".repeat(64)}`,
-      ]),
-    });
+    expect(mocks.status).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        workspaceId: "w",
+        projectId: "42",
+        sourceBaseUrl: "https://gitlab.com",
+        userId: "owner",
+        authorizationId: "grant",
+      },
+      {},
+    );
     expect(mocks.install).not.toHaveBeenCalled();
   });
   it("uses the configured immutable runtime for protected setup", async () => {

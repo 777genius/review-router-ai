@@ -41,6 +41,7 @@ it("coalesces rapid toggles and serializes changes made during a save", async ()
     <ReviewPauseControl
       workspaceId="w"
       repositoryId="r"
+      revision="7"
       paused={false}
       canEdit
     />,
@@ -58,15 +59,21 @@ it("coalesces rapid toggles and serializes changes made during a save", async ()
   expect((mocks.save.mock.calls[0]![0] as FormData).get("reviewsPaused")).toBe(
     "on",
   );
+  expect(
+    (mocks.save.mock.calls[0]![0] as FormData).get("expectedVersion"),
+  ).toBe("7");
   fireEvent.click(checkbox);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(400);
   });
   expect(mocks.save).toHaveBeenCalledTimes(1);
   await act(async () => {
-    finish({ params: {} });
+    finish({ params: { version: "8" } });
   });
   expect(mocks.save).toHaveBeenCalledTimes(2);
+  expect(
+    (mocks.save.mock.calls[1]![0] as FormData).get("expectedVersion"),
+  ).toBe("8");
   expect(
     (mocks.save.mock.calls[1]![0] as FormData).get("reviewsPaused"),
   ).toBeNull();

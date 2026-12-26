@@ -99,8 +99,10 @@ export function dashboardErrorText(error: string): string {
       return "Your GitHub user is not an owner/admin for this workspace.";
     case "repository_mutation_forbidden":
       return "Your GitHub user needs write, maintain, or admin access on this repository to change repository-level ReviewRouter settings.";
+    case "gitlab_provider_incompatible":
+      return "Choose an Account Gateway provider for every GitLab reviewer.";
     case "repository_config_mutation_forbidden":
-      return "Your GitHub user needs maintain or admin access on this repository to change ReviewRouter runtime settings directly.";
+      return "Changing review settings requires Maintainer or administrator access to this repository.";
     case "operation_already_running":
       return "Another setup or sync operation is already running. Try again shortly.";
     case "rate_limited":

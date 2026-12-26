@@ -163,7 +163,7 @@ export function ProviderCredentialChoice({
             availability.reviewRouterUnavailable,
           );
           const description =
-            provider.githubSource === null
+            view.gatewayOnly || provider.githubSource === null
               ? availability.reviewRouterUnavailable
               : `${availability.reviewRouterUnavailable} ${availability.githubUnavailable}`;
           return {
@@ -177,7 +177,8 @@ export function ProviderCredentialChoice({
         disabled={pending || connectLocked}
         onValueChange={(value) => chooseSetupProvider(value, "reviewrouter")}
       />
-      {setupProvider === "claude-code" &&
+      {!view.gatewayOnly &&
+      setupProvider === "claude-code" &&
       (!nativeProvider(setupProvider) || keyStorage === "github_secrets") ? (
         <RadioCardGroup
           label="Claude authentication"
@@ -228,6 +229,7 @@ export function ProviderCredentialChoice({
           }
           {...storageAvailability}
           githubSupported={
+            !view.gatewayOnly &&
             getSetupProvider(setupProvider).githubSource !== null
           }
         />

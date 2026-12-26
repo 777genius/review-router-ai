@@ -1,5 +1,7 @@
 "use server";
 
+import { assertDashboardScmRepositoryConfigMutationAllowed as assertDashboardRepositoryConfigMutationAllowed } from "../../../repository/server";
+
 import { z } from "zod";
 import {
   assertProviderSelectionAccessRights,
@@ -17,7 +19,6 @@ import {
 } from "@reviewrouter/features-review-config";
 import {
   assertDashboardMutationAllowed,
-  assertDashboardRepositoryConfigMutationAllowed,
   assertDashboardSignedInMutationActor,
 } from "../../../workspace-access/server";
 import {
@@ -29,6 +30,7 @@ import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/ser
 import {
   assertDashboardEntitlement,
   assertGatewayReviewActorUnchanged,
+  assertDashboardRepositoryBindingUnchanged,
   assertRepositoryConfigMutable,
   loadDashboardRepository,
 } from "../../../repository/server";
@@ -172,7 +174,7 @@ export async function saveProviderSetupAction(
       workspaceId,
       target.repositoryIds,
     );
-    const first = authorized.allowed[0];
+    const first = batchAuthority(authorized);
     if (!first) {
       revalidateDashboard();
       return { status: "saved", results: authorized.refused };
@@ -212,6 +214,7 @@ export async function saveProviderSetupAction(
             repositoryId,
           });
           assertRepositoryConfigMutable(current);
+          assertDashboardRepositoryBindingUnchanged(item.repository, current);
           assertGatewayReviewActorUnchanged(
             item.actor,
             await assertDashboardRepositoryConfigMutationAllowed(
@@ -225,7 +228,7 @@ export async function saveProviderSetupAction(
     revalidateDashboard();
     return {
       status: "saved",
-      results: target.repositoryIds.flatMap((repositoryId) => {
+      results: [...new Set(target.repositoryIds)].flatMap((repositoryId) => {
         const refused = authorized.refused.find(
           (item) => item.repositoryId === repositoryId,
         );
@@ -316,6 +319,17 @@ export async function saveProviderRosterAction(
   const parsed = rosterSaveSchema.safeParse(request);
   if (!parsed.success) return { status: "error", error: "invalid_form" };
   const input = parsed.data;
+  if (input.target.kind === "repositories") {
+    const versions = new Map<string, number | null>();
+    for (const row of input.target.repositories) {
+      if (
+        versions.has(row.repositoryId) &&
+        versions.get(row.repositoryId) !== row.expectedVersion
+      )
+        return { status: "error", error: "invalid_form" };
+      versions.set(row.repositoryId, row.expectedVersion);
+    }
+  }
   const { workspaceId, target } = input;
   const prisma = getPrisma();
   try {
@@ -387,7 +401,7 @@ export async function saveProviderRosterAction(
       workspaceId,
       target.repositories.map((row) => row.repositoryId),
     );
-    const first = authorized.allowed[0];
+    const first = batchAuthority(authorized);
     if (!first) return { status: "saved", results: authorized.refused };
     const byId = new Map(
       authorized.allowed.map((item) => [item.repository.id, item] as const),
@@ -407,6 +421,7 @@ export async function saveProviderRosterAction(
           repositoryId,
         });
         assertRepositoryConfigMutable(current);
+        assertDashboardRepositoryBindingUnchanged(item.repository, current);
         assertGatewayReviewActorUnchanged(
           item.actor,
           await assertDashboardRepositoryConfigMutationAllowed(
@@ -532,6 +547,7 @@ export async function inheritWorkspaceDefaultProviderAction(input: {
             repositoryId: input.repositoryId,
           });
           assertRepositoryConfigMutable(current);
+          assertDashboardRepositoryBindingUnchanged(item.repository, current);
           assertGatewayReviewActorUnchanged(
             item.actor,
             await assertDashboardRepositoryConfigMutationAllowed(
@@ -564,4 +580,15 @@ function settingsWithoutProfile(
   const { profileId: _profileId, ...settings } = selection;
   void _profileId;
   return settings;
+}
+
+// A GitHub-only local admin override cannot authorize writes to a mixed batch.
+function batchAuthority(
+  authorized: Awaited<ReturnType<typeof authorizeRepositories>>,
+) {
+  return (
+    authorized.allowed.find(
+      ({ repository }) => repository.provider === "gitlab",
+    ) ?? authorized.allowed[0]
+  );
 }

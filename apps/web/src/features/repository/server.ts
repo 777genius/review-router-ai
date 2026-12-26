@@ -7,11 +7,17 @@ export {
 export type { DashboardRepositoryAccessScope } from "./adapters/server/dashboard-repository-access";
 export {
   assertDashboardEntitlement,
+  assertDashboardRepositoryBindingUnchanged,
   assertGatewayReviewActorUnchanged,
   assertRepositoryConfigMutable,
   loadDashboardRepository,
+  loadDashboardGitHubRepository,
 } from "./adapters/server/dashboard-repository-guards";
-export type { DashboardRepository } from "./adapters/server/dashboard-repository-guards";
+export type {
+  DashboardRepository,
+  DashboardGitHubRepository,
+  DashboardGitLabRepository,
+} from "./adapters/server/dashboard-repository-guards";
 export { describeRepositoryHealth } from "./adapters/server/repository-health-view";
 export { loadRepositoryScanSnapshot } from "./adapters/server/repository-scan";
 export { buildRepositorySearchText } from "./adapters/server/repository-search";
@@ -22,3 +28,5 @@ export {
 } from "./application/review-banner/v1.svg/banner";
 export { OrgRulesetAdvancedCard } from "./interface/components/dashboard-org-ruleset-card";
 export { SetupPage } from "./interface/components/setup-page";
+
+export { assertDashboardScmRepositoryConfigMutationAllowed } from "./adapters/server/dashboard-repository-mutation-authorization";

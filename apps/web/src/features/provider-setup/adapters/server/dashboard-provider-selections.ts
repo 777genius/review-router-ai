@@ -66,7 +66,7 @@ export function dashboardSelectionDependencies(input: {
     validator: dashboardSelectionValidator({
       workspaceId: input.workspaceId,
       repositories: input.repositories,
-      afterGatewayCatalogCheck: (target) =>
+      beforeWrite: (target) =>
         input.recheck(
           target.scope === "repository" ? target.repositoryId : null,
         ),
@@ -93,6 +93,10 @@ export function dashboardProviderActor(
     auditActor: actor.actor,
     localAdminOverride:
       actor.sourceProvider === "github" &&
+      !(
+        actor.accessSource?.source === "repo_manager" &&
+        actor.accessSource.scmProvider === "gitlab"
+      ) &&
       canAdminWorkspace({
         role: null,
         githubLogin: actor.githubLogin ?? "",

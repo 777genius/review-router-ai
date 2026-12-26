@@ -50,3 +50,11 @@ export {
   type GitLabRepositoryAccessState,
 } from "./adapters/server/gitlab-repository-access";
 export { handleGitLabRepositoryAccessPost } from "./adapters/inbound-http/gitlab-repository-access-route";
+export { createGitLabMutationContext } from "./adapters/server/gitlab-mutation-context";
+export { readGitLabReviewEvidence } from "./adapters/server/gitlab-review-evidence";
+export {
+  resolveGitLabReviewSetupStatus,
+  type GitLabReviewSetupFacts,
+} from "./adapters/server/gitlab-review-setup-status";
+
+export type { GitLabReviewStatusDependencies } from "./adapters/server/gitlab-project-review-status";

@@ -1,7 +1,5 @@
-import {
-  assertDashboardRepositoryConfigMutationAllowed,
-  type DashboardMutationActor,
-} from "../../../workspace-access/server";
+import { assertDashboardScmRepositoryConfigMutationAllowed as assertDashboardRepositoryConfigMutationAllowed } from "../../../repository/server";
+import { type DashboardMutationActor } from "../../../workspace-access/server";
 import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
 import {
   assertDashboardEntitlement,
@@ -44,12 +42,12 @@ export async function authorizeRepositories(
         workspaceId,
         repositoryId,
       });
-      fullName = repository.fullName;
       assertRepositoryConfigMutable(repository);
       const actor = await assertDashboardRepositoryConfigMutationAllowed(
         workspaceId,
         repository,
       );
+      fullName = repository.fullName;
       if (!entitled) {
         await assertDashboardEntitlement({
           prisma,

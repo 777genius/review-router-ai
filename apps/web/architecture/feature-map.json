@@ -7317,11 +7317,47 @@
       "kind": "module",
       "target": "src/features/dashboard-shell/application/shell-ui-store.ts"
     },
+    "src/composition/dashboard-workspace/repository-review-controls.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/repository-review-controls.tsx"
+    },
+    "src/features/repository/adapters/server/dashboard-repository-mutation-authorization.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/adapters/server/dashboard-repository-mutation-authorization.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-mutation-context.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-mutation-context.ts"
+    },
     "src/features/source-connections/adapters/server/gitlab-personal-app-registration-store.ts": {
       "feature": "source-connections",
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-personal-app-registration-store.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-project-review-status.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-project-review-status.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-review-evidence.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-review-evidence.ts"
+    },
+    "src/features/source-connections/application/gitlab-review-presentation.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/application/gitlab-review-presentation.ts"
     },
     "src/features/source-connections/application/register-gitlab-personal-app.ts": {
       "feature": "source-connections",
@@ -7334,6 +7370,30 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-personal-app-form.tsx"
+    },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-review-status.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-review-status.ts"
+    },
+    "src/features/workspace-access/adapters/server/gitlab-repository-mutation-access.ts": {
+      "feature": "workspace-access",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/workspace-access/adapters/server/gitlab-repository-mutation-access.ts"
+    },
+    "src/composition/source-connections/gitlab-install-route.ts": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/source-connections/gitlab-install-route.ts"
+    },
+    "src/features/workspace-access/adapters/server/github-installation-client.ts": {
+      "feature": "workspace-access",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/workspace-access/adapters/server/github-installation-client.ts"
     }
   }
 }

@@ -182,7 +182,7 @@ export function ProviderSetupDialog(
 
 function ProviderSetupDialogBody({
   workspaceId,
-  target,
+  target: initialTarget,
   mode = "choose",
   initialProfileId,
   initialStep = "provider",
@@ -201,6 +201,18 @@ function ProviderSetupDialogBody({
     onLockedChange: (locked: boolean) => void;
     onClose: () => void;
   }>): React.ReactElement {
+  const [retryRepositoryIds, setRetryRepositoryIds] = useState<
+    readonly string[] | null
+  >(null);
+  const target: ProviderSetupDialogTarget =
+    initialTarget.kind === "repositories" && retryRepositoryIds
+      ? {
+          ...initialTarget,
+          repositories: initialTarget.repositories.filter((repository) =>
+            retryRepositoryIds.includes(repository.id),
+          ),
+        }
+      : initialTarget;
   const repositoryIds =
     target.kind === "workspace"
       ? []
@@ -397,6 +409,18 @@ function ProviderSetupDialogBody({
             results={results}
             deliveryResults={deliveryResults}
             onDone={onClose}
+            onRetry={
+              initialTarget.kind === "repositories"
+                ? () => {
+                    setRetryRepositoryIds(
+                      results
+                        .filter((result) => result.status !== "applied")
+                        .map((result) => result.repositoryId),
+                    );
+                    setStep("provider");
+                  }
+                : undefined
+            }
           />
         ) : view.isPending ? (
           <p role="status" className="text-sm text-slate-400">
@@ -454,7 +478,15 @@ function ProviderSetupDialogBody({
                   await completion.complete();
                   onSaved?.();
                   if (target.kind === "repositories") {
-                    setResults(assignments);
+                    setResults((previous) => [
+                      ...previous.filter(
+                        (row) =>
+                          !assignments.some(
+                            (next) => next.repositoryId === row.repositoryId,
+                          ),
+                      ),
+                      ...assignments,
+                    ]);
                     setStep("results");
                   } else onClose();
                 }}
@@ -498,7 +530,9 @@ function ProviderSetupDialogBody({
                   agentProfileOptions={agentProfileOptions}
                   onLockedChange={onLockedChange}
                   onConnectingChange={handleConnecting}
-                  initialIntent={initialIntent}
+                  initialIntent={
+                    view.data!.gatewayOnly ? undefined : initialIntent
+                  }
                   onSaved={async (outcome) => {
                     const credentialStep =
                       outcome.kind === "repository" && outcome.provider
@@ -522,7 +556,15 @@ function ProviderSetupDialogBody({
                       return;
                     }
                     if (outcome.kind === "results") {
-                      setResults(outcome.results);
+                      setResults((previous) => [
+                        ...previous.filter(
+                          (row) =>
+                            !outcome.results.some(
+                              (next) => next.repositoryId === row.repositoryId,
+                            ),
+                        ),
+                        ...outcome.results,
+                      ]);
                       setDeliveryResults(outcome.deliveryResults ?? []);
                       setStep("results");
                       return;

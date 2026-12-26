@@ -10,24 +10,17 @@ import {
   RepositoryLiveSearch,
   RepositorySetupDisclosureToggle,
   RepositorySetupReadyGate,
-  RepositoryPolicyEditor,
   RepositorySetupStatusRefresher,
   RepositoryScanStatus,
 } from "../../features/repository/ui";
-import {
-  defaultWorkspaceReviewPolicy,
-  effectiveReviewSettings,
-} from "@reviewrouter/features-review-config";
+import { defaultWorkspaceReviewPolicy } from "@reviewrouter/features-review-config";
 import { repositorySourceUrl } from "../../features/repository/server";
 import {
   ProviderLine,
   type ProviderLineSummary,
   BulkProviderSetupAction,
 } from "../../features/provider-setup/server";
-import {
-  repositoryPolicyActions,
-  repositorySetupActions,
-} from "../repository-actions";
+import { repositorySetupActions } from "../repository-actions";
 import { setHostedRepositorySessionSourceClientAction } from "../../features/codex-oauth-rotating/adapters/actions/repository-session-source-actions";
 import {
   isRepositoryAvailableForSetup,
@@ -37,7 +30,7 @@ import { PROVIDER_SETUP_MAX_REPOSITORIES } from "../../features/provider-setup/p
 import { RepositorySessionSourceSelector } from "../../features/hosted-account-pool/ui";
 import { latestInstallationPerAccount } from "../../features/source-connections/public";
 import { SourceProviderLogo } from "../../features/provider-catalog/ui";
-import { repositorySettingsOverrides } from "./dashboard-workspace-data";
+import { RepositoryReviewControls } from "./repository-review-controls";
 import { repositoryProviderContext } from "./workspace-provider-summaries";
 import { RepositorySetupProgressPanel } from "./repository-setup-progress";
 import type { RepositoryTableProps } from "./repository-table-props";
@@ -88,6 +81,16 @@ export function RepositoryTable({
   const canEditSettings = (repositoryId: string) =>
     directConfigRepositoryIds === null ||
     directConfigRepositoryIds.has(repositoryId);
+  const hasManagedSetup = (repository: (typeof repositories)[number]) =>
+    repository.provider !== "gitlab" ||
+    (repository.gitLabReviewSetupStatus !== undefined &&
+      repository.gitLabReviewSetupStatus !== "unknown");
+  const supportsSettings = (repository: (typeof repositories)[number]) =>
+    repository.provider === "gitlab"
+      ? repository.selected &&
+        !repository.archived &&
+        hasManagedSetup(repository)
+      : isRepositoryAvailableForSetup(repository);
   const noProvider: ProviderLineSummary = { source: "none", profile: null };
 
   const { rows, searchIndex, selectedRow, displayRows } =
@@ -128,7 +131,7 @@ export function RepositoryTable({
       inventory={repositories.map((repository) => ({
         repositoryId: repository.id,
         fullName: repository.fullName,
-        available: isRepositoryAvailableForSetup(repository),
+        available: supportsSettings(repository),
       }))}
     >
       <div
@@ -196,7 +199,7 @@ export function RepositoryTable({
                       .filter(
                         (repository) =>
                           mutationsEnabled &&
-                          isRepositoryAvailableForSetup(repository) &&
+                          supportsSettings(repository) &&
                           canEditSettings(repository.id),
                       )
                       .map((repository) => repository.id)}
@@ -241,9 +244,10 @@ export function RepositoryTable({
                     repositoryPolicy?.effective?.providers ?? [];
                   const summary =
                     providerSummaries.get(repository.id) ?? noProvider;
-                  const canEditRepositorySettings = canEditSettings(
-                    repository.id,
-                  );
+                  const canEditRepositorySettings =
+                    canEditSettings(repository.id) &&
+                    supportsSettings(repository);
+                  const hasManagedReviews = hasManagedSetup(repository);
                   const providerContext = repositoryProviderContext({
                     workspace,
                     repository,
@@ -251,6 +255,7 @@ export function RepositoryTable({
                     allowOrganizationSecrets:
                       directConfigRepositoryIds === null,
                     canManageCredentials:
+                      repository.provider === "github" &&
                       mutationsEnabled &&
                       repository.selected &&
                       !repository.archived,
@@ -259,10 +264,6 @@ export function RepositoryTable({
                     kind: "repository",
                     repository: providerContext,
                   } as const;
-                  const legacy =
-                    repositoryPolicy?.status === "resave_required" &&
-                    repositoryPolicy.expectedVersion !== null &&
-                    repositoryPolicy.policy === null;
                   const repositoryUrl = repositorySourceUrl(repository);
                   const hostedRepository = hostedPool.repositories.find(
                     (candidate) => candidate.id === repository.id,
@@ -325,24 +326,23 @@ export function RepositoryTable({
                               stargazersCount={repository.stargazersCount}
                             />
                           ) : null}
-                          {repository.provider === "github" ? (
-                            <span
-                              data-row-provider-line
-                              className="flex w-full min-w-0"
-                            >
+                          <span
+                            data-row-provider-line
+                            className="flex w-full min-w-0"
+                          >
+                            {hasManagedReviews ? (
                               <ProviderLine
                                 {...providerDialog}
+                                mutationsEnabled={
+                                  mutationsEnabled && canEditRepositorySettings
+                                }
                                 compact
                                 compactReturnFocusId={setupDisclosureId}
                                 summary={summary}
                                 target={providerTarget}
                               />
-                            </span>
-                          ) : (
-                            <span className="w-full text-xs text-slate-400">
-                              GitLab reviews run in the project's CI pipeline.
-                            </span>
-                          )}
+                            ) : null}
+                          </span>
                         </div>
                         <div className="repository-setup-toggle-row flex flex-wrap items-center gap-2 peer-focus-visible:[&_.setup-toggle]:outline peer-focus-visible:[&_.setup-toggle]:outline-2 peer-focus-visible:[&_.setup-toggle]:outline-offset-2 peer-focus-visible:[&_.setup-toggle]:outline-cyan-200 sm:justify-end">
                           <RepositoryVisibilityBadge
@@ -385,11 +385,39 @@ export function RepositoryTable({
                         data-repository-setup-panel
                       >
                         {repository.provider === "gitlab" ? (
-                          <GitLabRepositoryDetails
-                            repository={repository}
-                            workspaceId={workspace.id}
-                            mutationsEnabled={mutationsEnabled}
-                          />
+                          <div className="space-y-4 border-t border-cyan-200/10 pt-4">
+                            <GitLabRepositoryDetails
+                              repository={repository}
+                              workspaceId={workspace.id}
+                              mutationsEnabled={mutationsEnabled}
+                            />
+                            {hasManagedReviews ? (
+                              <ProviderLine
+                                {...providerDialog}
+                                summary={summary}
+                                target={providerTarget}
+                                mutationsEnabled={
+                                  mutationsEnabled && canEditRepositorySettings
+                                }
+                              />
+                            ) : null}
+                            {hasManagedReviews ? (
+                              <ReviewPauseControl
+                                key={`${workspace.id}:${repository.id}`}
+                                workspaceId={workspace.id}
+                                repositoryId={repository.id}
+                                revision={repository.reviewPauseRevision}
+                                paused={repository.reviewsPaused === true}
+                                workspacePaused={workspacePaused}
+                                canEdit={
+                                  mutationsEnabled &&
+                                  canEditRepositorySettings &&
+                                  repository.selected &&
+                                  !repository.archived
+                                }
+                              />
+                            ) : null}
+                          </div>
                         ) : (
                           <div className="rounded-2xl border border-cyan-200/10 bg-slate-950/45 px-4 pb-1 pt-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] sm:px-5">
                             {verificationNeeded &&
@@ -435,6 +463,7 @@ export function RepositoryTable({
                                 key={`${workspace.id}:${repository.id}`}
                                 workspaceId={workspace.id}
                                 repositoryId={repository.id}
+                                revision={repository.reviewPauseRevision}
                                 paused={repository.reviewsPaused === true}
                                 workspacePaused={workspacePaused}
                                 canEdit={
@@ -445,7 +474,19 @@ export function RepositoryTable({
                           </div>
                         )}
                       </div>
-                      {repository.provider === "github" ? (
+                      {repository.provider === "gitlab" ? (
+                        hasManagedReviews ? (
+                          <RepositoryReviewControls
+                            workspaceId={workspace.id}
+                            repository={repository}
+                            workspacePolicy={workspaceDocument}
+                            repositoryPolicy={repositoryPolicy}
+                            contextConnections={contextConnections}
+                            mutationsEnabled={mutationsEnabled}
+                            canEdit={canEditRepositorySettings}
+                          />
+                        ) : null
+                      ) : (
                         <>
                           <RepositorySetupReadyGate
                             repositoryId={repository.id}
@@ -458,38 +499,14 @@ export function RepositoryTable({
                               (provider) => provider.authMode,
                             )}
                           >
-                            <RepositoryPolicyEditor
-                              actions={repositoryPolicyActions}
+                            <RepositoryReviewControls
                               workspaceId={workspace.id}
                               repository={repository}
-                              settings={effectiveReviewSettings(
-                                workspaceDocument,
-                                repositoryPolicy?.policy ?? null,
-                              )}
-                              overrides={repositorySettingsOverrides(
-                                repositoryPolicy?.policy ?? null,
-                              )}
-                              legacy={legacy}
-                              expectedVersion={
-                                repositoryPolicy?.expectedVersion ?? null
-                              }
-                              providerCount={
-                                // A fallback roster runs one reviewer at a time.
-                                repositoryPolicy?.effective?.providerMode ===
-                                "fallback"
-                                  ? 1
-                                  : Math.max(reviewProviders.length, 1)
-                              }
-                              primaryAuthMode={reviewProviders[0]?.authMode}
+                              workspacePolicy={workspaceDocument}
+                              repositoryPolicy={repositoryPolicy}
                               contextConnections={contextConnections}
-                              mutationsEnabled={
-                                mutationsEnabled && canEditRepositorySettings
-                              }
-                              editDisabledReason={
-                                canEditRepositorySettings
-                                  ? undefined
-                                  : "Maintain or admin access is required to change repo settings directly."
-                              }
+                              mutationsEnabled={mutationsEnabled}
+                              canEdit={canEditRepositorySettings}
                             />
                           </RepositorySetupReadyGate>
                           {hostedPool.gate === "enabled" && hostedRepository ? (
@@ -506,7 +523,7 @@ export function RepositoryTable({
                             />
                           ) : null}
                         </>
-                      ) : null}
+                      )}
                     </div>
                   );
                 },

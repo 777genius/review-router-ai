@@ -30,7 +30,11 @@ import {
   type GatewayModelAccountsApi,
 } from "../../../account-gateway/ui";
 import { BulkProviderSetupAction } from "./repository-selection";
-import { ProviderLine, type ProviderLineSummary } from "./provider-line";
+import {
+  ProviderLine,
+  providerLineCopy,
+  type ProviderLineSummary,
+} from "./provider-line";
 import {
   RepositorySelectionCheckbox,
   RepositorySelectionProvider,
@@ -3035,8 +3039,40 @@ describe("ProviderSetupDialog", () => {
     expect(screen.getByText("Not allowed")).toBeTruthy();
     expect(
       screen.getByText(
-        "You need maintain or admin access to this repository on GitHub.",
+        "You need Maintainer or administrator access to this repository.",
       ),
+    ).toBeTruthy();
+    view = {
+      ...view,
+      repositories: view.repositories.filter((row) => row.id === "repo_2"),
+    };
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Retry unsuccessful repositories (1)",
+      }),
+    );
+    await choose("Second Claude");
+    vi.mocked(saveProviderRosterAction).mockResolvedValueOnce({
+      status: "saved",
+      results: [
+        { repositoryId: "repo_2", fullName: "acme/repo_2", status: "applied" },
+      ],
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use for 1 repository" }),
+    );
+    await waitFor(() =>
+      expect(saveProviderRosterAction).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          target: {
+            kind: "repositories",
+            repositories: [{ repositoryId: "repo_2", expectedVersion: null }],
+          },
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText(/The provider is set for all 2 repositories/),
     ).toBeTruthy();
   });
 
@@ -3203,4 +3239,34 @@ describe("Configure providers on the shared table selection", () => {
     expect(trigger).toHaveProperty("disabled", false);
     expect(trigger.hasAttribute("aria-describedby")).toBe(false);
   });
+});
+
+it("labels inherited GitLab reviewers without claiming GitHub secrets can be used", () => {
+  const gateway = {
+    label: "Team",
+    model: "model-a",
+    authMode: "codex_account_gateway",
+    credentialKind: "gateway_binding",
+  } as const;
+  const direct = {
+    label: "Direct",
+    model: "model-b",
+    authMode: "claude_code_oauth",
+    credentialKind: "user_ci_secret",
+  } as const;
+  expect(
+    providerLineCopy(
+      { source: "workspace", profile: gateway },
+      "repository",
+      true,
+    ).short,
+  ).toContain("Default: Team · model-a");
+  const incompatible = providerLineCopy(
+    { source: "workspace", profile: gateway, profiles: [gateway, direct] },
+    "repository",
+    true,
+  );
+  expect(incompatible.title).toContain("incompatible with GitLab");
+  expect(incompatible.detail).toContain("Account Gateway");
+  expect(incompatible.attention).toBe(true);
 });
