@@ -275,8 +275,18 @@ describe("GitLabCurrentReviewRevision", () => {
     expect(results).toEqual(
       Array(3).fill({ status: "unavailable", transient: true }),
     );
-    expect(f.fetchImpl).toHaveBeenCalledTimes(1);
+    // One shared read: the first request and its two bounded repeats.
+    expect(f.fetchImpl).toHaveBeenCalledTimes(3);
     delete state.status;
+    await expect(f.revision.resolve(scope)).resolves.toMatchObject({
+      status: "found",
+    });
+    expect(f.fetchImpl).toHaveBeenCalledTimes(9);
+  });
+
+  it("confirms the revision through a single GitLab 502", async () => {
+    const f = subject({ head: "a".repeat(40) });
+    f.fetchImpl.mockResolvedValueOnce(new Response("", { status: 502 }));
     await expect(f.revision.resolve(scope)).resolves.toMatchObject({
       status: "found",
     });
