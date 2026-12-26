@@ -43,22 +43,6 @@ export function PrimaryNav({
   );
 }
 
-export function CompactPrimaryNav({
-  signedIn,
-}: {
-  readonly signedIn: boolean;
-}): React.ReactElement {
-  return (
-    <div className="border-t border-cyan-200/10 lg:hidden">
-      <PrimaryNavLinks
-        signedIn={signedIn}
-        ariaLabel="Primary navigation"
-        className="mx-auto flex w-full min-w-0 max-w-7xl flex-wrap items-center gap-1 px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] sm:px-6"
-      />
-    </div>
-  );
-}
-
 function PrimaryNavLinks({
   signedIn,
   ariaLabel,

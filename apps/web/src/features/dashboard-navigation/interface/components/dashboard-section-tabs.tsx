@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { Tabs } from "@base-ui/react/tabs";
+import { SelectField } from "@reviewrouter/ui";
 import {
   Activity,
   Brain,
@@ -127,6 +129,7 @@ export function DashboardSectionIcon({
   );
 }
 
+/** The section menu on narrow screens: the same items as a dropdown. */
 export function DashboardSectionCompactNav({
   items,
   selectedSection,
@@ -136,39 +139,35 @@ export function DashboardSectionCompactNav({
   readonly selectedSection: string;
   readonly label?: string;
 }): React.ReactElement {
+  const router = useRouter();
   const { startNavigation } = useNavigationFeedback();
   return (
     <nav
       id="dashboard-compact-nav"
       aria-label={label}
-      className="z-20 flex gap-1 overflow-x-auto overflow-y-hidden bg-[var(--rr-header-bg)] py-1 backdrop-blur-xl lg:hidden"
+      className="z-20 bg-[var(--rr-header-bg)] py-1 backdrop-blur-xl lg:hidden"
     >
-      {items.map((item) => {
-        const active = selectedSection === item.section;
-        const href = dashboardClientNavigationHref(item.href);
-        return (
-          <Link
-            key={item.section}
-            href={href}
-            scroll={false}
-            data-navigation-feedback="ignore"
-            onNavigate={() => startNavigation(href)}
-            aria-current={active ? "page" : undefined}
-            className={[
-              "rr-section-nav-item inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300",
-              active
-                ? "border-cyan-300/45 bg-cyan-300/[0.11] text-cyan-50"
-                : "border-transparent text-slate-300 hover:border-cyan-200/20 hover:bg-cyan-300/[0.055] hover:text-cyan-100",
-            ].join(" ")}
-          >
-            <DashboardSectionIcon
-              section={item.section}
-              className="h-3.5 w-3.5 shrink-0 text-current opacity-80"
-            />
-            {item.label}
-          </Link>
-        );
-      })}
+      <SelectField
+        label={label}
+        labelClassName="sr-only"
+        className="gap-0"
+        popupClassName="max-h-[min(32rem,var(--available-height))]"
+        value={selectedSection}
+        placeholder={label}
+        options={items.map((item) => ({
+          value: item.section,
+          label: item.label,
+          description: item.description,
+          icon: <DashboardSectionIcon section={item.section} />,
+        }))}
+        onValueChange={(section) => {
+          const item = items.find((entry) => entry.section === section);
+          if (!item) return;
+          const href = dashboardClientNavigationHref(item.href);
+          startNavigation(href);
+          router.push(href, { scroll: false });
+        }}
+      />
     </nav>
   );
 }

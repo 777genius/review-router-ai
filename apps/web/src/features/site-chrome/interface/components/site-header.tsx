@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import { LogoMark } from "../../../site-identity/ui";
 import { HeaderProfileMenu } from "./header-profile-menu";
-import { CompactPrimaryNav, MobilePrimaryNav, PrimaryNav } from "./primary-nav";
+import { MobilePrimaryNav, PrimaryNav } from "./primary-nav";
 import { ThemeToggle } from "./theme-toggle";
 
 type SiteHeaderProps = {
@@ -62,7 +62,6 @@ export function SiteHeader({ profile }: SiteHeaderProps): React.ReactElement {
           />
         </div>
       </div>
-      <CompactPrimaryNav signedIn={profile.signedIn} />
     </header>
   );
 }

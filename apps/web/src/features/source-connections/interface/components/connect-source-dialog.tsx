@@ -26,6 +26,13 @@ type ConnectSourceDialogProps = {
   readonly triggerClassName?: string;
   /** Sources the workspace already has, below the two connect choices. */
   readonly connectedSources?: React.ReactNode;
+  /** Opens the dialog from elsewhere, such as a menu item: no trigger then. */
+  readonly controlled?: {
+    readonly open: boolean;
+    readonly onOpenChange: (open: boolean) => void;
+    /** Where focus returns once the dialog closes. */
+    readonly finalFocus: () => HTMLElement | null;
+  };
 };
 
 export function ConnectSourceDialog({
@@ -34,27 +41,37 @@ export function ConnectSourceDialog({
   triggerVariant = "solid",
   triggerClassName = "",
   connectedSources,
+  controlled,
 }: ConnectSourceDialogProps): React.ReactElement {
   return (
-    <DialogRoot>
-      <DialogTrigger
-        render={
-          <Button
-            type="button"
-            variant={triggerVariant}
-            size={triggerSize}
-            className={triggerClassName}
-          />
-        }
-      >
-        <span className="inline-flex items-center gap-2">
-          <Plus aria-hidden="true" className="size-4" />
-          <span>{triggerLabel}</span>
-        </span>
-      </DialogTrigger>
+    <DialogRoot
+      {...(controlled
+        ? { open: controlled.open, onOpenChange: controlled.onOpenChange }
+        : {})}
+    >
+      {controlled ? null : (
+        <DialogTrigger
+          render={
+            <Button
+              type="button"
+              variant={triggerVariant}
+              size={triggerSize}
+              className={triggerClassName}
+            />
+          }
+        >
+          <span className="inline-flex items-center gap-2">
+            <Plus aria-hidden="true" className="size-4" />
+            <span>{triggerLabel}</span>
+          </span>
+        </DialogTrigger>
+      )}
       <DialogPortal>
         <DialogBackdrop className="z-50 bg-black/80 backdrop-blur-md" />
-        <DialogPopup className="z-[60] max-h-[86vh] w-[min(94vw,46rem)] overflow-y-auto border-cyan-200/20 bg-[var(--rr-surface-menu)] p-0 text-cyan-50 shadow-[0_30px_120px_rgba(0,0,0,0.62),0_0_90px_-48px_rgba(0,240,255,0.72)]">
+        <DialogPopup
+          {...(controlled ? { finalFocus: controlled.finalFocus } : {})}
+          className="z-[60] max-h-[86vh] w-[min(94vw,46rem)] overflow-y-auto border-cyan-200/20 bg-[var(--rr-surface-menu)] p-0 text-cyan-50 shadow-[0_30px_120px_rgba(0,0,0,0.62),0_0_90px_-48px_rgba(0,240,255,0.72)]"
+        >
           <div className="relative p-5 sm:p-6">
             <DialogClose
               aria-label="Close source connection dialog"

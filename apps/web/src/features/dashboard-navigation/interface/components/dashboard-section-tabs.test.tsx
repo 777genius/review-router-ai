@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DASHBOARD_NAV_SECTIONS,
   dashboardSectionHref,
@@ -12,8 +12,12 @@ import {
   ProvidersHubNav,
 } from "./dashboard-section-tabs";
 
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
 afterEach(() => {
   cleanup();
+  router.push.mockClear();
 });
 
 describe("DashboardSectionTabs", () => {
@@ -60,7 +64,7 @@ describe("DashboardSectionTabs", () => {
     }
   });
 
-  it("renders the same section icons in the compact nav", () => {
+  it("navigates from the compact dropdown to the same section links", async () => {
     const items = DASHBOARD_NAV_SECTIONS.map((section) => ({
       section,
       label: dashboardSectionMeta[section].title,
@@ -72,15 +76,31 @@ describe("DashboardSectionTabs", () => {
       <DashboardSectionCompactNav items={items} selectedSection="providers" />,
     );
 
-    for (const section of items) {
+    const trigger = screen.getByRole("combobox", {
+      name: "Dashboard sections",
+    });
+    expect(trigger.textContent).toContain("Providers");
+    expect(
+      trigger.querySelector('[data-section-icon="providers"]'),
+    ).toBeTruthy();
+    fireEvent.click(trigger);
+    const options = await screen.findAllByRole("option");
+    expect(options).toHaveLength(items.length);
+    for (const [index, item] of items.entries()) {
+      expect(options[index]?.textContent).toContain(item.label);
       expect(
-        document.querySelector(`[data-section-icon="${section.section}"]`),
+        options[index]?.querySelector(`[data-section-icon="${item.section}"]`),
       ).toBeTruthy();
     }
-    expect(
-      screen.getByRole("link", { name: /^Providers$/i }).querySelector("svg"),
-    ).toBeTruthy();
-    expect(screen.getByRole("link", { name: /^Memory$/i })).toBeTruthy();
+
+    const memory = screen.getByRole("option", { name: /Memory/ });
+    fireEvent.mouseMove(memory);
+    fireEvent.pointerDown(memory, { pointerType: "mouse" });
+    fireEvent.click(memory);
+    expect(router.push).toHaveBeenCalledWith(
+      "/dashboard?section=memory&workspace=acme",
+      { scroll: false },
+    );
   });
 
   it.each(["providers", "setup"] as const)(
