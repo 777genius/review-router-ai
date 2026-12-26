@@ -61,6 +61,11 @@
   pointer-events: none;
   mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
 }
+/* The effect normalises its colours to full brightness, which washes out on
+   the pale page: deepen the streaks there. */
+html[data-theme="light"] .rr-home-hero__lightfall canvas {
+  filter: brightness(0.6) saturate(1.6);
+}
 .rr-home-hero__lightfall::after {
   content: "";
   position: absolute;

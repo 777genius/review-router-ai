@@ -59,7 +59,9 @@ export function HomeHeroBackdrop(): React.ReactElement {
           colors={look.colors}
           backgroundColor={look.glowColor}
           lightMode={look.lightMode}
-          opacity={look.lightMode ? 0.45 : 0.7}
+          opacity={look.lightMode ? 0.75 : 0.7}
+          glow={look.lightMode ? 2 : 1}
+          streakWidth={look.lightMode ? 1.1 : 0.8}
           backgroundGlow={0.06}
           speed={0.35}
           streakCount={2}
