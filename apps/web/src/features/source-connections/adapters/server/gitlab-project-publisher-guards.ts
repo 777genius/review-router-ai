@@ -1,13 +1,7 @@
 import type { Prisma } from "@prisma/client";
 
-export type GitLabPublisherResumeIdentity = Readonly<{
-  projectId: string;
-  fullName: string;
-  workspaceId: string;
-  userId: string;
-  authorizationId: string;
-  authorizationRevision: number;
-}>;
+import type { GitLabPublisherResumeIdentity } from "@reviewrouter/features-gitlab-integration";
+export type { GitLabPublisherResumeIdentity } from "@reviewrouter/features-gitlab-integration";
 
 /** A final database transition must observe the same active grant revision. */
 export async function lockCurrentAuthorization(

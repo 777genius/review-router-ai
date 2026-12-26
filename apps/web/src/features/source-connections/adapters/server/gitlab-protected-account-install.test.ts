@@ -434,4 +434,15 @@ describe("protected GitLab account installation", () => {
     expect(f.accounts.revokeToken).not.toHaveBeenCalled();
     expect(f.journal.completeRotation).not.toHaveBeenCalled();
   });
+  it("checks workspace activity inside inventory finalization before completing the publisher", async () => {
+    const f = fixture();
+    f.inventory.record.mockImplementation(async (value) => {
+      await value.finalize?.({ $queryRaw: async () => [] }, "installation");
+      return { installationId: "installation" };
+    });
+    await expect(f.run()).rejects.toThrow("gitlab_workspace_deleted");
+    expect(f.journal.completeInstallation).not.toHaveBeenCalled();
+    expect(f.journal.requireRepair).toHaveBeenCalledOnce();
+    expect(f.webhook.ensure).not.toHaveBeenCalled();
+  });
 });

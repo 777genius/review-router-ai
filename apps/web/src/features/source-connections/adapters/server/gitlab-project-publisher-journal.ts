@@ -31,22 +31,14 @@ const allowed: Readonly<
   token_created: "installing",
 };
 
-export type GitLabReusablePublisher = Readonly<{
-  attemptId: string;
-  accountId: string;
-  tokenId: string;
-  installationId: string;
-  phase: "completed" | "suspended";
-  /** Present only when this same project was renamed on GitLab. */
-  recordedFullName?: string | undefined;
-}>;
-export type GitLabPublisherRotationIdentity = GitLabPublisherResumeIdentity &
-  Readonly<{
-    attemptId: string;
-    accountId: string;
-    tokenId: string;
-    installationId: string;
-  }>;
+import type {
+  GitLabReusablePublisher,
+  GitLabPublisherRotationIdentity,
+} from "@reviewrouter/features-gitlab-integration";
+export type {
+  GitLabReusablePublisher,
+  GitLabPublisherRotationIdentity,
+} from "@reviewrouter/features-gitlab-integration";
 type PermissionReceipt = Readonly<{ id: string; version: string }>;
 export interface GitLabPublisherResumeJournal {
   capturePermissionReceipt(

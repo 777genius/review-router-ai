@@ -43,3 +43,7 @@ export * from "./interface/http/register-gitlab-integration-routes";
 export * from "./application/ports/gitlab-account-projects-port";
 export * from "./application/use-cases/discover-gitlab-account-projects";
 export * from "./infrastructure/gitlab/gitlab-account-project-roles";
+export * from "./application/ports/gitlab-protected-installation-port";
+export * from "./application/use-cases/gitlab-project-access";
+export * from "./application/use-cases/gitlab-managed-review-branch";
+export * from "./application/use-cases/install-protected-gitlab-account-project";
