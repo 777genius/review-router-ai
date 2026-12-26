@@ -5617,6 +5617,12 @@
       "kind": "module",
       "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-install-outcomes.tsx"
     },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-runner-warnings.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-runner-warnings.ts"
+    },
     "src/features/source-connections/interface/components/setup/gitlab/gitlab-setup-page.tsx": {
       "feature": "source-connections",
       "sub": null,

@@ -57,6 +57,37 @@ connect: it does not stop instances already connected. The kill switch is
 `REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED=0` on all three processes. Reviews run on the customer's
 runners, whose administrators can read the review credentials.
 
+### Protected review needs a privileged Docker runner
+
+The review engine runs as uid 65534 and puts each model process into its own
+user and PID namespaces with `bwrap --unshare-user --unshare-pid --proc /proc`
+(`gitlab-model-sandbox.ts` in the engine repository). Before it receives a run
+capability it probes that sandbox and fails closed with
+`gitlab_review_engine_isolation_unavailable`. A default Docker container
+refuses three of those steps. Measured with the runtime image on Docker 29.8.1,
+Ubuntu kernel 6.8:
+
+| Container options                              | Result                                |
+| ---------------------------------------------- | ------------------------------------- |
+| default, as GitLab Runner starts jobs          | no permission to create a namespace   |
+| `seccomp=unconfined`                           | cannot remount `/` inside the sandbox |
+| plus `apparmor=unconfined`                     | cannot mount a new `/proc`            |
+| plus `systempaths=unconfined`, or `privileged` | works                                 |
+
+`--cap-add SYS_ADMIN` alone does not help. GitLab Runner passes `security_opt`
+to the Docker API, which rejects `systempaths=unconfined` (that option exists
+only in the `docker run` client), so in `config.toml` the working choice is
+`privileged = true` under `[runners.docker]`. Other hosts and other executors
+were not measured.
+
+This reduces runner isolation: any job on a privileged runner can take over the
+runner host. The sandbox inside the job does not protect the host from the job.
+Use a dedicated runner on a dedicated host, registered as a project runner of
+the connected project only, with "Protected" and "Run untagged jobs" enabled.
+The generated job has no tags, so it cannot be pinned by tag: other untagged
+jobs on protected branches of that project may also land on the privileged
+runner, and other untagged runners may pick up the review job and fail it.
+
 The token setup of the web app no longer reads
 `REVIEW_ROUTER_GITLAB_API_BASE_URL` or `REVIEW_ROUTER_GITLAB_CONTROL_PROJECT_*`:
 the instance is the address the user enters, so private-network instances are
@@ -78,7 +109,8 @@ dashboard shows that they need attention.
 
 The worker can move idle managed branches to the current image on its own. This
 is off by default. Set `REVIEW_ROUTER_GITLAB_BRANCH_UPDATE_PROJECTS` on the
-worker to a comma separated list of GitLab project ids, or to `all`. Try one
+worker to a comma separated list of GitLab project ids (`host/projectId` for a
+self-managed instance), or to `all`. Try one
 disposable project first. An update that already started is always finished,
 even after the project is removed from the list.
 
@@ -89,6 +121,9 @@ unknown, the worker reads the branch before it tries again. If GitLab refuses
 the commit and the branch is unchanged, reviews continue on the previous image
 and the worker tries again after six hours. The branch must allow maintainers
 to push; otherwise no update starts.
+
+If a project stays in `update_pending`, follow
+[the recovery runbook](../../ai-docs/operations/17-gitlab-managed-branch-update-recovery.md).
 
 Changing `REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE` back does not undo updates at
 once. Keep the bindings of both images on all three processes: updated projects
