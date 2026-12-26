@@ -67,7 +67,7 @@ export function repositoryAccessPresentation(
     ? {
         badge: "No repositories found",
         title: "No connected repositories found.",
-        body: "Connect GitHub repositories, then return to the dashboard to finish setup. GitLab is in development and not available yet.",
+        body: "Connect GitHub repositories, then return to the dashboard to finish setup. GitLab projects are connected from the repositories page.",
         reconnect: false,
         canRefresh: true,
         tone: "accent",

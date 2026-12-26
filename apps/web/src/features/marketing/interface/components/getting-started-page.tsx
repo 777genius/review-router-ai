@@ -540,9 +540,26 @@ export function GettingStartedPage(): React.ReactElement {
             Supported code hosts
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-            ReviewRouter works with GitHub today. GitLab support is in
-            development and is not available yet.
+            ReviewRouter supports GitHub, GitLab.com and self-managed GitLab. A
+            self-managed instance needs a public HTTPS address on port 443 with
+            a trusted certificate. Reviews run on your runners, and their
+            administrators can access the review credentials.
           </p>
+          <ul className="mt-3 max-w-2xl list-disc space-y-2 pl-5 text-sm leading-6 text-slate-400">
+            <li>
+              OAuth application (recommended, GitLab 19.0+): register an
+              application with the api and read_api scopes on your instance. It
+              enables protected review, token rotation and repository access by
+              GitLab role. A Docker runner needs privileged = true for protected
+              review, which weakens isolation, so use a dedicated runner.
+            </li>
+            <li>
+              Access token (Basic setup): use a setup token and a separate
+              review token. No protected review, automatic review branch
+              updates, token rotation or repository access by GitLab role, and
+              people who can edit CI in the project can see the review token.
+            </li>
+          </ul>
         </section>
 
         <section className="mt-16" aria-labelledby="troubleshooting-title">

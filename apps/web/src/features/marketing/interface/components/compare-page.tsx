@@ -30,7 +30,7 @@ const products: readonly Product[] = [
     name: "ReviewRouter",
     icon: "/review-router-logo.png",
     runs: "Your GitHub Actions, with a hosted or self-hosted dashboard",
-    platforms: "GitHub (GitLab in development)",
+    platforms: "GitHub, GitLab.com, self-managed GitLab",
     selfHost: "Guided Docker Compose installer",
     bestFit:
       "Teams that want reviews to run in their own CI with their own AI account",

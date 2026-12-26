@@ -60,8 +60,8 @@ and [documented capabilities](https://github.com/The-PR-Agent/pr-agent/blob/e342
 
 **Trade-offs**
 
-- Git platform coverage: ReviewRouter focuses on GitHub, with GitLab in development.
-  PR-Agent already supports additional Git platforms.
+- Git platform coverage: ReviewRouter supports GitHub and GitLab. PR-Agent
+  supports additional Git platforms.
 - For a one-off review, PR-Agent's CLI can be quicker to set up; ReviewRouter's
   managed GitHub experience requires initial App and workflow approval.
 
@@ -249,8 +249,12 @@ are upstream results, not independent ReviewRouter measurements.
 | Integration | What to expect                                                     |
 | ----------- | ------------------------------------------------------------------ |
 | GitHub      | App installation, setup PRs, inline review and a shared dashboard. |
-| GitLab      | In development.                                                    |
+| GitLab      | GitLab.com and self-managed GitLab, merge request discussions.     |
 | Self-hosted | Guided Docker Compose installation on your infrastructure.         |
+
+A self-managed GitLab needs a public HTTPS address and connects with an OAuth
+application (GitLab 19.0+, recommended) or an access token (Basic setup, with
+fewer protections). See [GitLab setup and limits](./docs/capabilities.md#gitlab).
 
 ReviewRouter keeps a live progress comment on the pull request while a review
 runs, on by default. See [capabilities and limits](./docs/capabilities.md) for
