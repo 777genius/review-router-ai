@@ -1,11 +1,12 @@
-.acid-squares-container {
+/* Lightfall from React Bits; see the header of lightfall.tsx. */
+.lightfall-container {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
 }
 
-.acid-squares-canvas {
+.lightfall-canvas {
   position: absolute;
   inset: 0;
   display: block;

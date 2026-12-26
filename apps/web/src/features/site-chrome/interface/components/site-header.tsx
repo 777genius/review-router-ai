@@ -55,7 +55,8 @@ export function SiteHeader({ profile }: SiteHeaderProps): React.ReactElement {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Source code on GitHub"
-            className={headerIconControlClass}
+            // The narrowest phones keep the full product name instead.
+            className={`${headerIconControlClass} max-[359px]:hidden`}
           >
             <GitHubMark />
           </a>

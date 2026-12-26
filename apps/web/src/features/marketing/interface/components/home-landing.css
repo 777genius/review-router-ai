@@ -54,14 +54,14 @@
     transparent
   );
 }
-.rr-home-hero__squares {
+.rr-home-hero__lightfall {
   position: absolute;
   inset: 0;
   z-index: -2;
   pointer-events: none;
   mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
 }
-.rr-home-hero__squares::after {
+.rr-home-hero__lightfall::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -92,7 +92,7 @@
   font-weight: 730;
   text-wrap: balance;
 }
-.rr-home-hero h1 span {
+.rr-home-hero h1 > span {
   color: var(--rr-home-text);
 }
 .rr-home-hero h1 strong {

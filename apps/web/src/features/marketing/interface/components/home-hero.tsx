@@ -1,4 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
+import FoldText from "../../../../../vendor/react-bits/fold-text";
 import { SourceProviderLogo } from "../../../provider-catalog/ui";
 import { HomeCtaCluster, type HomeCtaClusterProps } from "./home-cta-cluster";
 import { HomeHeroBackdrop } from "./home-hero-backdrop";
@@ -27,12 +28,17 @@ export function HomeHero({
       <HomeHeroBackdrop />
       <div aria-hidden="true" className="rr-home-hero__signal" />
       <div className="rr-home-hero__grid">
-        <div className="rr-home-hero__intro rr-home-motion">
+        {/* No scroll-in wrapper: it would hide the heading again on hydration. */}
+        <div className="rr-home-hero__intro">
           <h1 id="rr-home-title">
-            Open-source
+            <FoldText text="Open-source" />
             <br />
-            <span>AI code review</span>
-            <strong>Full control and security</strong>
+            <span>
+              <FoldText text="AI code review" startIndex={1} />
+            </span>
+            <strong>
+              <FoldText text="Full control and security" startIndex={4} />
+            </strong>
           </h1>
           <p className="rr-home-hero__lead">
             Fast, focused pull request reviews. Use a supported AI subscription

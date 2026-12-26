@@ -1,26 +1,50 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
 // WebGL background: keep it out of the server render and the critical bundle.
-const AcidSquares = dynamic(
-  () => import("../../../../../vendor/react-bits/acid-squares"),
-  {
-    ssr: false,
-  },
+const Lightfall = dynamic(
+  () => import("../../../../../vendor/react-bits/lightfall"),
+  { ssr: false },
 );
 
-function readLightTheme(): boolean {
-  return document.documentElement.dataset.theme === "light";
+interface Look {
+  readonly lightMode: boolean;
+  readonly colors: string[];
+  readonly glowColor: string;
+  /** A single still frame: reduced motion, touch or weak hardware. */
+  readonly still: boolean;
+}
+
+function readLook(host: HTMLElement): Look {
+  const styles = getComputedStyle(host);
+  const token = (name: string) => styles.getPropertyValue(name).trim();
+  const memory = (navigator as Navigator & { deviceMemory?: number })
+    .deviceMemory;
+  return {
+    lightMode: document.documentElement.dataset.theme === "light",
+    colors: [token("--rr-home-cyan"), token("--rr-home-lime")],
+    glowColor: token("--rr-home-cyan"),
+    still:
+      window.matchMedia(
+        "(prefers-reduced-motion: reduce), (max-width: 639px), (pointer: coarse)",
+      ).matches ||
+      (navigator.hardwareConcurrency ?? 8) <= 2 ||
+      (memory !== undefined && memory <= 2),
+  };
 }
 
 export function HomeHeroBackdrop(): React.ReactElement {
-  const [lightMode, setLightMode] = useState(false);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [look, setLook] = useState<Look | null>(null);
 
   useEffect(() => {
-    setLightMode(readLightTheme());
-    const observer = new MutationObserver(() => setLightMode(readLightTheme()));
+    const host = hostRef.current;
+    if (!host) return undefined;
+    const sync = () => setLook(readLook(host));
+    sync();
+    const observer = new MutationObserver(sync);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
@@ -29,21 +53,23 @@ export function HomeHeroBackdrop(): React.ReactElement {
   }, []);
 
   return (
-    <div aria-hidden="true" className="rr-home-hero__squares">
-      <AcidSquares
-        color={lightMode ? "#e6f3f7" : "#08121c"}
-        accentColor={lightMode ? "#12a3c9" : "#4fd8f5"}
-        secondaryColor={lightMode ? "#8fbf3f" : "#c9ff7d"}
-        lightMode={lightMode}
-        tileSize={1.4}
-        zoom={1.7}
-        tilt={0.55}
-        speed={0.45}
-        opacity={lightMode ? 0.5 : 0.6}
-        grain={0.08}
-        fade={0}
-        pulseOnClick={false}
-      />
+    <div ref={hostRef} aria-hidden="true" className="rr-home-hero__lightfall">
+      {look && (
+        <Lightfall
+          colors={look.colors}
+          backgroundColor={look.glowColor}
+          lightMode={look.lightMode}
+          opacity={look.lightMode ? 0.45 : 0.7}
+          backgroundGlow={0.06}
+          speed={0.35}
+          streakCount={2}
+          dpr={1}
+          paused={look.still}
+          intro={!look.still}
+          mouseInteraction={!look.still}
+          holdToWarp={false}
+        />
+      )}
     </div>
   );
 }
