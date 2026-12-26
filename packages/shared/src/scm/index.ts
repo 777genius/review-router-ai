@@ -85,6 +85,7 @@ export function ciProviderToScmProvider(provider: CiProvider): ScmProvider {
 }
 
 export {
+  fetchGitLabReadThroughOutage,
   fetchGitLabReadThroughThrottle,
   type GitLabThrottleSleep,
 } from "./gitlab-throttle-retry";

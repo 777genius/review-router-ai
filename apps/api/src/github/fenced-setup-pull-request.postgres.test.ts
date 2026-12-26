@@ -1,4 +1,5 @@
 import {
+  createRepositoryLockRoutine,
   webhookFencePostgres,
   assertWebhookFenceTestDatabase,
 } from "../../../../scripts/webhook-fencing/postgres-fixture";
@@ -21,7 +22,16 @@ test("fenced setup merge on isolated PostgreSQL", () => {
     ...webhookFencePostgres.connection,
     options: `-c search_path=${schema}`,
   });
-  const prisma = new PrismaClient({ adapter: new PrismaPg(pool, { schema }) });
+  // Same rights as the production API role: it reads RepositoryConnection and
+  // locks its rows only through the narrow routine.
+  const apiPool = new Pool({
+    application_name: schema,
+    ...webhookFencePostgres.connection,
+    options: `-c search_path=${schema} -c role=${schema}`,
+  });
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg(apiPool, { schema }),
+  });
   const owner = "a".repeat(64),
     sha = "b".repeat(40);
   const envelope = (deliveryId: string) => ({
@@ -87,10 +97,17 @@ test("fenced setup merge on isolated PostgreSQL", () => {
       "INSERT INTO \"WorkflowProvisioning\" (id,\"attemptId\",revision,\"installationId\",\"workspaceId\",\"repositoryId\",status,branch,\"workflowPath\",\"workflowStyle\",\"actionVersion\",\"pullRequestHeadSha\",\"pullRequestUrl\",\"attemptWorkflowRequirement\") VALUES ('setup','attempt',1,'inst','workspace','repo','setup_pr_open','reviewrouter/setup','.github/workflows/reviewrouter-review.yml','reusable','workflow-v1',$1,'https://github.com/acme/widget/pull/7','ci_secrets')",
       [sha],
     );
+    await createRepositoryLockRoutine(pool, schema);
+    await pool.query(`CREATE ROLE "${schema}" NOLOGIN;
+      GRANT USAGE ON SCHEMA "${schema}" TO "${schema}";
+      GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "${schema}" TO "${schema}";
+      REVOKE INSERT, UPDATE, DELETE ON "${schema}"."RepositoryConnection" FROM "${schema}";`);
   });
   afterAll(async () => {
     await prisma.$disconnect();
+    await apiPool.end();
     await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    await pool.query(`DROP ROLE IF EXISTS "${schema}"`);
     await pool.end();
   });
   it("updates setup in the fenced transaction while leaving delivery processing", async () => {

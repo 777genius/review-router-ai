@@ -1,6 +1,9 @@
 import type { GitLabMergeRequestPort } from "../../application/ports/gitlab-repository-port";
 import type { GitLabMergeRequestIdentity } from "../../domain/gitlab-ci-identity";
-import { type GitLabInstance } from "@reviewrouter/shared/scm";
+import {
+  fetchGitLabReadThroughOutage,
+  type GitLabInstance,
+} from "@reviewrouter/shared/scm";
 
 type GitLabTokenAuthMode = "private-token" | "bearer";
 
@@ -103,14 +106,16 @@ export class GitLabMergeRequestGateway implements GitLabMergeRequestPort {
   ): Promise<T> {
     let response: Response;
     try {
-      response = await this.instance.fetch(`${this.instance.apiUrl}${path}`, {
-        redirect: "error",
-        signal: AbortSignal.timeout(10_000),
-        headers: {
-          Accept: "application/json",
-          ...headers,
-        },
-      });
+      response = await fetchGitLabReadThroughOutage(() =>
+        this.instance.fetch(`${this.instance.apiUrl}${path}`, {
+          redirect: "error",
+          signal: AbortSignal.timeout(10_000),
+          headers: {
+            Accept: "application/json",
+            ...headers,
+          },
+        }),
+      );
     } catch (error) {
       throw new Error("gitlab_api_unavailable", { cause: error });
     }

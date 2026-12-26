@@ -36,3 +36,14 @@ export async function assertWebhookFenceTestDatabase(pool: Pool) {
   )
     throw new Error("disposable_test_database_required");
 }
+
+/** The routine from migration 000135, bound to a suite's own schema. */
+export async function createRepositoryLockRoutine(pool: Pool, schema: string) {
+  await pool.query(`CREATE FUNCTION "${schema}".rr_review_run_checkout_repository_lock(
+      p_workspace_id text, p_repository_connection_id text)
+    RETURNS TABLE(id text) LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog AS $$
+      SELECT repository."id" FROM "${schema}"."RepositoryConnection" AS repository
+      WHERE repository."workspaceId" = p_workspace_id
+        AND repository."id" = p_repository_connection_id
+      FOR SHARE OF repository $$`);
+}
