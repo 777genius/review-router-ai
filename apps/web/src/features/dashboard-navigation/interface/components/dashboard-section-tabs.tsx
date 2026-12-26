@@ -8,7 +8,7 @@ import {
   Brain,
   BookOpen,
   ChartColumnIncreasing,
-  FolderGit2,
+  FolderTree,
   Gauge,
   Layers,
   Plug,
@@ -39,7 +39,7 @@ const HistoryClock = createLucideIcon("history-clock", [
 ]);
 
 const dashboardSectionIcons: Record<string, LucideIcon> = {
-  repositories: FolderGit2,
+  repositories: FolderTree,
   reviews: HistoryClock,
   statistics: ChartColumnIncreasing,
   usage: Gauge,
@@ -227,7 +227,7 @@ export function DashboardSectionTabs({
                     {item.label}
                   </span>
                   {
-                    <span className="mt-0.5 overflow-hidden text-[0.7rem] leading-4 text-slate-500 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] group-hover:text-slate-300 group-data-[active]:text-cyan-100/80">
+                    <span className="mt-0.5 overflow-hidden text-[0.7rem] leading-4 text-slate-500 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] group-hover:text-slate-300 group-data-[active]:text-cyan-100/80">
                       {item.description}
                     </span>
                   }
