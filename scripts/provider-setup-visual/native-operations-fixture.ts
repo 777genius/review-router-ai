@@ -116,6 +116,7 @@ export function createNativeOperationsFixture() {
       request: IncomingMessage,
       path: string,
       send: (status: number, body: unknown) => void,
+      handleWorkspaceModels?: (input: ModelRead) => boolean,
     ): Promise<boolean> {
       if (request.method === "POST" && path === "/v2/account-models/read") {
         let input: ModelRead;
@@ -129,6 +130,7 @@ export function createNativeOperationsFixture() {
           send(400, { error: "invalid_models_request" });
           return true;
         }
+        if (handleWorkspaceModels?.(input)) return true;
         const account = accounts.get(input.accountRef);
         if (
           !account ||

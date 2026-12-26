@@ -1112,6 +1112,126 @@ const VISUAL_FLOWS: readonly VisualFlow[] = [
   },
 
   {
+    id: "flow-gitlab-provider-override",
+    title:
+      "GitLab repository uses a Gateway override without changing the workspace default",
+    requires: { personalSharing: false },
+    run: async (flow) => {
+      const workspaceId = VISUAL_WORKSPACES.main.id;
+      const route = repositoryRoute("mainGitLab");
+      const page = await flow.open("owner", route);
+      const panel = repositorySetupPanel(page, "mainGitLab");
+      const dialog = await openDialog(
+        page,
+        panel.getByRole("button", {
+          name: "Choose provider",
+        }),
+      );
+      await flow.check(
+        "workspace Gateway is available to this project",
+        async () => {
+          await chooseCard(dialog, VISUAL_PROFILES.gatewayOrg.label);
+          await assertNoHorizontalOverflow(page);
+        },
+      );
+      await dialog
+        .getByRole("button", { name: "Use for this repository" })
+        .click();
+      await flow.check(
+        "project update leaves its workspace default untouched",
+        async () => {
+          await dialog.waitFor({ state: "hidden", timeout: 30_000 });
+          expectEqual(
+            await repositoryProfileId(
+              flow.prisma,
+              workspaceId,
+              VISUAL_REPOSITORIES.mainGitLab.id,
+            ),
+            requiredProfile(flow.seed, "gatewayOrg"),
+            "project profile",
+          );
+          expectEqual(
+            await defaultProfileId(flow.prisma, workspaceId),
+            requiredProfile(flow.seed, "claudeDefault"),
+            "workspace profile",
+          );
+          await gotoDashboard(page, route);
+          await visible(
+            panel.getByText(VISUAL_PROFILES.gatewayOrg.label, { exact: false }),
+          );
+        },
+      );
+      await flow.shot(page, "gitlab-gateway-override");
+    },
+  },
+  {
+    id: "flow-gitlab-repository-pause",
+    title:
+      "GitLab inherits a workspace provider and saves the project pause independently",
+    run: async (flow) => {
+      const workspaceId = VISUAL_WORKSPACES.main.id;
+      const repository = VISUAL_REPOSITORIES.mainGitLab;
+      const route = repositoryRoute("mainGitLab");
+      const page = await flow.open("owner", route, {
+        width: 390,
+        theme: "light",
+      });
+      const panel = repositorySetupPanel(page, "mainGitLab");
+      const pause = panel.getByRole("checkbox", {
+        name: /Pause reviews for this repository/,
+      });
+      await flow.check(
+        "inherited profile and project controls are reachable on mobile",
+        async () => {
+          await visible(
+            panel.getByText("Workspace default incompatible with GitLab", {
+              exact: true,
+            }),
+          );
+          await visible(pause);
+          await assertNoHorizontalOverflow(page);
+          expectEqual(await pause.isChecked(), false, "initial pause");
+        },
+      );
+      for (const paused of [true, false]) {
+        await flow.check(
+          "keyboard saves project pause = " + paused,
+          async () => {
+            await pause.focus();
+            const response = page.waitForResponse(
+              (res) =>
+                res.request().method() === "POST" &&
+                res.request().headers()["next-action"] !== undefined &&
+                res.request().postData()?.includes(repository.id) === true,
+              { timeout: 30_000 },
+            );
+            await page.keyboard.press("Space");
+            await (await response).finished();
+            await page.waitForLoadState("networkidle");
+            const rows = await flow.prisma.reviewSchedulingPause.findMany({
+              where: { workspaceId },
+              select: { scopeKey: true, paused: true },
+            });
+            expectEqual(
+              rows.find((row) => row.scopeKey === "repo:" + repository.id)
+                ?.paused,
+              paused,
+              "saved project pause",
+            );
+            expectEqual(
+              rows.find((row) => row.scopeKey === "workspace")?.paused,
+              false,
+              "workspace pause",
+            );
+            await gotoDashboard(page, route);
+            await visible(pause);
+            expectEqual(await pause.isChecked(), paused, "pause after reload");
+          },
+        );
+      }
+    },
+  },
+  {
     id: "flow-default-inherited",
     title:
       "An admin makes a member's provider the default; repositories without their own provider inherit it",
