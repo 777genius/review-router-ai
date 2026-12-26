@@ -1,0 +1,57 @@
+# Stuck GitLab managed branch update
+
+The worker moves a project's `reviewrouter/managed-*` branch to a new runtime
+image (`gitlab-managed-branch-update.ts`, SQL routine
+`rr_gitlab_managed_branch_update`). While `managedBranchState` is
+`update_pending`, reviews of that project queue.
+
+## See it
+
+- Setup shows "ReviewRouter is updating this project's review branch"
+  (`gitlab_managed_branch_update_required`). The same message appears when a
+  `ready` branch names an image without a release binding.
+- The worker logs `GitLab managed branch update failed` (count only, no reason).
+- `GitLabProjectProvisioning`, read only: `managedBranchState`,
+  `managedBranchName`, `managedBranchCommitSha` (head before the update),
+  `managedBranchRuntimeImage` (old), `managedBranchTargetImage` (new),
+  `sourceBaseUrl`, `projectId`, `phase`, `updatedAt`.
+
+Never edit these rows. The worker retries a pending update on its own, every
+two minutes, or after six hours when GitLab refused the commit or push. It does
+so even when the project is not in `REVIEW_ROUTER_GITLAB_BRANCH_UPDATE_PROJECTS`.
+Restarting the worker clears the retry delay.
+
+## Fix the cause
+
+Check in this order.
+
+1. The worker no longer sees the project. It needs a selected, not archived
+   repository, an `active` GitLab installation, `phase = 'completed'`, and for a
+   self-managed instance `REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED=1`.
+2. The GitLab authorization of the person who connected the project is not
+   active or cannot refresh. That person authorizes setup again.
+3. The target image has no release binding on web, API and worker, or a
+   self-managed target lacks `"supportsSelfManaged": true`. Restore the binding.
+   Changing `REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE` does not change a pending
+   target.
+4. The managed branch is not protected as setup left it (Maintainers push and
+   merge, no force push), or the account lost push access. Restore the rule and
+   the role.
+5. The branch head is neither `managedBranchCommitSha` nor one ReviewRouter
+   commit on top of it with exactly the generated `.gitlab-ci.yml`. Someone else
+   changed the branch, and the worker never overwrites it. A Maintainer
+   temporarily unprotects the branch, resets it to `managedBranchCommitSha`,
+   and protects it again with the settings of step 4. Keep the foreign commits
+   on another branch first.
+
+After the fix, wait for the next attempt and check that the state is `ready`,
+`managedBranchRuntimeImage` is the target and the target column is empty. Then
+push to a merge request and confirm a published review.
+
+## Other states
+
+`create_pending` and `protect_pending` belong to first-time setup, not to the
+update. Run setup of the project again as the same person; it reconciles the
+branch instead of creating it twice. `gitlab_managed_branch_repair_required`
+means the branch or its protection differs from the receipt: apply steps 4
+and 5.

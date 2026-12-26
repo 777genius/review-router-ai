@@ -4,7 +4,14 @@ import {
   parseUserGitLabBaseUrl,
 } from "@reviewrouter/features-gitlab-integration";
 import { Button, CodeBlock, LinkButton, TextField } from "@reviewrouter/ui";
-import { GitLabBasicSetup, gitLabRunnerWarning } from "./gitlab-basic-setup";
+import {
+  GitLabBasicSetup,
+  gitLabInstanceSetupHref,
+} from "./gitlab-basic-setup";
+import {
+  gitLabPrivilegedRunnerWarning,
+  gitLabRunnerWarning,
+} from "./gitlab-runner-warnings";
 import { FormSubmitButton } from "../../../../../dashboard-mutations/ui";
 import {
   gitLabInstanceCallbackUrl,
@@ -125,13 +132,21 @@ export async function GitLabInstanceAppPage({
       {baseUrl ? (
         <nav aria-label="Connection method" className="flex flex-wrap gap-2">
           <LinkButton
-            href={methodHref(baseUrl, "oauth", workspaceId)}
+            href={gitLabInstanceSetupHref({
+              url: baseUrl,
+              method: "oauth",
+              workspaceId,
+            })}
             variant={method === "oauth" ? "solid" : "outline"}
           >
             OAuth app (recommended, GitLab 19.0+)
           </LinkButton>
           <LinkButton
-            href={methodHref(baseUrl, "token", workspaceId)}
+            href={gitLabInstanceSetupHref({
+              url: baseUrl,
+              method: "token",
+              workspaceId,
+            })}
             variant={method === "token" ? "solid" : "outline"}
           >
             Basic setup (token)
@@ -155,6 +170,9 @@ export async function GitLabInstanceAppPage({
           </p>
           <p className="text-sm leading-6 text-amber-100">
             {gitLabRunnerWarning}
+          </p>
+          <p className="text-sm leading-6 text-amber-100">
+            {gitLabPrivilegedRunnerWarning}
           </p>
           <form
             method="post"
@@ -189,6 +207,9 @@ export async function GitLabInstanceAppPage({
           <p className="text-sm leading-6 text-slate-300">
             {gitLabRunnerWarning}
           </p>
+          <p className="text-sm leading-6 text-slate-300">
+            {gitLabPrivilegedRunnerWarning}
+          </p>
           {connections.map((connection) => (
             <div key={connection.instanceId} className="space-y-3">
               <InstanceConnection connection={connection} />
@@ -219,16 +240,6 @@ export async function GitLabInstanceAppPage({
       ) : null}
     </main>
   );
-}
-
-function methodHref(
-  url: string,
-  method: "oauth" | "token",
-  workspaceId: string,
-): string {
-  const query = new URLSearchParams({ url, method });
-  if (workspaceId) query.set("workspaceId", workspaceId);
-  return `/setup/gitlab/instance?${query.toString()}`;
 }
 
 function InstanceConnection({

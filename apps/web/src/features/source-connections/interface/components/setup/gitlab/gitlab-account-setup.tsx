@@ -7,6 +7,10 @@ import {
   parseTarget,
   type Target,
 } from "./gitlab-account-target";
+import {
+  gitLabPrivilegedRunnerWarning,
+  gitLabRunnerWarning,
+} from "./gitlab-runner-warnings";
 
 type Outcome =
   | { readonly mode: "skipped" }
@@ -512,11 +516,14 @@ export function GitLabAccountSetup({
               admin to add one.
             </p>
           )}
-          <p>
-            {instance
-              ? "Reviews run on your runners. Their administrators can access the review credentials."
-              : "Automatic reviews currently require a GitLab-hosted runner."}
-          </p>
+          {instance ? (
+            <>
+              <p>{gitLabRunnerWarning}</p>
+              <p className="text-amber-100">{gitLabPrivilegedRunnerWarning}</p>
+            </>
+          ) : (
+            <p>Automatic reviews currently require a GitLab-hosted runner.</p>
+          )}
           <p role="status">
             {currentReviewStatus === "active"
               ? "GitLab review setup is active."
