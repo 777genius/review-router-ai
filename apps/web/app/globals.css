@@ -140,6 +140,33 @@ body::after {
   transition: width 120ms ease-out;
 }
 
+/* Header menus open and close like the select popups. */
+@media (prefers-reduced-motion: no-preference) {
+  .rr-menu-motion {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  }
+  .rr-menu-motion[data-state="open"] {
+    animation: rr-menu-in 150ms ease-out;
+  }
+  .rr-menu-motion[data-state="closed"] {
+    animation: rr-menu-out 150ms ease-out;
+  }
+}
+
+@keyframes rr-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+@keyframes rr-menu-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
 @keyframes rr-navigation-progress {
   0% {
     transform: translateX(-105%) scaleX(0.72);

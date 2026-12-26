@@ -1,19 +1,18 @@
 "use client";
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ArrowUpRight, LogIn, Menu } from "lucide-react";
+import { LogIn, Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "./github-account-avatar";
 import { GitHubSignOutButton } from "../../../auth/ui";
 import { isDashboardOperatorPreviewPath } from "../../application/dashboard-preview-path";
-import { reviewRouterSourceCodeUrl } from "../../../site-identity/public";
+import { headerIconControlClass } from "./header-control";
 
 type PrimaryNavItem = {
   readonly href: string;
   readonly label: string;
   readonly activePath?: string;
-  readonly external?: true;
 };
 
 const signedInPrimaryNav: readonly PrimaryNavItem[] = [
@@ -22,7 +21,6 @@ const signedInPrimaryNav: readonly PrimaryNavItem[] = [
   { href: "/providers", label: "Providers" },
   { href: "/security", label: "Security" },
   { href: "/compare", activePath: "/compare", label: "Compare" },
-  { href: reviewRouterSourceCodeUrl, label: "Source code", external: true },
 ] as const;
 
 const signedOutPrimaryNav = signedInPrimaryNav.filter(
@@ -61,23 +59,15 @@ function PrimaryNavLinks({
   return (
     <nav aria-label={ariaLabel} className={className}>
       {items.map((item) => {
-        const active =
-          !item.external &&
-          isActivePath(pathname, item.activePath ?? item.href);
+        const active = isActivePath(pathname, item.activePath ?? item.href);
         return (
           <a
             key={item.href}
             aria-current={active ? "page" : undefined}
             href={item.href}
             className={navLinkClass(active)}
-            {...(item.external
-              ? { target: "_blank", rel: "noopener noreferrer" }
-              : {})}
           >
             {item.label}
-            {item.external ? (
-              <ArrowUpRight aria-hidden="true" className="ml-1 size-3" />
-            ) : null}
           </a>
         );
       })}
@@ -108,7 +98,7 @@ export function MobilePrimaryNav({
         <button
           type="button"
           aria-label="Open navigation menu"
-          className="inline-grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/15 bg-white/[0.035] text-cyan-100 transition hover:border-cyan-200/40 hover:bg-cyan-300/[0.08] hover:text-cyan-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 data-[state=open]:border-cyan-200/40 data-[state=open]:bg-cyan-300/[0.08] lg:hidden"
+          className={`${headerIconControlClass} lg:hidden`}
         >
           <Menu aria-hidden="true" className="size-4" />
         </button>
@@ -118,7 +108,7 @@ export function MobilePrimaryNav({
           aria-label="Mobile navigation"
           align="end"
           sideOffset={12}
-          className="z-50 w-[min(23rem,calc(100vw-2rem))] rounded-2xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-3 shadow-[var(--rr-shadow-elevated),0_0_60px_-42px_rgba(0,240,255,0.9)] backdrop-blur-2xl lg:hidden"
+          className="rr-menu-motion z-50 w-[min(23rem,calc(100vw-2rem))] rounded-2xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-3 shadow-[var(--rr-shadow-elevated),0_0_60px_-42px_rgba(0,240,255,0.9)] backdrop-blur-2xl lg:hidden"
         >
           <MobileProfileBlock
             login={login}
@@ -131,9 +121,10 @@ export function MobilePrimaryNav({
             className="mt-3 grid gap-1 border-t border-cyan-200/10 pt-3"
           >
             {items.map((item) => {
-              const active =
-                !item.external &&
-                isActivePath(pathname, item.activePath ?? item.href);
+              const active = isActivePath(
+                pathname,
+                item.activePath ?? item.href,
+              );
 
               return (
                 <DropdownMenu.Item asChild key={item.href}>
@@ -141,9 +132,6 @@ export function MobilePrimaryNav({
                     aria-current={active ? "page" : undefined}
                     href={item.href}
                     className={mobileNavLinkClass(active)}
-                    {...(item.external
-                      ? { target: "_blank", rel: "noopener noreferrer" }
-                      : {})}
                   >
                     {item.label}
                   </a>

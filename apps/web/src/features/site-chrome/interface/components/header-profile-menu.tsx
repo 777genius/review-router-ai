@@ -3,6 +3,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { usePathname } from "next/navigation";
 import { LinkButton } from "@reviewrouter/ui";
+import { headerControlClass } from "./header-control";
 import { GitHubAccountAvatar } from "./github-account-avatar";
 import { GitHubSignOutButton } from "../../../auth/ui";
 import { isDashboardOperatorPreviewPath } from "../../application/dashboard-preview-path";
@@ -26,7 +27,7 @@ export function HeaderProfileMenu({
         href="/auth/signin?callbackUrl=%2Fdashboard"
         variant="ghost"
         size="sm"
-        className="rounded-xl border border-cyan-200/20 bg-white/[0.035] px-3 font-mono text-[0.68rem] uppercase tracking-[0.14em] text-cyan-100"
+        className={`${headerControlClass} px-3 font-mono text-[0.68rem] uppercase tracking-[0.14em]`}
       >
         Sign in
       </LinkButton>
@@ -39,7 +40,7 @@ export function HeaderProfileMenu({
         <button
           type="button"
           aria-label={`Open profile menu for ${login}`}
-          className="group inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-cyan-200/15 bg-white/[0.035] px-2 py-1.5 text-left transition hover:border-cyan-200/40 hover:bg-cyan-300/[0.08] hover:shadow-[0_0_28px_-18px_rgba(0,240,255,0.95)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 data-[state=open]:border-cyan-200/40 data-[state=open]:bg-cyan-300/[0.08] lg:min-h-9"
+          className={`${headerControlClass} group inline-flex min-h-10 items-center gap-2 px-2 py-1.5 text-left lg:min-h-9`}
         >
           <span className="hidden max-w-32 truncate font-mono text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-cyan-100 sm:inline">
             {login}
@@ -57,7 +58,7 @@ export function HeaderProfileMenu({
           aria-label="Profile menu"
           align="end"
           sideOffset={12}
-          className="z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-3 shadow-[var(--rr-shadow-elevated),0_0_60px_-42px_rgba(0,240,255,0.9)] backdrop-blur-2xl"
+          className="rr-menu-motion z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-3 shadow-[var(--rr-shadow-elevated),0_0_60px_-42px_rgba(0,240,255,0.9)] backdrop-blur-2xl"
         >
           <div className="flex items-center gap-3 rounded-xl bg-cyan-300/[0.055] p-3">
             <ProfileAvatar

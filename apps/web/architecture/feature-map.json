@@ -5327,6 +5327,12 @@
       "kind": "module",
       "target": "src/features/site-chrome/application/theme-init-script.ts"
     },
+    "src/features/site-chrome/interface/components/header-control.ts": {
+      "feature": "site-chrome",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-chrome/interface/components/header-control.ts"
+    },
     "src/features/site-chrome/interface/components/site-footer.tsx": {
       "feature": "site-chrome",
       "sub": null,
