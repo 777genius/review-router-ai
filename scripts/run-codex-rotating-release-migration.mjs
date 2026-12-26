@@ -2990,6 +2990,7 @@ BEGIN
          WHEN proname='rr_review_resolution_repository_lock' THEN role_kind IN ('api','worker') AND argument_types='text, text'
          WHEN proname='rr_installation_inventory_advance' THEN role_kind='worker' AND argument_types='text, text, bigint'
          WHEN proname='rr_removed_installation_unselect_repositories' THEN role_kind='api' AND argument_types='text'
+         WHEN proname='rr_gitlab_review_evidence' THEN role_kind='web' AND argument_types='text, text[]'
          WHEN proname='rr_gitlab_inventory_apply' THEN role_kind='web' AND argument_types='text, text, text, timestamp without time zone, jsonb, jsonb'
          WHEN proname='rr_gitlab_webhook_scope' THEN role_kind='api' AND argument_types IN ('text','text, text')
          WHEN proname='rr_gitlab_automation_lock' THEN role_kind='worker' AND argument_types='jsonb'
@@ -5563,6 +5564,15 @@ BEGIN
     REVOKE ALL ON TABLE public."GitLabInstanceRegistrationAttempt" FROM ${username};
     ${role === "web" ? `GRANT SELECT, INSERT, UPDATE ON TABLE public."GitLabInstanceRegistrationAttempt" TO ${username};` : ""}
   END IF;
+  ${
+    role === "web"
+      ? `IF pg_catalog.to_regprocedure('public.rr_gitlab_review_evidence(text,text[])') IS NOT NULL THEN
+    -- Web reads the bounded evidence projection. Execution manifests stay private.
+    REVOKE ALL ON TABLE public."ReviewExecutionV2" FROM ${username};
+    GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence(text,text[]) TO ${username};
+  END IF;`
+      : ""
+  }
 END
 $gitlab_instance_registry_acl$;
 DO $runtime_acl$

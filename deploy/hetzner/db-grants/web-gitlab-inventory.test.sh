@@ -807,4 +807,36 @@ database -c "UPDATE public.\"GitLabUserAuthorization\" SET status='refreshing', 
   [ "$(scalar "SELECT status || '|' || (\"encryptedRefreshToken\" IS NOT NULL) FROM public.\"GitLabUserAuthorization\" WHERE id='b-auth'")" = 'active|true' ] ||
   fail "an unsent refresh did not keep the grant"
 echo "ok - only web reads GitLab instance app secrets"
+# New onboarding state is writable only by web, without granting deletion or
+# exposing registration recovery state to the API and worker LOGIN roles.
+web > "$WORK/registration-attempt-web.log" 2>&1 <<'SQL' || fail "web registration attempt access failed"
+INSERT INTO public."GitLabInstanceRegistrationAttempt"
+  (id, "instanceId", "ownerUserId", "externalUserId", status, "updatedAt")
+VALUES ('registration-role-test', 'instance-basic', 'scope-user', '987654', 'reserved', now());
+UPDATE public."GitLabInstanceRegistrationAttempt"
+SET status = 'unknown', "recoveredClientId" = 'synthetic-recovered-client'
+WHERE id = 'registration-role-test';
+SQL
+[ "$(web -qAt -c "SELECT status || '|' || \"recoveredClientId\" FROM public.\"GitLabInstanceRegistrationAttempt\" WHERE id='registration-role-test'")" = 'unknown|synthetic-recovered-client' ] ||
+  fail "web could not read its registration recovery state"
+expect_error registration_web_delete reviewrouter_web 42501 'permission denied for table GitLabInstanceRegistrationAttempt' \
+  'DELETE FROM public."GitLabInstanceRegistrationAttempt" WHERE id='\''registration-role-test'\'''
+for role in reviewrouter_api reviewrouter_worker; do
+  expect_error "registration_${role}_read" "$role" 42501 'permission denied for table GitLabInstanceRegistrationAttempt' \
+    'SELECT id FROM public."GitLabInstanceRegistrationAttempt"'
+done
+echo "ok - only web inserts, reads and updates registration recovery state"
+# Exercise the bounded projection through the actual web LOGIN. A repository
+# from another workspace must not be returned even when its exact ID is known.
+[ "$(web -qAt -c "SELECT count(*) FROM public.rr_gitlab_review_evidence('scope-workspace', ARRAY['scope-repository'])")" = 1 ] ||
+  fail "web could not read evidence for its bound repository"
+[ "$(web -qAt -c "SELECT count(*) FROM public.rr_gitlab_review_evidence('other-workspace', ARRAY['scope-repository'])")" = 0 ] ||
+  fail "evidence projection returned a repository from another workspace"
+for role in reviewrouter_api reviewrouter_worker; do
+  expect_error "evidence_${role}_execute" "$role" 42501 'permission denied for function rr_gitlab_review_evidence' \
+    "SELECT * FROM public.rr_gitlab_review_evidence('scope-workspace', ARRAY['scope-repository'])"
+done
+expect_error evidence_web_raw_execution reviewrouter_web 42501 'permission denied for table ReviewExecutionV2' \
+  'SELECT "executionId" FROM public."ReviewExecutionV2"'
+echo "ok - web evidence is bounded by workspace without raw execution access"
 echo "PASS - web GitLab inventory routine contract ($WORK)"

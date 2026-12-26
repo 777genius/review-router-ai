@@ -1,0 +1,195 @@
+export type GitLabReviewSetupStatus =
+  | "active"
+  | "pending"
+  | "paused"
+  | "needs_attention"
+  | "unknown";
+
+export type GitLabReviewSuccess = Readonly<{
+  url: string;
+  confirmedAt: Date;
+  /** Only true when the complete current policy has been independently matched. */
+  currentConfiguration: boolean;
+}>;
+
+export type GitLabReviewPresentation = Readonly<{
+  status:
+    | "needs_attention"
+    | "paused"
+    | "pending"
+    | "ready"
+    | "verified"
+    | "unknown";
+  reason: string;
+  action:
+    | "repair"
+    | "resume"
+    | "check_status"
+    | "open_merge_request"
+    | "view_result";
+  label: string;
+  detail: string;
+  latestSuccess?: GitLabReviewSuccess;
+  evidenceUnavailable?: true;
+  latestRun?: Readonly<{
+    execution: string;
+    completion: string | null;
+    updatedAt: Date;
+  }> | null;
+}>;
+
+/** One display policy shared by the setup wizard, repository row and filter.
+ * Installation proves admission, not that a runner or model has succeeded. */
+export function presentGitLabReview(
+  input: Readonly<{
+    setupStatus: GitLabReviewSetupStatus;
+    configurationReady?:
+      | boolean
+      | "incompatible"
+      | "account_unavailable"
+      | undefined;
+    latestSuccess?: GitLabReviewSuccess | null | undefined;
+    evidenceUnavailable?: boolean;
+    latestRun?: GitLabReviewPresentation["latestRun"];
+  }>,
+): GitLabReviewPresentation {
+  const known = {
+    ...(input.evidenceUnavailable
+      ? { evidenceUnavailable: true as const }
+      : {}),
+    ...(input.latestSuccess ? { latestSuccess: input.latestSuccess } : {}),
+    ...(input.latestRun ? { latestRun: input.latestRun } : {}),
+  };
+  if (input.setupStatus === "needs_attention")
+    return {
+      ...known,
+      status: "needs_attention",
+      reason: "integration_needs_attention",
+      action: "repair",
+      label: "Setup needs attention",
+      detail:
+        "Check the connection, managed branch and publisher before starting another review.",
+    };
+  if (input.setupStatus === "paused")
+    return {
+      ...known,
+      status: "paused",
+      reason: "reviews_paused",
+      action: "resume",
+      label: "Reviews paused",
+      detail:
+        "The integration is configured. Resume reviews to allow new merge requests.",
+    };
+  if (input.setupStatus === "unknown")
+    return {
+      ...known,
+      status: "unknown",
+      reason: "setup_status_unavailable",
+      action: "check_status",
+      label: "Status unavailable",
+      detail:
+        "Check status again. Existing setup and known results are preserved.",
+    };
+  if (input.setupStatus === "pending")
+    return {
+      ...known,
+      status: "pending",
+      reason: "admission_pending",
+      action: "check_status",
+      label: "Activation pending",
+      detail: "Setup is saved; review admission still needs confirmation.",
+    };
+  if (input.configurationReady === undefined)
+    return {
+      ...known,
+      status: "unknown",
+      reason: "configuration_status_unavailable",
+      action: "check_status",
+      label: "Model status unavailable",
+      detail:
+        "Setup is saved. Check model and account availability before starting a review.",
+    };
+  if (input.configurationReady === "incompatible")
+    return {
+      ...known,
+      status: "needs_attention",
+      reason: "provider_incompatible",
+      action: "repair",
+      label: "Provider incompatible with GitLab reviews",
+      detail:
+        "Choose an Account Gateway model for this project. Other repositories can keep their workspace default.",
+    };
+  if (input.configurationReady === "account_unavailable")
+    return {
+      ...known,
+      status: "needs_attention",
+      reason: "account_unavailable",
+      action: "repair",
+      label: "Selected model unavailable",
+      detail: "Check workspace access to the selected account and its model.",
+    };
+  if (input.configurationReady === false)
+    return {
+      ...known,
+      status: "needs_attention",
+      reason: "configuration_required",
+      action: "repair",
+      label: "Review configuration required",
+      detail: "Select an available model and account before starting a review.",
+    };
+  if (input.latestSuccess?.currentConfiguration && !input.evidenceUnavailable)
+    return {
+      ...known,
+      status: "verified",
+      reason: "publication_confirmed",
+      action: "view_result",
+      label: "Review verified",
+      detail:
+        "A completed review was successfully published with the current configuration.",
+    };
+  return {
+    ...known,
+    status: "ready",
+    reason: input.evidenceUnavailable
+      ? "publication_evidence_unavailable"
+      : input.latestSuccess
+        ? "current_configuration_unverified"
+        : "awaiting_first_review",
+    action: "open_merge_request",
+    label: "Ready for a review",
+    detail: input.evidenceUnavailable
+      ? "Setup is ready. Publication evidence is temporarily unavailable."
+      : input.latestSuccess
+        ? "A previous review succeeded. The current configuration has not been verified."
+        : "Open a merge request to verify the runner, model and publication.",
+  };
+}
+
+/** Protected GitLab dispatch uses the Gateway reviewer plan exclusively. */
+export function isGitLabReviewConfigurationCompatible(
+  configuration: Readonly<{
+    providers: readonly Readonly<{ authMode: string }>[];
+  }>,
+): boolean {
+  return (
+    configuration.providers.length > 0 &&
+    configuration.providers.every(
+      (provider) => provider.authMode === "codex_account_gateway",
+    )
+  );
+}
+
+/** A failed read and a successful read with no policy need different actions. */
+export function gitLabReviewConfigurationState(
+  configuration:
+    | Parameters<typeof isGitLabReviewConfigurationCompatible>[0]
+    | null
+    | undefined,
+  accountReady: boolean | undefined,
+): boolean | "incompatible" | "account_unavailable" | undefined {
+  if (configuration === undefined) return undefined;
+  if (!configuration?.providers.length) return false;
+  if (!isGitLabReviewConfigurationCompatible(configuration))
+    return "incompatible";
+  return accountReady === false ? "account_unavailable" : accountReady;
+}

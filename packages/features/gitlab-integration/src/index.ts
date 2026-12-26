@@ -47,3 +47,5 @@ export * from "./application/ports/gitlab-protected-installation-port";
 export * from "./application/use-cases/gitlab-project-access";
 export * from "./application/use-cases/gitlab-managed-review-branch";
 export * from "./application/use-cases/install-protected-gitlab-account-project";
+export * from "./infrastructure/gitlab/gitlab-project-mutation-permission";
+export * from "./domain/gitlab-review-presentation";

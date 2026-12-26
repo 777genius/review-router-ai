@@ -19,6 +19,23 @@ const gitlabInventory = {
     name: "public.rr_gitlab_inventory_apply(text,text,text,timestamp without time zone,jsonb,jsonb)",
     privilege: "EXECUTE",
 };
+const gitlabReviewEvidence = {
+    kind: "function",
+    name: "public.rr_gitlab_review_evidence(text,text[])",
+    privilege: "EXECUTE",
+};
+const scmIdentityReads = {
+    kind: "table",
+    name: 'public."ScmRepositoryIdentity"',
+    privilege: "SELECT",
+    tableLevel: true,
+};
+const repositoryBindingReads = {
+    kind: "table",
+    name: 'public."RepositoryConnection"',
+    privilege: "SELECT",
+    tableLevel: true,
+};
 const resolution = {
     kind: "function",
     name: "public.rr_review_resolution_repository_lock(text,text)",
@@ -147,6 +164,15 @@ const worker = [
 export const requiredPrivileges = Object.freeze({
     reviewrouter_web: [
         schema,
+        repositoryBindingReads,
+        scmIdentityReads,
+        ...["GitHubInstallation", "GitLabInstallation"].map((table) => ({
+            kind: "table",
+            name: `public."${table}"`,
+            privilege: "SELECT",
+            tableLevel: true,
+        })),
+        gitlabReviewEvidence,
         gitlabInventory,
         ...helperOwnerPrivileges,
         ...["INSERT", "UPDATE", "DELETE"].map((privilege) => ({
@@ -159,6 +185,9 @@ export const requiredPrivileges = Object.freeze({
     ],
     reviewrouter_worker: [
         ...worker,
+        repositoryBindingReads,
+        scmIdentityReads,
+        { ...gitlabReviewEvidence, forbidden: true },
         ...["INSERT", "UPDATE", "DELETE"].map((privilege) => ({
             kind: "table",
             name: 'public."RepositoryConnection"',
@@ -186,6 +215,7 @@ export const requiredPrivileges = Object.freeze({
     ],
     reviewrouter_api: [
         schema,
+        { ...gitlabReviewEvidence, forbidden: true },
         ...repositoryWebhookReads,
         ...helperOwnerPrivileges,
         { ...gitlabInventory, forbidden: true },

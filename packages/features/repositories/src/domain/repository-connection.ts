@@ -1,7 +1,6 @@
 export type RepositoryVisibility = "public" | "private" | "internal";
 
-export type GitHubRepositorySnapshot = {
-  readonly githubRepositoryId: string;
+type RepositoryMetadata = {
   readonly owner: string;
   readonly name: string;
   readonly fullName: string;
@@ -11,15 +10,19 @@ export type GitHubRepositorySnapshot = {
   readonly stargazersCount: number;
 };
 
-export type RepositoryConnectionSummary = GitHubRepositorySnapshot & {
+export type GitHubRepositorySnapshot = RepositoryMetadata & {
+  readonly githubRepositoryId: string;
+};
+
+type WorkspaceRepositorySnapshot = RepositoryMetadata & {
   readonly id: string;
   readonly workspaceId: string;
   readonly installationId?: string | null;
-  readonly provider: "github" | "gitlab";
   readonly externalRepositoryId: string;
   readonly sourceBaseUrl: string;
   readonly selected: boolean;
   readonly reviewsPaused?: boolean;
+  readonly reviewPauseRevision?: string;
   readonly setupStatus:
     | "not_configured"
     | "setup_pr_open"
@@ -27,6 +30,20 @@ export type RepositoryConnectionSummary = GitHubRepositorySnapshot & {
     | "needs_attention";
   readonly lastSyncedAt: Date | null;
 };
+
+/** Workspace reads retain SCM identity without fabricating a GitHub ID. */
+export type RepositoryConnectionSummary = WorkspaceRepositorySnapshot &
+  (
+    | {
+        readonly provider: "github";
+        readonly githubRepositoryId: string;
+      }
+    | {
+        readonly provider: "gitlab";
+        readonly githubRepositoryId?: never;
+        readonly gitlabInstallationId?: string | null;
+      }
+  );
 
 export type RepositorySyncResult = {
   readonly installationId: string;

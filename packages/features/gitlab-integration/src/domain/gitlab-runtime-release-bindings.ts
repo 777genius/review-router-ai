@@ -91,3 +91,28 @@ export function resolveGitLabRuntimeImages(input: {
     ),
   });
 }
+
+/** Admission is instance-specific; a trusted GitLab.com image need not support
+ * a self-managed server. Existing branches may keep any eligible old digest. */
+export function supportedGitLabRuntimeImagesForSource(
+  images: GitLabRuntimeImages,
+  sourceBaseUrl: string,
+): ReadonlySet<string> {
+  return sourceBaseUrl === "https://gitlab.com"
+    ? images.supported
+    : images.selfManaged;
+}
+
+/** Only creating a new branch requires the operator's current image. */
+export function currentGitLabRuntimeImageForSource(
+  images: GitLabRuntimeImages,
+  sourceBaseUrl: string,
+): string {
+  if (
+    !supportedGitLabRuntimeImagesForSource(images, sourceBaseUrl).has(
+      images.current,
+    )
+  )
+    throw new Error("gitlab_protected_runtime_unavailable");
+  return images.current;
+}

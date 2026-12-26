@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import {
+  gitLabReviewConfigurationState,
+  presentGitLabReview,
+} from "./gitlab-review-presentation";
+
+describe("GitLab setup and dashboard presentation", () => {
+  const gateway = { authMode: "codex_account_gateway" };
+  const direct = { authMode: "provider_api" };
+  const latestSuccess = {
+    url: "https://gitlab.example/a/b/-/merge_requests/4",
+    confirmedAt: new Date(0),
+    currentConfiguration: true,
+  };
+  it.each([
+    [undefined, true, "configuration_status_unavailable"],
+    [null, undefined, "configuration_required"],
+    [{ providers: [] }, true, "configuration_required"],
+    [{ providers: [direct] }, true, "provider_incompatible"],
+    [{ providers: [gateway, direct] }, true, "provider_incompatible"],
+    [{ providers: [gateway] }, undefined, "configuration_status_unavailable"],
+    [{ providers: [gateway] }, false, "account_unavailable"],
+    [{ providers: [gateway, gateway] }, true, "publication_confirmed"],
+  ] as const)(
+    "applies configuration and account evidence before claiming a previous success is current (%s, %s)",
+    (config, available, reason) => {
+      const actual = presentGitLabReview({
+        setupStatus: "active",
+        configurationReady: gitLabReviewConfigurationState(config, available),
+        latestSuccess,
+      });
+      expect(actual.reason).toBe(reason);
+      expect(actual.latestSuccess).toBe(latestSuccess);
+    },
+  );
+  it("distinguishes unavailable evidence, no evidence and a previous policy", () => {
+    const input = { setupStatus: "active", configurationReady: true } as const;
+    expect(presentGitLabReview(input).reason).toBe("awaiting_first_review");
+    expect(
+      presentGitLabReview({
+        ...input,
+        evidenceUnavailable: true,
+        latestSuccess,
+      }).reason,
+    ).toBe("publication_evidence_unavailable");
+    expect(
+      presentGitLabReview({
+        ...input,
+        latestSuccess: { ...latestSuccess, currentConfiguration: false },
+      }).reason,
+    ).toBe("current_configuration_unverified");
+  });
+  it.each(["needs_attention", "paused", "pending", "unknown"] as const)(
+    "keeps %s ahead of model and result",
+    (setupStatus) => {
+      expect(
+        presentGitLabReview({
+          setupStatus,
+          configurationReady: false,
+          latestSuccess,
+        }).status,
+      ).toBe(setupStatus);
+    },
+  );
+});
