@@ -142,19 +142,23 @@ body::after {
 
 /* Desktop header navigation: GooeyNav in our type and theme tokens. */
 .rr-header-nav.gooey-nav {
-  --gn-font: 0.75rem;
+  --gn-font: 0.68rem;
   --gn-x: 8px;
-  --gn-y: 9px;
+  /* Items fill the whole header height (3.5rem at desktop widths). */
+  --gn-y: calc((3.5rem - 1.2em) / 2);
   font-family: var(--font-mono), monospace;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 @media (min-width: 1280px) {
   .rr-header-nav.gooey-nav {
     --gn-x: 12px;
-    letter-spacing: 0.14em;
   }
+}
+
+.rr-header-nav .gooey-nav__link {
+  font-weight: 600;
 }
 
 .rr-header-nav .gooey-nav__link:focus-visible {

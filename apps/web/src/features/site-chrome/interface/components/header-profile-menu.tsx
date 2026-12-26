@@ -3,7 +3,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { usePathname } from "next/navigation";
 import { LinkButton } from "@reviewrouter/ui";
-import { headerControlClass } from "./header-control";
+import { headerControlClass, softFocusClass } from "./header-control";
 import { GitHubAccountAvatar } from "./github-account-avatar";
 import { GitHubSignOutButton } from "../../../auth/ui";
 import { isDashboardOperatorPreviewPath } from "../../application/dashboard-preview-path";
@@ -13,6 +13,8 @@ type HeaderProfileMenuProps = {
   readonly avatarUrl: string | null;
   readonly provider: "github" | "gitlab" | null;
 };
+
+const menuItemClass = `mt-2 w-full justify-center rounded-xl border-transparent text-cyan-100 hover:bg-cyan-300/[0.08] ${softFocusClass}`;
 
 export function HeaderProfileMenu({
   login,
@@ -58,7 +60,7 @@ export function HeaderProfileMenu({
           aria-label="Profile menu"
           align="end"
           sideOffset={12}
-          className="rr-menu-motion z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-3 shadow-[var(--rr-shadow-elevated),0_0_60px_-42px_rgba(0,240,255,0.9)] backdrop-blur-2xl"
+          className="rr-menu-motion outline-none z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-3 shadow-[var(--rr-shadow-elevated),0_0_60px_-42px_rgba(0,240,255,0.9)] backdrop-blur-2xl"
         >
           <div className="flex items-center gap-3 rounded-xl bg-cyan-300/[0.055] p-3">
             <ProfileAvatar
@@ -80,7 +82,7 @@ export function HeaderProfileMenu({
               href="/dashboard"
               variant="ghost"
               size="sm"
-              className="mt-2 w-full justify-center rounded-xl border border-white/10 text-cyan-100 hover:border-cyan-200/30 hover:bg-cyan-300/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
+              className={menuItemClass}
             >
               Dashboard
             </LinkButton>
@@ -90,7 +92,7 @@ export function HeaderProfileMenu({
               href="/account"
               variant="ghost"
               size="sm"
-              className="mt-2 w-full justify-center rounded-xl border border-white/10 text-cyan-100 hover:border-cyan-200/30 hover:bg-cyan-300/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
+              className={menuItemClass}
             >
               Account settings
             </LinkButton>
@@ -99,7 +101,7 @@ export function HeaderProfileMenu({
             <GitHubSignOutButton
               variant="ghost"
               size="sm"
-              className="mt-2 w-full justify-center rounded-xl border border-white/10 text-cyan-100 hover:border-cyan-200/30 hover:bg-cyan-300/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
+              className={menuItemClass}
             />
           </DropdownMenu.Item>
           <DropdownMenu.Arrow className="fill-[var(--rr-surface-menu)]" />

@@ -3,7 +3,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { LogIn, Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import GooeyNav from "../../../../../vendor/react-bits/gooey-nav";
 import { LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "./github-account-avatar";
@@ -60,6 +60,13 @@ export function PrimaryNav({
       activeIndex={activeIndex}
       onChange={(index) => setPending({ index, from: pathname })}
       theme={theme.palette}
+      // Idle and hovered items read like the Sign in control, not muted grey.
+      style={
+        {
+          "--gn-ink": "var(--color-cyan-100)",
+          "--gn-muted": "var(--color-cyan-100)",
+        } as CSSProperties
+      }
       color={theme.accent}
       size="md"
       particleCount={15}
