@@ -30,6 +30,7 @@ export async function installProtectedGitLabAccountProject(
     readonly trustedRuntimeImages?: readonly string[] | undefined;
     readonly apiBaseUrl: string;
     readonly audience: string;
+    readonly runnerTag?: string | undefined;
   },
   dependencies: {
     readonly gateway: GitLabInstallationGateway;
@@ -103,6 +104,7 @@ export async function installProtectedGitLabAccountProject(
     projectId: selected.projectId,
     fullName: selected.fullName,
     runtimeImage: input.runtimeImage,
+    runnerTag: input.runnerTag,
   });
   const ensureBranch = async () => {
     const publisher = await dependencies.journal.findReusable(identity);
@@ -113,6 +115,7 @@ export async function installProtectedGitLabAccountProject(
         ...publisher,
         runtimeImage: input.runtimeImage,
         trustedRuntimeImages: input.trustedRuntimeImages,
+        runnerTag: input.runnerTag,
         ...base,
       },
       {

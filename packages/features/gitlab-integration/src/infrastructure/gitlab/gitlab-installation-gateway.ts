@@ -9,6 +9,7 @@ import type { GitLabAccountProjectsPort } from "../../application/ports/gitlab-a
 import { mapGitLabAccountProjects } from "./gitlab-account-projects";
 import { mergeReviewRouterInclude } from "./gitlab-ci-include-merge";
 import { mergeGitLabProtectedReviewCi } from "./gitlab-protected-ci-merge";
+import { assertGitLabRunnerTagScope } from "./gitlab-runner-tag-scope";
 import { attestGitLabProtectedReviewJob } from "./gitlab-protected-ci-attestation";
 import { GitLabProtectedBranchPolicyGateway } from "./gitlab-protected-branch-policy-gateway";
 import {
@@ -224,7 +225,12 @@ export class GitLabInstallationGateway
     readonly runtimeImage: string;
     readonly trustedRuntimeImages?: readonly string[] | undefined;
     readonly managedBranch?:
-      | Readonly<{ name: string; commitSha: string }>
+      | Readonly<{
+          name: string;
+          commitSha: string;
+          /** As recorded at setup, never read from the branch. */
+          runnerTag?: string | undefined;
+        }>
       | undefined;
   }): Promise<{
     readonly protectedBranch: string;
@@ -234,6 +240,8 @@ export class GitLabInstallationGateway
     readonly prepared: GitLabPreparedSetup;
   }> {
     this.assertProductOAuthProject(input.projectId);
+    const runnerTag = input.managedBranch?.runnerTag;
+    assertGitLabRunnerTagScope(this.instance, runnerTag);
     const policy = new GitLabProtectedBranchPolicyGateway(
       this.token,
       this.instance,
@@ -248,6 +256,7 @@ export class GitLabInstallationGateway
     });
     const merged = mergeGitLabProtectedReviewCi({
       existingContent: existing?.content ?? "",
+      runnerTag,
       runtimeImage: input.runtimeImage,
       ...(input.trustedRuntimeImages
         ? { trustedRuntimeImages: input.trustedRuntimeImages }
@@ -268,6 +277,7 @@ export class GitLabInstallationGateway
       rootContent: merged.content,
       mergedYaml: lint.merged_yaml,
       runtimeImage: input.runtimeImage,
+      runnerTag,
     });
     await this.assertCurrent?.();
     const after = await policy.inspect(input);
@@ -302,8 +312,10 @@ export class GitLabInstallationGateway
     readonly projectId: string;
     readonly fullName: string;
     readonly runtimeImage: string;
+    readonly runnerTag?: string | undefined;
   }): Promise<{ readonly baseSha: string; readonly baseHasRootCi: boolean }> {
     this.assertProductOAuthProject(input.projectId);
+    assertGitLabRunnerTagScope(this.instance, input.runnerTag);
     const policy = new GitLabProtectedBranchPolicyGateway(
       this.token,
       this.instance,
@@ -317,6 +329,7 @@ export class GitLabInstallationGateway
     });
     const content = renderGitLabProtectedReviewCiConfig({
       runtimeImage: input.runtimeImage,
+      runnerTag: input.runnerTag,
     });
     const lint = await this.requestJson<GitLabCiLintApiResponse>({
       method: "POST",
@@ -329,6 +342,7 @@ export class GitLabInstallationGateway
       rootContent: content,
       mergedYaml: lint.merged_yaml,
       runtimeImage: input.runtimeImage,
+      runnerTag: input.runnerTag,
     });
     await this.assertCurrent?.();
     const after = await policy.inspectManagedBase(input);

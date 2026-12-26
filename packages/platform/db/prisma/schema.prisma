@@ -501,6 +501,7 @@ model GitLabProjectProvisioning {
   managedBranchBaseHasRootCi Boolean?
   managedBranchState    String? @db.VarChar(24)
   managedBranchTargetImage String? @db.VarChar(256)
+  managedBranchRunnerTag String? @db.VarChar(64)
   createdAt             DateTime @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime @updatedAt @db.Timestamptz(3)
   user                  User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)

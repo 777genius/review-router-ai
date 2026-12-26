@@ -179,6 +179,7 @@ export class GitLabManagedBranchUpdateSweep {
     )
       return false;
     const { projectId, fullName } = scope;
+    const runnerTag = scope.managedBranchRunnerTag ?? undefined;
     const receipt = { branch, commitSha, targetImage };
     if (scope.managedBranchState === "ready") {
       // Check everything that can fail before the claim pauses dispatch.
@@ -206,6 +207,7 @@ export class GitLabManagedBranchUpdateSweep {
         branch,
         commitSha,
         runtimeImage: targetImage,
+        runnerTag,
       })
       .catch(async (error: unknown) => {
         if (
@@ -225,7 +227,7 @@ export class GitLabManagedBranchUpdateSweep {
       projectId,
       fullName,
       runtimeImage: targetImage,
-      managedBranch: { name: branch, commitSha: updated.commitSha },
+      managedBranch: { name: branch, commitSha: updated.commitSha, runnerTag },
     });
     if (setup.changed || setup.configSha !== updated.commitSha)
       throw new Error("gitlab_managed_branch_attestation_invalid");

@@ -21,6 +21,7 @@ export type GitLabReviewIngressScope = Readonly<{
   managedBranchState?: string | null;
   managedBranchRuntimeImage?: string | null;
   managedBranchTargetImage?: string | null;
+  managedBranchRunnerTag?: string | null;
 }>;
 
 /** Resolve a selected project's owner and current canonical SCM binding. */
@@ -57,7 +58,7 @@ export class GitLabReviewIngressScopes {
       SELECT r."externalRepositoryId" AS "projectId", r."sourceBaseUrl", u."clientId", r."workspaceId", r."id" AS "repositoryConnectionId",
         r."scmRepositoryIdentityId", r."fullName", r."archived", p."userId", u."id" AS "authorizationId",
         u."revision" AS "authorizationRevision", u."externalUserId", s."version" AS "bindingVersion",
-        p."managedBranchName", p."managedBranchCommitSha", p."managedBranchState", p."managedBranchRuntimeImage", p."managedBranchTargetImage"
+        p."managedBranchName", p."managedBranchCommitSha", p."managedBranchState", p."managedBranchRuntimeImage", p."managedBranchTargetImage", p."managedBranchRunnerTag"
       FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
       JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
@@ -119,6 +120,7 @@ export function sameGitLabReviewIngressScope(
     a.managedBranchCommitSha === b.managedBranchCommitSha &&
     a.managedBranchState === b.managedBranchState &&
     a.managedBranchRuntimeImage === b.managedBranchRuntimeImage &&
-    a.managedBranchTargetImage === b.managedBranchTargetImage
+    a.managedBranchTargetImage === b.managedBranchTargetImage &&
+    a.managedBranchRunnerTag === b.managedBranchRunnerTag
   );
 }

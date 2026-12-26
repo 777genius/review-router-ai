@@ -15,6 +15,7 @@ type DispatchScope = {
   readonly managedBranchCommitSha?: string | null;
   readonly managedBranchState?: string | null;
   readonly managedBranchRuntimeImage?: string | null;
+  readonly managedBranchRunnerTag?: string | null;
 };
 
 /** Resolve durable ownership only. A separate fenced credential lease must
@@ -52,6 +53,7 @@ export class GitLabReviewDispatchScope {
       current.managedBranchState !== expected.managedBranchState ||
       current.managedBranchRuntimeImage !==
         expected.managedBranchRuntimeImage ||
+      current.managedBranchRunnerTag !== expected.managedBranchRunnerTag ||
       (expected.targetBranch !== null &&
         current.targetBranch !== expected.targetBranch)
     )
@@ -68,7 +70,7 @@ export class GitLabReviewDispatchScope {
     const rows = await this.prisma.$queryRaw<DispatchScope[]>`
       SELECT r."externalRepositoryId" AS "projectId", r."sourceBaseUrl", r."fullName", p."userId",
         u."id" AS "authorizationId", u."revision" AS "authorizationRevision",
-        u."externalUserId", c."targetBranch", p."managedBranchName", p."managedBranchCommitSha", p."managedBranchState", p."managedBranchRuntimeImage"
+        u."externalUserId", c."targetBranch", p."managedBranchName", p."managedBranchCommitSha", p."managedBranchState", p."managedBranchRuntimeImage", p."managedBranchRunnerTag"
       FROM "ReviewRequestedIntent" i
       JOIN "RepositoryConnection" r ON r."id" = i."repositoryConnectionId"
         AND r."workspaceId" = i."workspaceId" AND r."scmRepositoryIdentityId" = i."scmRepositoryIdentityId"

@@ -16,11 +16,15 @@ const jobName = "reviewrouter:protected-review";
 export function mergeGitLabProtectedReviewCi(input: {
   readonly existingContent: string;
   readonly runtimeImage: string;
+  readonly runnerTag?: string | undefined;
   /** Images from trusted deployment receipts, never from project input. */
   readonly trustedRuntimeImages?: readonly string[] | undefined;
 }): { readonly content: string; readonly changed: boolean } {
   const desired = parseAllDocuments(
-    renderGitLabProtectedReviewCiConfig({ runtimeImage: input.runtimeImage }),
+    renderGitLabProtectedReviewCiConfig({
+      runtimeImage: input.runtimeImage,
+      runnerTag: input.runnerTag,
+    }),
     options,
   );
   const text = input.existingContent.replace(/^\uFEFF/u, "");
@@ -37,6 +41,7 @@ export function mergeGitLabProtectedReviewCi(input: {
     return {
       content: renderGitLabProtectedReviewCiConfig({
         runtimeImage: input.runtimeImage,
+        runnerTag: input.runnerTag,
       }),
       changed: true,
     };
@@ -146,7 +151,10 @@ export function mergeGitLabProtectedReviewCi(input: {
       let oldDesired: Record<string, unknown>;
       try {
         oldDesired = parseAllDocuments(
-          renderGitLabProtectedReviewCiConfig({ runtimeImage: oldImage }),
+          renderGitLabProtectedReviewCiConfig({
+            runtimeImage: oldImage,
+            runnerTag: input.runnerTag,
+          }),
           options,
         )[1]!.toJS() as Record<string, unknown>;
       } catch {

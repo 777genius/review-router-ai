@@ -102,7 +102,8 @@ administrators can access the review credentials. Enter the address on
 
 Protected review on a Docker runner needs `privileged = true` under
 `[runners.docker]`. This weakens runner isolation: a privileged job can take over
-the runner host. Use a dedicated runner on a dedicated host. See
+the runner host. Use a dedicated runner on a dedicated host; project setup has
+an optional runner tag that pins the review job to it. See
 [runner requirements](../deploy/gitlab/README.md#protected-review-needs-a-privileged-docker-runner).
 
 ### Access token (Basic setup)

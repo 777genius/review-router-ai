@@ -16,6 +16,7 @@ export async function ensureGitLabManagedReviewBranch(
     readonly trustedRuntimeImages?: readonly string[] | undefined;
     readonly baseSha: string;
     readonly baseHasRootCi: boolean;
+    readonly runnerTag?: string | undefined;
   },
   dependencies: {
     readonly journal: Pick<
@@ -37,6 +38,10 @@ export async function ensureGitLabManagedReviewBranch(
   let receipt = await dependencies.journal.readManagedBranch(input);
   const create = !receipt;
   if (create) receipt = await dependencies.journal.claimManagedBranch(input);
+  // The recorded tag is authoritative; never report a different one as saved.
+  const runnerTag = receipt?.runnerTag ?? undefined;
+  if (input.runnerTag !== undefined && input.runnerTag !== runnerTag)
+    throw new Error("gitlab_runner_tag_unchangeable");
   if (receipt?.state === "create_pending") {
     try {
       await dependencies.assertCurrent();
@@ -46,6 +51,7 @@ export async function ensureGitLabManagedReviewBranch(
         baseSha: receipt.baseSha,
         baseHasRootCi: receipt.baseHasRootCi,
         runtimeImage: receipt.runtimeImage,
+        runnerTag,
       };
       const created = create
         ? await dependencies.branch.create(details)
@@ -66,7 +72,11 @@ export async function ensureGitLabManagedReviewBranch(
           projectId: input.projectId,
           fullName: input.fullName,
           runtimeImage: receipt.runtimeImage,
-          managedBranch: { name: receipt.name, commitSha: created.commitSha },
+          managedBranch: {
+            name: receipt.name,
+            commitSha: created.commitSha,
+            runnerTag,
+          },
         });
       if (
         candidate.changed ||
@@ -102,7 +112,11 @@ export async function ensureGitLabManagedReviewBranch(
         projectId: input.projectId,
         fullName: input.fullName,
         runtimeImage: receipt.runtimeImage,
-        managedBranch: { name: receipt.name, commitSha: receipt.commitSha },
+        managedBranch: {
+          name: receipt.name,
+          commitSha: receipt.commitSha,
+          runnerTag,
+        },
       });
     if (
       candidate.changed ||

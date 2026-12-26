@@ -185,4 +185,29 @@ describe("managed GitLab review branch provisioning", () => {
     );
     expect(f.branch.create).not.toHaveBeenCalled();
   });
+  it("keeps the recorded runner tag and refuses a different one", async () => {
+    const f = fixture();
+    f.journal.readManagedBranch.mockResolvedValue({
+      ...pending,
+      state: "ready",
+      commitSha,
+      runnerTag: "reviewrouter",
+    });
+    await ensureGitLabManagedReviewBranch(input, f as never);
+    expect(f.installation.prepareProtectedReviewSetup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        managedBranch: {
+          name: branch,
+          commitSha,
+          runnerTag: "reviewrouter",
+        },
+      }),
+    );
+    await expect(
+      ensureGitLabManagedReviewBranch(
+        { ...input, runnerTag: "other" },
+        f as never,
+      ),
+    ).rejects.toThrow("gitlab_runner_tag_unchangeable");
+  });
 });

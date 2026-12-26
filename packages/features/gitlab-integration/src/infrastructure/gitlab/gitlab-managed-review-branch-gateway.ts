@@ -1,5 +1,6 @@
 import { renderGitLabProtectedReviewCiConfig } from "../../domain/gitlab-protected-review-config";
 import { type GitLabInstance } from "@reviewrouter/shared/scm";
+import { assertGitLabRunnerTagScope } from "./gitlab-runner-tag-scope";
 
 /** Single external effects only. The caller must persist a unique branch claim
  * before creation and each returned receipt before starting the next effect.
@@ -23,6 +24,7 @@ export class GitLabManagedReviewBranchGateway {
     readonly baseSha: string;
     readonly baseHasRootCi: boolean;
     readonly runtimeImage: string;
+    readonly runnerTag?: string | undefined;
   }): Promise<{ readonly commitSha: string }> {
     validate(input);
     if (
@@ -31,8 +33,10 @@ export class GitLabManagedReviewBranchGateway {
       typeof input.baseHasRootCi !== "boolean"
     )
       throw new Error("gitlab_managed_branch_input_invalid");
+    assertGitLabRunnerTagScope(this.instance, input.runnerTag);
     const content = renderGitLabProtectedReviewCiConfig({
       runtimeImage: input.runtimeImage,
+      runnerTag: input.runnerTag,
     });
     const value = await this.mutate(
       `/projects/${input.projectId}/repository/commits`,
@@ -60,10 +64,16 @@ export class GitLabManagedReviewBranchGateway {
     readonly branch: string;
     readonly commitSha: string;
     readonly runtimeImage: string;
+    /** As recorded at setup, never read from the branch. */
+    readonly runnerTag?: string | undefined;
   }): Promise<{ readonly commitSha: string }> {
-    const { projectId, branch, commitSha, runtimeImage } = input;
+    const { projectId, branch, commitSha, runtimeImage, runnerTag } = input;
     validate({ projectId, branch, baseSha: commitSha });
-    const content = renderGitLabProtectedReviewCiConfig({ runtimeImage });
+    assertGitLabRunnerTagScope(this.instance, runnerTag);
+    const content = renderGitLabProtectedReviewCiConfig({
+      runtimeImage,
+      runnerTag,
+    });
     const root = `/projects/${projectId}/repository`;
     const readHead = async () => {
       const current = await this.readJson(
@@ -96,6 +106,7 @@ export class GitLabManagedReviewBranchGateway {
         baseSha: commitSha,
         baseHasRootCi: true,
         runtimeImage,
+        runnerTag,
       });
     let refused = false;
     const value = await this.mutate(
@@ -152,6 +163,8 @@ export class GitLabManagedReviewBranchGateway {
     readonly baseSha: string;
     readonly baseHasRootCi: boolean;
     readonly runtimeImage: string;
+    /** The recorded tag. A commit with any other tag is not ours. */
+    readonly runnerTag?: string | undefined;
   }): Promise<{ readonly commitSha: string }> {
     validate(input);
     if (
@@ -160,8 +173,10 @@ export class GitLabManagedReviewBranchGateway {
       typeof input.baseHasRootCi !== "boolean"
     )
       throw new Error("gitlab_managed_branch_input_invalid");
+    assertGitLabRunnerTagScope(this.instance, input.runnerTag);
     const expected = renderGitLabProtectedReviewCiConfig({
       runtimeImage: input.runtimeImage,
+      runnerTag: input.runnerTag,
     });
     try {
       const root = `/projects/${input.projectId}/repository`;

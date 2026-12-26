@@ -18,6 +18,7 @@ export function attestGitLabProtectedReviewJob(input: {
   readonly rootContent: string;
   readonly mergedYaml: string;
   readonly runtimeImage: string;
+  readonly runnerTag?: string | undefined;
 }): void {
   if (
     Buffer.byteLength(input.rootContent) > 2_000_000 ||
@@ -28,6 +29,7 @@ export function attestGitLabProtectedReviewJob(input: {
     const mergedRoot = mergeGitLabProtectedReviewCi({
       existingContent: input.rootContent,
       runtimeImage: input.runtimeImage,
+      runnerTag: input.runnerTag,
     });
     if (mergedRoot.changed) throw new Error();
     const rootDocuments = parseAllDocuments(input.rootContent, {
@@ -53,7 +55,10 @@ export function attestGitLabProtectedReviewJob(input: {
       unknown
     >;
     const desired = parseAllDocuments(
-      renderGitLabProtectedReviewCiConfig({ runtimeImage: input.runtimeImage }),
+      renderGitLabProtectedReviewCiConfig({
+        runtimeImage: input.runtimeImage,
+        runnerTag: input.runnerTag,
+      }),
       { version: "1.1" },
     );
     const expected = desired[1]!.toJS() as Record<string, unknown>;
