@@ -136,22 +136,35 @@ export class PrismaSetupPullRequestMergeHandler {
           AND "status" = 'active' FOR SHARE`,
     );
     const installation = installations[0];
-    const repositories = installation
-      ? await transaction.$queryRaw<
-          Array<{
-            id: string;
-            workspaceId: string;
-            installationId: string;
-            fullName: string;
-          }>
-        >(
-          Prisma.sql`SELECT "id","workspaceId","installationId","fullName" FROM "RepositoryConnection"
-            WHERE "githubRepositoryId" = ${BigInt(payload.repository.id)}
-              AND "installationId" = ${installation.id}
-              AND "selected" = true AND "archived" = false FOR SHARE`,
+    const findRepository = () =>
+      installation
+        ? transaction.repositoryConnection.findFirst({
+            where: {
+              githubRepositoryId: BigInt(payload.repository.id),
+              installationId: installation.id,
+              selected: true,
+              archived: false,
+            },
+            select: {
+              id: true,
+              workspaceId: true,
+              installationId: true,
+              fullName: true,
+            },
+          })
+        : null;
+    const candidate = await findRepository();
+    // The API role may only read RepositoryConnection, so the row lock goes
+    // through the narrow routine. The second read sees what a writer committed
+    // while this transaction waited for the lock.
+    const locked = candidate
+      ? await transaction.$queryRaw<Array<{ id: string }>>(
+          Prisma.sql`SELECT id FROM rr_review_run_checkout_repository_lock(
+            ${candidate.workspaceId}, ${candidate.id})`,
         )
       : [];
-    const repository = repositories[0];
+    const current = locked.length === 1 ? await findRepository() : null;
+    const repository = current?.id === candidate?.id ? current : null;
     if (!repository?.installationId)
       return {
         processed: false,

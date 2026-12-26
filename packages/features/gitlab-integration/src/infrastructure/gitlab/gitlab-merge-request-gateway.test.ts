@@ -188,6 +188,25 @@ describe("GitLab CI job identity for MR access", () => {
     ).rejects.toThrow("gitlab_job_identity_invalid");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
+  it.each([
+    { status: 502, requests: 3 },
+    { status: 404, requests: 1 },
+  ])(
+    "asks GitLab $requests time(s) when it keeps answering $status",
+    async ({ status, requests }) => {
+      const fetchImpl = vi.fn<typeof fetch>(
+        async () => new Response("", { status }),
+      );
+      const gateway = new GitLabMergeRequestGateway({
+        instance: gitLabDotCom(fetchImpl),
+        token: "test-token",
+      });
+      await expect(
+        gateway.getMergeRequest({ projectId: "42", mergeRequestIid: "5" }),
+      ).rejects.toThrow(`gitlab_api_error_${status}`);
+      expect(fetchImpl).toHaveBeenCalledTimes(requests);
+    },
+  );
   it("refuses unverified tokens and redirects", async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     const gateway = new GitLabMergeRequestGateway({

@@ -20,16 +20,16 @@ describe("fenced setup pull request", () => {
           events.push("installation");
           return [{ id: initialCandidate.installationId }];
         }
-        if (sql.text.includes('"RepositoryConnection"')) {
+        // The API role has no UPDATE on RepositoryConnection, so a direct
+        // row lock on it is refused in production.
+        expect(sql.text).not.toContain('"RepositoryConnection"');
+        if (sql.text.includes("rr_review_run_checkout_repository_lock")) {
           events.push("repository");
-          return [
-            {
-              id: initialCandidate.repositoryId,
-              workspaceId: initialCandidate.workspaceId,
-              installationId: initialCandidate.installationId,
-              fullName: "acme/widget",
-            },
-          ];
+          expect(sql.values).toEqual([
+            initialCandidate.workspaceId,
+            initialCandidate.repositoryId,
+          ]);
+          return [{ id: initialCandidate.repositoryId }];
         }
         if (sql.text.includes("FOR UPDATE")) {
           events.push(
