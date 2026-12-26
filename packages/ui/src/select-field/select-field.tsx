@@ -61,7 +61,6 @@ export function SelectField({
   // Base UI marks an empty value as a placeholder. An empty-value option such
   // as "All providers" is a real choice, so only a true placeholder is muted.
   const emptyValueIsOption = options.some((option) => option.value === "");
-  const hasOptionIcons = options.some((option) => option.icon);
   return (
     <label
       className={cn("grid min-w-0 gap-2 text-sm text-slate-300", className)}
@@ -114,7 +113,7 @@ export function SelectField({
           >
             <BaseSelect.Popup
               className={cn(
-                "max-h-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-1.5 text-cyan-50 shadow-[var(--rr-shadow-elevated),0_0_60px_-32px_rgba(0,240,255,0.9)] outline-none",
+                "max-h-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-cyan-200/15 bg-[linear-gradient(var(--rr-surface-menu),var(--rr-surface-menu))] bg-[var(--rr-page-bg)] p-1.5 text-cyan-50 shadow-[var(--rr-shadow-elevated),0_0_60px_-32px_rgba(0,240,255,0.9)] outline-none",
                 selectPopupMotionClassName,
                 popupClassName,
               )}
@@ -132,15 +131,6 @@ export function SelectField({
                     disabled={option.disabled}
                     className="flex w-full cursor-pointer items-start gap-3 rounded-lg px-3.5 py-3 text-sm leading-5 text-slate-200 outline-none transition data-[highlighted]:bg-cyan-300/10 data-[highlighted]:text-cyan-50"
                   >
-                    {/* With icons, unselected rows keep the check's column so
-                        that the icons line up. */}
-                    <span
-                      className={hasOptionIcons ? "w-5 shrink-0" : "contents"}
-                    >
-                      <BaseSelect.ItemIndicator className="flex h-5 w-5 shrink-0 items-center justify-center pt-0.5 text-lime-200">
-                        ✓
-                      </BaseSelect.ItemIndicator>
-                    </span>
                     {option.icon ? (
                       <span className="shrink-0 pt-0.5">{option.icon}</span>
                     ) : null}
@@ -154,6 +144,9 @@ export function SelectField({
                         </span>
                       ) : null}
                     </BaseSelect.ItemText>
+                    <BaseSelect.ItemIndicator className="flex h-5 w-5 shrink-0 items-center justify-center pt-0.5 text-lime-200">
+                      ✓
+                    </BaseSelect.ItemIndicator>
                   </BaseSelect.Item>
                 ))}
               </BaseSelect.List>
