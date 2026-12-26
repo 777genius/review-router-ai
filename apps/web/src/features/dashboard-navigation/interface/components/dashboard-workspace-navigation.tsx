@@ -145,17 +145,11 @@ export function WorkspaceSwitcher({
             items={items}
             selectedWorkspaceId={selectedWorkspaceId}
             pendingInstallRequest={pendingTab}
-            addWorkspace={
-              <ConnectSourceDialog
-                appInstallUrl={appInstallUrl}
-                workspaceId={selectedWorkspaceId}
-                triggerLabel="Add workspace"
-                triggerVariant="ghost"
-                triggerSize="sm"
-                triggerClassName={workspaceAddTabClass}
-                connectedSources={connectedSources}
-              />
-            }
+            addWorkspace={{
+              appInstallUrl,
+              workspaceId: selectedWorkspaceId,
+              connectedSources,
+            }}
           />
         </div>
       ) : null}

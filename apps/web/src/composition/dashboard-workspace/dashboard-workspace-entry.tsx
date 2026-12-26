@@ -145,7 +145,7 @@ export async function DashboardWorkspacePage({
   if (!selectedWorkspace) {
     if (repositoryAccess.gitLab !== "check_needed") notFound();
     return (
-      <main className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
+      <main className="mx-auto min-h-screen w-full max-w-5xl px-4 py-10 sm:px-6">
         <GitLabAccessCheck state={repositoryAccess.gitLab} />
         <NavigationContentReady
           completionKey={JSON.stringify(["gitlab-check", params])}

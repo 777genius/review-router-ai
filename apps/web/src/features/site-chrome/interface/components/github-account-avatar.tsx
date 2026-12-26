@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 type GitHubAccountAvatarProps = {
   readonly avatarUrl?: string | null | undefined;
   readonly login: string;
@@ -19,7 +23,9 @@ export function GitHubAccountAvatar({
   className = "",
   altText,
 }: GitHubAccountAvatarProps): React.ReactElement | null {
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   if (!avatarUrl) return null;
+  const label = altText ?? `Avatar for ${login}`;
 
   return (
     <span
@@ -31,14 +37,30 @@ export function GitHubAccountAvatar({
         .filter(Boolean)
         .join(" ")}
     >
-      <img
-        src={avatarUrl}
-        alt={altText ?? `Avatar for ${login}`}
-        className="h-full w-full rounded-[inherit] object-cover"
-        draggable={false}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-      />
+      {brokenUrl === avatarUrl ? (
+        <span
+          role="img"
+          aria-label={label}
+          className="font-mono text-xs font-bold uppercase text-cyan-100"
+        >
+          {login.slice(0, 1)}
+        </span>
+      ) : (
+        <img
+          src={avatarUrl}
+          alt={label}
+          className="h-full w-full rounded-[inherit] object-cover"
+          draggable={false}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setBrokenUrl(avatarUrl)}
+          // An image that failed before hydration never reports it: ask again.
+          ref={(image) => {
+            if (image?.complete && image.naturalWidth === 0)
+              image.setAttribute("src", avatarUrl);
+          }}
+        />
+      )}
     </span>
   );
 }

@@ -140,6 +140,58 @@ body::after {
   transition: width 120ms ease-out;
 }
 
+/* Desktop header navigation: GooeyNav in our type and theme tokens. */
+.rr-header-nav.gooey-nav {
+  --gn-font: 0.68rem;
+  --gn-x: 8px;
+  /* Items are exactly as tall as the Sign in and profile buttons. */
+  --gn-y: calc((2.75rem - 1.2em) / 2);
+  font-family: var(--font-mono), monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 1280px) {
+  .rr-header-nav.gooey-nav {
+    --gn-x: 12px;
+  }
+}
+
+.rr-header-nav .gooey-nav__link {
+  font-weight: 600;
+}
+
+.rr-header-nav .gooey-nav__link:focus-visible {
+  outline-color: var(--rr-color-cyan);
+}
+
+/* Header menus open and close like the select popups. */
+@media (prefers-reduced-motion: no-preference) {
+  .rr-menu-motion {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  }
+  .rr-menu-motion[data-state="open"] {
+    animation: rr-menu-in 150ms ease-out;
+  }
+  .rr-menu-motion[data-state="closed"] {
+    animation: rr-menu-out 150ms ease-out;
+  }
+}
+
+@keyframes rr-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+@keyframes rr-menu-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
 @keyframes rr-navigation-progress {
   0% {
     transform: translateX(-105%) scaleX(0.72);

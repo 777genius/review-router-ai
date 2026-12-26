@@ -15,11 +15,11 @@ the bundled Space Grotesk and JetBrains Mono fonts have their own SIL Open
 Font License terms in apps/web/src/features/site-identity/interface/fonts/OFL.txt, and bundled action
 third-party licenses are kept in scripts/codex-rotating-action-third-party-licenses.txt.
 
-The AcidSquares and LetterGlitch components in apps/web/vendor/react-bits are from React Bits
+The FoldText, GooeyNav, LetterGlitch and Lightfall components in apps/web/vendor/react-bits are from React Bits
 (https://github.com/DavidHDev/react-bits) by David Haz, licensed under MIT +
 Commons Clause. It is used as part of the ReviewRouter web application and is
 not offered for sale or standalone redistribution. The upstream license text,
-including its copyright notice, is kept next to the component in
+including its copyright notice, is kept next to the components in
 apps/web/vendor/react-bits/LICENSE.md.
 
 ReviewRouter is not endorsed by the Apache Software Foundation or Alibaba.

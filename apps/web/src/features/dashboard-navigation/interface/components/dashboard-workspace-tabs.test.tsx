@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DashboardWorkspaceTabs } from "./dashboard-workspace-tabs";
 import { WorkspaceSwitcher } from "./dashboard-workspace-navigation";
@@ -10,6 +16,9 @@ vi.mock(
     ConnectSourceDialog: () => null,
   }),
 );
+
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 afterEach(() => {
   cleanup();
@@ -44,11 +53,13 @@ describe("DashboardWorkspaceTabs", () => {
       />,
     );
 
-    expect(screen.getByText("777genius")).toBeTruthy();
-    expect(screen.getByText("268 repos")).toBeTruthy();
+    expect(
+      screen.getByRole("tab", { name: /777genius268 repos/ }),
+    ).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByText("Padelapp-Club")).toBeTruthy();
-      expect(screen.getByText("Request pending")).toBeTruthy();
+      expect(
+        screen.getByRole("tab", { name: /Padelapp-Club.*Request pending/ }),
+      ).toBeTruthy();
     });
     expect(screen.queryByText("0 repos")).toBeNull();
   });
@@ -70,7 +81,35 @@ describe("DashboardWorkspaceTabs repository count", () => {
       />,
     );
 
-    expect(screen.getByText("1 repo")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /get-tok1 repo$/ })).toBeTruthy();
+  });
+});
+
+describe("Compact workspace dropdown", () => {
+  it("lists the workspaces and Add workspace, and opens the chosen one", async () => {
+    render(
+      <DashboardWorkspaceTabs
+        selectedWorkspaceId="one"
+        items={[
+          { id: "one", label: "first", repositoryCount: 3, href: "/a" },
+          { id: "two", label: "second", repositoryCount: 1, href: "/b" },
+        ]}
+        addWorkspace={{ appInstallUrl: null, workspaceId: "one" }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Workspace" }));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      expect.stringContaining("first3 repos"),
+      expect.stringContaining("second1 repo"),
+      "Add workspace",
+    ]);
+    const second = options[1]!;
+    fireEvent.mouseMove(second);
+    fireEvent.pointerDown(second, { pointerType: "mouse" });
+    fireEvent.click(second);
+    expect(router.push).toHaveBeenCalledWith("/b", { scroll: false });
   });
 });
 

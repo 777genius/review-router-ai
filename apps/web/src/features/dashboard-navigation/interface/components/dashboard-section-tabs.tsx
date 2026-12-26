@@ -1,32 +1,50 @@
 "use client";
 
 import Link from "next/link";
+import type { ComponentProps } from "react";
+import { useRouter } from "next/navigation";
 
 import { Tabs } from "@base-ui/react/tabs";
+import * as Tooltip from "@radix-ui/react-tooltip";
+import { SelectField } from "@reviewrouter/ui";
 import {
   Activity,
   Brain,
   BookOpen,
   ChartColumnIncreasing,
-  Cpu,
-  FolderGit2,
+  FolderTree,
   Gauge,
-  History,
   Layers,
   Plug,
+  Settings,
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
   UserRound,
+  createLucideIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useNavigationFeedback } from "../../../site-chrome/ui";
 import { dashboardClientNavigationHref } from "../../application/dashboard-section";
 import "./section-icon-motion.css";
 
+// Lucide's "history" draws both hands as one path; they have to turn separately.
+const HistoryClock = createLucideIcon("history-clock", [
+  [
+    "path",
+    {
+      d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
+      key: "ring",
+    },
+  ],
+  ["path", { d: "M3 3v5h5", key: "arrow" }],
+  ["path", { d: "M12 12V7", key: "minute-hand" }],
+  ["path", { d: "M12 12l4 2", key: "hour-hand" }],
+]);
+
 const dashboardSectionIcons: Record<string, LucideIcon> = {
-  repositories: FolderGit2,
-  reviews: History,
+  repositories: FolderTree,
+  reviews: HistoryClock,
   statistics: ChartColumnIncreasing,
   usage: Gauge,
   other: SlidersHorizontal,
@@ -35,7 +53,7 @@ const dashboardSectionIcons: Record<string, LucideIcon> = {
   memory: Brain,
   setup: Settings2,
   providers: Layers,
-  policy: Cpu,
+  policy: Settings,
   diagnostics: Activity,
   account: UserRound,
   security: ShieldCheck,
@@ -113,6 +131,7 @@ export function DashboardSectionIcon({
   );
 }
 
+/** The section menu on narrow screens: the same items as a dropdown. */
 export function DashboardSectionCompactNav({
   items,
   selectedSection,
@@ -122,40 +141,35 @@ export function DashboardSectionCompactNav({
   readonly selectedSection: string;
   readonly label?: string;
 }): React.ReactElement {
+  const router = useRouter();
   const { startNavigation } = useNavigationFeedback();
   return (
     <nav
       id="dashboard-compact-nav"
       aria-label={label}
-      className="z-20 flex gap-1 overflow-x-auto overflow-y-hidden bg-[var(--rr-header-bg)] py-1 backdrop-blur-xl lg:hidden"
+      className="z-20 bg-[var(--rr-header-bg)] py-1 backdrop-blur-xl lg:hidden"
     >
-      {items.map((item) => {
-        const active = selectedSection === item.section;
-        const href = dashboardClientNavigationHref(item.href);
-        return (
-          <Link
-            key={item.section}
-            href={href}
-            scroll={false}
-            data-navigation-feedback="ignore"
-            onNavigate={() => startNavigation(href)}
-            title={item.description}
-            aria-current={active ? "page" : undefined}
-            className={[
-              "rr-section-nav-item inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300",
-              active
-                ? "border-cyan-300/45 bg-cyan-300/[0.11] text-cyan-50"
-                : "border-transparent text-slate-300 hover:border-cyan-200/20 hover:bg-cyan-300/[0.055] hover:text-cyan-100",
-            ].join(" ")}
-          >
-            <DashboardSectionIcon
-              section={item.section}
-              className="h-3.5 w-3.5 shrink-0 text-current opacity-80"
-            />
-            {item.label}
-          </Link>
-        );
-      })}
+      <SelectField
+        label={label}
+        labelClassName="sr-only"
+        className="gap-0"
+        popupClassName="max-h-[min(32rem,var(--available-height))]"
+        value={selectedSection}
+        placeholder={label}
+        options={items.map((item) => ({
+          value: item.section,
+          label: item.label,
+          description: item.description,
+          icon: <DashboardSectionIcon section={item.section} />,
+        }))}
+        onValueChange={(section) => {
+          const item = items.find((entry) => entry.section === section);
+          if (!item) return;
+          const href = dashboardClientNavigationHref(item.href);
+          startNavigation(href);
+          router.push(href, { scroll: false });
+        }}
+      />
     </nav>
   );
 }
@@ -171,60 +185,82 @@ export function DashboardSectionTabs({
 }): React.ReactElement {
   const { startNavigation } = useNavigationFeedback();
   return (
-    <Tabs.Root value={selectedSection} orientation="vertical">
-      <Tabs.List
-        aria-label={label}
-        activateOnFocus
-        className="grid gap-1 border-l border-cyan-200/15 pl-3"
-      >
-        {items.map((item) => {
-          const href = dashboardClientNavigationHref(item.href);
-          return (
-            <Tabs.Tab
-              key={item.section}
-              value={item.section}
-              nativeButton={false}
-              render={
-                <Link
-                  href={href}
-                  scroll={false}
-                  data-navigation-feedback="ignore"
-                  onNavigate={() => startNavigation(href)}
-                  title={item.description}
-                  aria-current={
-                    selectedSection === item.section ? "page" : undefined
+    // Only a deliberate rest of the pointer asks for the description, on every
+    // item: no skipping the delay while moving down the menu.
+    <Tooltip.Provider
+      delayDuration={1000}
+      skipDelayDuration={0}
+      disableHoverableContent
+    >
+      <Tabs.Root value={selectedSection} orientation="vertical">
+        <Tabs.List
+          aria-label={label}
+          activateOnFocus
+          className="grid gap-1 border-l border-cyan-200/15 pl-3"
+        >
+          {items.map((item) => {
+            const href = dashboardClientNavigationHref(item.href);
+            return (
+              // The trigger goes inside `render`: around the tab it would turn
+              // the state-dependent className into a string.
+              <Tooltip.Root key={item.section}>
+                <Tabs.Tab
+                  value={item.section}
+                  nativeButton={false}
+                  // A function, so the tab's own props and content reach the
+                  // link while the trigger wraps the link itself.
+                  render={(props) => (
+                    <Tooltip.Trigger asChild>
+                      <Link
+                        // Base UI types these as generic element props.
+                        {...(props as Omit<
+                          ComponentProps<typeof Link>,
+                          "href"
+                        >)}
+                        href={href}
+                        scroll={false}
+                        data-navigation-feedback="ignore"
+                        onNavigate={() => startNavigation(href)}
+                        aria-current={
+                          selectedSection === item.section ? "page" : undefined
+                        }
+                      />
+                    </Tooltip.Trigger>
+                  )}
+                  className={({ active }) =>
+                    [
+                      "rr-section-nav-item group relative -ml-[calc(0.75rem+1px)] grid min-h-10 content-center rounded-r-lg border-l-2 px-4 py-2 text-left transition duration-200 ease-out hover:saturate-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200",
+                      active
+                        ? "border-cyan-200 bg-cyan-300/[0.1] text-cyan-50"
+                        : "border-transparent text-slate-300 hover:border-cyan-300/35 hover:bg-cyan-300/[0.045] hover:text-cyan-50",
+                    ].join(" ")
                   }
-                />
-              }
-              className={({ active }) =>
-                [
-                  "rr-section-nav-item group relative -ml-[0.82rem] grid min-h-12 content-center border-l-2 px-4 py-1.5 text-left transition duration-200 ease-out hover:translate-x-0.5 hover:saturate-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200 active:translate-x-0",
-                  active
-                    ? "border-cyan-200 text-cyan-50"
-                    : "border-transparent text-slate-300 hover:border-cyan-300/35 hover:text-cyan-50",
-                ].join(" ")
-              }
-            >
-              <span className="flex items-start gap-3">
-                <DashboardSectionIcon
-                  section={item.section}
-                  className="mt-0.5 h-4 w-4 shrink-0 text-current opacity-80"
-                />
-                <span className="grid min-w-0">
-                  <span className="font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em]">
-                    {item.label}
-                  </span>
-                  {
-                    <span className="mt-0.5 overflow-hidden text-[0.7rem] leading-4 text-slate-500 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] group-hover:text-slate-300 group-data-[active]:text-cyan-100/80">
-                      {item.description}
+                >
+                  <span className="flex items-center gap-3">
+                    <DashboardSectionIcon section={item.section} />
+                    <span className="min-w-0 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em]">
+                      {item.label}
                     </span>
-                  }
-                </span>
-              </span>
-            </Tabs.Tab>
-          );
-        })}
-      </Tabs.List>
-    </Tabs.Root>
+                    {/* Read by screen readers; sighted users get the tooltip. */}
+                    <span className="sr-only">{item.description}</span>
+                  </span>
+                </Tabs.Tab>
+                <Tooltip.Portal>
+                  <Tooltip.Content
+                    side="right"
+                    sideOffset={8}
+                    collisionPadding={12}
+                    className="z-[80] max-w-72 rounded-lg border border-cyan-200/20 bg-[var(--rr-surface-menu)] px-3 py-2 text-xs font-medium leading-5 text-slate-200 shadow-[var(--rr-shadow-elevated)]"
+                  >
+                    {item.description}
+                    <Tooltip.Arrow className="fill-[var(--rr-surface-menu)]" />
+                  </Tooltip.Content>
+                </Tooltip.Portal>
+              </Tooltip.Root>
+            );
+          })}
+        </Tabs.List>
+      </Tabs.Root>
+    </Tooltip.Provider>
   );
 }

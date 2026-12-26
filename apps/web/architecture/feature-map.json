@@ -2870,17 +2870,29 @@
       "kind": "asset",
       "target": "vendor/react-bits/LICENSE.md"
     },
-    "app/vendor/react-bits/acid-squares.css": {
+    "app/vendor/react-bits/fold-text.css": {
       "feature": "vendor",
       "sub": null,
       "kind": "asset",
-      "target": "vendor/react-bits/acid-squares.css"
+      "target": "vendor/react-bits/fold-text.css"
     },
-    "app/vendor/react-bits/acid-squares.tsx": {
+    "app/vendor/react-bits/fold-text.tsx": {
       "feature": "vendor",
       "sub": null,
       "kind": "vendor",
-      "target": "vendor/react-bits/acid-squares.tsx"
+      "target": "vendor/react-bits/fold-text.tsx"
+    },
+    "app/vendor/react-bits/gooey-nav.css": {
+      "feature": "vendor",
+      "sub": null,
+      "kind": "asset",
+      "target": "vendor/react-bits/gooey-nav.css"
+    },
+    "app/vendor/react-bits/gooey-nav.tsx": {
+      "feature": "vendor",
+      "sub": null,
+      "kind": "vendor",
+      "target": "vendor/react-bits/gooey-nav.tsx"
     },
     "app/vendor/react-bits/letter-glitch.css": {
       "feature": "vendor",
@@ -2893,6 +2905,18 @@
       "sub": null,
       "kind": "vendor",
       "target": "vendor/react-bits/letter-glitch.tsx"
+    },
+    "app/vendor/react-bits/lightfall.css": {
+      "feature": "vendor",
+      "sub": null,
+      "kind": "asset",
+      "target": "vendor/react-bits/lightfall.css"
+    },
+    "app/vendor/react-bits/lightfall.tsx": {
+      "feature": "vendor",
+      "sub": null,
+      "kind": "vendor",
+      "target": "vendor/react-bits/lightfall.tsx"
     },
     "instrumentation.ts": {
       "feature": null,
@@ -5326,6 +5350,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/site-chrome/application/theme-init-script.ts"
+    },
+    "src/features/site-chrome/interface/components/header-control.ts": {
+      "feature": "site-chrome",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/site-chrome/interface/components/header-control.ts"
     },
     "src/features/site-chrome/interface/components/site-footer.tsx": {
       "feature": "site-chrome",

@@ -1,0 +1,63 @@
+/* FoldText from React Bits; see the header of fold-text.tsx. */
+.fold-text-segment {
+  display: inline-block;
+  white-space: nowrap;
+  perspective: 700px;
+  vertical-align: baseline;
+}
+
+.fold-text-piece {
+  position: relative;
+  display: inline-block;
+  backface-visibility: hidden;
+  transform-origin: 50% 0%;
+}
+
+.fold-text-piece::after {
+  /* A decorative copy that carries the crease shading; not read aloud. */
+  content: attr(data-fold-text);
+  content: attr(data-fold-text) / "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.58) 0%,
+    rgba(0, 0, 0, 0.22) 42%,
+    rgba(255, 255, 255, 0.26) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fold-text-piece,
+  .fold-text-piece::after {
+    animation: 0.65s cubic-bezier(0.215, 0.61, 0.355, 1) backwards;
+    animation-delay: calc(var(--fold-index, 0) * 90ms);
+  }
+
+  .fold-text-piece {
+    animation-name: fold-text-open;
+  }
+
+  .fold-text-piece::after {
+    animation-name: fold-text-crease;
+  }
+}
+
+@keyframes fold-text-open {
+  from {
+    opacity: 0;
+    transform: rotateX(-92deg);
+  }
+}
+
+@keyframes fold-text-crease {
+  from {
+    opacity: 0.55;
+  }
+}

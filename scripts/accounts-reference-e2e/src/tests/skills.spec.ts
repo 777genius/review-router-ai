@@ -107,10 +107,12 @@ test.describe("Skills real Next and PostgreSQL", () => {
     const compact = page.getByRole("navigation", {
       name: "Dashboard sections",
     });
-    const names = await compact.getByRole("link").allTextContents();
+    await compact.getByRole("combobox").click();
+    const names = await page.getByRole("option").allTextContents();
     expect(names.findIndex((name) => name.includes("Skills"))).toBe(
       names.findIndex((name) => name.includes("Memory")) - 1,
     );
+    await page.keyboard.press("Escape");
     await page
       .getByRole("button", { name: "Create skill", exact: true })
       .click();

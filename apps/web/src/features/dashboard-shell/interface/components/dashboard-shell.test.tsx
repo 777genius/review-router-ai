@@ -13,6 +13,7 @@ const route = vi.hoisted(() => ({
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => route.pathname,
+  useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(route.search),
 }));
 vi.mock("next/link", () => ({

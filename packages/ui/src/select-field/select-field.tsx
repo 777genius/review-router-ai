@@ -31,6 +31,8 @@ export type SelectFieldProps = {
   readonly className?: string;
   /** Matches the label to a neighbouring field in the same row. */
   readonly labelClassName?: string;
+  /** Overrides the list box, for example to show more options at once. */
+  readonly popupClassName?: string;
 } & (
   | { readonly value: string; readonly defaultValue?: never }
   | { readonly value?: never; readonly defaultValue: string }
@@ -48,6 +50,7 @@ export function SelectField({
   hint,
   className,
   labelClassName,
+  popupClassName,
 }: SelectFieldProps): React.ReactElement {
   const hintId = useId();
   // Only a controlled select knows its value here.
@@ -110,8 +113,9 @@ export function SelectField({
           >
             <BaseSelect.Popup
               className={cn(
-                "max-h-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-cyan-200/15 bg-[var(--rr-surface-menu)] p-1.5 text-cyan-50 shadow-[var(--rr-shadow-elevated),0_0_60px_-32px_rgba(0,240,255,0.9)] outline-none",
+                "max-h-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-cyan-200/15 bg-[linear-gradient(var(--rr-surface-menu),var(--rr-surface-menu))] bg-[var(--rr-page-bg)] p-1.5 text-cyan-50 shadow-[var(--rr-shadow-elevated),0_0_60px_-32px_rgba(0,240,255,0.9)] outline-none",
                 selectPopupMotionClassName,
+                popupClassName,
               )}
               style={{
                 minWidth:
@@ -127,11 +131,8 @@ export function SelectField({
                     disabled={option.disabled}
                     className="flex w-full cursor-pointer items-start gap-3 rounded-lg px-3.5 py-3 text-sm leading-5 text-slate-200 outline-none transition data-[highlighted]:bg-cyan-300/10 data-[highlighted]:text-cyan-50"
                   >
-                    <BaseSelect.ItemIndicator className="flex h-5 w-5 shrink-0 items-center justify-center pt-0.5 text-lime-200">
-                      ✓
-                    </BaseSelect.ItemIndicator>
                     {option.icon ? (
-                      <span className="shrink-0">{option.icon}</span>
+                      <span className="shrink-0 pt-0.5">{option.icon}</span>
                     ) : null}
                     <BaseSelect.ItemText className="min-w-0 flex-1">
                       <span className="block whitespace-normal font-medium">
@@ -143,6 +144,9 @@ export function SelectField({
                         </span>
                       ) : null}
                     </BaseSelect.ItemText>
+                    <BaseSelect.ItemIndicator className="flex h-5 w-5 shrink-0 items-center justify-center pt-0.5 text-lime-200">
+                      ✓
+                    </BaseSelect.ItemIndicator>
                   </BaseSelect.Item>
                 ))}
               </BaseSelect.List>
