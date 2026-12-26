@@ -72,16 +72,53 @@ See the [installation guide](./operations/review-router-self-hosted-end-to-end.m
 
 ## GitLab
 
-The setup wizard accepts a group or project URL, discovers repositories and
-installs CI wiring. It uses a request-scoped access token that the UI says is
-not stored. Depending on permissions and existing CI configuration, setup may
-produce a merge request instead of directly updating project settings.
-The runtime publishes MR discussions and keeps provider secrets in GitLab CI/CD
-variables. GitHub-specific OIDC, App publication and workflow instructions do
-not apply unchanged to GitLab.
+ReviewRouter supports GitHub, GitLab.com and self-managed GitLab. Reviews are
+published as merge request discussions and run in GitLab CI/CD.
 
-See the [setup implementation](../apps/web/src/features/source-connections/interface/components/setup/gitlab/gitlab-connect-wizard.tsx)
-and [GitLab runtime reference](../deploy/gitlab/README.md).
+**GitLab.com:** connect your GitLab account and set up a project from the
+repositories page; no application registration is needed. Automatic reviews
+currently require a GitLab-hosted runner.
+
+**Self-managed GitLab** must be publicly reachable over HTTPS: a DNS name on
+port 443, a certificate from a public authority, no redirect and no path in the
+address. Private-network instances are not supported. The instance and runners
+must also reach `raw.githubusercontent.com` and `ghcr.io`, and runners must
+reach the ReviewRouter API. Reviews run on your runners, and their
+administrators can access the review credentials. Enter the address on
+`/setup/gitlab/instance`, then choose one of two methods.
+
+### OAuth application (recommended)
+
+- **Needs:** GitLab 19.0 or newer; a confidential application (user, group or
+  instance-wide) with the `api` and `read_api` scopes and the redirect URI shown
+  on the setup page; Maintainer or Owner access to the project, after an Owner
+  of its top-level group has connected ReviewRouter; pipeline variable overrides
+  disabled and the default CI configuration path in the project; an AI provider
+  connected to the workspace.
+- **Does:** protected review on a managed review branch, one service account per
+  project, publisher token rotation and "Repo access" by GitLab role.
+- **Limits:** GitLab Free allows 100 service accounts per instance, and you can
+  register up to 3 instances.
+
+Protected review on a Docker runner needs `privileged = true` under
+`[runners.docker]`. This weakens runner isolation: a privileged job can take over
+the runner host. Use a dedicated runner on a dedicated host. See
+[runner requirements](../deploy/gitlab/README.md#protected-review-needs-a-privileged-docker-runner).
+
+### Access token (Basic setup)
+
+- **Needs:** a workspace you administer; an access token that can configure the
+  selected projects, used only for the setup request and not stored; a separate
+  project or group token limited to those projects, saved in GitLab CI/CD
+  variables; your Codex credential, added with the command the setup shows.
+- **Does:** adds the CI job with `include: remote`, directly or through a setup
+  merge request, and publishes review comments.
+- **Does not:** run protected review, update the review branch automatically,
+  rotate tokens or offer "Repo access" by GitLab role. The review token is
+  visible to people who can edit CI in the project.
+
+GitHub-specific OIDC, App publication and workflow instructions do not apply to
+GitLab. See the [GitLab runtime reference](../deploy/gitlab/README.md).
 
 ## Deployment-specific and legacy capabilities
 

@@ -9,6 +9,7 @@
 - [PR comment commands and permissions](https://github.com/777genius/review-router#pr-comment-commands)
 - [Review settings and Codex reconnect](./review-settings.md)
 - [Self-hosting: guided installation and manual reference](./operations/review-router-self-hosted-end-to-end.md)
+- [GitLab.com and self-managed GitLab](./capabilities.md#gitlab)
 - [GitLab CI runtime](../deploy/gitlab/README.md)
 
 ## Develop and operate
