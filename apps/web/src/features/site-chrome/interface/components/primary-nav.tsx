@@ -69,7 +69,8 @@ export function PrimaryNav({
       gooeyness={0.5}
       wobble={0.5}
       hoverEffect
-      frame
+      // No backing plate: the items sit on the header itself.
+      frame={false}
     />
   );
 }
