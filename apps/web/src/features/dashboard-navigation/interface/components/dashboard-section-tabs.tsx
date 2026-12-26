@@ -229,10 +229,10 @@ export function DashboardSectionTabs({
                   )}
                   className={({ active }) =>
                     [
-                      "rr-section-nav-item group relative -ml-[calc(0.75rem+1px)] grid min-h-10 content-center border-l-2 px-4 py-2 text-left transition duration-200 ease-out hover:saturate-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200",
+                      "rr-section-nav-item group relative -ml-[calc(0.75rem+1px)] grid min-h-10 content-center rounded-r-lg border-l-2 px-4 py-2 text-left transition duration-200 ease-out hover:saturate-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200",
                       active
-                        ? "border-cyan-200 text-cyan-50"
-                        : "border-transparent text-slate-300 hover:border-cyan-300/35 hover:text-cyan-50",
+                        ? "border-cyan-200 bg-cyan-300/[0.1] text-cyan-50"
+                        : "border-transparent text-slate-300 hover:border-cyan-300/35 hover:bg-cyan-300/[0.045] hover:text-cyan-50",
                     ].join(" ")
                   }
                 >
