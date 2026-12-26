@@ -145,15 +145,7 @@ export function MobilePrimaryNav({
                       ? { target: "_blank", rel: "noopener noreferrer" }
                       : {})}
                   >
-                    <span>{item.label}</span>
-                    <span
-                      aria-hidden="true"
-                      className={
-                        active
-                          ? "h-2 w-2 rounded-full bg-cyan-200 shadow-[0_0_14px_rgba(103,232,249,0.8)]"
-                          : "h-px w-4 bg-cyan-200/20"
-                      }
-                    />
+                    {item.label}
                   </a>
                 </DropdownMenu.Item>
               );
@@ -218,27 +210,22 @@ function MobileProfileBlock({
   if (!login) {
     if (hideSignIn) return null;
     return (
-      <div className="rounded-xl border border-cyan-200/10 bg-cyan-300/[0.055] p-3">
-        <p className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-slate-500">
-          Account
-        </p>
-        <DropdownMenu.Item asChild>
-          <LinkButton
-            href="/auth/signin?callbackUrl=%2Fdashboard"
-            variant="ghost"
-            size="sm"
-            className="mt-2 w-full justify-center rounded-xl border border-cyan-200/20 bg-white/[0.035] font-mono text-[0.68rem] uppercase tracking-[0.14em] text-cyan-100"
-          >
-            <LogIn aria-hidden="true" className="size-4" />
-            Sign in
-          </LinkButton>
-        </DropdownMenu.Item>
-      </div>
+      <DropdownMenu.Item asChild>
+        <LinkButton
+          href="/auth/signin?callbackUrl=%2Fdashboard"
+          variant="ghost"
+          size="sm"
+          className="w-full justify-center rounded-xl border border-cyan-200/20 bg-white/[0.035] font-mono text-[0.68rem] uppercase tracking-[0.14em] text-cyan-100"
+        >
+          <LogIn aria-hidden="true" className="size-4" />
+          Sign in
+        </LinkButton>
+      </DropdownMenu.Item>
     );
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-cyan-200/10 bg-cyan-300/[0.055] p-3">
+    <div className="flex items-center gap-3 px-3 py-1">
       {avatarUrl ? (
         <GitHubAccountAvatar
           avatarUrl={avatarUrl}
