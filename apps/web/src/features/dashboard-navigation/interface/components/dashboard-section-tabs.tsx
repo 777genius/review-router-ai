@@ -8,25 +8,39 @@ import {
   Brain,
   BookOpen,
   ChartColumnIncreasing,
-  Cpu,
   FolderGit2,
   Gauge,
-  History,
   Layers,
   Plug,
+  Settings,
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
   UserRound,
+  createLucideIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useNavigationFeedback } from "../../../site-chrome/ui";
 import { dashboardClientNavigationHref } from "../../application/dashboard-section";
 import "./section-icon-motion.css";
 
+// Lucide's "history" draws both hands as one path; they have to turn separately.
+const HistoryClock = createLucideIcon("history-clock", [
+  [
+    "path",
+    {
+      d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
+      key: "ring",
+    },
+  ],
+  ["path", { d: "M3 3v5h5", key: "arrow" }],
+  ["path", { d: "M12 12V7", key: "minute-hand" }],
+  ["path", { d: "M12 12l4 2", key: "hour-hand" }],
+]);
+
 const dashboardSectionIcons: Record<string, LucideIcon> = {
   repositories: FolderGit2,
-  reviews: History,
+  reviews: HistoryClock,
   statistics: ChartColumnIncreasing,
   usage: Gauge,
   other: SlidersHorizontal,
@@ -35,7 +49,7 @@ const dashboardSectionIcons: Record<string, LucideIcon> = {
   memory: Brain,
   setup: Settings2,
   providers: Layers,
-  policy: Cpu,
+  policy: Settings,
   diagnostics: Activity,
   account: UserRound,
   security: ShieldCheck,
@@ -139,7 +153,6 @@ export function DashboardSectionCompactNav({
             scroll={false}
             data-navigation-feedback="ignore"
             onNavigate={() => startNavigation(href)}
-            title={item.description}
             aria-current={active ? "page" : undefined}
             className={[
               "rr-section-nav-item inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.16em] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300",
@@ -190,7 +203,6 @@ export function DashboardSectionTabs({
                   scroll={false}
                   data-navigation-feedback="ignore"
                   onNavigate={() => startNavigation(href)}
-                  title={item.description}
                   aria-current={
                     selectedSection === item.section ? "page" : undefined
                   }
@@ -198,7 +210,7 @@ export function DashboardSectionTabs({
               }
               className={({ active }) =>
                 [
-                  "rr-section-nav-item group relative -ml-[0.82rem] grid min-h-12 content-center border-l-2 px-4 py-1.5 text-left transition duration-200 ease-out hover:translate-x-0.5 hover:saturate-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200 active:translate-x-0",
+                  "rr-section-nav-item group relative -ml-[calc(0.75rem+1px)] grid min-h-12 content-center border-l-2 px-4 py-1.5 text-left transition duration-200 ease-out hover:saturate-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200",
                   active
                     ? "border-cyan-200 text-cyan-50"
                     : "border-transparent text-slate-300 hover:border-cyan-300/35 hover:text-cyan-50",
