@@ -251,7 +251,7 @@ is `in_progress`: 250 is registered and selected, `workflow-v1` is promoted
 and the GitLab image is published; selecting that image and the E2E checks remain. Staging is `pending`.
 
 [Merged setup webhooks and repeated GitLab reviews](2026-12-26-webhook-lock-gitlab-rereview.md) -
-API webhook lock, bounded GitLab read retries and a new GitLab runtime image; staging and production `pending`.
+API webhook lock, bounded GitLab read retries and a new GitLab runtime image; production `installed` (RR `f7b5b7b5`), a live repeated GitLab review is not checked yet; staging `pending`.
 
 [Batch rollout f8b25265](2026-12-25-batch-f8b25265.md) - #1144, #1145 and #1147 with
 Action 250; production `installed`, previous release `9dd056a1`.
