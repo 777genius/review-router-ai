@@ -28,6 +28,10 @@ import {
   RateLimitExceededError,
 } from "@reviewrouter/features-rate-limits";
 import {
+  createNativeGatewayRelayPolicySource,
+  type NativeGatewayRelayPolicySource,
+} from "./native-gateway-relay-policy.js";
+import {
   gatewayProfileAcceptsRequestedModel,
   readReviewRunGatewayRelayPolicy,
 } from "./review-run-gateway-relay.js";
@@ -40,6 +44,7 @@ export function createDashboardGatewayProbeAccess(input: {
   prisma: PrismaClient;
   secret: string;
   profiles: readonly c.Profile[];
+  nativeSource?: NativeGatewayRelayPolicySource | undefined;
   control: Pick<ConsumerControlClient, "get" | "runAccess">;
   executionOrigin: string;
   env: Readonly<Record<string, string | undefined>>;
@@ -100,9 +105,16 @@ export function createDashboardGatewayProbeAccess(input: {
           row,
           input.env.ACCOUNT_GATEWAY_OPERATOR_WORKSPACE_ID,
         );
-        const profile = tuple.profileRef
-          ? profiles.get(tuple.profileRef)
-          : undefined;
+        const observation = await input.nativeSource?.read();
+        const profile = input.nativeSource
+          ? observation && input.nativeSource.isFresh(observation)
+            ? observation.policy.profiles.find(
+                (entry) => entry.profile.profileId === tuple.profileRef,
+              )?.profile
+            : undefined
+          : tuple.profileRef
+            ? profiles.get(tuple.profileRef)
+            : undefined;
         if (
           !row ||
           !profile ||
@@ -273,9 +285,12 @@ export function productionDashboardGatewayProbeAccess(
     )
   )
     return null;
-  const policy = readReviewRunGatewayRelayPolicy(
-    env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_POLICY ?? "",
-  );
+  const nativeSource = createNativeGatewayRelayPolicySource(env);
+  const policy = nativeSource
+    ? undefined
+    : readReviewRunGatewayRelayPolicy(
+        env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_POLICY ?? "",
+      );
   const origin =
     env.REVIEW_ROUTER_ACCOUNT_GATEWAY_CONTROL_ORIGIN ??
     env.REVIEW_ROUTER_ACCOUNT_GATEWAY_ORIGIN ??
@@ -284,7 +299,8 @@ export function productionDashboardGatewayProbeAccess(
     prisma,
     env,
     secret: env.AUTH_SECRET,
-    profiles: policy.profiles.map((entry) => entry.profile),
+    nativeSource,
+    profiles: policy?.profiles.map((entry) => entry.profile) ?? [],
     executionOrigin: origin,
     control: createConsumerControlClient({
       role: "consumer-control",

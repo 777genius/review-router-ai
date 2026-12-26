@@ -13,6 +13,7 @@ import type { PrismaClient } from "@prisma/client";
 import Fastify from "fastify";
 import {
   createDashboardGatewayProbeAccess,
+  productionDashboardGatewayProbeAccess,
   registerDashboardGatewayProbeAccessRoute,
 } from "./dashboard-gateway-probe-access";
 import {
@@ -290,3 +291,27 @@ it.each(["matching", "foreign", "malformed"] as const)(
     expect(JSON.stringify(result)).not.toContain("private-secret");
   },
 );
+
+it("starts native dashboard probes without granting static model access", async () => {
+  const issue = productionDashboardGatewayProbeAccess({} as PrismaClient, {
+    AUTH_SECRET: secret,
+    REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_ENABLED: "1",
+    REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_POLICY: JSON.stringify({
+      contract: "native-profiles/v1",
+      profiles: [{ profileId: "native-profile", outputTokens: 4096 }],
+      ingressBytes: 8192,
+      requestTimeoutMs: 10000,
+      waitBudgetMs: 0,
+      maxWaits: 0,
+      maxSessions: 4,
+      maxInFlight: 2,
+    }),
+    REVIEW_ROUTER_ACCOUNT_GATEWAY_ORIGIN: "https://gateway.example",
+    REVIEW_ROUTER_ACCOUNT_GATEWAY_PERSONAL_CONTROL_ORIGIN:
+      "https://gateway.example",
+    REVIEW_ROUTER_ACCOUNT_GATEWAY_PERSONAL_CONTROL_TOKEN:
+      "consumer-test-bearer",
+    REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER: "run-control-test-bearer",
+  });
+  expect(issue).toBeTypeOf("function");
+});
