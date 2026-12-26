@@ -46,7 +46,7 @@ export function SiteHeader({ profile }: SiteHeaderProps): React.ReactElement {
             </span>
           </span>
         </a>
-        <div className="-my-1 hidden min-w-0 lg:block lg:justify-self-center">
+        <div className="hidden min-w-0 lg:block lg:justify-self-center">
           <PrimaryNav signedIn={profile.signedIn} />
         </div>
         <div className="flex min-w-0 items-center justify-end gap-2 lg:justify-end">

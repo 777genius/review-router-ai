@@ -144,8 +144,8 @@ body::after {
 .rr-header-nav.gooey-nav {
   --gn-font: 0.68rem;
   --gn-x: 8px;
-  /* Items fill the whole header height (3.5rem at desktop widths). */
-  --gn-y: calc((3.5rem - 1.2em) / 2);
+  /* Items are exactly as tall as the Sign in and profile buttons. */
+  --gn-y: calc((2.75rem - 1.2em) / 2);
   font-family: var(--font-mono), monospace;
   letter-spacing: 0.14em;
   text-transform: uppercase;
