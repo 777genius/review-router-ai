@@ -1,4 +1,8 @@
 import {
+  uncertainPublicationReplayDecision,
+  isUnreplayableGitLabWrite,
+} from "../services/publication-operation-replay-policy";
+import {
   BeginReviewPublicationOperationStatus,
   ClaimReviewPublicationStatus,
   ReviewPublicationGateRejectedError,
@@ -488,33 +492,16 @@ export class ExecuteReviewV2PublicationOperation {
         });
       }
 
-      if (
-        potentialEffect &&
-        (begun.operation.publicationKind ===
-          ReviewPublicationKind.PrDescription ||
-          begun.operation.publicationKind ===
-            ReviewPublicationKind.ThreadReply ||
-          isUnreplayableGitLabWrite(command.provider, begun.operation))
-      ) {
-        const gitlabUnknown =
-          command.provider === ReviewV2ScmProvider.GitLab &&
-          begun.operation.publicationKind !== ReviewPublicationKind.ThreadReply;
+      const replayDecision = uncertainPublicationReplayDecision(
+        command.provider,
+        begun.operation,
+      );
+      if (potentialEffect && replayDecision) {
         return this.settlement.terminalizeKnownAmbiguity({
           command,
           operation: begun.operation,
           claim,
-          finalReason: gitlabUnknown
-            ? "gitlab_discussion_prior_write_unreconciled"
-            : begun.operation.publicationKind ===
-                ReviewPublicationKind.ThreadReply
-              ? "verified_reply_prior_write_unreconciled"
-              : "pr_description_prior_write_unreconciled",
-          lastErrorCode: gitlabUnknown
-            ? "gitlab_discussion_write_outcome_unknown"
-            : begun.operation.publicationKind ===
-                ReviewPublicationKind.ThreadReply
-              ? "verified_reply_write_outcome_unknown"
-              : "pr_description_write_outcome_unknown",
+          ...replayDecision,
         });
       }
 
@@ -837,15 +824,3 @@ const supersededBeforeWrite: ReadonlySet<string> = new Set([
   GITLAB_PUBLICATION_FRESHNESS_CHANGED,
   GITLAB_DIFF_VERSION_CHANGED,
 ]);
-
-function isUnreplayableGitLabWrite(
-  provider: ReviewV2ScmProvider,
-  operation: ReviewPublicationOperation,
-): boolean {
-  return (
-    provider === ReviewV2ScmProvider.GitLab &&
-    (operation.publicationKind === ReviewPublicationKind.Summary ||
-      operation.publicationKind === ReviewPublicationKind.SubmittedReview ||
-      operation.publicationKind === ReviewPublicationKind.ThreadReply)
-  );
-}

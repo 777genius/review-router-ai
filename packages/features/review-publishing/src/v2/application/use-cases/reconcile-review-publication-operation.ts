@@ -1,3 +1,4 @@
+import { uncertainPublicationReplayDecision } from "../services/publication-operation-replay-policy";
 import {
   type ReviewPublicationAttemptView,
   type ReviewPublicationGatewayObject,
@@ -328,21 +329,11 @@ export class ReconcileReviewPublicationOperation {
         };
       }
       if (!hasCurrentOperationObject(inventory, input.operation)) {
-        if (
-          input.operation.publicationKind ===
-            ReviewPublicationKind.PrDescription ||
-          input.operation.publicationKind ===
-            ReviewPublicationKind.ThreadReply ||
-          (input.command.provider === ReviewV2ScmProvider.GitLab &&
-            (input.operation.publicationKind ===
-              ReviewPublicationKind.Summary ||
-              input.operation.publicationKind ===
-                ReviewPublicationKind.SubmittedReview))
-        ) {
-          const gitlabUnknown =
-            input.command.provider === ReviewV2ScmProvider.GitLab &&
-            input.operation.publicationKind !==
-              ReviewPublicationKind.ThreadReply;
+        const replayDecision = uncertainPublicationReplayDecision(
+          input.command.provider,
+          input.operation,
+        );
+        if (replayDecision) {
           return {
             settled: true,
             result: await this.settlement.terminalizeOrRetry({
@@ -350,18 +341,7 @@ export class ReconcileReviewPublicationOperation {
               view: input.view,
               operation: input.operation,
               claim,
-              finalReason: gitlabUnknown
-                ? "gitlab_discussion_prior_write_unreconciled"
-                : input.operation.publicationKind ===
-                    ReviewPublicationKind.ThreadReply
-                  ? "verified_reply_prior_write_unreconciled"
-                  : "pr_description_prior_write_unreconciled",
-              lastErrorCode: gitlabUnknown
-                ? "gitlab_discussion_write_outcome_unknown"
-                : input.operation.publicationKind ===
-                    ReviewPublicationKind.ThreadReply
-                  ? "verified_reply_write_outcome_unknown"
-                  : "pr_description_write_outcome_unknown",
+              ...replayDecision,
             }),
           };
         }
