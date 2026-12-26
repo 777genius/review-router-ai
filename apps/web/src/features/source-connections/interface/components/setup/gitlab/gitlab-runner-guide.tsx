@@ -19,8 +19,8 @@ export function GitLabRunnerGuide({
       <p>
         Use a separate host for this runner. In the GitLab project open
         Settings, CI/CD, Runners and create a project runner with “Protected”
-        enabled. Give it a tag such as reviewrouter and enter the same tag here,
-        or leave both empty and enable “Run untagged jobs”.
+        enabled. Give it a tag such as reviewrouter and enter the same tag in
+        project setup, or leave both empty and enable “Run untagged jobs”.
       </p>
       <p>
         Register it on that host with the token GitLab shows (replace

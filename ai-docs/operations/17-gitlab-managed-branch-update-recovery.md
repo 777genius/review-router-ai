@@ -55,3 +55,28 @@ update. Run setup of the project again as the same person; it reconciles the
 branch instead of creating it twice. `gitlab_managed_branch_repair_required`
 means the branch or its protection differs from the receipt: apply steps 4
 and 5.
+
+## Before rolling back past runner tags
+
+A worker built before the runner tag option (migration
+`000203_gitlab_managed_branch_runner_tag`) does not know the tag. Its next image
+update rewrites `.gitlab-ci.yml` without `tags`, attests that file as correct and
+so removes the tag silently. The job then runs on any untagged runner or waits.
+
+1. Find tagged projects, read only:
+
+   ```sql
+   SELECT "sourceBaseUrl", "projectId", "managedBranchState"
+   FROM "GitLabProjectProvisioning" WHERE "managedBranchRunnerTag" IS NOT NULL;
+   ```
+
+2. Remove every one of them from `REVIEW_ROUTER_GITLAB_BRANCH_UPDATE_PROJECTS`.
+   `all` cannot exclude a project: replace it with an explicit list of untagged
+   projects, or leave it empty.
+3. No tagged project may be in `update_pending`: the worker finishes a pending
+   update even for a project that is not listed. Let the current worker finish it
+   (fix the cause as above if it is stuck), then check the state again. If it
+   cannot finish, do not start the older worker.
+4. Roll back. Older web, API and worker do not accept a tagged job, so reviews of
+   tagged projects do not run until you roll forward again. Leave the column in
+   place.

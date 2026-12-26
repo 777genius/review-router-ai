@@ -1,4 +1,5 @@
 BEGIN;
+SET LOCAL lock_timeout = '500ms';
 
 -- The runner tag chosen at setup. It is our record of what the managed job may
 -- contain: the branch content is checked against it and never supplies it.

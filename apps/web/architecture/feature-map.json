@@ -5467,6 +5467,12 @@
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-managed-review-branch.ts"
     },
+    "src/features/source-connections/adapters/server/gitlab-managed-branch-receipt.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-managed-branch-receipt.ts"
+    },
     "src/features/source-connections/adapters/server/gitlab-namespace-workspace.postgres.test.ts": {
       "feature": "source-connections",
       "sub": null,
@@ -5616,6 +5622,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-install-outcomes.tsx"
+    },
+    "src/features/source-connections/interface/components/setup/gitlab/gitlab-runner-guide.tsx": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-runner-guide.tsx"
     },
     "src/features/source-connections/interface/components/setup/gitlab/gitlab-runner-warnings.ts": {
       "feature": "source-connections",
