@@ -54,6 +54,26 @@ describe("DashboardWorkspaceTabs", () => {
   });
 });
 
+describe("DashboardWorkspaceTabs repository count", () => {
+  it("uses the singular for one repository", () => {
+    render(
+      <DashboardWorkspaceTabs
+        selectedWorkspaceId="one"
+        items={[
+          {
+            id: "one",
+            label: "get-tok",
+            repositoryCount: 1,
+            href: "/dashboard",
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("1 repo")).toBeTruthy();
+  });
+});
+
 describe("WorkspaceSwitcher pending organization links", () => {
   it.each([
     [

@@ -4116,6 +4116,12 @@
       "kind": "module",
       "target": "src/features/dashboard-navigation/application/memory-error-codes.ts"
     },
+    "src/features/dashboard-navigation/interface/components/section-icon-motion.css": {
+      "feature": "dashboard-navigation",
+      "sub": null,
+      "kind": "asset",
+      "target": "src/features/dashboard-navigation/interface/components/section-icon-motion.css"
+    },
     "src/features/dashboard-navigation/public.ts": {
       "feature": "dashboard-navigation",
       "sub": null,
