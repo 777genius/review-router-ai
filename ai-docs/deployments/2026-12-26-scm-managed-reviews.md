@@ -516,3 +516,18 @@ R11 remain open.
 On `20f73cbe9`, the GitLab integration package and the three Web
 inventory and installation contract files passed 457 tests in 44 files.
 Six opt-in cases skipped. The PostgreSQL inventory suite ran separately.
+
+The local Chromium R11 check at `27d4ed327` exercised the GitLab personal
+application form with a decoy token for an aborted submit, a rejected
+reconciliation and a successful redirect. The token reached the expected
+POST body once in each case. No marker appeared in the URL, headers,
+browser output, persisted browser state, or result page HTML. OCR
+recognized an independent visible witness and found no marker in six
+in-memory screenshots, including before submit with the field filled.
+No screenshot or network capture was saved.
+
+The final Web, API and worker log files from the stopped Hetzner stage
+contained zero matches for four exact temporary credential markers in
+55642 bytes. This checks the retained final logs only. The expected next
+evidence for R11 is the GitLab CI trace and artifact audit and an
+authenticated browser test against the running stage.
