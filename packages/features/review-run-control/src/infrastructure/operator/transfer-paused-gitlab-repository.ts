@@ -161,7 +161,16 @@ async function assertDrained(
 ) {
   // Provisioning can start before an identity exists. Fence even the
   // absent-row case until commit, aborting if an installer is writing.
-  await tx.$executeRaw`LOCK TABLE "GitLabProjectProvisioning" IN SHARE MODE NOWAIT`;
+  const [fence] = await tx.$queryRaw<{ acquired: boolean }[]>`
+    SELECT pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(
+      'rr:gitlab:provision:' || ${input.sourceBaseUrl}::text || ':' || ${input.projectId}::text, 0
+    )) AS acquired
+    FROM pg_catalog.pg_trigger
+    WHERE tgrelid = 'public."GitLabProjectProvisioning"'::regclass
+      AND tgname = 'gitlab_project_transfer_fence' AND tgenabled = 'O' AND tgtype = 23
+      AND tgfoid = 'public.guard_gitlab_project_transfer()'::regprocedure
+  `;
+  if (!fence?.acquired) throw new Error("gitlab_transfer_not_drained");
   const id = input.scmRepositoryIdentityId;
   const [result] = await tx.$queryRaw<{ busy: boolean }[]>`
     SELECT EXISTS (

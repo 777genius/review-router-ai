@@ -48,3 +48,12 @@ permissions but cannot acquire the table lock. The transaction preserved
 the original binding and retired zero connections. Do not activate this
 cutover on a deployed database before the provisioning fence is fixed
 and validated with the same grants.
+
+Migration 000208 replaces the table lock with a transaction lock for the
+exact GitLab origin and project. Provisioning takes the same lock before
+inserting its first journal entry. No new grants are required. On an isolated
+PostgreSQL 17.10 database with the canonical migration chain and configured
+API, web and worker grants, both lock orders failed closed. The same numeric
+ID on another origin was unaffected. The operator transfer then succeeded.
+The old binding could not write, existing history remained readable and
+GitHub lookup returned the same project. The stage cutover remains disabled.

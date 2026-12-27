@@ -182,7 +182,9 @@ describe.skipIf(!adminUrl)(
             },
           });
           if (scenario === "transfer with retained history") {
-            expect((await manager.unbindScmRepositoryIdentity(old)).status).toBe(Binding.Conflict);
+            expect(
+              (await manager.unbindScmRepositoryIdentity(old)).status,
+            ).toBe(Binding.Conflict);
             expect(await evidence(workspaceId)).toEqual(before);
             const input = {
               scmRepositoryIdentityId: idA,
@@ -237,6 +239,35 @@ describe.skipIf(!adminUrl)(
                 expectedAuthorityVersion: 1,
               }),
             ).rejects.toThrow("gitlab_transfer_scope_conflict");
+            const attempt = randomUUID();
+            const username = "reviewrouter_" + attempt.replaceAll("-", "");
+            await db.$executeRaw`INSERT INTO "User" (id, "updatedAt") VALUES (${tag}, now())`;
+            await db.$executeRaw`
+              INSERT INTO "GitLabUserAuthorization"
+              (id, "userId", "sourceBaseUrl", "clientId", "externalUserId", login, scope, revision, status,
+               "encryptedAccessToken", "encryptedRefreshToken", "accessTokenExpiresAt", "createdAt", "updatedAt")
+              VALUES (${tag}, ${tag}, ${a}, 'client', '987654', 'user', 'api', 1, 'active',
+                      'fixture', 'fixture', now()+interval '1 hour', now(), now())`;
+            const claim = (tx: Pick<PrismaClient, "$executeRaw">) =>
+              tx.$executeRaw`
+                INSERT INTO "GitLabProjectProvisioning"
+                  (id,"userId","workspaceId","authorizationId","authorizationRevision","sourceBaseUrl",
+                   "projectId",username,phase,"updatedAt")
+                VALUES (${attempt}::uuid,${tag},${workspaceId},${tag},1,${a},'42',${username},'claimed',now())`;
+            const rollback = new Error("discard uncommitted claim");
+            await expect(
+              db.$transaction(async (tx) => {
+                await claim(tx);
+                await expect(
+                  transferPausedGitLabRepository(db, input),
+                ).rejects.toThrow("gitlab_transfer_not_drained");
+                throw rollback;
+              }),
+            ).rejects.toBe(rollback);
+            await db.$transaction(async (tx) => {
+              await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('rr:gitlab:provision:' || ${a}::text || ':42', 0))`;
+              await expect(claim(db)).rejects.toThrow("gitlab_transfer_busy");
+            });
             const outcomes = await Promise.allSettled([
               transferPausedGitLabRepository(db, input),
               transferPausedGitLabRepository(db, input),
@@ -247,6 +278,9 @@ describe.skipIf(!adminUrl)(
             const success = outcomes.find((o) => o.status === "fulfilled");
             if (!success) throw new Error(JSON.stringify(outcomes));
             const moved = success.value;
+            await expect(claim(db)).rejects.toThrow(
+              "gitlab_provisioning_scope_changed",
+            );
             expect(moved.repositoryConnectionId).not.toBe(first);
             expect(moved.bindingVersion).toBe(original.version + 1);
             expect(
@@ -267,7 +301,9 @@ describe.skipIf(!adminUrl)(
                 bindingVersion: moved.bindingVersion,
               }),
             ).toBe(false);
-            await expect(scopes.canRequest(initialScope)).rejects.toThrow("review_request_authority_unavailable");
+            await expect(scopes.canRequest(initialScope)).rejects.toThrow(
+              "review_request_authority_unavailable",
+            );
             const remaining = await evidence(workspaceId);
             expect(remaining.has(first)).toBe(false);
             expect(remaining.get(second)).toEqual(before.get(second));
@@ -297,18 +333,30 @@ describe.skipIf(!adminUrl)(
             ).rejects.toThrow("repository_connection_retired");
             // A second transfer back must allocate another connection. Old
             // reviews for this workspace must still not match the new one.
-            await db.gitLabInstallation.update({where:{id:first},data:{namespacePath:input.fullName}});
-            const returned=await transferPausedGitLabRepository(db,{
-              ...input, repositoryConnectionId:moved.repositoryConnectionId,
-              workspaceId:target,targetWorkspaceId:workspaceId,targetInstallationId:first,
-              expectedBindingVersion:moved.bindingVersion,expectedAuthorityVersion:3,
+            await db.gitLabInstallation.update({
+              where: { id: first },
+              data: { namespacePath: input.fullName },
+            });
+            const returned = await transferPausedGitLabRepository(db, {
+              ...input,
+              repositoryConnectionId: moved.repositoryConnectionId,
+              workspaceId: target,
+              targetWorkspaceId: workspaceId,
+              targetInstallationId: first,
+              expectedBindingVersion: moved.bindingVersion,
+              expectedAuthorityVersion: 3,
             });
             expect(returned.repositoryConnectionId).not.toBe(first);
-            const again=await evidence(workspaceId);
-            expect(again.get(returned.repositoryConnectionId)).toEqual({latestRun:null,latestSuccess:null});
+            const again = await evidence(workspaceId);
+            expect(again.get(returned.repositoryConnectionId)).toEqual({
+              latestRun: null,
+              latestSuccess: null,
+            });
             expect(again.get(second)).toEqual(before.get(second));
             expect(again.has(first)).toBe(false);
-            await expect(scopes.canRequest(initialScope)).rejects.toThrow("review_request_authority_unavailable");
+            await expect(scopes.canRequest(initialScope)).rejects.toThrow(
+              "review_request_authority_unavailable",
+            );
             return;
           }
           expect((await manager.unbindScmRepositoryIdentity(old)).status).toBe(

@@ -1339,10 +1339,11 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000203_gitlab_managed_branch_runner_tag" &&
         name !== "000204_gitlab_automatic_app_registration" &&
         name !== "000205_gitlab_review_evidence" &&
+        name !== "000208_gitlab_project_transfer_fence" &&
         name !== "000207_gitlab_repository_retirement" &&
         name !== "000206_gitlab_admitted_publication_pause",
     );
-    expect(migrationNames).toHaveLength(216);
+    expect(migrationNames).toHaveLength(217);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1765,6 +1766,7 @@ describe("disposable dual-version rehearsal", () => {
       "000205_gitlab_review_evidence",
       "000206_gitlab_admitted_publication_pause",
       "000207_gitlab_repository_retirement",
+      "000208_gitlab_project_transfer_fence",
       "000150_skills_catalog_security",
       "000151_review_history",
       "000152_memory_automatic_source",
@@ -1936,6 +1938,7 @@ describe("disposable dual-version rehearsal", () => {
         "000205_gitlab_review_evidence",
         "000206_gitlab_admitted_publication_pause",
         "000207_gitlab_repository_retirement",
+        "000208_gitlab_project_transfer_fence",
       ].flatMap((migrationName) => [
         names.filter((name) => name !== migrationName),
         [...names, migrationName],
@@ -2152,6 +2155,7 @@ describe("disposable dual-version rehearsal", () => {
     "000205_gitlab_review_evidence",
     "000206_gitlab_admitted_publication_pause",
     "000207_gitlab_repository_retirement",
+    "000208_gitlab_project_transfer_fence",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
     (migration) => {
@@ -2282,6 +2286,7 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000203_gitlab_managed_branch_runner_tag" &&
                 name !== "000204_gitlab_automatic_app_registration" &&
                 name !== "000205_gitlab_review_evidence" &&
+                name !== "000208_gitlab_project_transfer_fence" &&
                 name !== "000207_gitlab_repository_retirement" &&
                 name !== "000206_gitlab_admitted_publication_pause" &&
                 name !== "000155_usage_member_report_index" &&

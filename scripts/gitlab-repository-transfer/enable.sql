@@ -16,6 +16,10 @@ BEGIN
           AND f.prosecdef AND (owner_role.rolsuper OR owner_role.rolbypassrls)
           AND has_function_privilege(app.oid,f.oid,'EXECUTE')
       )
+      OR NOT EXISTS (SELECT 1 FROM pg_trigger
+                     WHERE tgrelid = 'public."GitLabProjectProvisioning"'::regclass
+                       AND tgname = 'gitlab_project_transfer_fence' AND tgenabled='O' AND tgtype=23
+                       AND tgfoid = 'public.guard_gitlab_project_transfer()'::regprocedure)
       OR EXISTS (SELECT 1 FROM pg_policy WHERE polrelid=target)
       OR NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid=target
                      AND tgname='repository_retirement_guard' AND tgenabled='O')
