@@ -604,7 +604,7 @@ describe("compact summary contracts", () => {
     ).not.toContain("<picture>");
   });
 
-  it("renders both indicators for GitLab and grounds security risk in its own finding", () => {
+  it("uses text indicators for GitLab and grounds security risk in its own finding", () => {
     const markdown = renderReviewSummaryMarkdown({
       plan: planWith(
         [
@@ -619,7 +619,7 @@ describe("compact summary contracts", () => {
     expect(markdown).toContain("**Merge risk: Critical · Level 5 of 5**");
     expect(markdown).toContain("**Security risk: High · Level 4 of 5**");
     expect(markdown).toContain("reviewed commit");
-    expect(markdown).toContain("/review-risk/v1.svg?merge=5&security=4");
+    expect(markdown).not.toContain("/review-risk/v1.svg");
     expect(markdown).toContain("Security finding:");
     expect(markdown).toContain("https://gitlab.example/owner/repo/-/blob/");
   });

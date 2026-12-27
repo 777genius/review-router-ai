@@ -60,7 +60,6 @@ describe("reviewrouter-publish-review CLI", () => {
       "Bearer ghs-expired-token",
       "Bearer ghs-refreshed-token",
       "Bearer ghs-refreshed-token",
-      "Bearer ghs-refreshed-token",
     ]);
     expect(refreshBodies.map((body) => JSON.parse(body))).toEqual([
       {
@@ -74,8 +73,8 @@ describe("reviewrouter-publish-review CLI", () => {
   it.each([
     { state: "complete", banner: true, incomplete: false },
     { state: "incomplete", banner: true, incomplete: true },
-    { state: "unknown", banner: true, incomplete: false },
-    { state: undefined, banner: true, incomplete: false },
+    { state: "unknown", banner: false, incomplete: false },
+    { state: undefined, banner: false, incomplete: false },
   ])(
     "renders GitHub risk indicators while respecting review coverage: $state",
     async ({ state, banner, incomplete }) => {
@@ -97,6 +96,7 @@ describe("reviewrouter-publish-review CLI", () => {
           GITHUB_REPOSITORY: "owner/repo",
           PR_NUMBER: "1",
           GITHUB_SHA: "a".repeat(40),
+          REVIEWROUTER_BASE_SHA: "b".repeat(40),
           REVIEWROUTER_REVIEW_BANNER_BASE_URL: "https://public.example",
           REVIEWROUTER_REVIEW_STATE: state,
         },

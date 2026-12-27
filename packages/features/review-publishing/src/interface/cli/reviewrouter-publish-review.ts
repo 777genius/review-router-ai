@@ -292,7 +292,6 @@ function buildPublisherFromEnv(input: {
         readOptionalEnv(input.env, "REVIEWROUTER_GITLAB_API_BASE_URL") ??
         readOptionalEnv(input.env, "CI_API_V4_URL");
       return new GitLabReviewPublisher({
-        bannerBaseUrl,
         reviewState,
         token: readRequiredEnv(input.env, "REVIEWROUTER_GITLAB_TOKEN"),
         ...(apiBaseUrl ? { apiBaseUrl } : {}),
@@ -486,7 +485,7 @@ function helpText(): string {
     "",
     "Publishes a CI-local ReviewRouter findings artifact through the configured SCM provider.",
     "Required provider env is read from GitHub Actions or GitLab CI variables.",
-    "Optional risk banner: REVIEWROUTER_REVIEW_BANNER_BASE_URL (public HTTPS origin), REVIEWROUTER_REVIEW_STATE (complete|incomplete, from trusted review coverage).",
+    "Optional GitHub risk banner: REVIEWROUTER_REVIEW_BANNER_BASE_URL (public HTTPS origin), REVIEWROUTER_REVIEW_STATE (complete|incomplete, from trusted review coverage).",
     "",
   ].join("\n");
 }

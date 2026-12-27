@@ -163,6 +163,9 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
     },
   ): Promise<MergeRiskChangeFacts | undefined> {
     if (this.changeFacts) return this.changeFacts;
+    // A stable live base cannot stand in for the base actually reviewed.
+    const reviewedBase = plan.target.baseSha;
+    if (!reviewedBase) return undefined;
     if (plan.findings.some((finding) => finding.severity === "critical"))
       return undefined;
     const pullPath = `/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/pulls/${input.issueNumber}`;
@@ -171,7 +174,7 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
       if (
         !before ||
         before.headSha !== plan.target.headSha ||
-        (plan.target.baseSha && before.baseSha !== plan.target.baseSha)
+        before.baseSha !== reviewedBase
       ) {
         return this.warn("github_pull_request_files_revision_mismatch");
       }

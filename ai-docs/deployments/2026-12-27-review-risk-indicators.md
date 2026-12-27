@@ -17,4 +17,6 @@
 3. Activate the approved producer and immutable image through the existing rollout and verify their readbacks before promoting `workflow-v1`.
 4. Review one revision in each existing disposable GitHub and GitLab project. Verify both indicators, the reviewed SHA, evidence fallbacks, and the image through the provider. Verify the new summary on a new review.
 
+The hosted GitHub publisher canary on [disposable PR #2](https://github.com/777genius/rr-selfhost-direct-v2-e2e-20260730t120036z/pull/2) verified both layouts through GitHub Camo, levels 5 and 4 from synthetic findings, the unavailable-image fallback, and an in-place repeat publication. The fixture comment was removed. The separate App-first canary remains pending.
+
 Preserve the legacy SVG route for existing comments. To roll back publishing, restore the previous producer and image using the [standard rollback](../../deploy/hetzner/README.md#rollback) and keep the old registry entries while builds can still reference them.

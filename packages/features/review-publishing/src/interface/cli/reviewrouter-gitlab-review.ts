@@ -342,10 +342,6 @@ export async function runGitLabReviewCli(
       publisher: new GitLabReviewPublisher({
         token: publisherToken,
         apiBaseUrl: instance.apiUrl,
-        bannerBaseUrl: readOptionalEnv(
-          env,
-          "REVIEWROUTER_REVIEW_BANNER_BASE_URL",
-        ),
         fetchImpl: input.fetchImpl ?? fetch,
       }),
     },

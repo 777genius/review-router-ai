@@ -31,7 +31,6 @@ export { escapeGitLabQuickActions } from "../../v2/domain/gitlab-note-body";
 type FetchLike = typeof fetch;
 
 export type GitLabReviewPublisherOptions = {
-  readonly bannerBaseUrl?: string | undefined;
   readonly reviewState?: ReviewSummaryState | undefined;
   readonly token: string;
   readonly apiBaseUrl?: string | undefined;
@@ -96,7 +95,6 @@ const maxDiffPages = 100;
 
 export class GitLabReviewPublisher implements ReviewPublisherPort {
   private readonly token: string;
-  private readonly bannerBaseUrl: string | undefined;
   private readonly reviewState: ReviewSummaryState | undefined;
   private readonly apiBaseUrl: string;
   private readonly fetchImpl: FetchLike;
@@ -108,7 +106,6 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
       throw new Error("gitlab_review_publisher_token_required");
     }
     this.token = token;
-    this.bannerBaseUrl = options.bannerBaseUrl;
     this.reviewState = options.reviewState;
     this.apiBaseUrl = (options.apiBaseUrl ?? gitLabDotCom().apiUrl).replace(
       /\/+$/,
@@ -163,7 +160,6 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
       }),
       body: renderReviewSummaryMarkdown({
         plan: effectivePlan,
-        bannerBaseUrl: this.bannerBaseUrl,
         reviewState: this.reviewState,
         sourceBaseUrl: this.apiBaseUrl.replace(/\/api\/v4$/, ""),
         change: gitLabMergeRiskChangeFacts(diffs),
