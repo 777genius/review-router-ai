@@ -52,6 +52,7 @@ import type { ProviderConnectionCapabilitiesV3 } from "@agent-teams/account-gate
 import {
   createNativeGatewayRelayPolicySource,
   qualifiedGatewayRelayPolicy,
+  readNativeGatewayConsumerControl,
 } from "./native-gateway-relay-policy";
 import { PrismaProviderAccountRepository } from "@reviewrouter/features-provider-accounts";
 import { createProviderUsageActionSessionIssuer } from "./provider-usage-action-session.js";
@@ -1594,16 +1595,20 @@ export function composeReviewActionV2ProductionRoutes(input: {
         native: input.hostedRelay,
       })
     : undefined;
+  const nativeConsumerControl = readNativeGatewayConsumerControl(input.env);
   const accountGatewayConsumerControl = accountGatewayRelayPolicy
     ? createConsumerControlClient({
         role: "consumer-control",
         origin:
+          nativeConsumerControl?.origin ??
           accountGatewayControlOrigin ??
           requiredEnv(input.env, "REVIEW_ROUTER_ACCOUNT_GATEWAY_ORIGIN"),
-        token: requiredEnv(
-          input.env,
-          "REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER",
-        ),
+        token:
+          nativeConsumerControl?.token ??
+          requiredEnv(
+            input.env,
+            "REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER",
+          ),
         timeoutMs: Math.min(10000, accountGatewayRelayPolicy.requestTimeoutMs),
         responseBytes: accountModelCatalogResponseBytes,
       })
