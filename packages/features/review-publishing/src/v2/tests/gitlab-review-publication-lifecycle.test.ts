@@ -184,7 +184,7 @@ describe("GitLab publication lifecycle inventory", () => {
     expect(JSON.stringify(result.observations)).not.toContain("private reply");
     expect(JSON.stringify(result.observations)).not.toContain(target.token);
   });
-  it("treats system activity in a bot discussion as relevant interaction", async () => {
+  it("retains system activity without treating it as a human reply", async () => {
     const system = {
       ...note,
       id: 102,
@@ -195,7 +195,9 @@ describe("GitLab publication lifecycle inventory", () => {
       first: [{ ...discussion, notes: [note, system] }],
     }).adapter.resolveForReview(scope);
     if (result.status !== "available") throw new Error();
-    expect(result.observations[0]?.hasHumanReply).toBe(true);
+    expect(result.observations[0]?.hasHumanReply).toBe(false);
+    expect(result.observations[0]?.threadCommentCount).toBe(2);
+    expect(result.targets[0]?.hasRelevantInteractionAfterParent).toBe(true);
   });
   it("ignores a human copying the bot marker and records a human reply as interaction", async () => {
     const human = { ...note, id: 102, author: { id: 88, username: "human" } };

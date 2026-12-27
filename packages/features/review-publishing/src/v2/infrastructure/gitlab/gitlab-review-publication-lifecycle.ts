@@ -222,7 +222,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
           threadCommentCount: thread.notes.length,
           hasHumanReply: thread.notes
             .slice(1)
-            .some((note) => note.system || note.authorId !== target.botUserId),
+            .some((note) => !note.system && note.authorId !== target.botUserId),
           resolvable: parent.resolvable,
           position: parent.position,
         });
