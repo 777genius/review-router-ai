@@ -46,7 +46,10 @@ async function projectReady() {
 }
 describe("selected GitLab project setup", () => {
   it.each([
-    [{ ...target, canConnect: false, exists: false }, /needs to connect/],
+    [
+      { ...target, workspaceName: "Alice", canConnect: false, exists: false },
+      /An owner of this GitLab namespace needs to connect ReviewRouter first/,
+    ],
     [{ ...target, connectedByOther: true }, /Another person connected/],
   ])("blocks a connection that cannot succeed", async (blocked, message) => {
     vi.stubGlobal(
@@ -64,6 +67,25 @@ describe("selected GitLab project setup", () => {
     expect(
       screen.getByRole("button", { name: "Set up reviews" }),
     ).toHaveProperty("disabled", true);
+  });
+  it("explains namespace ownership when setup is refused after selection", async () => {
+    vi.stubGlobal(
+      "fetch",
+      setupFetch(
+        Response.json(
+          { error: { code: "gitlab_namespace_owner_required" } },
+          { status: 403 },
+        ),
+      ),
+    );
+    render(<GitLabAccountSetup {...props} />);
+    await projectReady();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    expect(
+      await screen.findByText(
+        /An owner of this GitLab namespace needs to connect ReviewRouter first/,
+      ),
+    ).toBeTruthy();
   });
   it("sends only the selected project", async () => {
     const fetch = setupFetch(

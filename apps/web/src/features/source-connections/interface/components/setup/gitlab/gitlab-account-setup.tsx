@@ -13,6 +13,7 @@ import { gitLabRunnerTagPattern } from "@reviewrouter/shared/scm";
 import { Button, LinkButton, TextField } from "@reviewrouter/ui";
 import {
   GitLabTargetNotes,
+  gitLabNamespaceOwnerRequired,
   parseTarget,
   type Target,
 } from "./gitlab-account-target";
@@ -302,8 +303,7 @@ export function GitLabAccountSetup({
         const messages: Record<string, string> = {
           gitlab_setup_consent_required:
             "Authorize GitLab setup on the repositories page first.",
-          gitlab_namespace_owner_required:
-            "An Owner of the top-level group needs to connect ReviewRouter first. After that you can connect this project yourself.",
+          gitlab_namespace_owner_required: gitLabNamespaceOwnerRequired,
           gitlab_project_namespace_unavailable:
             "GitLab did not show the top-level group of this project. Ask an Owner of that group to connect ReviewRouter first.",
           gitlab_project_already_connected:
