@@ -1112,7 +1112,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | U03 | pass | GitLab CE 19.7 personal application, PAT revoked before funded protected job 13, scoped dedicated runner and recorded publication. Other CE/EE versions require their own qualification. |
 | U04 | blocked | Existing client and repeat real OAuth passed with unchanged counts. Initial setup with a separately preconfigured default client is still unverified. |
 | U05 | blocked | Local OAuth, PostgreSQL and browser recoveries passed. Staging stale-form replay passed. Remaining live consent cancellation, account switch and registration denial require restored ingress. |
-| U06 | blocked | PostgreSQL and controlled browser tests cover group and personal roots. Live group Owner passed. Live Maintainer before and after an Owner and the personal namespace sequence require restored ingress. |
+| U06 | pass | Live role and namespace responses confirmed personal Owner/Maintainer and group Owner/Maintainer on existing projects. Controlled Chromium and PG17 verified first creation, subgroup reuse and no role or account copying. |
 | U07 | blocked | Model and account readiness branches covered locally. Complete browser transitions on both SCMs and adjacent-workspace isolation remain open. |
 | U08 | blocked | Self-managed override and natural inheritance each completed with expected depth and usage. GitHub, hosted GitLab and an actual multi-reviewer run remain open. |
 | U09 | pass | Controlled Chromium and PG17 verified the role/save matrix, stale cache and data hiding. Live GitLab CE confirmed direct/inherited Maintainer, Developer and lost access against the product permission adapter. |
@@ -1280,3 +1280,22 @@ unchanged. After a full page reload the tester selected the failed
 project manually, then confirmed that the successful project and
 workspace default were still unchanged. No cross-workspace details
 were returned.
+
+### U06 live role facts and persisted namespace reuse
+
+Reused self-managed projects 1, 2 and 3. The GitLab API returned the same
+personal namespace Owner for both viewers of project 1. It returned
+level 50 for the group Owner on project 2 and inherited level 40 for the
+Maintainer on project 3. The setup gateway consumed those sanitized API
+responses against the retained stage database. It allowed first setup
+for the personal Owner and rejected the personal Maintainer. When the
+group workspace already existed, the sibling project resolved to it
+for the inherited Maintainer without management authority.
+
+The controlled subgroup and personal browser/PG17 fixtures above
+add the first-connection and reuse writes, including unchanged donor
+model access. The new live witness was a permission and target read.
+It did not create projects, apps or workspaces. The two read-only test
+tokens returned 401 after revocation and the synthetic user's
+memberships were removed before blocking the user again. The setup,
+namespace and role suites passed all 42 tests.
