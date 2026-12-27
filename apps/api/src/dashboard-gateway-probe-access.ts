@@ -29,6 +29,7 @@ import {
 } from "@reviewrouter/features-rate-limits";
 import {
   createNativeGatewayRelayPolicySource,
+  readNativeGatewayConsumerControl,
   type NativeGatewayRelayPolicySource,
 } from "./native-gateway-relay-policy.js";
 import {
@@ -295,6 +296,26 @@ export function productionDashboardGatewayProbeAccess(
     env.REVIEW_ROUTER_ACCOUNT_GATEWAY_CONTROL_ORIGIN ??
     env.REVIEW_ROUTER_ACCOUNT_GATEWAY_ORIGIN ??
     "";
+  const gatewaySettings = {
+    role: "consumer-control" as const,
+    timeoutMs: 10000,
+    responseBytes: 65536,
+  };
+  const runControl = createConsumerControlClient({
+    ...gatewaySettings,
+    origin,
+    token: env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER,
+  });
+  const nativeReadSettings = readNativeGatewayConsumerControl(env);
+  // The native run-control credential can prepare an execution. Account
+  // readback uses the same scoped consumer role as capability discovery.
+  const accountReader = nativeReadSettings
+    ? createConsumerControlClient({
+        ...gatewaySettings,
+        origin: nativeReadSettings.origin,
+        token: nativeReadSettings.token,
+      })
+    : runControl;
   return createDashboardGatewayProbeAccess({
     prisma,
     env,
@@ -302,13 +323,7 @@ export function productionDashboardGatewayProbeAccess(
     nativeSource,
     profiles: policy?.profiles.map((entry) => entry.profile) ?? [],
     executionOrigin: origin,
-    control: createConsumerControlClient({
-      role: "consumer-control",
-      origin,
-      token: env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER ?? "",
-      timeoutMs: 10000,
-      responseBytes: 65536,
-    }),
+    control: { get: accountReader.get, runAccess: runControl.runAccess },
   });
 }
 export async function registerDashboardGatewayProbeAccessRoute(

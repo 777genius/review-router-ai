@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import * as c from "@agent-teams/account-gateway/contracts";
 import {
   GatewayError,
+  createConsumerControlClient,
   type ConsumerControlClient,
 } from "@agent-teams/account-gateway/http";
 import {
@@ -20,6 +21,14 @@ import {
   signGatewayProbeAccess,
   gatewayProbeAccessPath,
 } from "@reviewrouter/features-provider-accounts/gateway-probe";
+vi.mock("@agent-teams/account-gateway/http", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@agent-teams/account-gateway/http")>();
+  return {
+    ...actual,
+    createConsumerControlClient: vi.fn(actual.createConsumerControlClient),
+  };
+});
 const usage = vi.hoisted(() => ({ diagnostic: vi.fn(async () => {}) }));
 vi.mock("./provider-usage-gateway-recorder", () => ({
   createGatewayUsageRecorder: () => usage,
@@ -296,7 +305,8 @@ it.each(["matching", "foreign", "malformed"] as const)(
   },
 );
 
-it("starts native dashboard probes without granting static model access", async () => {
+it("starts native dashboard probes with separate catalogue and execution roles", () => {
+  const createClient = vi.mocked(createConsumerControlClient);
   const issue = productionDashboardGatewayProbeAccess({} as PrismaClient, {
     AUTH_SECRET: secret,
     REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_ENABLED: "1",
@@ -318,6 +328,12 @@ it("starts native dashboard probes without granting static model access", async 
     REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER: "run-control-test-bearer",
   });
   expect(issue).toBeTypeOf("function");
+  expect(createClient).toHaveBeenCalledWith(
+    expect.objectContaining({ token: "consumer-test-bearer" }),
+  );
+  expect(createClient).toHaveBeenCalledWith(
+    expect.objectContaining({ token: "run-control-test-bearer" }),
+  );
 });
 
 it("refuses a native probe when discovery is unavailable even if a static profile matches", async () => {
