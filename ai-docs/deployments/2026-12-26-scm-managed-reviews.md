@@ -1032,3 +1032,17 @@ used the same workspace and the Maintainer received no workspace role.
 The fixture checked the workspace and donor account state, confirming
 that no AI account or authority was copied. The browser recorded no
 errors. Evidence is in `tmp/visual-qa/u06/{browser.json,run.log}`.
+
+### R08 incomplete and confirmed publication on PostgreSQL
+
+The real evidence function and Web reader ran against a freshly migrated
+PostgreSQL 17.11 fixture. A completed computation under the current
+repository binding was visible as the latest run in three cases:
+awaiting publication, a partial result and an unknown publication
+outcome. None yielded a confirmed result link. Only the terminal
+succeeded publication paired with completed processing produced a link.
+The shared reader also verified that the link follows the current
+repository path after a rename. Both targeted suites passed, 13 tests
+in total. This covers evidence projection with controlled persisted
+states. Production retention and a live provider read outage remain
+separate checks.

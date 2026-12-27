@@ -118,6 +118,39 @@ describe.skipIf(!adminUrl)(
           if (scenario === "transfer with retained history") {
             await seedRelease(db, tag);
             await seedSuccess(db, workspaceId, first, idA, 7);
+            const publication = {
+              publicationAttemptId: first + "-publication",
+            };
+            const completion = { executionId: first };
+            for (const state of [
+              "awaiting_publication",
+              "blocked_partial",
+              "blocked_publication_unknown",
+            ] as const) {
+              await db.reviewPublicationAttemptV2.update({
+                where: publication,
+                data:
+                  state === "blocked_publication_unknown"
+                    ? { state: "terminal", terminalOutcome: "terminal_unknown" }
+                    : { state: "publishing", terminalOutcome: null },
+              });
+              await db.reviewCompletionProcess.update({
+                where: completion,
+                data: { state },
+              });
+              expect((await evidence(workspaceId)).get(first)).toMatchObject({
+                latestSuccess: null,
+                latestRun: { execution: "completed", completion: state },
+              });
+            }
+            await db.reviewPublicationAttemptV2.update({
+              where: publication,
+              data: { state: "terminal", terminalOutcome: "succeeded" },
+            });
+            await db.reviewCompletionProcess.update({
+              where: completion,
+              data: { state: "completed" },
+            });
             await seedSuccess(db, workspaceId, second, idB, 8);
           }
           await db.repositoryConnection.update({
