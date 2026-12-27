@@ -23,3 +23,20 @@ The hosted GitHub publisher canary on [disposable PR #2](https://github.com/777g
 The final rollout used [exact main CI](https://github.com/777genius/review-router-ai/actions/runs/52086619564) and the [attested paired release](https://github.com/777genius/review-router-ai/actions/runs/52090601464). Production backup `20261227-110059F` completed successfully. No Prisma migrations were pending. Previous producer attestations and GitLab bindings remain available for already admitted reviews.
 
 Preserve the legacy SVG route for existing comments. To roll back publishing, restore the previous producer and image using the [standard rollback](../../deploy/hetzner/README.md#rollback) and keep the old registry entries while builds can still reference them.
+
+## Full-width panel follow-up
+
+Hosted production deployed [`e91c66833645987927c5628cec6e114ec33801f6`](https://github.com/777genius/review-router-ai/pull/1177)
+on December 27. The production image was
+`sha256:adcb4db9b3960aaa41b408f3a06db1629b5da65592d4417c50f61bfef74f676f`.
+All four roles reported the expected revision and zero restarts. API readiness
+returned 200 and the runtime ACL checks passed. The public Web endpoint returned
+1200×168 and 480×272 risk SVGs, and the landing page included both indicators.
+The [public Action README](https://github.com/777genius/review-router/pull/429)
+also documents the indicators and their evidence limits.
+
+A [disposable GitLab pipeline](https://gitlab.com/777genius/reviewrouter-gitlab-smoke-mpsrmolc-til3f/-/pipelines/3252125876)
+ran the signed release image and reached production session exchange. Production
+returned `403 repository_not_registered`; the fixture did not publish an MR
+summary. The original CI configuration was restored and the disposable MR was
+closed.
