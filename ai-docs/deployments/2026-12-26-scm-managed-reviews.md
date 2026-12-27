@@ -1125,7 +1125,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | R04 | pass | Self-managed live head change superseded the stale job before execution; fresh head published and the human control note was unchanged. |
 | R05 | pass | Distinct origins with equal IDs, rename, retained history and operator transfer validated on PG17 with deployed grants. Transfer cutover remains disabled on the shared stage. |
 | R06 | blocked | Runner unavailability, no fallback or model use and conditional recovery guidance verified on self-managed. Remaining live access, installation, image and model states require stage. |
-| R07 | blocked | PG17 controlled failures and rotation passed. Live installation and rotation against qualified old and new images remain open. |
+| R07 | blocked | PG17 controlled failures, live concurrent setup and live publisher rotation on the old trusted image passed. A second signed baseline passed offline startup. The live protected-branch switch and recovery checks remain open. |
 | R08 | pass | Local and PG17 projection passed incomplete, partial, unknown, success, expired evidence and read-failure presentation cases. |
 | R09 | pass | Same isolated project exercised Basic and then managed protected execution with model usage; sibling kept inherited audience and no project token. Basic rollback artifacts remain quarantined. |
 | R10 | pass | Local contract third adapter with independent consent and summary-only recovery, without calls to GitHub or GitLab APIs. |
@@ -1455,3 +1455,28 @@ isolated database evidence for reproducibility.
 
 This closes the resumed stage only. The remaining acceptance cases in
 the matrix still require their respective live qualification.
+
+### Second signed runtime baseline
+
+[Main CI 52086619564](https://github.com/777genius/review-router-ai/actions/runs/52086619564)
+completed for source `4ef691253b82423a544ce76fff98336cdf5ae349`.
+The managed PG17 scenarios, DB contracts and private PG16-to-PG17
+rehearsal passed.
+[Runtime publication 52090314732](https://github.com/777genius/review-router-ai/actions/runs/52090314732)
+published `sha256:d3da7e96f3d299d82cfc3a5a84ceb29e20e1b6322c531040db4461c978503247`.
+The attestation check succeeded with the exact workflow, main ref,
+source SHA and GitHub-hosted runner restriction.
+
+Pulled the immutable digest on the dedicated Hetzner Debian guest and
+matched the source and engine image labels to the producing commit.
+The image's engine is `51ed28d64b880d492e6a2705f4501f8c32ab6c90`.
+With networking disabled and no host mounts or provider credentials,
+the sandbox probe returned `sandbox-ready` protocol version 1 and
+verified the context-gateway entrypoint hash.
+
+This establishes a second signed baseline for an isolated switch
+rehearsal. It has not been bound to a self-managed project or exercised
+by a GitLab pipeline. The branch pins the later recurrence fix
+`aa1423e830663bd3798f7e9dfa704e2f84ccd8e1`. R01 requires a signed
+runtime with that engine and real review revisions on both GitLab
+targets.
