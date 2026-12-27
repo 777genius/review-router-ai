@@ -724,3 +724,30 @@ worker could not fetch the MR and the affected webhook events exhausted
 their retries. The relay was restored on the same address, normal GitLab
 authentication and the existing OIDC issuer were verified, and a fresh
 ready event admitted head `6140815378710beb8ed373f2c5b20635f9ee027a`.
+
+The runtime-config diagnostic located a denied Account GET in the model
+settings reader. The isolated Gateway permits account reads with the
+consumer-control credential and reserves the scoped run-control credential
+for run preparation. ReviewRouter used the latter for both. Commit
+`3436db4b2` selects the already configured native consumer-control origin
+and credential for reads and usage reconciliation, retaining the existing
+legacy behavior and the scoped preparation credential. The API production
+build and 74 focused API tests passed on Hetzner. Temporary diagnostics
+recorded only stable error categories and source locations.
+
+Pipeline 29 on head `310c4af2feb4198f358c0d9552dcfb4c4db58232` passed
+runtime checkout and admitted an execution. Both work slots exhausted
+without a Gateway allocation, so it ended partial with zero usage. The
+isolated run-control grant allowed 30 minutes while the admitted
+configuration carried a six-hour authorization ceiling. A shorter
+authorization experiment also failed before execution. The Gateway was
+restored with the existing workspace and profile scopes, unchanged request
+limits, and a run-control lifetime matching ReviewRouter's six-hour ceiling.
+During that restart, its two durable worker slots were exhausted. The test
+Gateway was provisioned with eight slots through service configuration
+and reported ready. No accounting or custody row was removed.
+
+The sibling kept the same main commit and no project variables. Its
+post-cutover pipeline 31 used dedicated runner 4. Job 29 passed the
+`scope_witness` assertions for an inherited audience and absence of the
+project token. It did not run the review engine.
