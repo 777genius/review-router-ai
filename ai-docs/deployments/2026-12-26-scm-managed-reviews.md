@@ -250,3 +250,18 @@ SCM. After the process stopped between creating a note and saving its receipt,
 the prior build recovered the existing note. The current build then returned
 `already_completed`. The rehearsal retained one attempt, effect and receipt.
 Service rollback with the old image on a real runner is still open.
+
+R04 live evidence is MR !2 on the synthetic GitLab project. Job 14 was
+running for head `32cd1c31fdd6f48c60de7fe2bec8a102eda8bde7` when the
+fixed head `7c00eeb15e631b592d102a3b96ab19efe313231c` arrived. The prior
+intent became `superseded`. Job 14 exited with `gitlab_review_engine_failed`
+and had no execution, publication or usage record. Job 15 succeeded for
+the new head and published only summary note 14 with no findings. Human
+control note 12 retained its original content and timestamp. No other
+pipeline was created. The new execution used 4326 tokens over two calls.
+
+Job 15 was generation 1, request
+`review-request-7aca1775458774cf50a989bfa21968feb3e1c8b465c62a890bc7b0ce08e3c27a`,
+execution `rr:execution:ff6cb8600041bd698d4f022d346f7ba64502b15c`,
+and publication `publication-879cd36371fe30262d34475e312c4ec655d3407d`.
+The earlier job was superseded before a model execution was registered.
