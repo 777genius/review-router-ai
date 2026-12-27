@@ -10,6 +10,7 @@ import {
   readConfiguredProducerReleaseAttestations,
 } from "@reviewrouter/features-review-run-control/composition";
 import type { ReviewRuntimeCompatibility } from "@reviewrouter/features-provider-setup";
+import { validateAccountGatewayActionRef } from "@reviewrouter/features-workflow-provisioning";
 import {
   resolveHostedPoolActionRelease,
   resolveReviewRouterActionRef,
@@ -123,7 +124,12 @@ function configuredReviewRuntimeTargets(
       // A partial tuple does not make another route's candidate a target.
     }
   };
-  add(["account_gateway", "runner_local_responses"], () =>
+  add(["account_gateway"], () =>
+    validateAccountGatewayActionRef(
+      env.REVIEW_ROUTER_ACCOUNT_GATEWAY_ACTION_REF,
+    ),
+  );
+  add(["runner_local_responses"], () =>
     resolveReviewRouterCodexRotatingActionRef(env),
   );
   add(["runner_local_anthropic"], () => resolveReviewRouterActionRef(env));
