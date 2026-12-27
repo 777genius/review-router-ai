@@ -543,3 +543,13 @@ kept trace and artifact bodies in memory and returned aggregate counts.
 The guest and runners stayed off. The working disk copy was removed after
 unmount. This adds self-managed CI evidence. GitLab.com CI and the
 authenticated browser on the running stage remain open for R11.
+
+For GitLab.com project 90739571, the three retained protected-review jobs
+19327431662, 19327467037 and 19327503832 each had one archived trace and
+no other artifacts. The three traces totaled 25227 bytes. The audit
+compared exact markers from the two revoked test OAuth applications by
+digest and scanned for complete GitLab token, signed JWT and private-key
+PEM patterns. All counts were zero. Only the counts and job metadata
+left the authorized browser session. No trace was saved and no job
+was restarted. R11 still needs the authenticated browser check against
+the running candidate.
