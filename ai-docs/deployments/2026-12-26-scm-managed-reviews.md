@@ -858,3 +858,33 @@ The run recorded six calls and 15,713 tokens, with no monetary cost
 reported. The stage runner was paused again after verification, the
 temporary GitLab operator token was revoked and both scheduling flags
 were restored to unpaused. This adds self-managed U11 coverage.
+
+## Architecture reassessment
+
+Reviewed source at `ec9b66fc9` against plan section 3.1 and baseline
+`d1ba2a609`. The ratings are engineering judgments based on the current
+boundaries and the integration tests.
+
+| Dimension | Baseline | Current | Evidence and remaining constraint |
+| --- | ---: | ---: | --- |
+| Clean Architecture | 7/10 | 8/10 | Protected GitLab installation runs in an application use case that receives lease, project, credentials, inventory, branch and webhook ports. The Web adapter still owns the concrete installation transaction and authorization context. |
+| SOLID | 6/10 | 7/10 | Publication planning and execution reuse narrow credential and capability ports. A summary-only adapter can omit inline operations. A production SCM still requires explicit composition, schema, authorization and event wiring. |
+| DRY | 6/10 | 7/10 | Both SCMs use the shared publication recovery and scheduling controls. Provider OAuth, trusted CI dispatch and the GitLab managed branch have distinct adapters. The remaining Basic retirement depends on consumer inventory. |
+| Adding an SCM | 5/10 | 6/10 | The R10 contract exercised a string repository ID, provider-specific consent and summary-only publication, including recovery of an accepted write after lost acknowledgement. Production parsing deliberately admits only GitHub and GitLab. A real third provider still needs identity, auth, inventory, webhook and checkout adapters. |
+
+The whole branch changed 16,115 lines across 271 files, counting additions
+plus deletions. Test and fixture files account for 5,750 lines, migrations
+for 265 and Markdown for 1,785. The remaining 8,315 include application
+code, governance maps and scripts. This is broader than the plan's
+initial application and targeted-test estimate. It includes later UI
+work, deployment guards, migration tooling and regression fixes from
+the live runs.
+
+For architecture work still needed before a real third SCM, estimate
+350–650 changed lines for the typed production registration and
+repository/source boundaries, plus 200–400 for contract and negative
+cases. Provider-specific auth, event ingress, checkout and publishing
+implementations depend on the selected SCM and sit outside that
+estimate. Preserve the existing AI selection and accounting contracts.
+Extend a provider-specific form or port only for capabilities the provider
+actually supports. No broad generic integration layer is needed.
