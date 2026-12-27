@@ -181,10 +181,11 @@ export class GitLabManagedBranchUpdateSweep {
     const { projectId, fullName } = scope;
     const runnerTag = scope.managedBranchRunnerTag ?? undefined;
     const receipt = { branch, commitSha, targetImage };
+    // A pending claim fixes the target, but its release binding can be
+    // revoked between attempts, including after a lost commit response.
+    await d.release.inspect(targetImage);
+    await lease.assertCurrent();
     if (scope.managedBranchState === "ready") {
-      // Check everything that can fail before the claim pauses dispatch.
-      await d.release.inspect(targetImage);
-      await lease.assertCurrent();
       await new GitLabProtectedBranchPolicyGateway(
         lease.accessToken,
         instance,

@@ -1,10 +1,19 @@
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { createConnectionTestDatabase } from "../../../../../../../packages/features/auth/src/tests/github-connection-postgres-fixture";
 import { PrismaGitLabPublisherJournal } from "./gitlab-project-publisher-journal";
 import { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 import { PrismaGitLabProtectedPublisherCredentialWriter } from "./gitlab-protected-publisher-credential";
+import { prepareProtectedGitLabPublisher } from "@reviewrouter/features-gitlab-integration";
 import { decryptGitLabPublisherCredential } from "@reviewrouter/features-auth";
 
 const adminUrl = process.env.AUTH_TEST_POSTGRES_ADMIN_URL;
@@ -161,6 +170,71 @@ describe.skipIf(!adminUrl)(
       await expect(journal.begin(input)).rejects.toThrow(
         "gitlab_project_setup_existing_or_repair_required",
       );
+    });
+
+    it("does not duplicate a bot when concurrent installs lose the account creation response and restart", async () => {
+      const accounts: string[] = [];
+      const provider = {
+        assertProjectReviewVariablesAbsent: vi.fn(async () => {}),
+        createAccount: vi.fn(
+          async ({ username }: { username: string }): Promise<never> => {
+            accounts.push(username);
+            throw new Error("account_create_response_lost");
+          },
+        ),
+        addDeveloper: vi.fn(),
+        createToken: vi.fn(),
+      };
+      const credentials = { save: vi.fn() };
+      const install = () =>
+        prepareProtectedGitLabPublisher(
+          { ...input, now: new Date() },
+          {
+            provider,
+            credentials,
+            assertCurrent: async () => {},
+            journal: new PrismaGitLabPublisherJournal(
+              database.prisma,
+              "https://gitlab.com",
+            ),
+          },
+        );
+      const attempts = await Promise.allSettled([install(), install()]);
+      expect(attempts).toEqual(
+        expect.arrayContaining([
+          {
+            status: "rejected",
+            reason: expect.objectContaining({
+              message: "gitlab_project_setup_repair_required",
+            }),
+          },
+          {
+            status: "rejected",
+            reason: expect.objectContaining({
+              message: "gitlab_project_setup_existing_or_repair_required",
+            }),
+          },
+        ]),
+      );
+      await expect(install()).rejects.toThrow(
+        "gitlab_project_setup_existing_or_repair_required",
+      );
+      const receipts = await database.prisma.gitLabProjectProvisioning.findMany(
+        {
+          where: {
+            projectId: input.projectId,
+            sourceBaseUrl: "https://gitlab.com",
+          },
+          select: { username: true, phase: true, tokenId: true },
+        },
+      );
+      expect(accounts).toHaveLength(1);
+      expect(receipts).toEqual([
+        { username: accounts[0], phase: "repair_required", tokenId: null },
+      ]);
+      expect(provider.addDeveloper).not.toHaveBeenCalled();
+      expect(provider.createToken).not.toHaveBeenCalled();
+      expect(credentials.save).not.toHaveBeenCalled();
     });
 
     async function suspendedFixture() {
