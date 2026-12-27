@@ -933,3 +933,21 @@ six checks. At 375 px the table was 960 px wide in a 343 px internal
 scroll area, which moved with the keyboard. This verifies the current
 Accounts layout on the live candidate. The broader U12 coverage for
 long subgroup paths and every error and return path remains separate.
+
+### R06 unavailable protected runner on self-managed GitLab
+
+On GitLab CE 19.7, both project runners were paused. The new head
+`6fe01d7fbe5898d45480c0f9543e5eabee3a3a35` on project 2 MR !2 produced
+one new request and one managed pipeline (37). Its only job (35),
+`reviewrouter:protected-review`, was pending with no runner assignment
+or start time. ReviewRouter was awaiting authorization. The stage counts
+for run authorizations and model usage calls stayed at 11 and 17.
+No Basic job was created for the new head.
+
+The test MR was closed and the pending job was verified canceled without
+ever starting. Both runners stayed paused. The test operator token was
+revoked, verified to return HTTP 401, and removed from the guest.
+
+This verifies dispatch and billing behavior for the runner case. A
+runner-specific recovery message in ReviewRouter was not verified. The
+other R06 failure modes retain their separate verification status.
