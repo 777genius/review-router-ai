@@ -265,3 +265,21 @@ Job 15 was generation 1, request
 execution `rr:execution:ff6cb8600041bd698d4f022d346f7ba64502b15c`,
 and publication `publication-879cd36371fe30262d34475e312c4ec655d3407d`.
 The earlier job was superseded before a model execution was registered.
+
+## Repository permission qualification
+
+The isolated Chromium and PostgreSQL 17.11 rehearsal passed 13 U09/U10
+scenarios after `9ed065e08` and `1ab75f152`. The first fix allows the
+initial confirmed Maintainer grant on read. The second gives distinct
+messages for revoked GitLab access and a temporary GitLab read failure.
+Existing write checks still revalidate the live role and workspace policy.
+The public server boundary test is in `2917d96bf`.
+
+Owner and Admin could save under the administrator-only policy. Maintainer
+could save with the normal policy. Developer, a user without access and a
+user losing access with an open form could not save. The mixed operation
+saved one of two projects. Retrying just the failed project preserved the
+successful project version and workspace default. After reloading the page,
+the failed project had to be selected manually. This rehearsal used an
+isolated admin database role and synthetic provider responses.
+Evidence is in `tmp/save-qualification/REPORT.md`.
