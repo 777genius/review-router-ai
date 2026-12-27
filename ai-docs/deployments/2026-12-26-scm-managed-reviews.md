@@ -1147,3 +1147,25 @@ real-workspace boundary fixtures. The diagnostics about historical
 absolute documentation references were informational. No source fixtures
 remained after qualification. The existing local deletion of the bundled
 Linux Codex archive was outside these commits.
+
+### Local GitLab runtime and Action release checks
+
+Hetzner built an amd64 image locally with the checked-in Dockerfile and
+exact application `1f64cf0906dbdc0ac291f4cc2757b4c664d9047f` and engine
+`7dae5900bca28d31db5d5b04e276c8a1674ed75b` labels. The local image ID is
+`sha256:d6c109d5a6b5d00375760ff3d5cd7e144e8b74f124befaf9965ef505c37c5291`.
+The host's default build bridge was unavailable. Host networking was used
+for dependency download only. CLI help and the managed engine entry point
+ran with networking disabled. Git, bubblewrap and the two packaged Codex
+versions reported their versions from a read-only container. This local
+image was not pushed, enrolled or substituted for a trusted runtime.
+
+Node 24 on Hetzner regenerated the committed Action bundles byte for
+byte from the exact candidate. The unit run in the exact Git checkout
+passed 4,463 tests and reproduced one timing-dependent case. Its
+fixture emitted invalid protocol responses, allowing parsing to fail
+before the cumulative limit depending on stream chunking. Engine
+commit `aa1423e830663bd3798f7e9dfa704e2f84ccd8e1` changes the fixture
+to send bounded batches of ignored lines and leaves runtime sources and
+bundles unchanged. The isolated suite passed all ten tests. The complete
+Linux unit rerun is required before qualifying this new source commit.
