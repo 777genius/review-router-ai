@@ -1113,7 +1113,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | U04 | pass | A preconfigured manual app completed first live setup consent without a PAT. Prior live replay with an existing client preserved installation, publisher and webhook counts. The new grant also persisted through browser sign-in and reload. |
 | U05 | pass | Local PostgreSQL covered expiration, cross-session and registration refusal. Live GitLab verified cancellation, replay, invalid registration credential, a pending callback returning after its stage deadline and a different GitLab user, without changing the prior grant. |
 | U06 | pass | Live role and namespace responses confirmed personal Owner/Maintainer and group Owner/Maintainer on existing projects. Controlled Chromium and PG17 verified first creation, subgroup reuse and no role or account copying. |
-| U07 | blocked | Model and account readiness branches covered locally. Complete browser transitions on both SCMs and adjacent-workspace isolation remain open. |
+| U07 | blocked | Model and account readiness branches and PostgreSQL isolation between GitHub and GitLab workspace defaults passed. Complete live browser transitions on both SCMs remain open. |
 | U08 | blocked | Self-managed override and natural inheritance each completed with expected depth and usage. GitHub, hosted GitLab and an actual multi-reviewer run remain open. |
 | U09 | pass | Controlled Chromium and PG17 verified the role/save matrix, stale cache and data hiding. Live GitLab CE confirmed direct/inherited Maintainer, Developer and lost access against the product permission adapter. |
 | U10 | pass | Controlled stage and PG17 saved one of two, retained the successful version on reload and retried only the failed project. Server checks reject foreign repository IDs and incompatible GitLab reviewer configuration. |
@@ -1609,3 +1609,15 @@ missing configuration still leads to workspace provider setup.
 The wizard, dashboard projection and shared presentation suites passed
 77 cases. Web and GitLab integration typechecks passed. The combined
 live browser transitions on both SCMs remain open.
+
+### U07 adjacent workspace configuration isolation on PostgreSQL
+
+On a disposable migrated local PG17 database, saved a Gateway default
+for the GitLab workspace and verified that the GitHub repository still
+needed a selection. Saved a different model and binding in the GitHub
+workspace, then reloaded both repositories with the production policy
+reader. The GitLab policy was byte-equivalent in the returned values,
+including its revision token. Trying to select the adjacent workspace's
+profile was refused and neither version changed. This was a storage and
+application contract check. The browser and live Gateway were outside
+this run. Nine storage tests and the review-config typecheck passed.
