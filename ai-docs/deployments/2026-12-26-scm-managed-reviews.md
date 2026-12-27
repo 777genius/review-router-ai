@@ -234,3 +234,19 @@ were unchanged. The active connection exposes Disconnect, so a fresh
 OAuth exchange and initial manual registration with a ready client
 were not exercised in this pass. The sanitized counts are recorded in
 `tmp/gitlab-vm/U04-20261227.md`.
+
+The re-enrolled self-managed GitLab CE 19.7.0 project completed protected
+job 13 on the dedicated Debian runner after the registration PAT was
+revoked. A diff note (ID 10) was observed in MR !1. ReviewRouter recorded
+generation 1 for head `ef7c56c040e5634a2b6c9bd26282dea3e3b73001`,
+request `review-request-927bda2de60d984132b83fff590bffe27f6d97ccead9ef9abf06bc0b0667393b`,
+execution `rr:execution:85335ccf918be94dbdaf144c51617f01f8a88219`,
+and publication `publication-f9db72ed845265be97ce8e9f7bca807bb7e0d772`.
+Execution completed and publication succeeded. Usage reconciled to
+16770 tokens over five calls. This run used the previous runtime for U03.
+
+The R12 rehearsal used a separate PostgreSQL 17.10 instance and a simulated
+SCM. After the process stopped between creating a note and saving its receipt,
+the prior build recovered the existing note. The current build then returned
+`already_completed`. The rehearsal retained one attempt, effect and receipt.
+Service rollback with the old image on a real runner is still open.
