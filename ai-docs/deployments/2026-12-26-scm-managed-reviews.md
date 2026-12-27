@@ -109,3 +109,20 @@ The original synthetic GitLab and Debian runner guests stopped at their
 configured lifetime. Restore their existing disks and verify their identities
 before reusing the lab. The separate ReviewRouter API and web health
 endpoints returned 200 at the continuation check.
+
+## Durable identity receipts for hosted MR !1
+
+All three executions belong to repository connection
+`cf3a1f9188f734ab05e9c6d1b` and workspace
+`cmy4nmnxa0005l22rpfec9s86`.
+
+| Pipeline   | Generation | Request                                                                         | Execution                                             | Publication                                          |
+| ---------- | ---------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------- |
+| 3250195955 | 1          | review-request-9feee692-2c6a-4a30-9105-7f98570e89c1                             | rr:execution:9326e625238ff8a9a8f7984ae6d380a64d568fb0 | publication-8f7d27c474ba919bb333fb278bfd4c14db28813d |
+| 3250201983 | 2          | review-request-baef6a739b5630102ee6dd29b9cb45ca68c8cb28631eb72935158369de81eedc | rr:execution:5b4cd3141bed5d205d8835a483c28be3e8c12459 | publication-39a057f80e49e6ba7ac99f1f6723d544da5094a4 |
+| 3250208473 | 3          | review-request-dba07f58a351511e4b50b3291eec0d83f64f8025287ae565102899c3b06198fc | rr:execution:0634b0c7e324acd6315d62cf8829fd6dd0d95f33 | publication-a3700cc1e04b82a7beab584705325e8bef73cfe2 |
+
+All three execution states were `completed` and publication outcomes were
+`succeeded` in the staging database. Generations 2 and 3 still fail R01
+as described above. Successful publication alone does not imply correct
+discussion reconciliation.
