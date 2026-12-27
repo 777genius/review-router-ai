@@ -399,3 +399,64 @@ did not run a live SCM job against the rolled-back services. The
 rehearsal used the compiled executor for recovery and did not rely on
 the empty worker-once queue for that result. The isolated database and
 processes were removed. Evidence is in `tmp/r12-53d/result.md`.
+
+## Live GitHub App qualification
+
+The temporary Hetzner API, worker and Web ran candidate `2bafb4c13`.
+A separate private GitHub App installed on exactly one existing disposable
+repository, external ID 1255760274. The user authenticated through the
+GitHub callback and connected that installation. ReviewRouter discovered
+one repository and initially asked for a model. The owner selected the
+shared test Account Gateway profile with `gpt-5.6-sol` and Low depth.
+
+The generated [setup PR](https://github.com/777genius/rr-saas-fresh-e2e-20260601-github/pull/1)
+was merged at `391ac4dc5343c9346d405e18842a78f47937d834`. The workflow
+dispatches to the public `workflow-v1` release and uses the temporary API.
+It contains no credentials. The release resolved to
+`0fd13aeef368fa553a6e41150424435e0d1a9500`; the entrypoint digest
+`4c03ef812294dedc3e4f28795fa9ffb3476629a106cf47b5514a0d8bf84ca6ae`
+matched the release record. The canonical workflow, protocol manifest and
+context entrypoint matched the previously attested release byte for byte.
+
+The [synthetic PR](https://github.com/777genius/rr-saas-fresh-e2e-20260601-github/pull/2)
+used head `0b4067a1e091ff87205b4df5bf4c6fd9632823b6`. A manual dispatch
+preflight was canceled before authorization. Automatic runs 52067894995
+and 52068056703 stopped without any model calls because partial rollout
+enabled intent ingress before the size admission gate. After enabling
+the gate, the same webhook request recovered into
+[run 52068294218](https://github.com/777genius/rr-saas-fresh-e2e-20260601-github/actions/runs/52068294218).
+The run succeeded. Generation 3, execution
+`rr:execution:2c81dd34d36486217335bea3005eeb4ceac83441`, completed.
+Publication `publication-d5884ac3c2fa1f1671e080461b44aaa3a11e354e`
+succeeded. The test App posted inline finding 5064868516 at
+`invoice.py:3` on the reviewed head. Only that run used the model.
+Five upstream calls reconciled to 15282 tokens in ReviewRouter. The
+provider did not report a currency amount.
+
+Commit `369c5d128` makes the dashboard use the same Account Gateway
+release selector as setup. Commit `a80688819` applies the prelease
+policy to existing bound GitHub intents during staged ingress. The fixes
+passed 36 dashboard and 120 API tests respectively. The successful live
+run used the earlier candidate with strict intent admission enabled.
+
+## GitLab Basic baseline
+
+On a separate private namespace on the temporary GitLab CE 19.7.0
+instance, Basic project 2 and sibling project 3 each used a
+project-scoped nonprivileged runner. Basic pipeline 23, job 21 on runner
+3, used pinned image `42ece762…` and reviewed MR !1 at
+`07313b2e61677434c49978b3c217fdc09b875c04`. Its OIDC exchange
+succeeded and bot 10 published exactly one note, 33. The run used a
+prepared model response and incurred no model usage. Sibling pipeline
+22, job 20 on runner 4, inherited the group audience and had no
+publisher token or Codex credential.
+
+R09 remains open. The protected installer rejects the existing Basic
+installation because it records the group path while managed expects
+the full project path. The publisher also rejects conflicting
+project-local variables before it creates credentials. No migration was
+attempted and the shared group audience was preserved. A single-project
+handover needs to keep the Basic configuration recoverable until managed
+publication and billing have been proved. The group installation must
+remain intact for siblings. The PostgreSQL reproduction and live job
+receipts are saved in `tmp/save-r09/REPORT.md`.
