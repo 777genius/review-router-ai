@@ -257,21 +257,18 @@ function buildPublisherFromEnv(input: {
   readonly fetchImpl: FetchLike;
   readonly onWarning: (code: string) => void;
 }): ReviewPublisherPort {
+  const coverage = readOptionalEnv(input.env, "REVIEWROUTER_REVIEW_STATE");
+  const reviewState =
+    coverage === "complete" || coverage === "incomplete" ? coverage : undefined;
+  const bannerBaseUrl = readOptionalEnv(
+    input.env,
+    "REVIEWROUTER_REVIEW_BANNER_BASE_URL",
+  );
   switch (input.provider) {
     case "github": {
-      const reviewState = readOptionalEnv(
-        input.env,
-        "REVIEWROUTER_REVIEW_STATE",
-      );
       return new GitHubSummaryReviewPublisher({
-        bannerBaseUrl: readOptionalEnv(
-          input.env,
-          "REVIEWROUTER_REVIEW_BANNER_BASE_URL",
-        ),
-        reviewState:
-          reviewState === "complete" || reviewState === "incomplete"
-            ? reviewState
-            : undefined,
+        bannerBaseUrl,
+        reviewState,
         token:
           readOptionalEnv(input.env, "REVIEWROUTER_GITHUB_TOKEN") ??
           readRequiredEnv(input.env, "GITHUB_TOKEN"),
@@ -295,6 +292,8 @@ function buildPublisherFromEnv(input: {
         readOptionalEnv(input.env, "REVIEWROUTER_GITLAB_API_BASE_URL") ??
         readOptionalEnv(input.env, "CI_API_V4_URL");
       return new GitLabReviewPublisher({
+        bannerBaseUrl,
+        reviewState,
         token: readRequiredEnv(input.env, "REVIEWROUTER_GITLAB_TOKEN"),
         ...(apiBaseUrl ? { apiBaseUrl } : {}),
         fetchImpl: input.fetchImpl,
@@ -487,7 +486,7 @@ function helpText(): string {
     "",
     "Publishes a CI-local ReviewRouter findings artifact through the configured SCM provider.",
     "Required provider env is read from GitHub Actions or GitLab CI variables.",
-    "Optional GitHub banner: REVIEWROUTER_REVIEW_BANNER_BASE_URL (public HTTPS origin), REVIEWROUTER_REVIEW_STATE (complete|incomplete, from trusted review coverage).",
+    "Optional risk banner: REVIEWROUTER_REVIEW_BANNER_BASE_URL (public HTTPS origin), REVIEWROUTER_REVIEW_STATE (complete|incomplete, from trusted review coverage).",
     "",
   ].join("\n");
 }

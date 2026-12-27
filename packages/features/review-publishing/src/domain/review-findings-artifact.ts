@@ -119,6 +119,7 @@ function normalizeArtifactFinding(value: unknown): ReviewFinding {
   }
   return {
     fingerprint: value.fingerprint,
+    ...(value.category === "security" ? { category: "security" as const } : {}),
     severity: value.severity,
     title: value.title,
     body: value.body,

@@ -29,6 +29,11 @@ export type GitHubSummaryReviewPublisherOptions = {
   readonly onWarning?: ((code: string) => void) | undefined;
 };
 
+type GitHubPullRequestRevision = {
+  readonly headSha: string;
+  readonly baseSha: string;
+};
+
 type GitHubPullRequestFile = {
   readonly filename?: unknown;
   readonly previous_filename?: unknown;
@@ -61,10 +66,10 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
   private tokenRefreshAttempted = false;
   private readonly changeFacts: MergeRiskChangeFacts | undefined;
   private readonly onWarning: ((code: string) => void) | undefined;
-  /** One file-list read per pull request head, however often it republishes. */
-  private readonly changeFactsByHead = new Map<
+  /** Cache live facts by the pair of revisions captured around pagination. */
+  private readonly changeFactsByRevision = new Map<
     string,
-    MergeRiskChangeFacts | undefined
+    MergeRiskChangeFacts
   >();
 
   constructor(options: GitHubSummaryReviewPublisherOptions) {
@@ -146,9 +151,8 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
   }
 
   /**
-   * Read the file list only when it can affect the score: never when the
-   * caller supplied facts, never for a critical finding (always 1/5), and at
-   * most once per pull request head.
+   * Diff facts are optional. A failed lookup or revision change must never
+   * block publication or attach mutable diff facts to the reviewed head.
    */
   private async changeFactsFor(
     plan: ReviewPublicationPlan,
@@ -161,54 +165,84 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
     if (this.changeFacts) return this.changeFacts;
     if (plan.findings.some((finding) => finding.severity === "critical"))
       return undefined;
-    const key = `${plan.target.repositoryFullName}#${input.issueNumber}@${plan.target.headSha}`;
-    if (this.changeFactsByHead.has(key)) return this.changeFactsByHead.get(key);
-    const facts = await this.readChangeFacts(input);
-    this.changeFactsByHead.set(key, facts);
-    return facts;
-  }
-
-  /**
-   * Diff facts only refine the merge-risk score, so an unreadable file list
-   * must not block the summary; the score then omits size and paths and the
-   * failure is reported through `onWarning`.
-   */
-  private async readChangeFacts(input: {
-    readonly owner: string;
-    readonly repo: string;
-    readonly issueNumber: number;
-  }): Promise<MergeRiskChangeFacts | undefined> {
+    const pullPath = `/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/pulls/${input.issueNumber}`;
     try {
-      let changedLines = 0;
-      let changedFiles = 0;
-      const paths = new Set<string>();
-      for (let page = 1; page <= maxPullRequestFilePages; page += 1) {
-        const files = await this.requestJson<GitHubPullRequestFile[]>({
-          method: "GET",
-          path: `/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/pulls/${input.issueNumber}/files?per_page=100&page=${page}`,
-          label: "github_pull_request_files_lookup",
-        });
-        if (!Array.isArray(files))
-          return this.warn("github_pull_request_files_invalid");
-        for (const file of files) {
-          if (typeof file.filename !== "string")
-            return this.warn("github_pull_request_files_invalid");
-          paths.add(file.filename);
-          if (typeof file.previous_filename === "string")
-            paths.add(file.previous_filename);
-          changedFiles += 1;
-          changedLines += count(file.additions) + count(file.deletions);
-        }
-        if (files.length < 100)
-          return { changedFiles, changedLines, paths: [...paths] };
+      const before = await this.readPullRequestRevision(pullPath);
+      if (
+        !before ||
+        before.headSha !== plan.target.headSha ||
+        (plan.target.baseSha && before.baseSha !== plan.target.baseSha)
+      ) {
+        return this.warn("github_pull_request_files_revision_mismatch");
       }
-      return { changedFiles, changedLines, partial: true, paths: [...paths] };
+      const key = `${pullPath}@${before.baseSha}...${before.headSha}`;
+      const cached = this.changeFactsByRevision.get(key);
+      if (cached) return cached;
+      const facts = await this.readChangeFacts(pullPath);
+      if (!facts) return undefined;
+      const after = await this.readPullRequestRevision(pullPath);
+      if (after?.headSha !== before.headSha || after.baseSha !== before.baseSha)
+        return this.warn("github_pull_request_files_revision_changed");
+      this.changeFactsByRevision.set(key, facts);
+      return facts;
     } catch (error) {
       const reason = error instanceof Error ? error.message : "unknown_error";
       return this.warn(
         `github_pull_request_files_unavailable:${reason.replaceAll(/[^a-zA-Z0-9_:-]/g, "_").slice(0, 120)}`,
       );
     }
+  }
+
+  private async readPullRequestRevision(
+    path: string,
+  ): Promise<GitHubPullRequestRevision | undefined> {
+    const pullRequest = await this.requestJson<{
+      readonly head?: { readonly sha?: unknown };
+      readonly base?: { readonly sha?: unknown };
+    } | null>({
+      method: "GET",
+      path,
+      label: "github_pull_request_revision_lookup",
+    });
+    const head = pullRequest?.head?.sha;
+    const base = pullRequest?.base?.sha;
+    if (
+      typeof head !== "string" ||
+      typeof base !== "string" ||
+      !/^[a-f0-9]{40}$/i.test(head) ||
+      !/^[a-f0-9]{40}$/i.test(base)
+    )
+      return undefined;
+    return { headSha: head.toLowerCase(), baseSha: base.toLowerCase() };
+  }
+
+  private async readChangeFacts(
+    pullPath: string,
+  ): Promise<MergeRiskChangeFacts | undefined> {
+    let changedLines = 0;
+    let changedFiles = 0;
+    const paths = new Set<string>();
+    for (let page = 1; page <= maxPullRequestFilePages; page += 1) {
+      const files = await this.requestJson<GitHubPullRequestFile[]>({
+        method: "GET",
+        path: `${pullPath}/files?per_page=100&page=${page}`,
+        label: "github_pull_request_files_lookup",
+      });
+      if (!Array.isArray(files))
+        return this.warn("github_pull_request_files_invalid");
+      for (const file of files) {
+        if (typeof file.filename !== "string")
+          return this.warn("github_pull_request_files_invalid");
+        paths.add(file.filename);
+        if (typeof file.previous_filename === "string")
+          paths.add(file.previous_filename);
+        changedFiles += 1;
+        changedLines += count(file.additions) + count(file.deletions);
+      }
+      if (files.length < 100)
+        return { changedFiles, changedLines, paths: [...paths] };
+    }
+    return { changedFiles, changedLines, partial: true, paths: [...paths] };
   }
 
   private warn(code: string): undefined {
