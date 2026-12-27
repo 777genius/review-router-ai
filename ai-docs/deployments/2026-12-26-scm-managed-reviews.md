@@ -1046,3 +1046,14 @@ repository path after a rename. Both targeted suites passed, 13 tests
 in total. This covers evidence projection with controlled persisted
 states. Production retention and a live provider read outage remain
 separate checks.
+
+The PG17 fixture also expired and removed one completion record using
+a retention cutoff. The evidence query retained the completed execution
+as history but removed its confirmed result link. With the installation
+and model still ready, presentation continued to offer a new merge
+request. A separate presentation test verified the same next action on
+an evidence read failure, retaining the previously known result when
+supplied. Targeted runs passed 27 tests and the 14-case presentation
+suite passed again after tightening the read-failure assertion. The
+retention fixture deletes only its own expired record. It does not
+exercise a production retention scheduler.

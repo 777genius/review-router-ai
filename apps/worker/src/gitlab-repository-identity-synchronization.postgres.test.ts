@@ -1,3 +1,4 @@
+import { presentGitLabReview } from "@reviewrouter/features-gitlab-integration";
 import { readFile } from "node:fs/promises";
 import { transferPausedGitLabRepository } from "@reviewrouter/features-review-run-control/composition";
 import { createHash, randomUUID } from "node:crypto";
@@ -387,6 +388,32 @@ describe.skipIf(!adminUrl)(
             });
             expect(again.get(second)).toEqual(before.get(second));
             expect(again.has(first)).toBe(false);
+            const retentionCutoff = new Date();
+            await db.reviewCompletionProcess.update({
+              where: { executionId: second },
+              data: { retainUntil: retentionCutoff },
+            });
+            expect(
+              await db.reviewCompletionProcess.deleteMany({
+                where: {
+                  executionId: second,
+                  retainUntil: { lte: retentionCutoff },
+                },
+              }),
+            ).toEqual({ count: 1 });
+            const pruned = (await evidence(workspaceId)).get(second);
+            expect(pruned).toMatchObject({
+              latestSuccess: null,
+              latestRun: { execution: "completed", completion: null },
+            });
+            expect(
+              presentGitLabReview({
+                setupStatus: "active",
+                configurationReady: true,
+                latestSuccess: pruned?.latestSuccess,
+                latestRun: pruned?.latestRun,
+              }),
+            ).toMatchObject({ status: "ready", action: "open_merge_request" });
             await expect(scopes.canRequest(initialScope)).rejects.toThrow(
               "review_request_authority_unavailable",
             );

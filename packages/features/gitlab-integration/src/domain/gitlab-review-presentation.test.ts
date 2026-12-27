@@ -41,8 +41,13 @@ describe("GitLab setup and dashboard presentation", () => {
         ...input,
         evidenceUnavailable: true,
         latestSuccess,
-      }).reason,
-    ).toBe("publication_evidence_unavailable");
+      }),
+    ).toMatchObject({
+      status: "ready",
+      reason: "publication_evidence_unavailable",
+      action: "open_merge_request",
+      latestSuccess,
+    });
     expect(
       presentGitLabReview({
         ...input,
