@@ -1538,3 +1538,20 @@ contract passed. The worker TypeScript check passed. The worker restart
 used a controlled GitLab adapter, and the separate Hetzner rehearsal
 exercised the real GitLab write. These runs do not establish the
 combined production worker and live post-switch pipeline.
+
+### Release integration preflight
+
+Merged application upstream `9eb1b3eed` locally. The resulting tree
+`cfa35ea823bd8ac3e7d0f9799a1bd179539dea8b` passed `pnpm check:fast`,
+including 57 package typechecks and the architecture checks. The isolated
+Action branch merged its upstream `28c75d0e` as `af7d27c4`. This
+added only README changes to the tested candidate and retained the exact
+engine pin as an ancestor.
+
+Verified on GitHub that the exact engine pin was still local. The runtime
+workflow requires that pin to be an ancestor of engine main, so the
+authorized release sequence starts with the engine PR. If its merge
+rewrites the commits, repin the resulting reviewed engine SHA before
+application main CI. The latest successful published baseline remains
+`d3da7e96…`. Both draft descriptions are prepared locally. No branches,
+PRs, runtime tags or deployment changes were published in this preflight.
