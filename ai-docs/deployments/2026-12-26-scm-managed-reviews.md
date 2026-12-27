@@ -1681,3 +1681,18 @@ showed the selected model and Add secret opened its credential dialog.
 The mobile setup panel fit the viewport. The fixture route uses a local
 catalogue, with no real GitHub authorization or account mutation. The
 preview process was stopped after the run.
+
+### Retained Gateway restart check
+
+The isolated Gateway database container is retained and publishes the
+management port over loopback. Both retained Node containers use a
+sleep command as their container entrypoint. Starting this wrapper
+does not bring up the Gateway listener. The management catalogue probe
+returned a transport failure, and a probe inside the shared namespace
+confirmed connection refused at the configured service port. The
+temporary wrapper was stopped again.
+
+A new live catalogue run requires the original Gateway service launch
+configuration or a freshly provisioned isolated Gateway. The transport
+result does not determine the state of the previously authorized Codex
+account. No account credential or inference request was sent.
