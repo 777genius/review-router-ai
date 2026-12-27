@@ -499,3 +499,20 @@ workflow-update action in completed GitHub Gateway setup. It passed
 The temporary Web, API, worker, public tunnels, Gateway and VM guests
 were stopped after readback. Disk state and the database were preserved
 for the outstanding checks.
+
+## R11 GitHub evidence and GitLab contract regression
+
+Reviewed the retained Actions logs for runs 52067894995, 52068056703,
+52068294218 and 52069007432. Compared five exact markers from the
+revoked disposable GitHub App credentials in memory. Across the four
+logs (119202 bytes), there were zero matches. The Actions artifact
+inventory returned zero uploaded artifacts for each run. The review
+PR, its inline and issue comments, and check results for both tested
+commits returned zero matches across 55008 bytes. No raw log, response
+body, or marker was written to disk. The audit covers those GitHub
+surfaces and exact values. The GitLab CI and staged browser portions of
+R11 remain open.
+
+On `20f73cbe9`, the GitLab integration package and the three Web
+inventory and installation contract files passed 457 tests in 44 files.
+Six opt-in cases skipped. The PostgreSQL inventory suite ran separately.
