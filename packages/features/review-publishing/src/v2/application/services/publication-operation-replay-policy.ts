@@ -6,7 +6,7 @@ import { ReviewV2ScmProvider } from "../ports/review-publication-execution-ports
 
 /** Missing marker evidence cannot authorize another non-replayable write. */
 export function uncertainPublicationReplayDecision(
-  provider: ReviewV2ScmProvider,
+  provider: string,
   operation: Pick<ReviewPublicationOperation, "publicationKind">,
 ): { readonly finalReason: string; readonly lastErrorCode: string } | null {
   // Retain the historical reason family, including legacy GitLab PR-body ops.
@@ -31,7 +31,7 @@ export function uncertainPublicationReplayDecision(
 }
 
 export function isUnreplayableGitLabWrite(
-  provider: ReviewV2ScmProvider,
+  provider: string,
   operation: Pick<ReviewPublicationOperation, "publicationKind">,
 ): boolean {
   return (

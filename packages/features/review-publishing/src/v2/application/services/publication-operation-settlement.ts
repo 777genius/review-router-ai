@@ -57,7 +57,7 @@ export class PublicationOperationSettlement {
   ) {}
 
   async terminalizeKnownAmbiguity(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<string>;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
     readonly finalReason: string;
@@ -71,7 +71,7 @@ export class PublicationOperationSettlement {
   }
 
   async terminalizeKnownOutcome(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<string>;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
     readonly finalOutcome:
@@ -217,7 +217,7 @@ export class PublicationOperationSettlement {
   }
 
   async terminalizeUnclaimedNoEffect(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<string>;
     readonly view: ReviewPublicationAttemptView;
     readonly operation: ReviewPublicationOperation;
     readonly finalReason: string;
@@ -277,7 +277,7 @@ export class PublicationOperationSettlement {
   }
 
   async terminalizeOrRetry(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<string>;
     readonly view: ReviewPublicationAttemptView;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
@@ -417,7 +417,7 @@ export class PublicationOperationSettlement {
   }
 
   async completeCanonicalOperation(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<string>;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
     readonly effect: ReviewPublicationExternalEffect;

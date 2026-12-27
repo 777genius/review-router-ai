@@ -59,26 +59,28 @@ type ReconciliationResult =
       readonly result: ReviewV2PublicationExecutionResult;
     };
 
-type PublicationOperationReconciliationDependencies = {
+type PublicationOperationReconciliationDependencies<Provider extends string> = {
   readonly attempts: ReviewPublicationAttemptQueryPort;
-  readonly freshness: ReviewV2PublicationFreshnessPort;
+  readonly freshness: ReviewV2PublicationFreshnessPort<Provider>;
   readonly compensation: ReviewV2PublicationCompensationPolicyPort;
   readonly operationCapabilities: ReviewV2OperationCapabilityIssuerPort;
-  readonly credentials: ReviewV2ScmCredentialAcquisitionPort;
+  readonly credentials: ReviewV2ScmCredentialAcquisitionPort<Provider>;
   readonly clock: ReviewV2PublicationClockPort;
 };
 
 /** Reconciles external inventory while keeping every credential session locally scoped. */
-export class ReconcileReviewPublicationOperation {
+export class ReconcileReviewPublicationOperation<
+  Provider extends string = ReviewV2ScmProvider,
+> {
   constructor(
-    private readonly dependencies: PublicationOperationReconciliationDependencies,
-    private readonly authority: PublicationExecutionAuthority,
+    private readonly dependencies: PublicationOperationReconciliationDependencies<Provider>,
+    private readonly authority: PublicationExecutionAuthority<Provider>,
     private readonly settlement: PublicationOperationSettlement,
     private readonly maxMarkerPages: number,
   ) {}
 
   async removeStalePendingReviewBeforeMutation(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly operation: ReviewPublicationOperation;
     readonly permit: ReviewPublicationPermitIdentity;
     readonly claim: ReviewPublicationClaimTerm;
@@ -236,7 +238,7 @@ export class ReconcileReviewPublicationOperation {
   }
 
   async reconcileBeforeRetry(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly view: ReviewPublicationAttemptView;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
@@ -392,7 +394,7 @@ export class ReconcileReviewPublicationOperation {
   }
 
   async reconcileAfterMutationFailure(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
     readonly capability: ReviewPublicationOperationCapabilityFacts;
@@ -462,7 +464,7 @@ export class ReconcileReviewPublicationOperation {
   }
 
   async settleInventory(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
     readonly capability: ReviewPublicationOperationCapabilityFacts;
@@ -710,7 +712,7 @@ export class ReconcileReviewPublicationOperation {
   }
 
   async handleStaleKnownEffect(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
     readonly permit: ReviewPublicationPermitIdentity;

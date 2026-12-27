@@ -73,10 +73,12 @@ type AcquiredClaim = {
   readonly claim: ReviewPublicationClaimTerm;
 };
 
-export class ExecuteReviewV2PublicationOperation {
+export class ExecuteReviewV2PublicationOperation<
+  Provider extends string = ReviewV2ScmProvider,
+> {
   private readonly settlement: PublicationOperationSettlement;
-  private readonly authority: PublicationExecutionAuthority;
-  private readonly reconciliation: ReconcileReviewPublicationOperation;
+  private readonly authority: PublicationExecutionAuthority<Provider>;
+  private readonly reconciliation: ReconcileReviewPublicationOperation<Provider>;
   /** Last publication whose live facts were current when an operation settled. */
   private lastSettled: {
     readonly publicationAttemptId: string;
@@ -84,7 +86,7 @@ export class ExecuteReviewV2PublicationOperation {
   } | null = null;
 
   constructor(
-    private readonly dependencies: ReviewV2PublicationExecutorDependencies,
+    private readonly dependencies: ReviewV2PublicationExecutorDependencies<Provider>,
     private readonly policy: ReviewV2PublicationExecutorPolicy,
   ) {
     assertPolicy(policy);
@@ -130,7 +132,7 @@ export class ExecuteReviewV2PublicationOperation {
   }
 
   async execute(
-    requestedCommand: ReviewV2PublicationExecutionCommand,
+    requestedCommand: ReviewV2PublicationExecutionCommand<Provider>,
   ): Promise<ReviewV2PublicationExecutionResult> {
     assertCommand(requestedCommand);
     let view = await this.dependencies.attempts.findById(
@@ -185,7 +187,7 @@ export class ExecuteReviewV2PublicationOperation {
     const reconcilingAggregateSibling =
       operationForExecution.publicationOperationId !==
       requestedOperation.publicationOperationId;
-    const command: ReviewV2PublicationExecutionCommand = {
+    const command: ReviewV2PublicationExecutionCommand<Provider> = {
       ...requestedCommand,
       publicationOperationId: operationForExecution.publicationOperationId,
     };
@@ -733,7 +735,9 @@ export class ExecuteReviewV2PublicationOperation {
    * check. It only picks which operation goes first; the begin gate and the
    * check before the write still run.
    */
-  private settledJustNow(command: ReviewV2PublicationExecutionCommand) {
+  private settledJustNow(
+    command: ReviewV2PublicationExecutionCommand<Provider>,
+  ) {
     return (
       command.provider === ReviewV2ScmProvider.GitLab &&
       this.lastSettled?.publicationAttemptId === command.publicationAttemptId &&
@@ -743,7 +747,7 @@ export class ExecuteReviewV2PublicationOperation {
   }
 
   private async acquireClaim(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly view: ReviewPublicationAttemptView;
     readonly operation: ReviewPublicationOperation;
     readonly reconciliationOnly: boolean;
