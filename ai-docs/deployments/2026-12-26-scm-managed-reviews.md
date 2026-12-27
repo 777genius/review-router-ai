@@ -89,3 +89,23 @@ Its original callback, setup and webhook values are recorded in the ignored
 GitHub confirmation. Verify saved settings and restore them after testing.
 Temporary GitLab applications and project resources still require cleanup.
 No production rollout or public runtime update has occurred.
+
+## Recurrence candidate awaiting live verification
+
+Engine commit `a2ae1f7772b2445cc29b72609901f5374916502d` is available
+in the separate local engine worktree. Its 268 targeted tests passed, together
+with TypeScript and ESLint. It links a repeated finding to a unique active
+historical lineage when the current anchor and claim agree. It keeps
+ambiguous matches and different defects separate. This does not grant
+resolution authority to a stale position.
+
+The candidate also contains the provider-neutral pending-request wording.
+The GitLab engine pin is updated locally for the next image build. Neither
+the source nor the runtime image is published yet. Live R01 must use a fresh
+MR in the existing disposable project because the original MR intentionally
+retains two historical duplicate threads.
+
+The original synthetic GitLab and Debian runner guests stopped at their
+configured lifetime. Restore their existing disks and verify their identities
+before reusing the lab. The separate ReviewRouter API and web health
+endpoints returned 200 at the continuation check.
