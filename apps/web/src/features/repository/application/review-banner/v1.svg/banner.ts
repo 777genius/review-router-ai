@@ -1,3 +1,4 @@
+import { reviewBannerWidths } from "./dimensions";
 import { mergeRiskLabel, type MergeRiskScore } from "@reviewrouter/shared";
 import { legacyReviewBannerSvg } from "./legacy-banner";
 import { reviewBannerLogo } from "./logo";
@@ -279,7 +280,7 @@ function verificationHeadline(input: ReviewBannerInput): Headline {
 
 function renderBanner(input: ReviewBannerInput): string {
   const compact = input.layout === "compact";
-  const width = compact ? 480 : 1200;
+  const width = reviewBannerWidths[input.layout];
   const height = compact ? 360 : 280;
   const dark = input.theme === "dark";
   const auto = input.theme === "auto";
