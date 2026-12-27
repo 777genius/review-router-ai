@@ -531,3 +531,15 @@ contained zero matches for four exact temporary credential markers in
 55642 bytes. This checks the retained final logs only. The expected next
 evidence for R11 is the GitLab CI trace and artifact audit and an
 authenticated browser test against the running stage.
+
+The self-managed GitLab CI trace and artifact audit ran offline against a
+read-only mount of a disposable copy of the stopped GitLab guest disk. It
+covered jobs 13 and 15–19 in project 1, Basic job 21 in project 2 and the
+sibling job 20 in project 3. The eight traces (42069 bytes) and one artifact
+archive (one file, 144 uncompressed bytes) contained zero matches for four
+exact temporary credential markers. There were also zero matches for
+complete GitLab token, signed JWT or private-key PEM patterns. The scanner
+kept trace and artifact bodies in memory and returned aggregate counts.
+The guest and runners stayed off. The working disk copy was removed after
+unmount. This adds self-managed CI evidence. GitLab.com CI and the
+authenticated browser on the running stage remain open for R11.
