@@ -1003,3 +1003,19 @@ role facts and do not replace a live Maintainer consent flow. On the
 temporary GitLab stage the owner path created the real `r09` group
 workspace, but the live Maintainer and personal namespace sequences
 remain open.
+
+### Runner guidance on the live Web candidate
+
+Hetzner built `8b7ae2b0a` in a separate directory from the prior Web
+candidate. All 57 build tasks completed. The candidate returned HTTP
+200 on a loopback smoke port, then on the public stage after switching
+only Web. A full build caught an omitted property in the setup response
+parser, corrected in this candidate with three parser regression cases.
+
+The authenticated Brave setup page for project 2 rendered both the
+previous verified review status and the new pending-job guidance.
+The text named the online, unpaused, protected-branch and job tag checks.
+At 1,312 px, the page width matched the viewport. This verifies the
+conditional recovery guidance on a project with an existing result.
+It does not claim that ReviewRouter observed a runner assignment, and
+the repository details surface was tested locally.
