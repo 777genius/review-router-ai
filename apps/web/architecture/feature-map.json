@@ -4941,6 +4941,12 @@
       "kind": "module",
       "target": "src/features/repository/application/repository-setup-issues.ts"
     },
+    "src/features/repository/application/review-banner/v1.svg/dimensions.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/review-banner/v1.svg/dimensions.ts"
+    },
     "src/features/repository/application/review-banner/v1.svg/risk-banner.ts": {
       "feature": "repository",
       "sub": null,
