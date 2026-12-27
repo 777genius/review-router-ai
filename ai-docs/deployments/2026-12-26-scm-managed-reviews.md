@@ -1110,7 +1110,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | U01 | pass | GitHub isolated App with one selected repository, merged setup PR, one model-backed result on the intended head. Initial preflight retries made no model calls. |
 | U02 | pass | GitLab.com OAuth without PAT or personal client, hosted protected job, matching workspace model and published discussion on the old trusted image. |
 | U03 | pass | GitLab CE 19.7 personal application, PAT revoked before funded protected job 13, scoped dedicated runner and recorded publication. Other CE/EE versions require their own qualification. |
-| U04 | blocked | Existing client and repeat real OAuth passed with unchanged counts. Initial setup with a separately preconfigured default client is still unverified. |
+| U04 | pass | A preconfigured manual app completed first live setup consent without a PAT. Prior live replay with an existing client preserved installation, publisher and webhook counts. The new grant also persisted through browser sign-in and reload. |
 | U05 | blocked | Local OAuth, PostgreSQL and browser recoveries passed. Staging stale-form replay passed. Remaining live consent cancellation, account switch and registration denial require restored ingress. |
 | U06 | pass | Live role and namespace responses confirmed personal Owner/Maintainer and group Owner/Maintainer on existing projects. Controlled Chromium and PG17 verified first creation, subgroup reuse and no role or account copying. |
 | U07 | blocked | Model and account readiness branches covered locally. Complete browser transitions on both SCMs and adjacent-workspace isolation remain open. |
@@ -1345,3 +1345,24 @@ connection action. This verifies a real browser return on the resumed
 stage. Both test tunnels are time-bounded. The callback, guest origin
 and temporary synthetic password still need cleanup after the next
 OAuth cases.
+
+### Live existing application, consent cancellation and callback replay
+
+The resumed stage rejected an invalid PAT and showed corrective text.
+No app or grant was saved for the new origin. A separate preconfigured
+test OAuth app then matched the callback displayed by ReviewRouter.
+Manual registration saved one app. The setup consent control appeared
+without a PAT prompt.
+
+The browser cancelled the real GitLab consent screen. ReviewRouter
+reported the cancellation. Reopening the same callback returned the
+expired-state recovery message. A fresh consent then succeeded, and a
+separate browser sign-in and reload confirmed setup access on the exact
+new origin. The clone contained one active API grant at revision 0.
+Its manually registered app was not promoted to an instance default.
+Installation, run authorization and usage counts stayed at 1, 11 and
+17. The original R09 database was never the writable target. This
+completes the U04 manual and existing-client sequence in combination
+with the earlier live repeat consent. U05 still requires a live
+account-switch or genuinely expired pending callback, separate from
+replaying a consumed callback.
