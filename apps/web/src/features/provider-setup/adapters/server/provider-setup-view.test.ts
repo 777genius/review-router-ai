@@ -4,9 +4,9 @@ import type { DashboardMutationActor } from "../../../workspace-access/server";
 import { gitlabCapability } from "./provider-setup-view";
 
 const authorize = vi.hoisted(() => vi.fn());
-vi.mock("../../../repository/server", async () => {
+vi.mock("../../../repository/server", async (importOriginal) => {
   const { assertGatewayReviewActorUnchanged } =
-    await import("../../../repository/adapters/server/dashboard-repository-guards");
+    await importOriginal<typeof import("../../../repository/server")>();
   return {
     assertGatewayReviewActorUnchanged,
     loadDashboardRepository: async () => ({ id: "project" }),
