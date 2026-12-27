@@ -277,7 +277,7 @@ async function githubCapability(
     : null;
 }
 
-async function gitlabCapability(
+export async function gitlabCapability(
   prisma: PrismaClient,
   workspaceId: string,
   actor: DashboardMutationActor,
@@ -294,7 +294,13 @@ async function gitlabCapability(
       workspaceId,
       repository,
     );
-    assertGatewayReviewActorUnchanged(actor, current);
+    // Opening the dialog establishes the first project grant. Compare the
+    // signed-in identity here, and any grant that was already established.
+    const { accessSource, ...identity } = current;
+    assertGatewayReviewActorUnchanged(
+      actor,
+      actor.accessSource || !accessSource ? current : identity,
+    );
     return "direct_config";
   } catch {
     return null;
