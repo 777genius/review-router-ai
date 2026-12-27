@@ -157,10 +157,38 @@ reconciled. These errors call for checking the existing installation with
 its owner. Preserve the old CI revision and its ability to run until there
 is a project-specific handover with a tested rollback.
 
-An inventory rename alone only covers the database portion. Even a
-project-scoped installation can contain several repositories after a
-Basic group fallback. The preflight and the transaction both require a
-sole selected repository before they can rename that installation.
+For a singleton Basic installation recorded at the parent path, the operator
+can prepare the inventory after step 3 on schema 000208 or later. Confirm
+the exact project scope and that no new Basic jobs can start before running
+this operation. Use the database maintenance identity. The arguments are
+the canonical source origin, the workspace ID, the GitLab project ID,
+the GitLab installation row ID and the repository connection row ID.
+
+```sh
+psql -X "$REVIEWROUTER_OPERATOR_DATABASE_URL" \
+  -v direction=prepare \
+  -v instance="$GITLAB_SOURCE_ORIGIN" \
+  -v workspace="$REVIEWROUTER_WORKSPACE_ID" \
+  -v project="$GITLAB_PROJECT_ID" \
+  -v installation="$REVIEWROUTER_INSTALLATION_ID" \
+  -v repository="$REVIEWROUTER_REPOSITORY_CONNECTION_ID" \
+  -f scripts/gitlab-basic-transition.sql
+```
+
+The operation only changes the path on the existing installation. It preserves
+the connection, workspace and SCM identity, including when Basic has yet to
+receive a canonical identity. It refuses sibling projects, a conflicting
+identity or a Managed provisioning receipt. A repeat with the same scope after
+a successful move is safe before Managed provisioning begins.
+
+The GitLab configuration and credentials are unchanged by this operation.
+Before opening the Managed installer, reconcile the conflicting project-level
+variables and publisher files. Preserve valid rollback access separately from
+the CI environment and leave shared group variables in place. If stopping
+before any Managed receipt exists, run the same command with
+`direction=restore` before restoring the earlier CI. If a Managed attempt
+exists, use its repair procedure to reconcile external effects first. The
+script deliberately refuses to roll back over a Managed receipt.
 
 ## L2 and acceptance evidence
 
