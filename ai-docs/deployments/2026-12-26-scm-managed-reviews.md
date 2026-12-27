@@ -1813,3 +1813,16 @@ own verification.
 
 Stopped the temporary public endpoints and restored the GitLab URL
 and OAuth callback. The database clone is retained as test evidence.
+
+### Qualification after synchronizing the candidate with main
+
+Merged application main `fe85e4abf` into the local candidate at
+`d015f927e`. Web typecheck and six targeted suites passed
+(490 tests passed, one skipped). The suites covered the reviewer editor,
+provider setup, Gateway execution limits and persisted execution
+evidence, plus the risk-banner changes from main.
+
+The temporary Web and tunnel units were no longer active. The dedicated
+runner guest rejected the local SSH connection at port 38542. The
+runner needs to be brought up and checked against the isolated GitLab
+project before scheduling another live pipeline.
