@@ -321,3 +321,24 @@ repository was resumed. The same publication succeeded, creating diff
 note 17 at 05:21:34 and summary note 18 at 05:21:39. The original job 16
 succeeded at 05:21:43. No new event, job or model call was needed.
 U11 remains open because publication required resuming the repository.
+
+## Publication recovery and managed-branch verification
+
+R03 passed 10 isolated PostgreSQL 17.11 cases and 161 existing tests.
+All five publication operation kinds recovered the original external ID and
+one receipt after a lost response and delayed marker. With a permanently
+absent marker, each attempt reached `terminal_unknown` with no second write.
+The checks ran sequentially with simulated SCM responses.
+
+R07 exposed a missing attestation check in pending branch update recovery.
+Commit `081fc9816` rechecks the pinned target. The regression rejected a
+revoked target and completed the original update once verification returned.
+The PostgreSQL 17.11 tests covered rotation and branch changes under the
+worker role. Three concurrent installation cases verified no duplicate bot
+or webhook. Loss of the bot-create response left one bot and required
+manual reconciliation before a token could be created.
+Evidence is in `tmp/r03/REPORT.md` and `tmp/save-r07/REPORT.md`.
+
+The staging database applied migration 000206 from `bf21a5494` through
+Prisma. The PostgreSQL 17.10 rehearsal passed 215 migrations and verified
+the existing function owner, OID and permissions after replacement.
