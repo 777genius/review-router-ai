@@ -1083,3 +1083,18 @@ grant and identity/inventory snapshot, and confirms that no second grant
 appears. The PostgreSQL and OAuth suites passed all 28 tests. This is
 reproducible local evidence with a controlled OAuth provider. The live
 stale-form proof remains the staging evidence for U05.
+
+### Current main and Action 251
+
+Application merge `14dfc9f66` incorporates main `4ef691253`, including the
+paired risk badges. The upstream Action pin had advanced to
+`51ed28d64b880d492e6a2705f4501f8c32ab6c90`. The local engine branch
+`fix/scm-gitlab-recurrence-action251` applies and rebuilds both the
+recurrence and pending-message changes on that base. The application
+now pins the rebuilt candidate
+`7dae5900bca28d31db5d5b04e276c8a1674ed75b`. Engine typecheck, the
+release workflow's build command and 166 focused tests passed. The
+application passed 21 risk rendering and publication tests after
+resolving the main overlap. The existing stage evidence still refers
+to the prior running version and attested digest. The new engine has
+not been published and there is no attested runtime image for this pin.
