@@ -112,6 +112,11 @@ describe("GitLab review dispatch adapter", () => {
       "gitlab_managed_branch_update_required",
     );
     expect(f.receipts.capture).not.toHaveBeenCalled();
+    expect(f.context.revisions.read).not.toHaveBeenCalled();
+    expect(
+      f.context.installation.prepareProtectedReviewSetup,
+    ).not.toHaveBeenCalled();
+    expect(f.context.pipelines.start).not.toHaveBeenCalled();
   });
   it.each([
     ["failed", true, true],

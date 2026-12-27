@@ -1209,3 +1209,12 @@ was rejected before asking for an OAuth lease or calling either intent
 mutation. In both cases the active ingress scope and scheduling permission
 returned after the transaction rollback. This verifies handler behavior
 with real database state. It does not deliver an external HTTP webhook.
+
+The protected dispatcher read the real saved binding for pipeline 36
+from the retained PostgreSQL state. The test supplied a separate current
+image that intentionally excluded the saved digest from its supported
+set. Preparation failed with `gitlab_managed_branch_update_required`
+before any revision read, GitLab setup, receipt write or pipeline start.
+The worker's 16-case dispatch suite also passed with explicit zero-call
+assertions. This witness used the real durable dispatch scope with
+controlled SCM and receipt ports. No old attempt was replayed.
