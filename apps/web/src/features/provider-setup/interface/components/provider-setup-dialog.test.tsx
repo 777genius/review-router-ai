@@ -3032,7 +3032,7 @@ describe("ProviderSetupDialog", () => {
         { repositoryId: "repo_1", fullName: "acme/repo_1", status: "applied" },
         {
           repositoryId: "repo_2",
-          fullName: "acme/repo_2",
+          fullName: "",
           status: "denied",
           reason: "repository_direct_config_required",
         },
@@ -3053,6 +3053,8 @@ describe("ProviderSetupDialog", () => {
       await screen.findByText(/The provider is set for 1 of 2 repositories/),
     ).toBeTruthy();
     expect(screen.getByText("Not allowed")).toBeTruthy();
+    expect(screen.getByText("Repository", { exact: true })).toBeTruthy();
+    expect(screen.queryByText("repo_2", { exact: true })).toBeNull();
     expect(
       screen.getByText(
         "You need Maintainer or administrator access to this repository.",

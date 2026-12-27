@@ -116,7 +116,7 @@ export function AssignmentResults({
             className="flex flex-wrap items-start justify-between gap-2 py-2.5 text-sm"
           >
             <span className="min-w-0 break-words font-semibold text-cyan-50">
-              {result.fullName || result.repositoryId}
+              {result.fullName || "Repository"}
             </span>
             <span className="flex flex-wrap items-center gap-2">
               <Badge

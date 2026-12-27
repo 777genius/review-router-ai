@@ -1229,3 +1229,17 @@ and revisions. The stage retained 13 intents, 11 authorizations and 17
 usage rows. The focused model settings and multi-reviewer checkout
 suites passed all 78 tests. This exercises local revocation against
 real stage records. No remote Gateway revocation or new job was issued.
+
+The U09 Chromium/PG17 fixture covers both a fresh cached Maintainer
+role that changes while the form is open and a role cache expired before
+save. Its GitLab simulator returned Developer, then a separate run
+returned 404 at save. In both the previous configuration version remained
+unchanged after reload. Real direct and inherited role verification on
+the temporary GitLab remains separate.
+
+The mixed assignment and reviewer roster now display a generic
+repository label if the server withholds its name after access changes.
+The retry action still targets only the failed selection. The dialog
+regression checks the generic label, absence of the internal ID in the
+result and the exact retry target. It and the permission suite passed
+87 tests.
