@@ -1437,3 +1437,21 @@ stopped, so this witness does not establish live catalogue discovery or
 a compatible default in the new workspace. The page's Accounts link
 and account table were verified in the previous authenticated browser
 checks.
+
+### Resumed Hetzner stage teardown
+
+The isolated clone had no pending connection requests or nonterminal
+publication before shutdown. Stopped the clone API, Web, worker, model
+Gateway and the four temporary tunnel units. Verified the tunnel units
+inactive and the three stage listeners closed.
+
+Restored the original GitLab login callback and confirmed removal of
+the dedicated manual OAuth test application. Revoked temporary OAuth
+grants and rotated the synthetic login passwords. Restored the original
+GitLab configuration byte for byte, ran reconfigure and checked that
+Puma was running. Archived project 5 as evidence, revoked its final
+publisher token and removed its temporary webhook. Preserved the
+isolated database evidence for reproducibility.
+
+This closes the resumed stage only. The remaining acceptance cases in
+the matrix still require their respective live qualification.
