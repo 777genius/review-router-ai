@@ -1115,7 +1115,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | U06 | blocked | PostgreSQL and controlled browser tests cover group and personal roots. Live group Owner passed. Live Maintainer before and after an Owner and the personal namespace sequence require restored ingress. |
 | U07 | blocked | Model and account readiness branches covered locally. Complete browser transitions on both SCMs and adjacent-workspace isolation remain open. |
 | U08 | blocked | Self-managed override and natural inheritance each completed with expected depth and usage. GitHub, hosted GitLab and an actual multi-reviewer run remain open. |
-| U09 | blocked | PostgreSQL authorization and controlled browser showed permitted and denied roles, including an open form after revocation. Stage verification with real roles and expired role cache remains open. |
+| U09 | pass | Controlled Chromium and PG17 verified the role/save matrix, stale cache and data hiding. Live GitLab CE confirmed direct/inherited Maintainer, Developer and lost access against the product permission adapter. |
 | U10 | blocked | Controlled browser and PostgreSQL saved one of two, retained success on reload and retried only the failed project. Live provider revocation in the mixed batch remains open. |
 | U11 | blocked | GitHub repository pause and self-managed workspace hierarchy ran live. GitLab.com and the remaining GitHub workspace hierarchy require live rechecks. |
 | U12 | blocked | Authenticated browser verified Accounts layout, focus and scrolling, actual pause persistence and runner guidance. Full wizard matrix including long subgroup path and all OAuth return/error routes remains open. |
@@ -1243,3 +1243,21 @@ The retry action still targets only the failed selection. The dialog
 regression checks the generic label, absence of the internal ID in the
 result and the exact retry target. It and the permission suite passed
 87 tests.
+
+### U09 direct and inherited GitLab roles on Hetzner
+
+On the isolated GitLab CE 19.7 instance, one synthetic user was assigned
+direct Maintainer, inherited Maintainer through group `r09`, and direct
+Developer on project 2, then removed. The loopback GitLab API returned
+effective access levels 40, 40 and 30, then HTTP 404. The production role
+adapter consumed the sanitized project and membership responses from
+these requests. Both Maintainer cases allowed direct configuration and
+Developer did not. The removed user could not read the project. The
+previous Chromium and PG17 witness covers save behavior with the expired
+permission cache and with administrator-only policy.
+
+Only the synthetic user's memberships changed. They were removed, the
+user was blocked and the temporary read-only token was revoked and
+verified to return HTTP 401. The first aborted fixture's membership and
+temporary credential were also reconciled. No project settings or model
+resources were written during this provider role witness.
