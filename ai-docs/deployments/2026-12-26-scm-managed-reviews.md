@@ -316,4 +316,8 @@ head `79b0ac7cb36b02f4ecf530b4db63291213144f25` triggered job 16. Pausing
 the project while job 16 was running allowed model execution to finish.
 Usage reconciled to 14942 tokens over five calls. Publication
 `publication-89875abb4fb7d4c6ad96ebc4a782b862db86cfa0` then stalled with
-`publication_mutation_credential_unavailable`. U11 remains open.
+`publication_mutation_credential_unavailable`. At 05:20:55 UTC the
+repository was resumed. The same publication succeeded, creating diff
+note 17 at 05:21:34 and summary note 18 at 05:21:39. The original job 16
+succeeded at 05:21:43. No new event, job or model call was needed.
+U11 remains open because publication required resuming the repository.
