@@ -1130,7 +1130,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | R09 | pass | Same isolated project exercised Basic and then managed protected execution with model usage; sibling kept inherited audience and no project token. Basic rollback artifacts remain quarantined. |
 | R10 | pass | Local contract third adapter with independent consent and summary-only recovery, without calls to GitHub or GitLab APIs. |
 | R11 | pass | Local marker tests and scoped stage browser, log and three-provider trace evidence passed. Scope is limited to the enumerated test data and retained artifacts. |
-| R12 | blocked | Service and effect rollback rehearsed on isolated PG17 and old trusted image started offline. A real SCM job with an outstanding attempt on the rolled-back services remains open. |
+| R12 | blocked | Service rollback, ledger recovery and offline startup of the old image ran while a real SCM job was unassigned. Executing that job against the rolled-back services and observing its real effect remain open. |
 
 ### Post-merge build on Hetzner
 
@@ -1573,3 +1573,26 @@ service-account tokens, restored the account role and rearchived the
 project. No webhook or model call was used. This qualifies a live
 pending job fixture for the rollback rehearsal. The isolated application
 rollback and this fixture ran separately, so R12 remains open.
+
+### R12 rollback while a real protected job was queued
+
+GitLab CE 19.7 project 5, MR !2, pipeline 39 and job 37 used protected
+commit `3ac6c054878eae9870d98af7fe10035093a6ff0c` and trusted digest
+`42ece762…`. GitLab reported the job pending without a runner before
+starting the application rehearsal. The isolated PG17.10 replay then
+ran `53dedd7ae → 6da8f4c02 → 53dedd7ae`. Each API and Web readiness
+check returned 200, the worker started with its restricted role, and
+the old trusted image reached sandbox-ready on the Debian runner VM.
+
+The older build recovered one already accepted simulated note and wrote
+one receipt. Returning to the newer build gave `already_completed`.
+The real GitLab job was held by its isolated runner tag and did not
+execute. It was later confirmed canceled, with no runner assigned. A
+follow-up cleanup closed the MR, removed the two disposable branches,
+revoked the cleanup token and restored the archived project and original
+service-account role. The disposable PG container was removed.
+
+This run overlapped the application rollback with a real queued GitLab
+job. The publication harness still used a simulated provider effect on
+the isolated database. The queued job never exchanged its identity with
+the rolled-back API or published through it.
