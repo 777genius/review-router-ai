@@ -1729,3 +1729,23 @@ The readback was run with that Gateway offline. No policy, binding,
 native authority or account state was changed, and no inference was
 requested. The live account-selection and review paths still require
 a healthy Gateway run.
+
+### U07 live selected-model readiness
+
+Recovered the original isolated Gateway by letting the supervised
+service become ready before starting its loopback proxy. The protected
+launcher used its existing evidence and configuration; no authority
+journal or credentials were reset. Ran the production account and
+policy readers with read-only connections to the retained PG17 stage.
+
+The saved workspace default for r09/basic resolved to its exact active
+account and a fresh live Gateway model snapshot. The production
+readiness rule returned available. The adjacent workspace still had
+no model selection. Trying the same binding there returned denied
+before any Gateway request. In the authorized scope, the account was
+read on both sides of model discovery.
+
+Sent no inference request. The service shut down through its original
+supervisor, the native authority reported retired and the test wrapper
+was stopped. This establishes live backend readiness and isolation; it
+does not exercise an authenticated browser policy change or paid review.
