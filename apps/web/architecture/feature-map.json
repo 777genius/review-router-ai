@@ -1971,6 +1971,12 @@
       "kind": "module",
       "target": "src/features/provider-usage/interface/components/provider-usage-view.tsx"
     },
+    "src/features/provider-usage/interface/components/usage-breakdown-tabs.tsx": {
+      "feature": "provider-usage",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-usage/interface/components/usage-breakdown-tabs.tsx"
+    },
     "app/dashboard/repository-action-selection.test.tsx": {
       "feature": "repository",
       "sub": null,
