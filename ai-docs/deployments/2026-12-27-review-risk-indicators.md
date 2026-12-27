@@ -40,3 +40,20 @@ ran the signed release image and reached production session exchange. Production
 returned `403 repository_not_registered`; the fixture did not publish an MR
 summary. The original CI configuration was restored and the disposable MR was
 closed.
+
+## Combined banner follow-up
+
+The production Web renderer at [`fe85e4ab`](https://github.com/777genius/review-router-ai/pull/1180)
+returns one SVG with a risk footer and no vertical divider. Its 1200×448 and
+480×632 variants passed through GitHub's image proxy. All four production roles
+reported the expected revision with zero restarts and the readiness endpoint
+returned 200. Existing standalone risk URLs also render without the divider.
+
+A protected review on the disposable [GitLab merge request](https://gitlab.com/reviewrouter-gitlab-group-smoke-mptf4mlz-ucuex/reviewrouter-target-b/-/merge_requests/3)
+ran the signed v1.0.251 image. The project was enrolled through the production
+dashboard. The [publisher's note](https://gitlab.com/reviewrouter-gitlab-group-smoke-mptf4mlz-ucuex/reviewrouter-target-b/-/merge_requests/3#note_4581984627)
+contains both risk indicators and the exact head `e9a598f2b9ab`.
+The Codex result could not be confirmed, so both levels reported insufficient
+evidence and the CI job finished incomplete. This verifies publication on
+incomplete coverage. A completed review and delivery of the combined image
+by the stable publishers remain separate verification steps.
