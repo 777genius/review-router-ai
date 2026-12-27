@@ -1075,3 +1075,11 @@ OIDC issuer, reconciled with the retained installation before resuming
 workloads. The previous ephemeral public names are no longer usable.
 Recheck the known completed attempts and pending queue before reopening
 ingress, and keep the protected runner paused until the next scoped run.
+
+The two U05 consent cases are now in the maintained PG17 suite. An
+expired reconnect intent and a callback under a different signed-in user
+both fail before exchanging the code. Each case verifies the original
+grant and identity/inventory snapshot, and confirms that no second grant
+appears. The PostgreSQL and OAuth suites passed all 28 tests. This is
+reproducible local evidence with a controlled OAuth provider. The live
+stale-form proof remains the staging evidence for U05.

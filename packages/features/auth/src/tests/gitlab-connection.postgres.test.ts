@@ -478,6 +478,43 @@ describe.skipIf(!adminUrl)(
       expect(provider.calls().exchangeCalls).toBe(1);
     });
 
+    it.each(["expired intent", "different signed-in user"] as const)(
+      "preserves the active grant and installations after a callback with %s",
+      async (scenario) => {
+        await connect();
+        const original = await row();
+        const otherActor =
+          scenario === "different signed-in user"
+            ? await database.owner()
+            : null;
+        const assets = await database.identitySnapshot();
+        const pending = await authorize(original.revision);
+        const originalActor = actor;
+        if (otherActor) {
+          actor = otherActor;
+        } else {
+          const now = Date.now();
+          expect(
+            await database.prisma.gitLabConnectionIntent.updateMany({
+              where: { userId: actor.userId, completedAt: null },
+              data: {
+                createdAt: new Date(now - 60_000),
+                expiresAt: new Date(now - 1_000),
+              },
+            }),
+          ).toEqual({ count: 1 });
+        }
+        await expect(
+          completeGitLabConnection(pending, dependencies),
+        ).rejects.toThrow("gitlab_connection_intent_unavailable");
+        actor = originalActor;
+        expect(await row()).toEqual(original);
+        expect(await database.prisma.gitLabUserAuthorization.count()).toBe(1);
+        expect(provider.calls().exchangeCalls).toBe(1);
+        expect(await database.identitySnapshot()).toEqual(assets);
+      },
+    );
+
     it("claims one refresh, rejects a competing use and protects the new grant from old cleanup", async () => {
       await connect();
       await expire();
