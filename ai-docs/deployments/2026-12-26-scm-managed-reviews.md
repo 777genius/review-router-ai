@@ -916,3 +916,20 @@ change handler was not attached while the assigned Brave tab was hidden
 and unfocused. The browser write still requires verification with a
 hydrated foreground page. Live pause admission, continuation and usage
 remain covered by the previous application-service rehearsal.
+
+### Foreground browser confirmation
+
+A separate Chromium context signed in through the real GitLab OAuth page
+as the synthetic owner. The current Web candidate hydrated the pause
+control in the visible page. Pause and resume each sent a real server
+action, returned HTTP 200 and persisted across a page reload. The final
+workspace record was unpaused at revision 10 after two browser runs.
+No merge-request event was sent during this UI check.
+
+The authenticated Accounts page was checked at 375, 980 and 1,440 px in
+both actual application themes. It had the six expected column headers
+and a current Accounts link. Document width matched the viewport in all
+six checks. At 375 px the table was 960 px wide in a 343 px internal
+scroll area, which moved with the keyboard. This verifies the current
+Accounts layout on the live candidate. The broader U12 coverage for
+long subgroup paths and every error and return path remains separate.
