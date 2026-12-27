@@ -35,6 +35,7 @@ const gitLabApplicationTail = Object.freeze({
   212: "000203_gitlab_managed_branch_runner_tag",
   213: "000204_gitlab_automatic_app_registration",
   214: "000205_gitlab_review_evidence",
+  215: "000206_gitlab_admitted_publication_pause",
 });
 const checkoutOnlyMigrations = Object.freeze([
   "000098_certified_fork_effect_archive",
@@ -155,6 +156,7 @@ const checkoutOnlyMigrations = Object.freeze([
   "000203_gitlab_managed_branch_runner_tag",
   "000204_gitlab_automatic_app_registration",
   "000205_gitlab_review_evidence",
+  "000206_gitlab_admitted_publication_pause",
 ]);
 
 /** @returns {ReadonlyArray<Readonly<{migrationName: string, checksum: string}>>} */

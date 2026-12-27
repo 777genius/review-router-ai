@@ -1338,9 +1338,10 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000201_gitlab_worker_instances" &&
         name !== "000203_gitlab_managed_branch_runner_tag" &&
         name !== "000204_gitlab_automatic_app_registration" &&
-        name !== "000205_gitlab_review_evidence",
+        name !== "000205_gitlab_review_evidence" &&
+        name !== "000206_gitlab_admitted_publication_pause",
     );
-    expect(migrationNames).toHaveLength(214);
+    expect(migrationNames).toHaveLength(215);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1761,6 +1762,7 @@ describe("disposable dual-version rehearsal", () => {
       "000203_gitlab_managed_branch_runner_tag",
       "000204_gitlab_automatic_app_registration",
       "000205_gitlab_review_evidence",
+      "000206_gitlab_admitted_publication_pause",
       "000150_skills_catalog_security",
       "000151_review_history",
       "000152_memory_automatic_source",
@@ -1930,6 +1932,7 @@ describe("disposable dual-version rehearsal", () => {
         "000203_gitlab_managed_branch_runner_tag",
         "000204_gitlab_automatic_app_registration",
         "000205_gitlab_review_evidence",
+        "000206_gitlab_admitted_publication_pause",
       ].flatMap((migrationName) => [
         names.filter((name) => name !== migrationName),
         [...names, migrationName],
@@ -2144,6 +2147,7 @@ describe("disposable dual-version rehearsal", () => {
     "000203_gitlab_managed_branch_runner_tag",
     "000204_gitlab_automatic_app_registration",
     "000205_gitlab_review_evidence",
+    "000206_gitlab_admitted_publication_pause",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
     (migration) => {
@@ -2274,6 +2278,7 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000203_gitlab_managed_branch_runner_tag" &&
                 name !== "000204_gitlab_automatic_app_registration" &&
                 name !== "000205_gitlab_review_evidence" &&
+                name !== "000206_gitlab_admitted_publication_pause" &&
                 name !== "000155_usage_member_report_index" &&
                 name !== "000156_verified_thread_reply" &&
                 name !== "000154_unified_model_dispatch" &&
