@@ -56,9 +56,21 @@ describe("GitLab setup and dashboard presentation", () => {
       configurationReady: true,
     });
     expect(presentation.status).toBe("ready");
-    expect(presentation.detail).toContain("If the review job stays pending");
-    expect(presentation.detail).toContain("online, unpaused");
-    expect(presentation.detail).toContain("protected review branch");
+    expect(presentation.runnerHelp).toContain(
+      "If the review job stays pending",
+    );
+    expect(presentation.runnerHelp).toContain("online, unpaused");
+    expect(presentation.runnerHelp).toContain("protected review branch");
+    expect(
+      presentGitLabReview({
+        setupStatus: "active",
+        configurationReady: true,
+        latestSuccess,
+      }).runnerHelp,
+    ).toBe(presentation.runnerHelp);
+    expect(
+      presentGitLabReview({ setupStatus: "paused" }).runnerHelp,
+    ).toBeUndefined();
   });
   it.each(["needs_attention", "paused", "pending", "unknown"] as const)(
     "keeps %s ahead of model and result",

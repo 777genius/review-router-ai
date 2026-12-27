@@ -24,6 +24,9 @@ const setupRepairs = {
 } as const;
 type SetupIssue = keyof typeof setupRepairs;
 
+const runnerHelp =
+  "If the review job stays pending, open it in GitLab. Check that a runner for this project is online, unpaused, allowed to run jobs on the protected review branch and matches the job tags.";
+
 export type GitLabReviewSuccess = Readonly<{
   url: string;
   confirmedAt: Date;
@@ -49,6 +52,7 @@ export type GitLabReviewPresentation = Readonly<{
     | "view_result";
   label: string;
   detail: string;
+  runnerHelp?: string;
   latestSuccess?: GitLabReviewSuccess;
   evidenceUnavailable?: true;
   latestRun?: Readonly<{
@@ -173,6 +177,7 @@ export function presentGitLabReview(
       status: "verified",
       reason: "publication_confirmed",
       action: "view_result",
+      runnerHelp,
       label: "Review verified",
       detail:
         "A completed review was successfully published with the current configuration.",
@@ -186,12 +191,13 @@ export function presentGitLabReview(
         ? "current_configuration_unverified"
         : "awaiting_first_review",
     action: "open_merge_request",
+    runnerHelp,
     label: "Ready for a review",
     detail: input.evidenceUnavailable
       ? "Setup is ready. Publication evidence is temporarily unavailable."
       : input.latestSuccess
         ? "A previous review succeeded. The current configuration has not been verified."
-        : "Open a merge request to verify the runner, model and publication. If the review job stays pending, open it in GitLab. Check that a runner for this project is online, unpaused, allowed to run jobs on the protected review branch and matches the job tags.",
+        : "Open a merge request to verify the runner, model and publication.",
   };
 }
 

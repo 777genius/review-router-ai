@@ -547,6 +547,10 @@ export function GitLabAccountSetup({
           ) : (
             <p role="status">Checking review readiness…</p>
           )}
+          {reviewStatus?.projectId === projectId &&
+          reviewStatus.presentation.runnerHelp ? (
+            <p>{reviewStatus.presentation.runnerHelp}</p>
+          ) : null}
           {instance ? (
             <>
               <p>{gitLabRunnerWarning}</p>

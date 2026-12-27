@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { presentGitLabReview } from "../../features/source-connections/public";
 import {
   GitLabRepositoryDetails,
   gitLabRepositoryStatus,
@@ -102,6 +103,28 @@ describe("GitLab repository details", () => {
         .getByRole("link", { name: "Last known successful review" })
         .getAttribute("href"),
     ).toBe("https://gitlab.com/team/project/-/merge_requests/7");
+  });
+  it("keeps runner troubleshooting visible after a verified review", () => {
+    render(
+      <GitLabRepositoryDetails
+        repository={{
+          ...repository,
+          gitLabReviewPresentation: presentGitLabReview({
+            setupStatus: "active",
+            configurationReady: true,
+            latestSuccess: {
+              url: "https://gitlab.com/team/project/-/merge_requests/7",
+              confirmedAt: new Date(0),
+              currentConfiguration: true,
+            },
+          }),
+        }}
+        workspaceId="w"
+        mutationsEnabled
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toContain("Review verified");
+    expect(screen.getByText(/If the review job stays pending/)).toBeTruthy();
   });
   it("identifies a pending setup merge request", () => {
     expect(

@@ -59,10 +59,9 @@ export function GitLabRepositoryDetails({
         {repository.gitLabReviewPresentation?.detail ??
           "The saved status does not verify AI model credentials or a successful review."}
       </p>
-      <p>
-        GitLab reviews require the project's managed CI configuration and an
-        available runner.
-      </p>
+      {repository.gitLabReviewPresentation?.runnerHelp ? (
+        <p>{repository.gitLabReviewPresentation.runnerHelp}</p>
+      ) : null}
       {repository.gitLabReviewPresentation?.latestSuccess ? (
         <p>
           <a
