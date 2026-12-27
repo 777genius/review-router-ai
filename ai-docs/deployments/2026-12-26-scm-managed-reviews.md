@@ -1770,3 +1770,14 @@ test container stopped. The API suite passed 12 tests and typecheck.
 
 This proves the saved test account can still answer through Gateway.
 It does not substitute for a real GitHub PR or GitLab MR review.
+
+### Stage build with corrected diagnostic authority
+
+Built application commit 498b5b12d on Hetzner. All 57 package build
+tasks passed. The isolated PostgreSQL 17.10 smoke replayed every
+migration and the deployment inventory grants. The API and Web
+returned 200 from their private readiness endpoints. The worker
+completed one cycle using the restricted worker login. The three
+roles ran in the disposable database network namespace without
+external connectivity. Removed the database and application containers
+after the checks. This is build and startup evidence only.
