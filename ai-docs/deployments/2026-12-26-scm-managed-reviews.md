@@ -1386,3 +1386,22 @@ replay and registration refusal evidence above, this completes U05.
 The second synthetic user was blocked again and its temporary OAuth
 access revoked. The first test login and app remain scoped to the
 resumed stage for the remaining OAuth-dependent checks.
+
+### R07 live concurrent installation
+
+On the resumed OAuth stage, Web and API used the isolated database copy.
+One new private fixture project, `r09/rr-r07-rotation-test` (5), supplied
+a clean protected branch and no existing ReviewRouter service account,
+webhook or review history. Project 5 was needed to isolate installation
+from the already qualified Basic cutover project. Its default branch
+allows Maintainer pushes and pipeline variable overrides are disabled.
+
+Two concurrent authenticated browser setup requests produced a 200
+`protected_setup_ready` and a 409
+`gitlab_project_setup_existing_or_repair_required`. GitLab had one hook
+on the temporary API origin, one managed protected branch, and one
+service account. PostgreSQL showed one completed setup with account 14,
+token 21, verified webhook and ready branch at
+`381afb545ec849c37cf6d2564a3cde6e277212bf`. The test kept workers and
+Gateway stopped. The database still had 13 intents, 11 authorizations
+and 17 usage rows. Rotation and the new-image switch remain separate.
