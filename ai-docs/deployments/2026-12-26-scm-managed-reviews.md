@@ -1180,3 +1180,24 @@ The locally built image also converted a synthetic model result into a
 one-finding artifact. The CLI reported `artifact_written` and the
 artifact had mode 0600. The test container ran with a read-only root,
 temporary in-memory output and no networking, so no review was published.
+
+### R06 recovery states against the drained stage
+
+Ran the real GitLab setup and project-status readers from application
+`1f64cf090` against the retained PG17 test database, limited to the exact
+`r09/basic` installation. The baseline was active. A read-only GitLab
+grant produced `gitlab_access_unavailable`; an installation marked with
+a permission error produced `gitlab_installation_inactive`. Each change
+was confined to a rolled-back transaction, and a fresh read returned the
+active baseline after each rollback. A reader with no supported image
+returned `gitlab_runtime_unsupported` while leaving the installed image
+binding intact.
+
+With the real saved policy and evidence, controlled model availability
+responses produced `publication_confirmed`, `account_unavailable` and
+`configuration_status_unavailable` respectively for an available,
+denied or unreachable model resolver. The Gateway and public listeners
+stayed stopped. The database retained 13 intents, 11 authorizations and
+17 usage rows. This verifies the product's stage status readers with
+controlled faults. It does not exercise new event delivery under those
+faults or a live Gateway grant revocation.
