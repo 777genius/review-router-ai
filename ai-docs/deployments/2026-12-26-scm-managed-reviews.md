@@ -225,3 +225,12 @@ authorization for pipeline 3250195955 contains that model and profile
 actual model for the five calls. The ReviewRouter usage rows reconcile the
 token totals but have no actual-model value. The browser completed hosted
 OAuth and project selection without a PAT or a user-supplied OAuth client.
+
+U04 remains partial. The existing client 6 on synthetic GitLab CE 19.7.0
+showed the expected callback and active setup access. Two repository
+discovery and reload cycles showed one project and no PAT input. Counts
+of OAuth applications, active grants, projects, webhooks and publishers
+were unchanged. The active connection exposes Disconnect, so a fresh
+OAuth exchange and initial manual registration with a ready client
+were not exercised in this pass. The sanitized counts are recorded in
+`tmp/gitlab-vm/U04-20261227.md`.
