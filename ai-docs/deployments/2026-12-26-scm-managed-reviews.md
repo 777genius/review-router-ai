@@ -1480,3 +1480,12 @@ by a GitLab pipeline. The branch pins the later recurrence fix
 `aa1423e830663bd3798f7e9dfa704e2f84ccd8e1`. R01 requires a signed
 runtime with that engine and real review revisions on both GitLab
 targets.
+
+The exact signed image also passed a protected publication origin probe
+on the same isolated guest. The bundled CLI accepted the instance from
+the synthetic control-plane session, revalidated before requesting the
+publisher token, and used that token only at the verified self-managed
+GitLab origin. A competing CI URL override received no requests. This
+used an injected HTTP adapter inside the container with networking
+disabled. No live project, credential, trusted binding or GitLab
+pipeline was touched.
