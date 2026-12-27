@@ -13,7 +13,14 @@ describe("review risk image", () => {
     const svg = await response.text();
     expect(svg).toContain("Merge risk: Minimal, level 1 of 5");
     expect(svg).toContain("Security risk: insufficient evidence");
-    expect(svg).toContain('viewBox="0 0 365 222"');
+    expect(svg).toContain('viewBox="0 0 480 272"');
+  });
+
+  it("matches the wide review banner width and centers the divider", async () => {
+    const response = GET(new Request(`${endpoint}?merge=1&security=4`));
+    const svg = await response.text();
+    expect(svg).toContain('width="1200" height="168" viewBox="0 0 1200 168"');
+    expect(svg).toContain('d="M600 24V144"');
   });
 
   it.each([

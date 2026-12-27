@@ -29,7 +29,8 @@ const workflow = [
     icon: BarChart3,
     number: "03",
     title: "See the results",
-    description: "Findings, token usage and known cost data.",
+    description:
+      "See Merge risk and Security risk in the review summary, and track token usage and reported costs in the dashboard.",
   },
 ] as const;
 
