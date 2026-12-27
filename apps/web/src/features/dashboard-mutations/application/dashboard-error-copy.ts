@@ -99,6 +99,17 @@ export function dashboardErrorText(error: string): string {
       return "Your GitHub user is not an owner/admin for this workspace.";
     case "repository_mutation_forbidden":
       return "Your GitHub user needs write, maintain, or admin access on this repository to change repository-level ReviewRouter settings.";
+    case "gitlab_connection_busy":
+    case "gitlab_connection_provider_unavailable":
+    case "gitlab_connection_unavailable":
+    case "gitlab_project_permission_unavailable":
+      return "Could not verify your GitLab project access right now. Try again later.";
+    case "gitlab_connection_changed":
+    case "gitlab_connection_reconnect_required":
+    case "gitlab_connection_owner_conflict":
+      return "Check your GitLab connection in account settings, then reopen the project.";
+    case "gitlab_connection_requires_sign_in":
+      return "Sign in again to verify your GitLab project access.";
     case "gitlab_provider_incompatible":
       return "Choose an Account Gateway provider for every GitLab reviewer.";
     case "repository_config_mutation_forbidden":

@@ -53,7 +53,9 @@ export async function assertGitLabRepositoryMutationAccess(
         lease.userId !== actor.userId ||
         !["read_api", "api"].includes(lease.scope)
       )
-        throw new Error("repository_mutation_forbidden");
+        throw new DashboardMutationRefusedError(
+          "repository_config_mutation_forbidden",
+        );
       const permission = await readGitLabProjectMutationPermission({
         instance: context.instance,
         accessToken: lease.accessToken,
@@ -61,6 +63,26 @@ export async function assertGitLabRepositoryMutationAccess(
         externalUserId: lease.externalUserId,
         fullName: repository.fullName,
         assertCurrent,
+      }).catch((error: unknown) => {
+        const code = error instanceof Error ? error.message : "";
+        // The connection owner invalidates the lease on 401. Leave its
+        // session and grant checks intact, including mid-request revocation.
+        if (
+          code === "gitlab_api_error_401" ||
+          code.startsWith("gitlab_connection_")
+        )
+          throw error;
+        if (
+          code === "gitlab_api_error_403" ||
+          code === "gitlab_api_error_404" ||
+          code === "repository_mutation_forbidden"
+        )
+          throw new DashboardMutationRefusedError(
+            "repository_config_mutation_forbidden",
+          );
+        throw new Error("gitlab_project_permission_unavailable", {
+          cause: error,
+        });
       });
       await assertDashboardActorCurrent(actor);
       await assertCurrent();

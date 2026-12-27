@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  dashboardErrorText,
+  safeDashboardErrorCode,
+} from "../../../dashboard-mutations/public";
 const mocks = vi.hoisted(() => ({
   actorCurrent: vi.fn(),
   leaseCurrent: vi.fn(),
@@ -129,6 +133,45 @@ describe("GitLab dashboard mutation authority", () => {
       ),
     ).rejects.toThrow("repository_not_found");
     expect(mocks.context).not.toHaveBeenCalled();
+  });
+  it.each([
+    "gitlab_api_error_403",
+    "gitlab_api_error_404",
+    "repository_mutation_forbidden",
+  ])(
+    "refuses lost project access (%s) without falling back to a GitHub error",
+    async (code) => {
+      mocks.permission.mockRejectedValue(new Error(code));
+      await expect(
+        assertGitLabRepositoryMutationAccess(input, dependencies),
+      ).rejects.toMatchObject({
+        name: "DashboardMutationRefusedError",
+        message: "repository_config_mutation_forbidden",
+      });
+      expect(mocks.load).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["gitlab_api_error_503", "gitlab_api_error_429", "fetch failed"])(
+    "reports unverified access (%s) separately from a denial",
+    async (code) => {
+      mocks.permission.mockRejectedValue(new Error(code));
+      const result = await assertGitLabRepositoryMutationAccess(
+        input,
+        dependencies,
+      ).catch(safeDashboardErrorCode);
+      expect(result).toBe("gitlab_project_permission_unavailable");
+      expect(dashboardErrorText(String(result))).toMatch(
+        /verify your GitLab project access/,
+      );
+      expect(mocks.load).not.toHaveBeenCalled();
+    },
+  );
+  it("preserves a GitLab 401 for connection lease invalidation", async () => {
+    mocks.permission.mockRejectedValue(new Error("gitlab_api_error_401"));
+    await expect(
+      assertGitLabRepositoryMutationAccess(input, dependencies),
+    ).rejects.toThrow("gitlab_api_error_401");
+    expect(mocks.load).not.toHaveBeenCalled();
   });
   it("denies a revoked grant after network IO", async () => {
     mocks.leaseCurrent.mockRejectedValueOnce(
