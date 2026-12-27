@@ -621,3 +621,26 @@ reported `native_ack_unknown`; native recorded `unknown / starting`
 with deadline 2026-12-27 07:51:06 UTC. No model token was issued and no
 model request was made. The same authorization request was not retried.
 The live cutover is still open.
+
+The fresh R09 Gateway was initialized from the verified schema with fresh
+kernel/native databases, a separate launcher origin and a mounted authority
+directory. The canonical singleton accounting seeds were applied to the
+empty kernel. The new Gateway reported ready again after a controlled
+restart and its management and execution bearers were restricted to
+workspace `cmy5jbbrs0002ks2r6svilbn2`. The older Gateway authority and
+account history were preserved separately.
+
+The Debian runner guest was restored with its original SSH host key.
+GitLab CE project 2 received dedicated protected runner 5 with tag
+`r09-managed`. It is locked to that project, rejects untagged work
+and verified its registration while paused. Its executor permits only
+the known runtime digest `42ece762…`. Basic retained its CI file on
+`595e32be84c1ed1b8024ae99ca4891b21feab39b` and its original
+project variables. The sibling had no project variables and the
+namespace still had its one shared audience variable.
+
+After native readback proved the previous device operation had passed
+its deadline, a new Codex device sign-in was attempted. It also returned
+`native_ack_unknown`, without a device code. The stage still had zero
+review intents and zero model calls. No CI cutover or runner unpause
+was performed.
