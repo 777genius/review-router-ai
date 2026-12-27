@@ -32,55 +32,62 @@ export function HomeCtaCluster({
 }: HomeCtaClusterProps): React.ReactElement {
   return (
     <div className={`flex flex-wrap items-center gap-3 ${className}`}>
-      {!hasConnectedApp && appInstallUrl ? (
-        <GitHubAppInstallPermissionDialog
-          href={appInstallUrl}
-          size={size}
-          className={ctaClassName}
-        >
-          <SourceProviderLabel
-            provider="github"
-            label={githubLabel}
-            className={labelClassName}
+      <span
+        className="contents"
+        data-analytics-cta={!hasConnectedApp ? "install_github_app" : undefined}
+      >
+        {!hasConnectedApp && appInstallUrl ? (
+          <GitHubAppInstallPermissionDialog
+            href={appInstallUrl}
+            size={size}
+            className={ctaClassName}
+          >
+            <SourceProviderLabel
+              provider="github"
+              label={githubLabel}
+              className={labelClassName}
+            />
+          </GitHubAppInstallPermissionDialog>
+        ) : (
+          <LoadingLinkButton
+            href={githubHref}
+            size={size}
+            className={ctaClassName}
+            pendingLabel={
+              hasConnectedApp ? "Opening dashboard..." : "Opening setup..."
+            }
+          >
+            <SourceProviderLabel
+              provider="github"
+              label={githubLabel}
+              className={labelClassName}
+            />
+          </LoadingLinkButton>
+        )}
+      </span>
+      <span className="contents" data-analytics-cta="connect_gitlab">
+        {signedIn ? (
+          <GitLabConnectButton
+            size={size}
+            variant="solid"
+            className={`${ctaClassName} home-install-cta--gitlab`}
+            labelClassName={labelClassName}
           />
-        </GitHubAppInstallPermissionDialog>
-      ) : (
-        <LoadingLinkButton
-          href={githubHref}
-          size={size}
-          className={ctaClassName}
-          pendingLabel={
-            hasConnectedApp ? "Opening dashboard..." : "Opening setup..."
-          }
-        >
-          <SourceProviderLabel
-            provider="github"
-            label={githubLabel}
-            className={labelClassName}
-          />
-        </LoadingLinkButton>
-      )}
-      {signedIn ? (
-        <GitLabConnectButton
-          size={size}
-          variant="solid"
-          className={`${ctaClassName} home-install-cta--gitlab`}
-          labelClassName={labelClassName}
-        />
-      ) : (
-        <GitLabSignInButton
-          callbackUrl="/dashboard"
-          size={size}
-          variant="solid"
-          className={`${ctaClassName} home-install-cta--gitlab`}
-        >
-          <SourceProviderLabel
-            provider="gitlab"
-            label="Connect GitLab"
-            className={labelClassName}
-          />
-        </GitLabSignInButton>
-      )}
+        ) : (
+          <GitLabSignInButton
+            callbackUrl="/dashboard"
+            size={size}
+            variant="solid"
+            className={`${ctaClassName} home-install-cta--gitlab`}
+          >
+            <SourceProviderLabel
+              provider="gitlab"
+              label="Connect GitLab"
+              className={labelClassName}
+            />
+          </GitLabSignInButton>
+        )}
+      </span>
     </div>
   );
 }

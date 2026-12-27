@@ -116,6 +116,40 @@ export async function HomePage(): Promise<React.ReactElement> {
         <HomeFaqBackdrop />
         <HomeFaq />
       </div>
+      <nav
+        aria-label="AI code review guides"
+        className="mx-auto my-12 w-[calc(100%-2rem)] max-w-7xl border-t border-slate-700 pt-8 text-sm text-slate-300"
+      >
+        <h2 className="mb-4 text-lg font-semibold text-cyan-50">
+          Explore AI code review
+        </h2>
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
+          <a
+            className="text-cyan-300 underline underline-offset-4"
+            href="/ai-code-review/open-source"
+          >
+            Open-source AI review
+          </a>
+          <a
+            className="text-cyan-300 underline underline-offset-4"
+            href="/ai-code-review/self-hosted"
+          >
+            Self-hosted review
+          </a>
+          <a
+            className="text-cyan-300 underline underline-offset-4"
+            href="/ai-code-review/github"
+          >
+            GitHub pull requests
+          </a>
+          <a
+            className="text-cyan-300 underline underline-offset-4"
+            href="/ai-code-review/gitlab"
+          >
+            GitLab merge requests
+          </a>
+        </div>
+      </nav>
       <HomeFinalCta {...ctaContext} />
     </main>
   );
