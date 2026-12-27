@@ -785,3 +785,18 @@ The previous CI revision and quarantined rollback credentials are retained.
 After the two successful jobs, the managed runner was paused, the sibling
 runner container was stopped, and the scoped temporary GitLab operator
 PAT was revoked. GitLab returned HTTP 401 for that PAT afterward.
+
+## U04 existing self-managed OAuth client
+
+From the authenticated staging session, the synthetic owner submitted the
+documented setup-consent action for the already registered GitLab CE
+instance with the current grant revision. The product completed OAuth
+and returned to the configured instance page with `connected`. It did not
+ask for a registration token. The same client and grant rows were retained,
+and the grant revision advanced from 0 to 1. Counts stayed at one each
+for the client, registration, grant, protected provisioning record and
+repository connection. The publisher account and verified webhook remained
+on that record. The existing project screen still displayed the verified
+review and the link to the last successful result. This checks owner-client
+reuse and repeat consent; a separately preconfigured shared client was
+not exercised in this run.
