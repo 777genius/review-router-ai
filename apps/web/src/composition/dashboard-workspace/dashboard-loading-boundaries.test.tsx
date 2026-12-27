@@ -1310,7 +1310,7 @@ describe("dashboard server loading boundaries", () => {
       expect(html).not.toContain(">Accounts</h2>");
       expect(html).toContain(">Providers</h2>");
       expect(html).toContain('aria-label="Providers"');
-      expect(html).toContain(">Connections</a>");
+      expect(html).toContain(">Accounts</a>");
       expect(html).toContain(">Review providers</a>");
       expect(html).toContain("/dashboard/setup?workspace=acme");
       expect(html).toContain("Choose providers and models for reviews");

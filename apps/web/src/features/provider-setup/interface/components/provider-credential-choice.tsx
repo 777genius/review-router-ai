@@ -353,7 +353,7 @@ export function ProviderCredentialChoice({
         <div className="grid gap-2 text-sm text-slate-300">
           <p>
             Connect a {getSetupProvider(setupProvider).label} account in
-            Connections, then choose it here.
+            Accounts, then choose it here.
           </p>
           <a
             className="w-fit font-semibold text-cyan-200 underline"

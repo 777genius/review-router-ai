@@ -212,6 +212,7 @@ export function WorkspaceCard({
             gatewayAccounts={gatewayAccounts}
             agentProfileOptions={agentProfileOptions}
             accessRightsHref={dashboardSectionHref("other", workspaceKey)}
+            accountsHref={dashboardSectionHref("setup", workspaceKey)}
           />
         ) : (
           <p className="max-w-3xl text-sm leading-6 text-slate-400">

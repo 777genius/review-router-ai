@@ -88,7 +88,7 @@ export function ProvidersHubNav({
           label: "Review providers",
           href: providersHref,
         },
-        { section: "setup", label: "Connections", href: connectionsHref },
+        { section: "setup", label: "Accounts", href: connectionsHref },
       ].map((item) => {
         const href = dashboardClientNavigationHref(item.href);
         const active = selectedSection === item.section;

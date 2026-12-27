@@ -117,7 +117,7 @@ describe("DashboardSectionTabs", () => {
         screen.getByRole("navigation", { name: "Providers" }),
       ).toBeTruthy();
       const providers = screen.getByRole("link", { name: "Review providers" });
-      const connections = screen.getByRole("link", { name: "Connections" });
+      const connections = screen.getByRole("link", { name: "Accounts" });
       expect(providers.getAttribute("href")).toBe(
         "/dashboard?section=providers&workspace=second-workspace",
       );

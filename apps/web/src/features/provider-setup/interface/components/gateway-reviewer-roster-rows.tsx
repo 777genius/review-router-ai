@@ -187,7 +187,7 @@ export function GatewayReviewerRosterRows({
                   placeholder="Choose an account"
                   hint={
                     accounts.length === 0 && !options.loading
-                      ? "Connect and activate an account in Connections first."
+                      ? "Connect and activate an account in Accounts first."
                       : undefined
                   }
                   disabled={blocked}

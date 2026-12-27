@@ -376,7 +376,7 @@ export function useProviderChoiceController({
             ? "You cannot use a connected account here."
             : gatewaySupported
               ? undefined
-              : "ReviewRouter storage is not available for this provider yet.",
+              : "This provider cannot be connected through ReviewRouter here.",
     };
   }
 
