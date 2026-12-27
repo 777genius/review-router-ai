@@ -153,3 +153,40 @@ Docker ground-truth suite on the dedicated Debian guest. Across these runs,
 This is combined evidence from separate runs, not a fully green CI run.
 The source pin now targets the final artifact commit. A new image binding
 and live R01 verification are still required.
+
+## Candidate build after generic executor qualification
+
+The archive for `6da8f4c02` had SHA-256
+`4ce15ee5d05a9f5db2f0becb329265b5a73b14d212904239c0fbee9c3cbc60f4`.
+Hetzner verified that checksum before extraction into the separate
+`candidate-6da` directory. Frozen offline dependency installation,
+database client generation and all 57 build tasks passed. On this build,
+all 21 Review V2 PostgreSQL 17 integration cases passed in the isolated
+`rr_scm_run_test` database. The running services had not yet switched.
+
+This test snapshot additionally includes the ignored
+`tmp/operator-grant-page.tsx` at a temporary authenticated route.
+It calls the existing operator grant action and retains its administrator
+checks. It is not part of the production commit and must be removed with
+the staging snapshot. Its recipient must match the newly enrolled test
+workspace before use.
+
+## Staging service switch
+
+The three services switched to the verified `candidate-6da` build after
+a drained check showed zero running executions and the browser installer had
+no in-flight ReviewRouter mutations. API and web health returned 200.
+Each process working directory was verified against the new candidate.
+The candidate also passed production API/worker smoke.
+
+The temporary operator grant page was rebuilt with recipient
+`cmy5d2r7t000pl22rpmt9pt5l`, the workspace derived from the new synthetic
+GitLab origin. The authenticated donor administrator submitted the existing
+grant action and the UI confirmed success. The donor is still
+`cmy4nmnxa0005l22rpfec9s86`. No account owner was reassigned.
+The recipient needs no additional Gateway management scope for model
+selection or review execution. Its Connections page remains outside the
+configured management scope.
+
+The full local architectural check completed after the generic executor
+change, including 23 memory boundary and six statistics boundary cases.
