@@ -650,3 +650,19 @@ intents, all `unknown / starting`. No code appeared in the form. A new
 form was opened with browser sign-in selected and the browser-tab
 instruction visible before handing the click back to the account owner.
 The Basic CI and credentials remain in place and runner 5 is paused.
+
+A browser-mode click from Brave automation was blocked before it sent a
+request. The site displayed the popup error and Brave showed its blocked-popup
+indicator. Gateway still had five device-code intents and no browser intent
+at that observation. The owner was given the site-specific popup instruction.
+
+## Narrow-screen disconnect and footer checks
+
+Commit `c12098ad6` constrains the command grids on the public Disconnect page.
+The staging build before the fix measured 397 px of horizontal scroll width
+in a 375 px viewport. Chromium loaded the fixed page from the local Next.js
+server at 375 and 1440 px, in both actual ReviewRouter themes. The document
+matched the viewport width in all four cases, the footer met the document
+bottom within one pixel, and the first Tab reached the skip link. When the
+page content was replaced by a short layout fixture, the footer met the
+viewport bottom with a 0 px gap.
