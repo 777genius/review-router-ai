@@ -298,3 +298,22 @@ rejects the unbind and rolls back the transaction. This keeps history and
 authorization fenced but blocks the transfer required by R05. A permanent
 fix must preserve the historical connection tuple, provide a new current
 connection and update current-only lookup and uniqueness rules together.
+
+## Dispatch recovery and admission pause
+
+R02 passed in isolated PostgreSQL 17.11 locally and PostgreSQL 17.10 on
+Hetzner. Four deliveries of one event produced one submission. Killing the
+worker after remote acceptance before a receipt produced
+`dispatch_outcome_unknown`. Killing it after the pipeline receipt allowed
+recovery of the same pipeline and job. Neither controlled case created
+a model execution, lease, usage grant or usage row. The fixtures in
+`a21596faf` stay outside the production build.
+
+For the self-managed part of U11, project pause and workspace pause each
+blocked a fresh event in MR !3. No intent or usage was recorded for either
+paused revision. After resuming the workspace, no backlog ran. A single new
+head `79b0ac7cb36b02f4ecf530b4db63291213144f25` triggered job 16. Pausing
+the project while job 16 was running allowed model execution to finish.
+Usage reconciled to 14942 tokens over five calls. Publication
+`publication-89875abb4fb7d4c6ad96ebc4a782b862db86cfa0` then stalled with
+`publication_mutation_credential_unavailable`. U11 remains open.
