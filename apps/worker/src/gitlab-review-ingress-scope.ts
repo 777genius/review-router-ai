@@ -67,7 +67,7 @@ export class GitLabReviewIngressScopes {
         AND s."currentWorkspaceId" = r."workspaceId" AND s."currentRepositoryConnectionId" = r."id"
         AND s."provider"::text = 'gitlab' AND s."normalizedSourceBaseUrl" = r."sourceBaseUrl"
         AND s."externalRepositoryId" = r."externalRepositoryId" AND s."boundAt" IS NOT NULL AND s."unboundAt" IS NULL
-      WHERE r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${sourceBaseUrl} AND r."externalRepositoryId" = ${projectId}
+      WHERE r."retiredAt" IS NULL AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${sourceBaseUrl} AND r."externalRepositoryId" = ${projectId}
         AND r."selected" AND (${allowArchived} OR NOT r."archived") AND g."status"::text = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
         AND u."sourceBaseUrl" = r."sourceBaseUrl" AND (r."sourceBaseUrl" <> ${gitLabDotComBaseUrl} OR u."clientId" = ${this.dotComClientId})
@@ -86,7 +86,11 @@ export class GitLabReviewIngressScopes {
         EXISTS (SELECT 1 FROM "ReviewSchedulingPause" p WHERE p."workspaceId" = ${scope.workspaceId} AND p."scopeKey" = 'workspace') AS sentinel,
         EXISTS (SELECT 1 FROM "ReviewSchedulingPause" p WHERE p."workspaceId" = ${scope.workspaceId}
           AND (p."scopeKey" = 'workspace' OR p."repositoryConnectionId" = ${scope.repositoryConnectionId}) AND p."paused") AS paused,
-        (SELECT a."mode"::text FROM "ReviewMutationAuthority" a WHERE a."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId}
+        (SELECT a."mode"::text FROM "ReviewMutationAuthority" a
+          JOIN "ScmRepositoryIdentity" s ON s."scmRepositoryIdentityId" = a."scmRepositoryIdentityId"
+          WHERE a."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId}
+          AND s."currentWorkspaceId" = ${scope.workspaceId} AND s."currentRepositoryConnectionId" = ${scope.repositoryConnectionId}
+          AND s."version" = ${scope.bindingVersion} AND s."unboundAt" IS NULL
           AND a."laneKind"::text = 'hosted_reviewrouter_app') AS mode
     `;
     if (!rows[0]?.sentinel)

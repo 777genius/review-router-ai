@@ -83,7 +83,7 @@ export class GitLabReviewDispatchScope {
           OR (${allowTransition} AND i."state"::text IN ('dispatching', 'reconciling_dispatch', 'awaiting_authorization', 'dispatched') AND i."supersededByRequestId" IS NULL))
         AND i."workspaceId" = ${i.workspaceId} AND i."repositoryConnectionId" = ${i.repositoryConnectionId}
         AND i."scmRepositoryIdentityId" = ${i.scmRepositoryIdentityId} AND i."pullRequestNumber" = ${i.pullRequestNumber}
-        AND r."provider" = 'gitlab' 
+        AND r."retiredAt" IS NULL AND r."provider" = 'gitlab'
         AND r."selected" AND NOT r."archived" AND g."status" = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
         AND u."sourceBaseUrl" = r."sourceBaseUrl" AND (r."sourceBaseUrl" <> ${gitLabDotComBaseUrl} OR u."clientId" = ${this.dotComClientId})

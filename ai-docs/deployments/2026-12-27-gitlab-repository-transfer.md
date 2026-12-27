@@ -1,0 +1,33 @@
+# GitLab repository transfer
+
+Task `2026-12-27-gitlab-repository-transfer` covers R05 in the [SCM plan](../plans/2026-12-26-scm-onboarding-and-managed-reviews.md). It keeps the original workspace's review history when an operator transfers a paused GitLab project. A project on another origin with the same numeric ID keeps its own identity. Web, API, worker and PostgreSQL must ship together. Implementation pending review after `2dbf7312d`. Last updated 2026-12-27.
+
+## Environment status
+
+| Target     | Status  | Installed version and verification | Next step                                       |
+| ---------- | ------- | ---------------------------------- | ----------------------------------------------- |
+| Staging    | pending | Unverified                         | Confirm the release and rehearse the two phases |
+| Production | pending | Unverified                         | Require staging evidence and approved rollout   |
+
+## Ordered rollout
+
+1. Follow the [release process](../operations/07-environments-and-release-management.md). Verify backup, locks and the exact migration catalog through 000206. Apply 000207 before starting new readers. The two partial indexes are managed in SQL. Keep both original unfiltered indexes during expansion. Allow for table locks and two index builds. Never use Prisma db push to reconcile these indexes.
+2. Verify all Web, API, worker, operator and replay processes run the new readers. Drain old processes. Check effective privileges including SECURITY DEFINER functions, pooled identities and inherited roles. Runtime roles must have no owner, superuser or BYPASSRLS access. Rehearse inventory sync and job/history access under actual grants. Stop if any runtime can see retired connections.
+3. Only for an approved transfer rollout, run the following once from the checkout root in psql as the table owner. This changes access for every provider. Check GitHub inventory and GitLab sync immediately. Require a single current lookup per origin and project. Record the exact versions, operator, UTC time and verification receipts.
+
+   ```sql
+   \set ON_ERROR_STOP on
+   BEGIN;
+   SET LOCAL reviewrouter.transfer_cutover = 'retired-readers-drained';
+   \i scripts/gitlab-repository-transfer/enable.sql
+   COMMIT;
+   ```
+
+4. Obtain approval from both workspaces. Verify the destination's active project installation against the canonical origin, numeric project ID and path with the provider. Pause the hosted lane, drain in-flight jobs, reconcile uncertain publication outcomes and decommission old provisioning using supported lifecycle operations. If provisioning remains, leave the project paused. Never delete history to bypass a guard.
+5. From the trusted operator context as the table owner call `transferPausedGitLabRepository(db, input)` in the review-run-control operator module. Supply both workspace IDs, source connection and identity, target installation, exact origin, project ID and full name, and freshly inspected binding and authority versions. No web endpoint or automatic activation is provided. Verify new connection ID, advanced versions, unselected destination and paused authority. Verify historical review rows still belong to the source workspace. Recheck credentials, evidence and policies independently before selecting and resuming via normal setup.
+
+## Recovery and qualification
+
+Before cutover keep the expanded schema on rollback. A failed cutover transaction rolls back as a unit. Inspect RLS, policy, indexes and actual binding before any retry. After cutover keep compatible readers and SQL guards. Resolve ambiguous outcomes by reading current identity and versions. A reverse transfer requires fresh approval, pause and drain and another new connection. Never rewrite historical scope or restore old unique indexes over history.
+
+Local PG17 qualification uses `apps/worker/src/gitlab-repository-identity-synchronization.postgres.test.ts` and `scripts/gitlab-repository-transfer/roles.postgres.sql`. The latter creates synthetic roles inside a rolled-back transaction on a disposable migrated database named `rr_transfer_test`. It does not verify deployed grants.

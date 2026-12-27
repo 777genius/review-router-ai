@@ -11,13 +11,12 @@ export class PrismaGitLabRepositoryRegistry implements GitLabRepositoryPort {
   async findRepositoryByGitLabProjectIdentity(
     identity: GitLabRepositoryIdentity,
   ): Promise<GitLabRepositoryContext | null> {
-    const repository = await this.prisma.repositoryConnection.findUnique({
+    const repository = await this.prisma.repositoryConnection.findFirst({
       where: {
-        provider_externalRepositoryId_sourceBaseUrl: {
-          provider: "gitlab",
-          externalRepositoryId: identity.gitlabProjectId,
-          sourceBaseUrl: identity.sourceBaseUrl,
-        },
+        retiredAt: null,
+        provider: "gitlab",
+        externalRepositoryId: identity.gitlabProjectId,
+        sourceBaseUrl: identity.sourceBaseUrl,
       },
       select: {
         id: true,

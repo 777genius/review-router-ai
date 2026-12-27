@@ -31,6 +31,7 @@ export class GitLabRepositoryMetadataSynchronizer {
     const now = this.now();
     const rows = await this.prisma.repositoryConnection.findMany({
       where: {
+        retiredAt: null,
         id: { gt: this.after },
         provider: "gitlab",
         sourceBaseUrl: { in: await this.instances.baseUrls() },
@@ -173,7 +174,7 @@ export class GitLabRepositoryMetadataSynchronizer {
             "visibility" = CASE WHEN ${archived} THEN r."visibility" ELSE ${project?.visibility ?? null}::"RepositoryVisibility" END,
             "archived" = ${archived}, "lastSyncedAt" = clock_timestamp(), "updatedAt" = clock_timestamp()
           WHERE r."id" = ${row.id} AND r."workspaceId" = ${scope.workspaceId}
-            AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${scope.sourceBaseUrl}
+            AND r."retiredAt" IS NULL AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${scope.sourceBaseUrl}
             AND r."externalRepositoryId" = ${scope.projectId} AND r."scmRepositoryIdentityId" = ${scope.scmRepositoryIdentityId}
             AND r."fullName" = ${scope.fullName} AND r."selected" AND r."archived" = ${scope.archived}
             AND r."lastSyncedAt" IS NOT DISTINCT FROM ${row.lastSyncedAt}

@@ -406,6 +406,8 @@ The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:1
 
 ## Task index
 
+[GitLab repository transfer](2026-12-27-gitlab-repository-transfer.md) - R05, migration 000207 and optional operator cutover. Staging `pending`, production `pending`.
+
 [Progress comment removal](2026-12-20-progress-comment-removal.md) - a finished review deletes the GitHub progress comment; failed or cancelled reviews get a separate outcome notice. Worker-only ordinary rollout; staging `pending`; production `installed` (RR `2372422a`, 2026-12-20), feature acceptance unverified. No migration or configuration.
 
 [Review merge-risk score](2026-12-19-review-merge-risk-score.md) - summaries show "Review score N/5" with reasons and the banner shows the score; Web must ship before publishers send `risk`. Staging `pending`; production `installed` (RR `a4b71f34`, 2026-12-20), feature acceptance unverified. No migration or configuration.

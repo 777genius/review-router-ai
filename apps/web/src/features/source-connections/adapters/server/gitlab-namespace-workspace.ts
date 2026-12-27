@@ -179,13 +179,12 @@ async function readProjectRecords(
     },
     select: { workspaceId: true, userId: true },
   });
-  const repository = await prisma.repositoryConnection.findUnique({
+  const repository = await prisma.repositoryConnection.findFirst({
     where: {
-      provider_externalRepositoryId_sourceBaseUrl: {
-        provider: "gitlab",
-        externalRepositoryId: projectId,
-        sourceBaseUrl,
-      },
+      retiredAt: null,
+      provider: "gitlab",
+      externalRepositoryId: projectId,
+      sourceBaseUrl,
     },
     select: { workspaceId: true },
   });

@@ -24,6 +24,7 @@ export class GitLabPublicationLifecycleAuthority {
   async open(scope: ReviewPublicationScope) {
     const repository = await this.prisma.repositoryConnection.findFirst({
       where: {
+        retiredAt: null,
         id: scope.repositoryConnectionId,
         workspaceId: scope.workspaceId,
         scmRepositoryIdentityId: scope.scmRepositoryIdentityId,

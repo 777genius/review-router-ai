@@ -82,7 +82,7 @@ export class GitLabManagedBranchUpdateSweep {
       FROM "RepositoryConnection" r
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId"
       JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
-      WHERE r."id" > ${this.after} AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ANY(${baseUrls}::text[])
+      WHERE r."id" > ${this.after} AND r."retiredAt" IS NULL AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ANY(${baseUrls}::text[])
         AND r."selected" AND NOT r."archived" AND g."status"::text = 'active' AND p."phase" = 'completed'
         AND (p."managedBranchState" = 'update_pending'
           OR (p."managedBranchState" = 'ready' AND p."managedBranchRuntimeImage" <> ${this.d.currentImage}

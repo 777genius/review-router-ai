@@ -51,6 +51,7 @@ export class PrismaGitLabInstallationInventory {
     }
     const existing = await this.prisma.repositoryConnection.findMany({
       where: {
+        retiredAt: null,
         provider: "gitlab",
         sourceBaseUrl: input.sourceBaseUrl,
         OR: [

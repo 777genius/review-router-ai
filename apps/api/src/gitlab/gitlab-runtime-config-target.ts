@@ -25,7 +25,7 @@ export async function readGitLabRuntimeTarget(
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId"
       WHERE r."id" = ${authorization.repositoryConnectionId} AND r."workspaceId" = ${authorization.workspaceId}
         AND r."scmRepositoryIdentityId" = ${authorization.scmRepositoryIdentityId}
-        AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ANY(${baseUrls})
+        AND r."retiredAt" IS NULL AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ANY(${baseUrls})
         AND r."selected" AND NOT r."archived" AND g."status"::text = 'active' AND g."sourceKind" = 'project'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
         AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"

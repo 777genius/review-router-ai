@@ -144,7 +144,7 @@ export class PrismaGitLabProtectedPublisherCredentialWriter {
           AND p."replacementTokenId" = ${input.tokenId}
           AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"
           AND u."revision" = ${input.authorizationRevision} AND u."accessTokenExpiresAt" > clock_timestamp()
-          AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${this.sourceBaseUrl} AND r."selected" AND NOT r."archived"
+          AND r."retiredAt" IS NULL AND r."provider"::text = 'gitlab' AND r."sourceBaseUrl" = ${this.sourceBaseUrl} AND r."selected" AND NOT r."archived"
           AND g."status"::text = 'active'
           AND ${input.expiresAt}::timestamptz > clock_timestamp()
           AND ${input.expiresAt}::timestamptz <= clock_timestamp() + interval '31 days'

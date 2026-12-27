@@ -69,6 +69,7 @@ export async function readGitLabProjectReviewStatus(
   }
   const repositories = await prisma.repositoryConnection.findMany({
     where: {
+      retiredAt: null,
       workspaceId: scope.workspaceId,
       provider: "gitlab",
       sourceBaseUrl: scope.sourceBaseUrl,

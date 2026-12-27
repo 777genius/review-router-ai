@@ -319,6 +319,14 @@ export class PrismaScmRepositoryIdentityRepository
         "repository-binding",
         repositoryConnectionId,
       );
+      // Legacy unbind clears the connection FK. A retained authorization
+      // must stay on its immutable scope, even after the last run completes.
+      if (identity.provider === ScmProvider.GitLab &&
+        await transaction.reviewRunAuthorization.findFirst({
+          where: { repositoryConnectionId, scmRepositoryIdentityId: input.scmRepositoryIdentityId },
+          select: { authorizationId: true },
+        })
+      ) return { status: ScmRepositoryIdentityBindingStatus.Conflict } as const;
       const unbound = unbindScmRepositoryIdentity(identity, input);
       const identityWrite = await transaction.scmRepositoryIdentity.updateMany({
         where: {

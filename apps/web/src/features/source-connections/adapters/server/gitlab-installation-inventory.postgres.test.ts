@@ -525,6 +525,7 @@ const schema = [
     UNIQUE ("workspaceId","sourceBaseUrl","namespacePath")
   )`,
   `CREATE TABLE "RepositoryConnection" (
+        "retiredAt" timestamp(3),
     "id" text PRIMARY KEY, "workspaceId" text NOT NULL REFERENCES "Workspace"("id") ON DELETE CASCADE,
     "provider" "ScmProvider" NOT NULL DEFAULT 'github',
     "sourceBaseUrl" text NOT NULL DEFAULT 'https://github.com',

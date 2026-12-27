@@ -85,7 +85,7 @@ export async function projectGitLabManagedRepositoryStatus(
       JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId" AND g."sourceBaseUrl" = r."sourceBaseUrl"
       JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
       JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId" AND u."sourceBaseUrl" = r."sourceBaseUrl"
-      WHERE r."workspaceId" = ${workspaceId} AND r."provider"::text = 'gitlab' AND r."id" = ANY(${gitLab.map((repository) => repository.id)}::text[])
+      WHERE r."workspaceId" = ${workspaceId} AND r."retiredAt" IS NULL AND r."provider"::text = 'gitlab' AND r."id" = ANY(${gitLab.map((repository) => repository.id)}::text[])
     `;
   } catch {
     return repositories.map((repository) =>

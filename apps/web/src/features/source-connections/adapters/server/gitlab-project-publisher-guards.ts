@@ -27,13 +27,12 @@ export async function assertSelectedInventory(
   input: GitLabPublisherResumeIdentity & { readonly sourceBaseUrl: string },
   installationId?: string,
 ): Promise<string> {
-  const repo = await tx.repositoryConnection.findUnique({
+  const repo = await tx.repositoryConnection.findFirst({
     where: {
-      provider_externalRepositoryId_sourceBaseUrl: {
-        provider: "gitlab",
-        externalRepositoryId: input.projectId,
-        sourceBaseUrl: input.sourceBaseUrl,
-      },
+      retiredAt: null,
+      provider: "gitlab",
+      externalRepositoryId: input.projectId,
+      sourceBaseUrl: input.sourceBaseUrl,
     },
     select: {
       workspaceId: true,

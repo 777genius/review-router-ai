@@ -205,13 +205,12 @@ describe.skipIf(!databaseUrl)(
       const installation = await prisma.gitLabInstallation.findUniqueOrThrow({
         where: { id: result.installationId },
       });
-      const repository = await prisma.repositoryConnection.findUniqueOrThrow({
+      const repository = await prisma.repositoryConnection.findFirstOrThrow({
         where: {
-          provider_externalRepositoryId_sourceBaseUrl: {
-            provider: "gitlab",
-            externalRepositoryId: projectId,
-            sourceBaseUrl,
-          },
+          retiredAt: null,
+          provider: "gitlab",
+          externalRepositoryId: projectId,
+          sourceBaseUrl,
         },
       });
       expect(installation).toMatchObject({

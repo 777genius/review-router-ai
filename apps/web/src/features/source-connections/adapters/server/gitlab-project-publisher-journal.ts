@@ -343,13 +343,12 @@ export class PrismaGitLabPublisherJournal
       !row.tokenId
     )
       throw new Error("gitlab_project_setup_existing_or_repair_required");
-    const stored = await this.prisma.repositoryConnection.findUnique({
+    const stored = await this.prisma.repositoryConnection.findFirst({
       where: {
-        provider_externalRepositoryId_sourceBaseUrl: {
-          provider: "gitlab",
-          externalRepositoryId: input.projectId,
-          sourceBaseUrl: this.sourceBaseUrl,
-        },
+        retiredAt: null,
+        provider: "gitlab",
+        externalRepositoryId: input.projectId,
+        sourceBaseUrl: this.sourceBaseUrl,
       },
       select: {
         fullName: true,

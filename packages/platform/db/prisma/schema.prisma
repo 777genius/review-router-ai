@@ -683,6 +683,7 @@ model GitLabInstallation {
 }
 
 model RepositoryConnection {
+  retiredAt                            DateTime?
   resolutionGuards                     ReviewThreadResolutionGuardV1[]
   reviewSkillBindings                  ReviewSkillBinding[]
   reviewSkillSource                    ReviewSkillRepositorySource?
@@ -740,8 +741,8 @@ model RepositoryConnection {
   providerApiKeyLinks          ProviderApiKeyRepositoryLink[]
   providerProfiles             WorkspaceProviderProfile[]
 
-  @@unique([provider, externalRepositoryId, sourceBaseUrl])
-  @@unique([workspaceId, provider, fullName, sourceBaseUrl])
+  // The two current-only unique indexes live in migration 000207.
+
   @@unique([id, workspaceId])
   @@unique([id, workspaceId, scmRepositoryIdentityId])
   @@index([installationId])

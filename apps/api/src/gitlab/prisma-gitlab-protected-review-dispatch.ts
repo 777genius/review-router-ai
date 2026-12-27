@@ -78,7 +78,7 @@ export class PrismaGitLabProtectedReviewDispatch implements GitLabProtectedRevie
         AND c."targetBranch" IS NOT NULL
         AND c."runtimeImage" ~ '^ghcr[.]io/777genius/review-router-gitlab-runtime@sha256:[a-f0-9]{64}$'
         AND i."pullRequestNumber" > 0
-        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${input.sourceBaseUrl}
+        AND r."retiredAt" IS NULL AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${input.sourceBaseUrl}
         AND r."selected" AND NOT r."archived" AND g."status" = 'active'
         AND p."phase" = 'completed' AND p."accountId" IS NOT NULL
         AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"

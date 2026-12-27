@@ -27,7 +27,7 @@ function harness(options: { exists: boolean; owner: boolean }) {
       findUnique: vi.fn(async () => (options.exists ? { id: "w" } : null)),
     },
     gitLabProjectProvisioning: { findUnique: vi.fn(async () => null) },
-    repositoryConnection: { findUnique: vi.fn(async () => null) },
+    repositoryConnection: { findFirst: vi.fn(async () => null) },
     $transaction: vi.fn(async (run: (client: unknown) => unknown) => run(tx)),
   };
   const gateway = {
@@ -61,7 +61,7 @@ describe("GitLab namespace workspace", () => {
           userId: "someone",
         })),
       },
-      repositoryConnection: { findUnique: vi.fn(async () => null) },
+      repositoryConnection: { findFirst: vi.fn(async () => null) },
     };
     const gateway = {
       resolveProjectRootNamespace: vi.fn(async () => ({
