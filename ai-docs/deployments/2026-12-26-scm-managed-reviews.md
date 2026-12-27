@@ -1781,3 +1781,18 @@ completed one cycle using the restricted worker login. The three
 roles ran in the disposable database network namespace without
 external connectivity. Removed the database and application containers
 after the checks. This is build and startup evidence only.
+
+### U07 authenticated browser on the resumed Hetzner stage
+
+Started build 498b5b12d against a separate stage database copied from
+the retained evidence. The baseline had 13 intents, 11 authorizations
+and 17 usage rows. Chromium followed the real temporary GitLab OAuth
+login and returned to the signed-in repositories page. The existing
+Basic workspace displayed its saved Codex model. The adjacent rotation
+workspace displayed No providers yet and did not show that model.
+
+The Accounts navigation preserved the workspace, but an active row was
+not verified on that screen in this run. No model was changed and no
+review was submitted. The live Gateway was stopped after the read. The
+temporary Web and GitLab entry points have bounded service lifetimes and
+an armed timer to restore the original OAuth callback and GitLab URL.
