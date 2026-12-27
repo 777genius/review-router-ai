@@ -831,3 +831,30 @@ raw traces nor credentials were copied from GitLab. This supplements the
 previous browser canary, GitHub and GitLab.com artifact checks. The
 stopped sibling runner guest and its retained witness disk were verified
 after the audit.
+
+## U11 self-managed workspace pause and live resumption
+
+The disposable project emitted two real GitLab MR synchronization events
+while workspace reviews were paused, at heads
+`18eeac30bc61f3fd52c4f86927883d9a6ceb1ab9` and
+`3bf2816e66fdcaf797c903fa44c41883dc13905a`. The second arrived after
+the repository pause alone was removed. Both outbox events processed
+on the first attempt. Neither registered a request, authorized a run
+or added usage. The browser checkbox appeared checked during automation
+without a confirmed write. The rehearsal therefore wrote and verified
+the scoped settings through the existing application persistence service,
+with the test owner and expected revisions checked. This evidence covers
+real admission and scheduling, while the browser toggle write remains
+unverified on this build.
+
+After both pauses were removed, the next head
+`c2e3041687306bdd62e8b45a7cc3b9247802e092` registered exactly one
+request. Pipeline 36, job 34 and execution
+`rr:execution:f690e3fb3e38a828c3180d0c17d5e2ea7a18a6b9` were admitted.
+The workspace was paused again while that execution was running. It
+finished successfully and publication
+`publication-954461b3cc00861517ea618f8913df9a2dac73ad` succeeded.
+The run recorded six calls and 15,713 tokens, with no monetary cost
+reported. The stage runner was paused again after verification, the
+temporary GitLab operator token was revoked and both scheduling flags
+were restored to unpaused. This adds self-managed U11 coverage.
