@@ -666,3 +666,26 @@ matched the viewport width in all four cases, the footer met the document
 bottom within one pixel, and the first Tab reached the skip link. When the
 page content was replaced by a short layout fixture, the footer met the
 viewport bottom with a 0 px gap.
+
+## R09 account recovery and cutover preflight
+
+The six failed device requests had been quarantined by native custody
+within 29–34 ms of start. The disposable Gateway container lacked
+its operating system CA bundle. A credential-free malformed client
+probe reached the OpenAI HTTPS endpoint over Node's bundled trust.
+After installing the Hetzner system CA bundle in the container and
+restarting only the isolated Gateway supervisor, native reported ready
+and the next device sign-in presented a code. The account owner
+authorized it. Native recorded a completed enrollment, and the connection
+reported Ready. No login code or credential is retained in this report.
+
+The connection was attached to the test workspace and selected via the
+product UI as the workspace default, with model `gpt-5.6-sol` and Low
+depth. No separate paid probe was run. For the disposable database,
+all five protected activation capabilities were initialized through
+the application safety-control service and the initial migration
+stop was opened. Its only active repository connection resolved to
+GitLab project 2. Basic was still at `595e32be84c1ed1b8024ae99ca4891b21feab39b`
+with zero unfinished jobs, and the sibling still had no project variables.
+The test tunnels retained their origins and were given a longer runtime
+through runtime-only service overrides.
