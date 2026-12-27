@@ -1810,3 +1810,6 @@ authorization, and usage counts stayed at 13, 11, and 17.
 This verifies the repository override path in the self-managed browser.
 GitHub, GitLab.com, and a live multi-reviewer run still require their
 own verification.
+
+Stopped the temporary public endpoints and restored the GitLab URL
+and OAuth callback. The database clone is retained as test evidence.
