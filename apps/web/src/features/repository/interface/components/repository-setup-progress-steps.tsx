@@ -79,7 +79,7 @@ export function buildSetupSteps({
   const workflowRefresh =
     runtimeCompatibility === "update_required" ||
     (providerSetupBeforeWorkflow && currentStep === "provider") ||
-    (gatewayProviderSetup && position >= setupStepNumber.provider);
+    (gatewayProviderSetup && currentStep === "provider");
   const setupPrAction =
     setupStatus === "setup_pr_open" && setupPullRequestUrl ? (
       <LinkButton
