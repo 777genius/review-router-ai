@@ -39,6 +39,37 @@ describe("canonical modern review banner", () => {
     },
   );
 
+  it.each([
+    ["wide", "1200 448"],
+    ["compact", "480 632"],
+  ])(
+    "adds the two risk levels to the bottom of the %s image",
+    async (layout, size) => {
+      const response = GET(
+        request(
+          `${first}&theme=dark&layout=${layout}&merge=1&security=unknown`,
+        ),
+      );
+      expect(response.status).toBe(200);
+      const svg = await response.text();
+      expect(svg).toContain(`viewBox="0 0 ${size}"`);
+      expect(svg).toContain(
+        "Merge risk: Minimal, level 1 of 5. Security risk: insufficient evidence.",
+      );
+      expect(svg).toContain("No issues found");
+      expect(svg).not.toContain('d="M600 24V144"');
+    },
+  );
+
+  it.each([
+    "merge=1",
+    "security=5",
+    "merge=1&security=6",
+    "merge=1&security=5&risk=5",
+  ])("rejects incomplete or incompatible risk values %s", (query) => {
+    expect(GET(request(`${first}&${query}`)).status).toBe(400);
+  });
+
   it.each(["light", "dark", "auto"])(
     "renders review-time verification without native closure claims in %s",
     async (theme) => {

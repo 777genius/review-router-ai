@@ -16,11 +16,11 @@ describe("review risk image", () => {
     expect(svg).toContain('viewBox="0 0 480 272"');
   });
 
-  it("matches the wide review banner width and centers the divider", async () => {
+  it("matches the wide review banner width without a vertical divider", async () => {
     const response = GET(new Request(`${endpoint}?merge=1&security=4`));
     const svg = await response.text();
     expect(svg).toContain('width="1200" height="168" viewBox="0 0 1200 168"');
-    expect(svg).toContain('d="M600 24V144"');
+    expect(svg).not.toContain('d="M600 24V144"');
   });
 
   it.each([
