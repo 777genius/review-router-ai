@@ -1405,3 +1405,22 @@ token 21, verified webhook and ready branch at
 `381afb545ec849c37cf6d2564a3cde6e277212bf`. The test kept workers and
 Gateway stopped. The database still had 13 intents, 11 authorizations
 and 17 usage rows. Rotation and the new-image switch remain separate.
+
+### R07 live publisher rotation
+
+The isolated project's token 21 was brought into the normal seven-day
+rotation window by changing only its test expiration in GitLab and
+resealing that credential with the matching expiration in the cloned
+database. The production identity synchronizer bound the exact project.
+The rotation sweep verified that the only due candidate was project 5
+on the resumed GitLab origin, then reported one scanned, one rotated,
+zero failures.
+
+GitLab confirmed token 21 revoked and token 22 active. PostgreSQL
+retained the completed phase, service account 14 and the exact protected
+branch commit. The service account, hook and branch counts remained
+one each. Review intents, authorizations and usage remained 13, 11 and
+17. This run used the temporary stage database credentials. The earlier
+controlled PG17 worker-role qualification remains the restricted-role
+evidence. The stage has only one signed self-managed runtime binding
+(`42ece762…`), so switching to a second attested image is still open.
