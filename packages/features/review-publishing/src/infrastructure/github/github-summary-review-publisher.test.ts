@@ -17,6 +17,7 @@ function createPlan() {
       repositoryFullName: "owner/repo",
       changeRequestExternalId: "7",
       headSha,
+      baseSha,
     },
     marker: "reviewrouter:review:v1",
     findings: [
@@ -194,6 +195,42 @@ describe("GitHubSummaryReviewPublisher", () => {
         : "github_pull_request_files_revision_mismatch",
     ]);
   });
+
+  it.each([false, true])(
+    "skips live PR requests without a reviewed base (immutable facts supplied: %s)",
+    async (supplied) => {
+      let body = "";
+      const requests: string[] = [];
+      const fetchImpl: typeof fetch = async (url, init) => {
+        requests.push(String(url));
+        if (init?.method === "GET") return jsonResponse([]);
+        body = JSON.parse(String(init?.body)).body as string;
+        return jsonResponse({ id: 1001 });
+      };
+      const publisher = new GitHubSummaryReviewPublisher({
+        token: "ghs-token",
+        reviewState: "complete",
+        fetchImpl,
+        changeFacts: supplied
+          ? {
+              changedFiles: 1,
+              changedLines: 2,
+              paths: ["db/migrations/001.sql"],
+            }
+          : undefined,
+      });
+      const plan = createPlan();
+      await publisher.publishReview({
+        ...plan,
+        target: { ...plan.target, baseSha: undefined },
+      });
+      expect(requests).toHaveLength(2);
+      expect(body.includes("touches database migrations")).toBe(supplied);
+      expect(body.includes("complete change statistics unavailable")).toBe(
+        !supplied,
+      );
+    },
+  );
 
   it("updates an existing marker-based summary comment", async () => {
     const methods: string[] = [];

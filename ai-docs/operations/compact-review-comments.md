@@ -20,7 +20,11 @@ The SaaS CLI accepts `REVIEWROUTER_REVIEW_BANNER_BASE_URL` and
 review coverage, never from a model-written summary. No state or an invalid
 state means no banner. GitLab stays text-only.
 
-The public `/review-banner/v1.svg` route renders a deterministic SVG from state,
+The SaaS GitHub publisher uses `/review-risk/v1.svg` for the two indicators.
+The URL carries the merge and security risk levels, each from 1 through 5 or
+`unknown`, and the layout.
+
+The legacy `/review-banner/v1.svg` route renders a deterministic SVG from state,
 language, theme and severity counts. It has no database access or per-review
 storage. It never accepts review IDs, repository names, titles, paths or source
 code. Counts must be integers from 0 through 9999. Invalid inputs return 400;
@@ -41,14 +45,17 @@ Use the existing disposable repository; no new test repository is necessary:
 pnpm exec tsx scripts/compact-review-comment-e2e.ts --publish
 ```
 
-The script checks the public endpoint, a real publisher comment, full raw text,
-exact reviewed-head links, GitHub sanitization, a real Camo load, an unavailable
-image, incomplete results, four same-location findings and repeated upsert.
-It deletes its own comment after success and saves evidence under
+Without `--publish`, the script checks the wide and compact risk images at the
+public endpoint. The publication run also checks a real publisher comment, full
+raw text, exact reviewed-head links, GitHub sanitization, both layouts through
+Camo, an unavailable image, incomplete results, four same-location findings and
+repeated upsert.
+It deletes its own comment even if a validation fails after publication and
+saves evidence under
 `tmp/compact-review-e2e/`. Pass `--base64-fixture PATH_TO_WEBP` to verify stripping
 of a real data URL in the published comment, or `--keep` to retain the canary.
-It records the comment ID before additional mutations so a failed run can be
-reconciled from `progress.json`. Do not blindly rerun after an unknown outcome.
+It records the unique marker before publishing and the comment ID before
+additional mutations so a failed run can be reconciled from `progress.json`. Do not blindly rerun after an unknown outcome.
 
 Deploying the banner or merging Action main does not repin installed hosted
 workflows. Exact-SHA installations adopt a new Action through the normal

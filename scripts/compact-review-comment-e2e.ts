@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -40,6 +41,70 @@ assert.equal(
 assert.equal(origin.pathname, "/");
 const output = resolve(values.output);
 await mkdir(output, { recursive: true });
+const query = new URLSearchParams({
+  merge: "5",
+  security: "4",
+  layout: "wide",
+});
+const imageUrl = `${origin.origin}/review-risk/v1.svg?${query}`;
+function assertRiskImage(svg: string, layout: "wide" | "compact"): void {
+  assert.match(svg, /Merge risk: Critical, level 5 of 5/);
+  assert.match(svg, /Security risk: High, level 4 of 5/);
+  assert.ok(
+    svg.includes(
+      layout === "wide" ? 'viewBox="0 0 730 114"' : 'viewBox="0 0 365 222"',
+    ),
+    `expected ${layout} risk layout`,
+  );
+  assert.doesNotMatch(svg, /customer|private|<script|foreignObject|<image/);
+}
+
+const image = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) });
+assert.equal(
+  image.status,
+  200,
+  "public endpoint must be deployed before the canary",
+);
+assert.match(image.headers.get("content-type") ?? "", /^image\/svg\+xml/);
+const svg = await image.text();
+assertRiskImage(svg, "wide");
+const compactQuery = new URLSearchParams(query);
+compactQuery.set("layout", "compact");
+const compactImage = await fetch(
+  `${origin.origin}/review-risk/v1.svg?${compactQuery}`,
+  { signal: AbortSignal.timeout(30_000) },
+);
+assert.equal(compactImage.status, 200);
+assert.match(
+  compactImage.headers.get("content-type") ?? "",
+  /^image\/svg\+xml/,
+);
+assertRiskImage(await compactImage.text(), "compact");
+const etag = image.headers.get("etag");
+assert.ok(etag);
+const cached = await fetch(imageUrl, {
+  headers: { "If-None-Match": etag },
+  signal: AbortSignal.timeout(30_000),
+});
+assert.equal(cached.status, 304);
+const unrelatedValidator = await fetch(imageUrl, {
+  headers: { "If-None-Match": '"other,*,also"' },
+  signal: AbortSignal.timeout(30_000),
+});
+assert.equal(unrelatedValidator.status, 200);
+const invalidImage = await fetch(
+  `${origin.origin}/review-risk/v1.svg?merge=0&security=4`,
+  { signal: AbortSignal.timeout(30_000) },
+);
+assert.equal(invalidImage.status, 400);
+await writeFile(resolve(output, "banner.svg"), svg);
+if (!values.publish) {
+  console.log(
+    "Endpoint checks passed. Pass --publish to run the disposable PR comment canary.",
+  );
+  process.exit(0);
+}
+
 const token = execFileSync(
   "gh",
   ["auth", "token", "--hostname", "github.com"],
@@ -89,53 +154,24 @@ const findings: ReviewFinding[] = [
     body: "Presentation fixture: removing the customer filter can expose another customer's records.\n\nFull agent-readable evidence: preserve the filter and verify cross-customer isolation. This is a formatting canary, not a model finding.",
     location: { filePath: file, newLine: 1 },
   },
+  {
+    fingerprint: "compact-comment-fixture-security",
+    category: "security",
+    severity: "major",
+    title: "E2E fixture: preserve tenant authorization",
+    body: "Synthetic security finding used to verify the separate security risk indicator.",
+    location: { filePath: file, newLine: 1 },
+  },
 ];
-const marker = "reviewrouter:compact-comment-e2e:v1";
-const query = new URLSearchParams({
-  state: "complete",
-  variant: "first",
-  critical: "1",
-  major: "0",
-  minor: "0",
-  info: "0",
-  theme: "light",
-});
-const imageUrl = `${origin.origin}/review-banner/v1.svg?${query}`;
-const image = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) });
-assert.equal(
-  image.status,
-  200,
-  "public endpoint must be deployed before the canary",
+const marker = `reviewrouter:compact-comment-e2e:v1:${randomUUID()}`;
+await writeFile(
+  resolve(output, "progress.json"),
+  JSON.stringify(
+    { repo: values.repo, pr: values.pr, marker, reviewedHead: target.headSha },
+    null,
+    2,
+  ) + "\n",
 );
-assert.match(image.headers.get("content-type") ?? "", /^image\/svg\+xml/);
-const svg = await image.text();
-assert.match(svg, /1 critical/);
-assert.doesNotMatch(svg, /customer|private|<script|foreignObject|<image/);
-const etag = image.headers.get("etag");
-assert.ok(etag);
-const cached = await fetch(imageUrl, {
-  headers: { "If-None-Match": etag },
-  signal: AbortSignal.timeout(30_000),
-});
-assert.equal(cached.status, 304);
-const unrelatedValidator = await fetch(imageUrl, {
-  headers: { "If-None-Match": '"other,*,also"' },
-  signal: AbortSignal.timeout(30_000),
-});
-assert.equal(unrelatedValidator.status, 200);
-const invalidImage = await fetch(
-  `${origin.origin}/review-banner/v1.svg?state=complete&variant=first&critical=-1`,
-  { signal: AbortSignal.timeout(30_000) },
-);
-assert.equal(invalidImage.status, 400);
-await writeFile(resolve(output, "banner.svg"), svg);
-if (!values.publish) {
-  console.log(
-    "Endpoint checks passed. Pass --publish to run the disposable PR comment canary.",
-  );
-  process.exit(0);
-}
-
 let commentId: string | undefined;
 const steps: string[] = [];
 const publish = async (
@@ -175,6 +211,7 @@ const publish = async (
         repo: values.repo,
         pr: values.pr,
         commentId,
+        marker,
         state,
         reviewedHead: target.headSha,
         observedAt: new Date().toISOString(),
@@ -187,133 +224,150 @@ const publish = async (
     `/repos/${values.repo}/issues/comments/${id}`,
   );
 };
-const initial = await publish(findings, "complete");
-assert.ok(initial.body.startsWith(`<!-- ${marker} summary -->`));
-assert.match(initial.body, /1 critical/);
-assert.match(initial.body, /Full agent-readable evidence/);
-assert.ok(initial.body.includes(`/blob/${target.headSha}/${file}#L1`));
-assert.doesNotMatch(
-  initial.body,
-  /# ReviewRouter|## Summary|Release Notes|0 major|data:image/,
-);
-assert.match(initial.body_html, /<picture>/);
-assert.match(initial.body_html, /width="100%"/);
-assert.doesNotMatch(initial.body_html, /height="110"|alt="ReviewRouter"/);
-assert.match(initial.body_html, /max-width: 600px/);
-assert.match(initial.body_html, /<source[^>]+srcset=/);
-const camo = new RegExp(
-  '<img[^>]+src="(https://camo[.]githubusercontent[.]com/[^"]+)"',
-)
-  .exec(initial.body_html)?.[1]
-  ?.replaceAll("&amp;", "&");
-assert.ok(camo, "GitHub must keep the fallback img and proxy it through Camo");
-const proxied = await fetch(camo, { signal: AbortSignal.timeout(45_000) });
-assert.equal(proxied.status, 200, "real Camo image load");
-assert.match(proxied.headers.get("content-type") ?? "", /^image\/svg\+xml/);
-assert.match(await proxied.text(), /1 critical/);
-const themedImages: string[] = [];
-for (const source of initial.body_html.matchAll(
-  /<source[^>]+srcset="([^"]+)"/g,
-)) {
-  const themedUrl = source[1]!.replaceAll("&amp;", "&");
-  assert.match(themedUrl, /^https:\/\/camo\.githubusercontent\.com\//);
-  const themed = await fetch(themedUrl, {
-    signal: AbortSignal.timeout(45_000),
-  });
-  assert.equal(themed.status, 200, "theme-specific Camo image load");
-  assert.match(await themed.text(), /1 critical/);
-  themedImages.push(themedUrl);
-}
-assert.ok(themedImages.length > 0);
-await writeFile(resolve(output, "github-comment.md"), initial.body);
-await writeFile(resolve(output, "github-comment.html"), initial.body_html);
-steps.push(
-  "actual publisher artifact-to-comment; raw full text; exact head permalink; GitHub picture + img sanitization; real Camo SVG load",
-);
-
-if (values["base64-fixture"]) {
-  const fixture = await readFile(resolve(values["base64-fixture"]));
-  assert.ok(fixture.length < 20_000, "bounded real WebP fixture");
-  assert.equal(fixture.toString("ascii", 0, 4), "RIFF");
-  assert.equal(fixture.toString("ascii", 8, 12), "WEBP");
-  const data = `data:image/webp;base64,${fixture.toString("base64")}`;
-  // Probe GitHub's image transport directly; this payload is not a finding and
-  // must not relax the product's finding-body limit to accommodate base64.
-  const base64 = await api<{ body: string; body_html: string }>(
-    `/repos/${values.repo}/issues/comments/${commentId}`,
-    "PATCH",
-    { body: `${initial.body}\n\n![ReviewRouter base64 canary](${data})` },
+async function verifyPublication() {
+  const initial = await publish(findings, "complete");
+  assert.ok(initial.body.includes(imageUrl.replaceAll("&", "&amp;")));
+  assert.ok(initial.body.startsWith(`<!-- ${marker} summary -->`));
+  assert.match(initial.body, /1 critical/);
+  assert.match(initial.body, /Full agent-readable evidence/);
+  assert.ok(initial.body.includes(`/blob/${target.headSha}/${file}#L1`));
+  assert.doesNotMatch(
+    initial.body,
+    /# ReviewRouter|## Summary|Release Notes|0 major|data:image/,
   );
-  assert.ok(base64.body.includes(data));
-  const img = base64.body_html.match(
-    /<img\b[^>]*alt="ReviewRouter base64 canary"[^>]*>/,
-  )?.[0];
-  assert.ok(img, "GitHub kept the image element");
-  assert.doesNotMatch(img, /\bsrc=/, "GitHub removed the data URL");
-  await writeFile(resolve(output, "base64-sanitized.html"), base64.body_html);
+  assert.match(initial.body_html, /<picture>/);
+  assert.match(initial.body_html, /width="100%"/);
+  assert.doesNotMatch(initial.body_html, /height="110"|alt="ReviewRouter"/);
+  assert.match(initial.body_html, /max-width: 600px/);
+  assert.match(initial.body_html, /<source[^>]+srcset=/);
+  const camo = new RegExp(
+    '<img[^>]+src="(https://camo[.]githubusercontent[.]com/[^"]+)"',
+  )
+    .exec(initial.body_html)?.[1]
+    ?.replaceAll("&amp;", "&");
+  assert.ok(
+    camo,
+    "GitHub must keep the fallback img and proxy it through Camo",
+  );
+  const proxied = await fetch(camo, { signal: AbortSignal.timeout(45_000) });
+  assert.equal(proxied.status, 200, "real Camo image load");
+  assert.match(proxied.headers.get("content-type") ?? "", /^image\/svg\+xml/);
+  assertRiskImage(await proxied.text(), "wide");
+  const compactImages: string[] = [];
+  for (const source of initial.body_html.matchAll(
+    /<source[^>]+srcset="([^"]+)"/g,
+  )) {
+    const compactUrl = source[1]!.replaceAll("&amp;", "&");
+    assert.match(compactUrl, /^https:\/\/camo\.githubusercontent\.com\//);
+    const compact = await fetch(compactUrl, {
+      signal: AbortSignal.timeout(45_000),
+    });
+    assert.equal(compact.status, 200, "compact Camo image load");
+    assertRiskImage(await compact.text(), "compact");
+    compactImages.push(compactUrl);
+  }
+  assert.equal(compactImages.length, 1);
+  await writeFile(resolve(output, "github-comment.md"), initial.body);
+  await writeFile(resolve(output, "github-comment.html"), initial.body_html);
   steps.push(
-    "real WebP data URL in posted PR comment: raw body retained it, GitHub removed image src",
+    "actual publisher artifact-to-comment; raw full text; exact head permalink; GitHub picture + img sanitization; real Camo SVG load",
   );
+
+  if (values["base64-fixture"]) {
+    const fixture = await readFile(resolve(values["base64-fixture"]));
+    assert.ok(fixture.length < 20_000, "bounded real WebP fixture");
+    assert.equal(fixture.toString("ascii", 0, 4), "RIFF");
+    assert.equal(fixture.toString("ascii", 8, 12), "WEBP");
+    const data = `data:image/webp;base64,${fixture.toString("base64")}`;
+    // Probe GitHub's image transport directly; this payload is not a finding and
+    // must not relax the product's finding-body limit to accommodate base64.
+    const base64 = await api<{ body: string; body_html: string }>(
+      `/repos/${values.repo}/issues/comments/${commentId}`,
+      "PATCH",
+      { body: `${initial.body}\n\n![ReviewRouter base64 canary](${data})` },
+    );
+    assert.ok(base64.body.includes(data));
+    const img = base64.body_html.match(
+      /<img\b[^>]*alt="ReviewRouter base64 canary"[^>]*>/,
+    )?.[0];
+    assert.ok(img, "GitHub kept the image element");
+    assert.doesNotMatch(img, /\bsrc=/, "GitHub removed the data URL");
+    await writeFile(resolve(output, "base64-sanitized.html"), base64.body_html);
+    steps.push(
+      "real WebP data URL in posted PR comment: raw body retained it, GitHub removed image src",
+    );
+  }
+
+  const broken = await publish(
+    findings,
+    "complete",
+    `${origin.origin}/e2e-unavailable-banner`,
+  );
+  assert.match(broken.body, /Full agent-readable evidence/);
+  assert.match(broken.body, /1 critical/);
+  assert.match(broken.body, /e2e-unavailable-banner/);
+  const unavailable = await fetch(
+    `${origin.origin}/e2e-unavailable-banner/review-risk/v1.svg?${query}`,
+    { signal: AbortSignal.timeout(30_000) },
+  );
+  assert.equal(unavailable.status, 404);
+  await writeFile(resolve(output, "unavailable-image.md"), broken.body);
+  steps.push(
+    "unavailable image path does not prevent publication or readable text",
+  );
+  const incomplete = await publish([], "incomplete");
+  assert.match(incomplete.body, /Review incomplete/i);
+  assert.doesNotMatch(incomplete.body, /All Clear/i);
+  await writeFile(resolve(output, "incomplete.md"), incomplete.body);
+  await writeFile(resolve(output, "incomplete.html"), incomplete.body_html);
+  steps.push("zero-finding incomplete review remains visibly incomplete");
+  const many = await publish(
+    Array.from({ length: 4 }, (_, i) => ({
+      ...findings[0]!,
+      fingerprint: `compact-comment-fixture-${i + 1}`,
+      title: `E2E fixture ${i + 1}`,
+    })),
+    "complete",
+  );
+  assert.equal((many.body.match(/<details>/g) ?? []).length, 4);
+  assert.equal((many.body.match(/<\/details>/g) ?? []).length, 4);
+  await writeFile(resolve(output, "many.html"), many.body_html);
+  steps.push(
+    "four findings at one location remain four balanced compact blocks",
+  );
+  await publish(findings, "complete");
+  const comments = await api<{ id: number; body: string }[]>(
+    `/repos/${values.repo}/issues/${values.pr}/comments?per_page=100`,
+  );
+  assert.equal(
+    comments.filter((item) =>
+      item.body.startsWith(`<!-- ${marker} summary -->`),
+    ).length,
+    1,
+  );
+  steps.push("repeated publication uses one comment id; no duplicate summary");
+  return { commentUrl: initial.html_url, camo, compactImages };
 }
 
-const broken = await publish(
-  findings,
-  "complete",
-  `${origin.origin}/e2e-unavailable-banner`,
-);
-assert.match(broken.body, /Full agent-readable evidence/);
-assert.match(broken.body, /1 critical/);
-assert.match(broken.body, /e2e-unavailable-banner/);
-const unavailable = await fetch(
-  `${origin.origin}/e2e-unavailable-banner/review-banner/v1.svg?${query}`,
-  { signal: AbortSignal.timeout(30_000) },
-);
-assert.equal(unavailable.status, 404);
-await writeFile(resolve(output, "unavailable-image.md"), broken.body);
-steps.push(
-  "unavailable image path does not prevent publication or readable text",
-);
-const incomplete = await publish([], "incomplete");
-assert.match(incomplete.body, /Review incomplete/i);
-assert.doesNotMatch(incomplete.body, /All Clear/i);
-await writeFile(resolve(output, "incomplete.md"), incomplete.body);
-await writeFile(resolve(output, "incomplete.html"), incomplete.body_html);
-steps.push("zero-finding incomplete review remains visibly incomplete");
-const many = await publish(
-  Array.from({ length: 4 }, (_, i) => ({
-    ...findings[0]!,
-    fingerprint: `compact-comment-fixture-${i + 1}`,
-    title: `E2E fixture ${i + 1}`,
-  })),
-  "complete",
-);
-assert.equal((many.body.match(/<details>/g) ?? []).length, 4);
-assert.equal((many.body.match(/<\/details>/g) ?? []).length, 4);
-await writeFile(resolve(output, "many.html"), many.body_html);
-steps.push("four findings at one location remain four balanced compact blocks");
-await publish(findings, "complete");
-const comments = await api<{ id: number; body: string }[]>(
-  `/repos/${values.repo}/issues/${values.pr}/comments?per_page=100`,
-);
-assert.equal(
-  comments.filter((item) => item.body.startsWith(`<!-- ${marker} summary -->`))
-    .length,
-  1,
-);
-steps.push("repeated publication uses one comment id; no duplicate summary");
-if (!values.keep)
-  await api(`/repos/${values.repo}/issues/comments/${commentId}`, "DELETE");
+let verified: Awaited<ReturnType<typeof verifyPublication>>;
+try {
+  verified = await verifyPublication();
+} finally {
+  if (commentId && !values.keep)
+    await api(`/repos/${values.repo}/issues/comments/${commentId}`, "DELETE");
+}
 const receipt = {
   observedAt: new Date().toISOString(),
   repo: values.repo,
   pr: Number(values.pr),
   reviewedHead: target.headSha,
   commentId,
-  commentUrl: initial.html_url,
+  marker,
+  commentUrl: verified.commentUrl,
   cleanedUp: !values.keep,
   imageUrl,
-  camoUrl: camo,
-  themedImages,
+  camoUrl: verified.camo,
+  compactImages: verified.compactImages,
   endpoint: {
     mime: image.headers.get("content-type"),
     etag,

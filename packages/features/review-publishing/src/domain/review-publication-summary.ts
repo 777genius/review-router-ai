@@ -199,12 +199,11 @@ export function renderFindingsSummaryMarkdown(input: {
         : undefined,
     }),
   );
-  const banner = renderRiskBanner(
-    input.bannerBaseUrl,
-    input.target?.provider,
-    merge,
-    security,
-  );
+  const banner =
+    input.target?.provider === "github" &&
+    (input.reviewState === "complete" || input.reviewState === "incomplete")
+      ? renderRiskBanner(input.bannerBaseUrl, merge, security)
+      : "";
   if (banner) lines.push("", banner);
   let omitted = 0;
   for (let index = 0; index < sorted.length; index += 1) {
@@ -515,7 +514,6 @@ function riskText(level: RiskLevel): string {
 
 function renderRiskBanner(
   bannerBaseUrl: string | undefined,
-  provider: ReviewPublicationTarget["provider"] | undefined,
   merge: RiskLevel,
   security: RiskLevel,
 ): string {
@@ -530,7 +528,6 @@ function renderRiskBanner(
     return `${base}/review-risk/v1.svg?${query}`;
   };
   const alt = `Merge risk: ${riskText(merge)}. Security risk: ${riskText(security)}.`;
-  if (provider === "gitlab") return `![${alt}](<${url("wide")}>)`;
   return [
     "<picture>",
     `<source media="(max-width: 600px)" srcset="${escapeHtml(url("compact"))}">`,
