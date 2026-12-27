@@ -245,7 +245,7 @@ completed SUCCESS on 2026-12-07 at 17:48:25 UTC on the same source:
 Quality Gates jobs in attempt 2. The original failed attempt remains evidence;
 the retry does not qualify either later helper correction.
 
-[Review risk indicators](2026-12-27-review-risk-indicators.md) tracks the production Web route and the paired Action and GitLab rollout. Web is installed and its SVGs are verified. Runtime activation and App-authored canaries are pending.
+[Review risk indicators](2026-12-27-review-risk-indicators.md) tracks the production Web route and the paired Action and GitLab rollout. Production serves both SVG layouts, uses Action `v1.0.251` on `workflow-v1`, and has both selected managed GitLab branches on the attested image.
 
 [Paired Action 250](2026-12-25-paired-action-250.md) tracks producer registration,
 the Action refs, the GitLab runtime image and the `workflow-v1` promotion. Production

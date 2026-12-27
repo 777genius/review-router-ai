@@ -92,6 +92,10 @@ and [documented capabilities](https://github.com/The-PR-Agent/pr-agent/blob/e342
 
 - **Inline code review.** Severity-rated, line-specific findings and summaries
   attached to the exact PR commit.
+- **Merge risk and Security risk.** Review summaries show two separate
+  1–5 indicators for the reviewed commit. Merge risk reflects the change and
+  review context. Security risk reflects categorized security findings and
+  shows “Insufficient evidence” when the review cannot support an assessment.
 - **Multiple reviewers.** Choose models and accounts, run reviewers in parallel
   and require agreement before publishing inline findings.
 - **AI providers and accounts.** Connect native Claude/Anthropic, Gemini,
@@ -109,7 +113,7 @@ and [documented capabilities](https://github.com/The-PR-Agent/pr-agent/blob/e342
 ### Dashboard and insights
 
 - **Review history.** Search pull requests by title, number or repository;
-  filter by status and date, inspect previous runs and reruns, and open the GitHub PR.
+  filter by status and date, inspect previous runs and reruns, and open the source PR or MR.
 - **Statistics.** Published reviews, distinct PRs and first-recorded issues by
   severity, with trends, top repositories and 7/30/90-day comparisons. Drill into
   individual findings and open their PRs.
