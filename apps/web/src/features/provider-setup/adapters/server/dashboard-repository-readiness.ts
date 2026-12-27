@@ -194,6 +194,7 @@ export function resolveDashboardRepositoryReadiness<
       repository.provider === "gitlab" && repository.gitLabReviewSetupStatus
         ? presentGitLabReview({
             setupStatus: repository.gitLabReviewSetupStatus,
+            setupIssue: repository.gitLabReviewPresentation?.setupIssue,
             configurationReady: gitLabReviewConfigurationState(
               input.effectiveConfigs.get(repository.id),
               input.gatewayAccounts?.status === "ok"

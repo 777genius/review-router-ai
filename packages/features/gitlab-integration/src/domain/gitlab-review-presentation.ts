@@ -5,6 +5,25 @@ export type GitLabReviewSetupStatus =
   | "needs_attention"
   | "unknown";
 
+const setupRepairs = {
+  gitlab_access_unavailable: {
+    label: "GitLab access unavailable",
+    detail:
+      "Reconnect your GitLab account with API access, then recheck this project.",
+  },
+  gitlab_installation_inactive: {
+    label: "GitLab installation inactive",
+    detail:
+      "Ask a workspace admin to restore the GitLab installation, then recheck this project.",
+  },
+  gitlab_runtime_unsupported: {
+    label: "Review image unsupported",
+    detail:
+      "Ask the ReviewRouter operator to update the managed branch to a supported image, then recheck setup.",
+  },
+} as const;
+type SetupIssue = keyof typeof setupRepairs;
+
 export type GitLabReviewSuccess = Readonly<{
   url: string;
   confirmedAt: Date;
@@ -21,6 +40,7 @@ export type GitLabReviewPresentation = Readonly<{
     | "verified"
     | "unknown";
   reason: string;
+  setupIssue?: SetupIssue;
   action:
     | "repair"
     | "resume"
@@ -43,6 +63,7 @@ export type GitLabReviewPresentation = Readonly<{
 export function presentGitLabReview(
   input: Readonly<{
     setupStatus: GitLabReviewSetupStatus;
+    setupIssue?: SetupIssue | undefined;
     configurationReady?:
       | boolean
       | "incompatible"
@@ -60,6 +81,15 @@ export function presentGitLabReview(
     ...(input.latestSuccess ? { latestSuccess: input.latestSuccess } : {}),
     ...(input.latestRun ? { latestRun: input.latestRun } : {}),
   };
+  if (input.setupStatus === "needs_attention" && input.setupIssue)
+    return {
+      ...known,
+      status: "needs_attention",
+      reason: input.setupIssue,
+      setupIssue: input.setupIssue,
+      action: "repair",
+      ...setupRepairs[input.setupIssue],
+    };
   if (input.setupStatus === "needs_attention")
     return {
       ...known,
@@ -161,7 +191,7 @@ export function presentGitLabReview(
       ? "Setup is ready. Publication evidence is temporarily unavailable."
       : input.latestSuccess
         ? "A previous review succeeded. The current configuration has not been verified."
-        : "Open a merge request to verify the runner, model and publication.",
+        : "Open a merge request to verify the runner, model and publication. If the job stays pending, check that a GitLab runner is online and matches the job tags.",
   };
 }
 

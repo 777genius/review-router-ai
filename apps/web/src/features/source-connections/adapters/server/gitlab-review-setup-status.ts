@@ -1,7 +1,23 @@
 import type { PrismaClient } from "@reviewrouter/platform-db";
 
-/** Return only readiness for the current workspace and connected owner. */
+import type {
+  GitLabReviewPresentation,
+  GitLabReviewSetupStatus,
+} from "../../application/gitlab-review-presentation";
+
+type SetupResult = {
+  status: Exclude<GitLabReviewSetupStatus, "unknown">;
+  issue?: GitLabReviewPresentation["setupIssue"];
+};
+
 export async function readGitLabReviewSetupStatus(
+  ...args: Parameters<typeof readGitLabReviewSetup>
+) {
+  return (await readGitLabReviewSetup(...args)).status;
+}
+
+/** Return only readiness for the current workspace and connected owner. */
+export async function readGitLabReviewSetup(
   prisma: Pick<PrismaClient, "$queryRaw">,
   scope: {
     readonly workspaceId: string;
@@ -13,23 +29,9 @@ export async function readGitLabReviewSetupStatus(
     /** Images the worker accepts; null when this process has no runtime image. */
     readonly supportedRuntimeImages: ReadonlySet<string> | null;
   },
-): Promise<"active" | "pending" | "paused" | "needs_attention"> {
-  const rows = await prisma.$queryRaw<
-    Array<{
-      phase: string;
-      selected: boolean;
-      archived: boolean;
-      installationActive: boolean;
-      publisherReady: boolean;
-      webhookReady: boolean;
-      managedBranchReady: boolean;
-      managedBranchRuntimeImage: string | null;
-      sentinel: boolean;
-      paused: boolean;
-      mode: string | null;
-    }>
-  >`
-    SELECT p."phase", r."selected", r."archived", (g."status"::text = 'active' AND u."status" IN ('active', 'refreshing') AND u."scope" = 'api') AS "installationActive",
+): Promise<SetupResult> {
+  const rows = await prisma.$queryRaw<GitLabReviewSetupFacts[]>`
+    SELECT p."phase", r."selected", r."archived", (g."status"::text = 'active') AS "installationActive", (u."status" IN ('active', 'refreshing') AND u."scope" = 'api') AS "authorizationActive",
       (p."webhookVerifiedAt" IS NOT NULL AND NOT p."webhookCreatePending" AND p."webhookConfigDigest" = ${scope.webhookConfigDigest}) AS "webhookReady",
       (p."managedBranchState" IS NULL OR p."managedBranchState" = 'ready') AS "managedBranchReady",
       p."managedBranchRuntimeImage",
@@ -50,7 +52,7 @@ export async function readGitLabReviewSetupStatus(
   `;
   return rows.length === 1
     ? resolveGitLabReviewSetupStatus(rows[0]!, scope.supportedRuntimeImages)
-    : "needs_attention";
+    : { status: "needs_attention" };
 }
 
 export type GitLabReviewSetupFacts = Readonly<{
@@ -58,6 +60,7 @@ export type GitLabReviewSetupFacts = Readonly<{
   selected: boolean;
   archived: boolean;
   installationActive: boolean;
+  authorizationActive: boolean;
   publisherReady: boolean;
   webhookReady: boolean;
   managedBranchReady: boolean;
@@ -71,22 +74,30 @@ export type GitLabReviewSetupFacts = Readonly<{
 export function resolveGitLabReviewSetupStatus(
   row: GitLabReviewSetupFacts,
   supportedRuntimeImages: ReadonlySet<string> | null,
-): "active" | "pending" | "paused" | "needs_attention" {
+): SetupResult {
+  if (!row.authorizationActive)
+    return { status: "needs_attention", issue: "gitlab_access_unavailable" };
+  if (!row.installationActive)
+    return { status: "needs_attention", issue: "gitlab_installation_inactive" };
+  if (
+    supportedRuntimeImages !== null &&
+    row.managedBranchRuntimeImage !== null &&
+    !supportedRuntimeImages.has(row.managedBranchRuntimeImage)
+  )
+    return { status: "needs_attention", issue: "gitlab_runtime_unsupported" };
   if (
     row.phase !== "completed" ||
     !row.selected ||
     row.archived ||
-    !row.installationActive ||
     !row.publisherReady ||
     !row.webhookReady ||
-    !row.managedBranchReady ||
-    (supportedRuntimeImages !== null &&
-      row.managedBranchRuntimeImage !== null &&
-      !supportedRuntimeImages.has(row.managedBranchRuntimeImage))
+    !row.managedBranchReady
   )
-    return "needs_attention";
-  if (row.paused || row.mode === "paused") return "paused";
+    return { status: "needs_attention" };
+  if (row.paused || row.mode === "paused") return { status: "paused" };
   if (row.mode === "v1_open" || row.mode === "v1_draining")
-    return "needs_attention";
-  return row.sentinel && row.mode === "v2_active" ? "active" : "pending";
+    return { status: "needs_attention" };
+  return {
+    status: row.sentinel && row.mode === "v2_active" ? "active" : "pending",
+  };
 }

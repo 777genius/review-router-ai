@@ -14,7 +14,7 @@ import {
 import { PrismaReviewPolicyHeadReader } from "@reviewrouter/features-review-config/composition";
 import { resolveWorkflowPublicApiUrl } from "../../../workflow-provisioning/server";
 import { presentGitLabReview } from "../../application/gitlab-review-presentation";
-import { readGitLabReviewSetupStatus } from "./gitlab-review-setup-status";
+import { readGitLabReviewSetup } from "./gitlab-review-setup-status";
 import { readGitLabReviewEvidence } from "./gitlab-review-evidence";
 
 export type GitLabReviewStatusDependencies = Readonly<{
@@ -44,7 +44,7 @@ export async function readGitLabProjectReviewStatus(
           process.env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
       })
     : null;
-  const status = await readGitLabReviewSetupStatus(prisma, {
+  const { status, issue } = await readGitLabReviewSetup(prisma, {
     ...scope,
     supportedRuntimeImages: images
       ? supportedGitLabRuntimeImagesForSource(images, scope.sourceBaseUrl)
@@ -61,7 +61,10 @@ export async function readGitLabProjectReviewStatus(
     return {
       mode: "review_status" as const,
       status,
-      presentation: presentGitLabReview({ setupStatus: status }),
+      presentation: presentGitLabReview({
+        setupStatus: status,
+        setupIssue: issue,
+      }),
     };
   }
   const repositories = await prisma.repositoryConnection.findMany({

@@ -32,6 +32,7 @@ const ready = (repository: Repository) => ({
   selected: true,
   archived: false,
   installationActive: true,
+  authorizationActive: true,
   publisherReady: true,
   webhookReady: true,
   managedBranchReady: true,
@@ -49,6 +50,49 @@ const ready = (repository: Repository) => ({
   }),
 });
 describe("GitLab managed publisher status", () => {
+  it.each([
+    [{ authorizationActive: false }, "gitlab_access_unavailable", /Reconnect/],
+    [
+      { installationActive: false },
+      "gitlab_installation_inactive",
+      /restore the GitLab installation/,
+    ],
+    [
+      { managedBranchRuntimeImage: "retired" },
+      "gitlab_runtime_unsupported",
+      /supported image/,
+    ],
+  ] as const)(
+    "identifies %s and clears the repair after recovery",
+    async (override, reason, detail) => {
+      const repository = repo("1");
+      const $queryRaw = vi
+        .fn()
+        .mockResolvedValueOnce([
+          { ...ready(repository), ...override, paused: true },
+        ])
+        .mockResolvedValueOnce([ready(repository)]);
+      const project = () =>
+        projectGitLabManagedRepositoryStatus(
+          { $queryRaw },
+          "workspace",
+          [repository],
+          images,
+          "owner",
+          apiBaseUrl,
+        );
+      const [blocked] = await project();
+      expect(blocked?.gitLabReviewSetupStatus).toBe("needs_attention");
+      expect(blocked?.gitLabReviewPresentation).toMatchObject({
+        reason,
+        action: "repair",
+        detail: expect.stringMatching(detail),
+      });
+      const [restored] = await project();
+      expect(restored?.gitLabReviewSetupStatus).toBe("active");
+      expect(restored?.gitLabReviewPresentation?.setupIssue).toBeUndefined();
+    },
+  );
   it("keeps eligible old branches but refuses self-managed images without qualification", async () => {
     const repositories = [
       repo("1"),

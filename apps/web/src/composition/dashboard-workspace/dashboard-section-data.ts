@@ -352,6 +352,7 @@ export async function loadDashboardSectionData(
       ...repository,
       gitLabReviewPresentation: presentGitLabReview({
         setupStatus: status,
+        setupIssue: repository.gitLabReviewPresentation?.setupIssue,
         configurationReady: undefined,
         latestSuccess: evidence?.latestSuccess,
         latestRun: evidence?.latestRun,

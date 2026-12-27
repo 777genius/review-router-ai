@@ -71,7 +71,7 @@ export async function projectGitLabManagedRepositoryStatus(
   try {
     facts = await prisma.$queryRaw<Facts[]>`
       SELECT r."id" AS "repositoryId", p."userId", p."authorizationId", p."phase",
-        r."selected", r."archived", (g."status"::text = 'active' AND u."status" IN ('active', 'refreshing') AND u."scope" = 'api') AS "installationActive",
+        r."selected", r."archived", (g."status"::text = 'active') AS "installationActive", (u."status" IN ('active', 'refreshing') AND u."scope" = 'api') AS "authorizationActive",
         (p."webhookVerifiedAt" IS NOT NULL AND NOT p."webhookCreatePending") AS "webhookReady", p."webhookConfigDigest",
         (p."managedBranchState" IS NULL OR p."managedBranchState" = 'ready') AS "managedBranchReady", p."managedBranchRuntimeImage",
         EXISTS (SELECT 1 FROM "GitLabProjectPublisherCredential" c WHERE c."provisioningId" = p."id"
@@ -118,7 +118,7 @@ export async function projectGitLabManagedRepositoryStatus(
           userId: fact.userId,
           authorizationId: fact.authorizationId,
         });
-    const status = resolveGitLabReviewSetupStatus(
+    const { status, issue } = resolveGitLabReviewSetupStatus(
       { ...fact, webhookReady },
       runtimeImages
         ? supportedGitLabRuntimeImagesForSource(
@@ -134,7 +134,10 @@ export async function projectGitLabManagedRepositoryStatus(
         : {}),
       gitLabConnectedByViewer: fact.userId === viewerUserId,
       gitLabReviewSetupStatus: status,
-      gitLabReviewPresentation: presentGitLabReview({ setupStatus: status }),
+      gitLabReviewPresentation: presentGitLabReview({
+        setupStatus: status,
+        setupIssue: issue,
+      }),
       ...(repository.sourceBaseUrl !== gitLabDotComBaseUrl
         ? { gitLabInstanceId: gitLabInstanceId(repository.sourceBaseUrl) }
         : {}),
