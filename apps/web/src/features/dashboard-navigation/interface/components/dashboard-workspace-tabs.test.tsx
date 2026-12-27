@@ -113,6 +113,50 @@ describe("Compact workspace dropdown", () => {
   });
 });
 
+it("shows the GitLab logo for a namespace before its first installation", () => {
+  render(
+    <WorkspaceSwitcher
+      part="tabs"
+      selectedWorkspaceId="namespace"
+      selectedSection="setup"
+      appInstallUrl={null}
+      pendingOrganizationInstallRequest={null}
+      workspaces={[
+        {
+          workspace: {
+            id: "personal",
+            name: "@rrtester",
+            slug: "personal",
+            installations: [],
+            gitLabInstallations: [],
+            auditEvents: [],
+          },
+          repositoryCount: 0,
+          hasWorkspaceWideAccess: true,
+        },
+        {
+          workspace: {
+            id: "namespace",
+            name: "r09",
+            slug: "gl-12f66bcac480140912dc65c5bfe0a8cc-7",
+            installations: [],
+            gitLabInstallations: [],
+            auditEvents: [],
+          },
+          repositoryCount: 0,
+          hasWorkspaceWideAccess: true,
+        },
+      ]}
+      fallbackUser={{ githubLogin: null, githubAvatarUrl: null }}
+    />,
+  );
+
+  const tab = screen.getByRole("tab", { name: /r09.*0 repos/ });
+  expect(tab.querySelector("img")?.getAttribute("src")).toBe(
+    "/service-icons/gitlab.svg",
+  );
+});
+
 describe("WorkspaceSwitcher pending organization links", () => {
   it.each([
     [

@@ -30,10 +30,7 @@ function ConnectionsSection({
       className="space-y-5 border-b border-cyan-200/10 pb-6"
       aria-label="Connections"
     >
-      <div>
-        <h3 className="text-lg font-semibold text-cyan-50">Connections</h3>
-        <p className="mt-1 text-sm text-slate-400">{description}</p>
-      </div>
+      <p className="text-sm text-slate-400">{description}</p>
       {children}
     </section>
   );

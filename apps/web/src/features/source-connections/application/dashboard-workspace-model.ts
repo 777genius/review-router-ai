@@ -40,7 +40,9 @@ export type DashboardWorkspaceSummary = {
 export function isGitLabOnlyWorkspace(workspace: DashboardWorkspace): boolean {
   return (
     workspace.installations.length === 0 &&
-    workspace.gitLabInstallations.length > 0
+    (workspace.gitLabInstallations.length > 0 ||
+      // GitLab can create its namespace workspace before the first installation.
+      /^gl-(?:[0-9a-f]{32}-)?[0-9]+$/u.test(workspace.slug))
   );
 }
 

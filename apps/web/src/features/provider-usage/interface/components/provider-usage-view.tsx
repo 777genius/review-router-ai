@@ -2,7 +2,12 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { Button, SelectField } from "@reviewrouter/ui";
+import {
+  Button,
+  SelectField,
+  tabRailClassName,
+  tabRailItemClassName,
+} from "@reviewrouter/ui";
 import { RefreshCw } from "lucide-react";
 import {
   fetchProviderUsage,
@@ -427,7 +432,7 @@ function ProviderUsageContext({
             <div
               role="tablist"
               aria-label="Usage breakdown"
-              className="flex border-b border-slate-600/60"
+              className={tabRailClassName}
             >
               {(["models", "runs"] as const).map((value) => (
                 <button
@@ -438,7 +443,7 @@ function ProviderUsageContext({
                   aria-selected={tab === value}
                   aria-controls="usage-table-panel"
                   tabIndex={tab === value ? 0 : -1}
-                  className={`min-h-11 border-b-2 px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 ${tab === value ? "border-cyan-300 text-cyan-200" : "border-transparent text-slate-400"}`}
+                  className={tabRailItemClassName}
                   onClick={() => setTab(value)}
                   onKeyDown={(event) => {
                     if (
