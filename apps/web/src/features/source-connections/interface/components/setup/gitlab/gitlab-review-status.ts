@@ -6,7 +6,10 @@ import {
 export type ReviewStatus = {
   status: "active" | "pending" | "paused" | "needs_attention" | "unavailable";
   lastReviewUrl?: string;
-  presentation: Pick<GitLabReviewPresentation, "label" | "detail" | "reason">;
+  presentation: Pick<
+    GitLabReviewPresentation,
+    "label" | "detail" | "reason" | "runnerHelp"
+  >;
 };
 
 export function parseReviewStatus(value: unknown): ReviewStatus | null {
@@ -53,6 +56,10 @@ export function parseReviewStatus(value: unknown): ReviewStatus | null {
           label: supplied.label,
           detail: supplied.detail,
           reason: supplied.reason,
+          ...("runnerHelp" in supplied &&
+          typeof supplied.runnerHelp === "string"
+            ? { runnerHelp: supplied.runnerHelp }
+            : {}),
         }
       : presentGitLabReview({ setupStatus: status });
   const success =
