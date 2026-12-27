@@ -126,3 +126,17 @@ All three execution states were `completed` and publication outcomes were
 `succeeded` in the staging database. Generations 2 and 3 still fail R01
 as described above. Successful publication alone does not imply correct
 discussion reconciliation.
+
+## Third provider contract qualification
+
+R10 passed on `6da8f4c02`. The test adapter supplies its own consent form,
+string repository ID and summary-only capabilities. It uses the shared
+publication planner, authority gates, executor and credential router.
+After a write succeeds but its reply is lost, immediate and delayed marker
+visibility both recover the same external note ID. The tests assert one
+note, one receipt, no built-in provider clients and no cleanup operations.
+The production SCM parser still rejects the test source.
+
+The targeted independent review passed 18 tests without skips. The broader
+publication suite passed 368 tests with 10 conditional PostgreSQL or paired
+Action cases skipped. This proof covers R10 only.
