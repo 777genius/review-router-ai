@@ -1140,3 +1140,10 @@ matched. The delta contained no removed or moved paths. All 57 package
 tasks passed. The candidate Web returned HTTP 200 on a private loopback
 smoke port and was stopped immediately after the response. The drained
 public stage remained offline.
+
+The post-merge application passed `pnpm check:fast`: lint, 57 typecheck
+tasks and the architecture checks, including 23 memory and six statistics
+real-workspace boundary fixtures. The diagnostics about historical
+absolute documentation references were informational. No source fixtures
+remained after qualification. The existing local deletion of the bundled
+Linux Codex archive was outside these commits.
