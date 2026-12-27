@@ -1555,3 +1555,21 @@ rewrites the commits, repin the resulting reviewed engine SHA before
 application main CI. The latest successful published baseline remains
 `d3da7e96…`. Both draft descriptions are prepared locally. No branches,
 PRs, runtime tags or deployment changes were published in this preflight.
+
+### R12 pending protected GitLab job fixture
+
+Reused private project 5 on the isolated GitLab CE 19.7 guest. Created
+MR !1 and submitted an API pipeline to a disposable protected branch
+with old trusted image `42ece762…` at
+`dc63feb56c4b0c4f877c5a7774256646b4d742ee`. GitLab created pipeline
+38 and exactly one `reviewrouter:protected-review` job, id 36. The job
+was pending with the isolated tag and no assigned runner. The fixture
+used the managed CI input schema and an actual MR head.
+
+Cancellation was asynchronous. Confirmed both the pipeline and the job
+were canceled, with no runner assigned. Closed the MR, removed its
+source branch and the protected test branch, revoked the temporary
+service-account tokens, restored the account role and rearchived the
+project. No webhook or model call was used. This qualifies a live
+pending job fixture for the rollback rehearsal. The isolated application
+rollback and this fixture ran separately, so R12 remains open.
