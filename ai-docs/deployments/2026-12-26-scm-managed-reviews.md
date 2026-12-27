@@ -342,3 +342,16 @@ Evidence is in `tmp/r03/REPORT.md` and `tmp/save-r07/REPORT.md`.
 The staging database applied migration 000206 from `bf21a5494` through
 Prisma. The PostgreSQL 17.10 rehearsal passed 215 migrations and verified
 the existing function owner, OID and permissions after replacement.
+
+The U11 self-managed retest succeeded on job 17. Generation 2 reviewed
+head `ecf4e909fdfb04bd757f4e3390e2741511d70056`. The repository pause
+was saved at 05:29:20 UTC while the execution was running. Diff note 21
+appeared at 05:29:59 and summary note 22 at 05:30:03. Job 17 succeeded at
+05:30:07. A subsequent reload confirmed that the pause was still active.
+
+The request was
+`review-request-70e6098900862117c5fce906c803bafd5c26f3cfc149db02ac7b9b72c5aee84a`,
+execution `rr:execution:135ff91adcdec4a7d78dc04de866b3b6cd7fe815`,
+and publication `publication-1b39a54cfaa968ed6fba08cbc29f97614b518690`.
+ReviewRouter reconciled 16956 tokens over six calls. The GitHub and
+GitLab.com pause scenarios remain open.
