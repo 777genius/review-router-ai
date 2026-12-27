@@ -568,3 +568,32 @@ receipt. The test database was dropped. The stage database retained all
 217 migrations after a stop/start. The container is stopped and the data
 volume is retained. No prior project rows have been reconstructed and
 no live GitLab or model call was made for this rehearsal.
+
+## R09 stage restart and authenticated R11 browser evidence
+
+Candidate `f14cc2e46` completed all 57 build tasks on Hetzner. The original
+GitLab CE guest recovered projects `r09/basic` (2), `r09/sibling` (3)
+and `r09/bootstrap` (4), each with zero unfinished jobs. The Basic
+project still has its normal CI path and three project-level ReviewRouter
+variables. The sibling still has no project-level variables. Runners
+stayed off and no source branch, CI variable or project hook was changed.
+
+The candidate Web and API returned HTTP 200 over new temporary tunnels.
+Brave completed GitLab OAuth as the synthetic owner on the candidate.
+An intentionally invalid decoy token from the personal application
+form reached only the authorized POST body. The response returned
+`registration_token_invalid`. The marker was absent from response
+headers and HTML, the URL, DOM, browser console and storage, the
+retained Web log and the stage database export stream. The password
+input cleared, no registration attempt or client row remained and
+nothing was submitted to any other project. The stage check complements
+the local screenshots and the three provider CI trace audits. It
+covers the live rejection path. The successful registration and redirect
+with a controlled marker were covered locally.
+
+The previous Gateway's native launcher denied startup under its
+retained authority record. The boot and lock inode matched, while the
+lock device differed after the container restart. Both underlying
+databases were reachable. No retained authority record was rewritten
+and no model request was made. R09 still needs a working isolated
+Gateway, a test model login and the live Managed cutover.
