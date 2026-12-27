@@ -112,7 +112,7 @@ export default async function RootLayout({
         <link rel="describedby" title="llms.txt" href="/llms.txt" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body>
+      <body className="flex min-h-dvh flex-col">
         <AuthSignInProvider configuration={webAuth.publicConfiguration()}>
           <a
             href="#content"
@@ -123,7 +123,7 @@ export default async function RootLayout({
           </a>
           <SiteHeader profile={profile} />
           <NavigationFeedbackProvider>
-            <div id="content">
+            <div id="content" className="grow">
               <QueryProvider>{children}</QueryProvider>
             </div>
           </NavigationFeedbackProvider>
