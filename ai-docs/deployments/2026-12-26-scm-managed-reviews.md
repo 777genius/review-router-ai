@@ -800,3 +800,16 @@ on that record. The existing project screen still displayed the verified
 review and the link to the last successful result. This checks owner-client
 reuse and repeat consent; a separately preconfigured shared client was
 not exercised in this run.
+
+### U05 stale consent submission on the live stage
+
+After the successful grant revision advanced to 1, an authenticated
+setup-consent form from revision 0 was submitted again for the same
+test instance. The product redirected back to the instance setup page
+with `expired` and displayed “This connection request expired or was
+replaced. Start again.” Setup access remained visible. The existing API
+grant remained active at revision 1, the protected project remained
+completed and its managed branch ready, and the connection-intent
+count remained one. No fresh grant or OAuth intent was created by that
+stale submission. This covers the stale-form branch and preservation
+of an existing installation, not the complete U05 matrix.
