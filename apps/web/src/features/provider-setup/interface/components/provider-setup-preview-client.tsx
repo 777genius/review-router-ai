@@ -414,6 +414,7 @@ export function ProviderSetupPreviewClient({
             workflowCurrent
             mutationsEnabled
             initialStep="provider"
+            providerRequired={!api.effective}
             expectedProviderAuthModes={
               summaries["repo-api"]!.profile
                 ? [summaries["repo-api"]!.profile.authMode]
