@@ -190,3 +190,31 @@ configured management scope.
 
 The full local architectural check completed after the generic executor
 change, including 23 memory boundary and six statistics boundary cases.
+
+## Additional observed evidence
+
+The GitLab.com job UI for 19327431662 confirms `Job succeeded` and the
+runtime image digest
+`42ece7622811281b07bb7541597acf7a9c4b43879664f26ca502ecc31b91272b`.
+This closes the image-use uncertainty for that historical U02 execution.
+It does not qualify the new recurrence image.
+
+U05 local qualification passed 57 existing PG17 cases, two additional
+synthetic OAuth cases and four Chromium recovery presentations. The browser
+presentations used supplied result states, while the backend transitions
+used the local OAuth simulator. The staging OAuth matrix is still open.
+Evidence is in `tmp/visual-qa/u05`.
+
+R11 local qualification passed 1384 tests with 12 environment-dependent
+skips and three Chromium cases using synthetic canaries. The checks covered
+PAT form submission, safe error presentation, private publisher DTOs,
+runtime snapshots, log redaction and metadata. Chromium repeated a
+same-origin POST after an abrupt connection loss. Reconciliation tests
+confirmed that this does not create another application. The deployed
+logs, real CI artifacts and skipped checks remain unverified.
+Evidence is in `tmp/r11-6da`.
+
+The new synthetic instance installation completed in workspace
+`cmy5d2r7t000pl22rpmt9pt5l`. Its model selector shows the donor account,
+`gpt-5.6-sol` and Low review depth after reload. No new review was triggered,
+and the dedicated runner remains stopped pending the new runtime binding.
