@@ -781,3 +781,7 @@ These runs prove the migrated project's single managed lane and current
 Gateway usage on two revisions. They do not qualify the unresolved and
 resolved discussion behavior of the unpublished R01 recurrence image.
 The previous CI revision and quarantined rollback credentials are retained.
+
+After the two successful jobs, the managed runner was paused, the sibling
+runner container was stopped, and the scoped temporary GitLab operator
+PAT was revoked. GitLab returned HTTP 401 for that PAT afterward.
