@@ -16,6 +16,8 @@ describe.skipIf(!databaseUrl)(
       Number.parseInt(randomUUID().replaceAll("-", "").slice(0, 12), 16),
     );
     const slug = `gl-${namespaceId}`;
+    const siblingNamespaceId = (offset: number) =>
+      String(Number(namespaceId) + offset);
     let prisma: PrismaClient;
 
     beforeAll(async () => {
@@ -28,7 +30,17 @@ describe.skipIf(!databaseUrl)(
       prisma = createPrismaClient({ databaseUrl: databaseUrl!, poolMax: 4 });
     });
     afterAll(async () => {
-      await prisma?.workspace.deleteMany({ where: { slug } });
+      await prisma?.workspace.deleteMany({
+        where: {
+          slug: {
+            in: [
+              slug,
+              `gl-${siblingNamespaceId(10)}`,
+              `gl-${siblingNamespaceId(20)}`,
+            ],
+          },
+        },
+      });
       await prisma?.gitLabUserAuthorization.deleteMany({
         where: { id: { startsWith: prefix } },
       });
@@ -65,6 +77,55 @@ describe.skipIf(!databaseUrl)(
         externalUserId: String(Number(namespaceId) + index),
       } as GitLabConnectionLease;
     }
+
+    it.each([
+      ["group", 10],
+      ["user", 20],
+    ] as const)(
+      "requires the %s namespace owner for first connection and grants no role on reuse",
+      async (kind, offset) => {
+        const owner = await connectingOwner(offset);
+        const maintainer = await connectingOwner(offset + 1);
+        const rootId = siblingNamespaceId(offset);
+        const gateway = {
+          resolveProjectRootNamespace: async () => ({
+            id: rootId,
+            name: "Test namespace",
+            kind,
+            ownerUserId: kind === "user" ? owner.externalUserId : null,
+          }),
+          isRootNamespaceOwner: async (input: { externalUserId: string }) =>
+            input.externalUserId === owner.externalUserId,
+        };
+        const connect = (lease: GitLabConnectionLease, projectId: string) =>
+          ensureGitLabNamespaceWorkspace(prisma, gateway, {
+            sourceBaseUrl: "https://gitlab.com",
+            projectId,
+            lease,
+          });
+        await expect(connect(maintainer, "2")).rejects.toThrow(
+          "gitlab_namespace_owner_required",
+        );
+        const rootSlug = `gl-${rootId}`;
+        expect(
+          await prisma.workspace.findUnique({ where: { slug: rootSlug } }),
+        ).toBeNull();
+
+        const created = await connect(owner, "1");
+        await expect(connect(maintainer, "2")).resolves.toEqual(created);
+        const workspace = await prisma.workspace.findUnique({
+          where: { slug: rootSlug },
+          select: {
+            id: true,
+            members: { select: { userId: true, role: true } },
+          },
+        });
+        expect(workspace).toEqual({
+          id: created.workspaceId,
+          members: [{ userId: owner.userId, role: "owner" }],
+        });
+      },
+    );
 
     it("creates one workspace and one owner for two parallel owners", async () => {
       const leases = [await connectingOwner(1), await connectingOwner(2)];

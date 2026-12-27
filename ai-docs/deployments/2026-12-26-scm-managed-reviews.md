@@ -989,3 +989,17 @@ self-managed check.
 - R12 has isolated service rollback, durable effect recovery and offline
   runner evidence. A real SCM job on the rolled-back stage with the old
   trusted runtime and an outstanding attempt remains unverified.
+
+### U06 workspace creation and reuse
+
+A fresh PostgreSQL 17.11 cluster applied the full migration chain. Three
+database tests and seven GitLab role contract tests passed. For both
+group and personal roots, a synthetic non-owner could not create the
+first workspace. After a proven owner created it, resolving another
+project to the same root reused the workspace without adding a member
+or granting workspace authority. The concurrent first-owner test
+retained one workspace and one owner. These tests use controlled GitLab
+role facts and do not replace a live Maintainer consent flow. On the
+temporary GitLab stage the owner path created the real `r09` group
+workspace, but the live Maintainer and personal namespace sequences
+remain open.
