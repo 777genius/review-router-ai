@@ -526,9 +526,11 @@ export function GitLabAccountSetup({
           ) : null}
           {reviewStatus?.projectId === projectId &&
           target &&
-          ["provider_incompatible", "account_unavailable"].includes(
-            reviewStatus.presentation.reason,
-          ) ? (
+          [
+            "provider_incompatible",
+            "account_unavailable",
+            "configuration_resave_required",
+          ].includes(reviewStatus.presentation.reason) ? (
             target.canManage ? (
               <LinkButton
                 href={`/dashboard?workspace=${target.workspaceSlug}&section=repositories`}

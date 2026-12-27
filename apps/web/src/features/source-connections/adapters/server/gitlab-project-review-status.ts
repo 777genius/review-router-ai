@@ -107,7 +107,7 @@ export async function readGitLabProjectReviewStatus(
           .catch(() => undefined)
       : undefined;
   const configurationReady = gitLabReviewConfigurationState(
-    config,
+    configuration?.status === "resave_required" ? "resave_required" : config,
     accountReady,
   );
 

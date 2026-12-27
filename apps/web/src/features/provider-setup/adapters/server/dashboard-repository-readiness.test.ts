@@ -130,6 +130,13 @@ describe("GitLab repository readiness", () => {
     ["active", "denied", true, "account_unavailable", "attention"],
     [
       "active",
+      "resave_required",
+      true,
+      "configuration_resave_required",
+      "attention",
+    ],
+    [
+      "active",
       "unreachable",
       true,
       "configuration_status_unavailable",
@@ -164,9 +171,11 @@ describe("GitLab repository readiness", () => {
       const config =
         model === "missing"
           ? null
-          : model === "incompatible"
-            ? workspacePolicyFixture
-            : gateway;
+          : model === "resave_required"
+            ? model
+            : model === "incompatible"
+              ? workspacePolicyFixture
+              : gateway;
       const [result] = resolveDashboardRepositoryReadiness({
         effectiveConfigs: new Map([["repo", config]]),
         repositories: [

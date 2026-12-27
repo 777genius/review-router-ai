@@ -47,11 +47,13 @@ import {
 
 /**
  * The effective configuration of each repository as the single resolver
- * reads it; null when the repository selects no provider (nor inherits one)
- * or its policy must be saved again. Nothing falls back to the workspace.
+ * reads it, including a policy that must be saved again or no provider selection.
  */
 export type DashboardRepositoryConfigs = Readonly<{
-  effectiveConfigs: ReadonlyMap<string, ReviewConfiguration | null>;
+  effectiveConfigs: ReadonlyMap<
+    string,
+    ReviewConfiguration | "resave_required" | null
+  >;
 }>;
 
 export function dashboardRepositoryConfigs(
@@ -63,7 +65,11 @@ export function dashboardRepositoryConfigs(
         ([repositoryId, resolved]) =>
           [
             repositoryId,
-            resolved.status === "ready" ? resolved.config : null,
+            resolved.status === "ready"
+              ? resolved.config
+              : resolved.status === "resave_required"
+                ? resolved.status
+                : null,
           ] as const,
       ),
     ),
@@ -122,8 +128,6 @@ export function resolveDashboardRepositoryReadiness<
       providerSecretCheckFailedRepositoryFullName: string | null;
     }>,
 ): readonly DashboardRepositoryReadiness<Repository>[] {
-  const effectiveConfig = (repositoryId: string) =>
-    input.effectiveConfigs.get(repositoryId) ?? null;
   const healthByRepositoryId = new Map(
     input.health.map((item) => [item.repositoryId, item] as const),
   );
@@ -143,7 +147,9 @@ export function resolveDashboardRepositoryReadiness<
   }
 
   return input.repositories.map((repository) => {
-    const config = effectiveConfig(repository.id);
+    const configuration = input.effectiveConfigs.get(repository.id);
+    const config =
+      configuration === "resave_required" ? null : (configuration ?? null);
     const health = healthByRepositoryId.get(repository.id);
     const hosted = hostedByRepositoryId.get(repository.id);
     // A hosted pool binding moves between its hosted and rotating workflows.
@@ -196,7 +202,7 @@ export function resolveDashboardRepositoryReadiness<
             setupStatus: repository.gitLabReviewSetupStatus,
             setupIssue: repository.gitLabReviewPresentation?.setupIssue,
             configurationReady: gitLabReviewConfigurationState(
-              input.effectiveConfigs.get(repository.id),
+              configuration,
               input.gatewayAccounts?.status === "ok"
                 ? readinessGatewayReady
                 : undefined,
@@ -255,13 +261,16 @@ export function gatewayReviewRepositoryIds(
   input: DashboardRepositoryConfigs &
     Readonly<{ repositoryIds: readonly string[] }>,
 ): string[] {
-  return input.repositoryIds.filter((repositoryId) =>
-    input.effectiveConfigs
-      .get(repositoryId)
-      ?.providers.some(
+  return input.repositoryIds.filter((repositoryId) => {
+    const configuration = input.effectiveConfigs.get(repositoryId);
+    return (
+      configuration &&
+      configuration !== "resave_required" &&
+      configuration.providers.some(
         (provider) => provider.authMode === "codex_account_gateway",
-      ),
-  );
+      )
+    );
+  });
 }
 
 function knownWorkflowRequirement(

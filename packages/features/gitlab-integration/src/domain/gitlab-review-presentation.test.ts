@@ -15,6 +15,7 @@ describe("GitLab setup and dashboard presentation", () => {
   it.each([
     [undefined, true, "configuration_status_unavailable"],
     [null, undefined, "configuration_required"],
+    ["resave_required", true, "configuration_resave_required"],
     [{ providers: [] }, true, "configuration_required"],
     [{ providers: [direct] }, true, "provider_incompatible"],
     [{ providers: [gateway, direct] }, true, "provider_incompatible"],

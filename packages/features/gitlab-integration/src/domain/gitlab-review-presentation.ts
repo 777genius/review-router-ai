@@ -71,6 +71,7 @@ export function presentGitLabReview(
     configurationReady?:
       | boolean
       | "incompatible"
+      | "resave_required"
       | "account_unavailable"
       | undefined;
     latestSuccess?: GitLabReviewSuccess | null | undefined;
@@ -142,6 +143,15 @@ export function presentGitLabReview(
       label: "Model status unavailable",
       detail:
         "Setup is saved. Check model and account availability before starting a review.",
+    };
+  if (input.configurationReady === "resave_required")
+    return {
+      ...known,
+      status: "needs_attention",
+      reason: "configuration_resave_required",
+      action: "repair",
+      label: "Review configuration needs attention",
+      detail: "Check the saved model and account in project settings.",
     };
   if (input.configurationReady === "incompatible")
     return {
@@ -219,11 +229,18 @@ export function isGitLabReviewConfigurationCompatible(
 export function gitLabReviewConfigurationState(
   configuration:
     | Parameters<typeof isGitLabReviewConfigurationCompatible>[0]
+    | "resave_required"
     | null
     | undefined,
   accountReady: boolean | undefined,
-): boolean | "incompatible" | "account_unavailable" | undefined {
-  if (configuration === undefined) return undefined;
+):
+  | boolean
+  | "incompatible"
+  | "account_unavailable"
+  | "resave_required"
+  | undefined {
+  if (configuration === undefined || configuration === "resave_required")
+    return configuration;
   if (!configuration?.providers.length) return false;
   if (!isGitLabReviewConfigurationCompatible(configuration))
     return "incompatible";

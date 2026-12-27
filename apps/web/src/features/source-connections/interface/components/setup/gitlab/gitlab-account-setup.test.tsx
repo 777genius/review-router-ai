@@ -258,52 +258,77 @@ describe("selected GitLab project setup", () => {
       ).toBe(allowed ? url : undefined);
     },
   );
-  it("uses server model readiness without asking to add a second provider", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_url: string, init?: RequestInit) => {
-        if (init?.method === "GET")
-          return Response.json({
-            projectId: "42",
-            fullName: "team/project",
-            target,
-          });
-        if (
-          typeof init?.body === "string" &&
-          JSON.parse(init.body).operation === "check_status"
-        )
-          return Response.json({
-            result: {
-              mode: "review_status",
-              status: "active",
-              presentation: {
-                label: "Ready for a review",
-                detail: "Open a merge request to verify the selected model.",
-                reason: "awaiting_first_review",
+  it.each([
+    [
+      "awaiting_first_review",
+      "Open a merge request to verify the selected model.",
+      false,
+    ],
+    [
+      "provider_incompatible",
+      "Choose a compatible model for this project.",
+      true,
+    ],
+    [
+      "configuration_resave_required",
+      "Check the saved model in project settings.",
+      true,
+    ],
+  ] as const)(
+    "uses the server’s next step for %s without offering a second provider",
+    async (reason, detail, repair) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init?: RequestInit) => {
+          if (init?.method === "GET")
+            return Response.json({
+              projectId: "42",
+              fullName: "team/project",
+              target,
+            });
+          if (
+            typeof init?.body === "string" &&
+            JSON.parse(init.body).operation === "check_status"
+          )
+            return Response.json({
+              result: {
+                mode: "review_status",
+                status: "active",
+                presentation: {
+                  label: "Ready for a review",
+                  detail,
+                  reason,
+                },
               },
-            },
+            });
+          return Response.json({
+            installationId: "install",
+            result: { mode: "protected_setup_ready" },
           });
-        return Response.json({
-          installationId: "install",
-          result: { mode: "protected_setup_ready" },
-        });
-      }),
-    );
-    render(<GitLabAccountSetup {...props} />);
-    await projectReady();
-    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
-    expect(
-      await screen.findByText(
-        /Open a merge request to verify the selected model/,
-      ),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole("link", { name: "Set up an AI provider" }),
-    ).toBeNull();
-    expect(
-      screen.queryByText("Reviews need an AI provider in this workspace."),
-    ).toBeNull();
-  });
+        }),
+      );
+      render(<GitLabAccountSetup {...props} />);
+      await projectReady();
+      fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+      expect(await screen.findByText(new RegExp(detail))).toBeTruthy();
+      const settings = screen.queryByRole("link", {
+        name: "Review project settings",
+      });
+      if (repair) {
+        expect(settings?.getAttribute("href")).toBe(
+          `/dashboard?workspace=${target.workspaceSlug}&section=repositories`,
+        );
+      } else {
+        expect(settings).toBeNull();
+      }
+      expect(
+        screen.queryByRole("link", { name: "Set up an AI provider" }),
+      ).toBeNull();
+      expect(
+        screen.queryByText("Reviews need an AI provider in this workspace."),
+      ).toBeNull();
+    },
+  );
   it("offers a scoped setup recheck when review readiness needs attention", async () => {
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === "GET")

@@ -1596,3 +1596,16 @@ This run overlapped the application rollback with a real queued GitLab
 job. The publication harness still used a simulated provider effect on
 the isolated database. The queued job never exchanged its identity with
 the rolled-back API or published through it.
+
+### U07 action for an existing policy that needs repair
+
+Found that GitLab setup and dashboard readiness collapsed
+`resave_required` into missing configuration. The wizard could then
+offer to add a provider even though the workspace had already selected
+one. Both projections now preserve the resolver outcome and use shared
+repair copy. The wizard leads to the project's settings. A genuinely
+missing configuration still leads to workspace provider setup.
+
+The wizard, dashboard projection and shared presentation suites passed
+77 cases. Web and GitLab integration typechecks passed. The combined
+live browser transitions on both SCMs remain open.
