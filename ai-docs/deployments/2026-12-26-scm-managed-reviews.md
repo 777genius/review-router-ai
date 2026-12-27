@@ -1111,7 +1111,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | U02 | pass | GitLab.com OAuth without PAT or personal client, hosted protected job, matching workspace model and published discussion on the old trusted image. |
 | U03 | pass | GitLab CE 19.7 personal application, PAT revoked before funded protected job 13, scoped dedicated runner and recorded publication. Other CE/EE versions require their own qualification. |
 | U04 | pass | A preconfigured manual app completed first live setup consent without a PAT. Prior live replay with an existing client preserved installation, publisher and webhook counts. The new grant also persisted through browser sign-in and reload. |
-| U05 | blocked | Local OAuth, PostgreSQL and browser recoveries passed. Staging stale-form replay passed. Remaining live consent cancellation, account switch and registration denial require restored ingress. |
+| U05 | pass | Local PostgreSQL covered expiration, cross-session and registration refusal. Live GitLab verified cancellation, replay, invalid registration credential, a pending callback returning after its stage deadline and a different GitLab user, without changing the prior grant. |
 | U06 | pass | Live role and namespace responses confirmed personal Owner/Maintainer and group Owner/Maintainer on existing projects. Controlled Chromium and PG17 verified first creation, subgroup reuse and no role or account copying. |
 | U07 | blocked | Model and account readiness branches covered locally. Complete browser transitions on both SCMs and adjacent-workspace isolation remain open. |
 | U08 | blocked | Self-managed override and natural inheritance each completed with expected depth and usage. GitHub, hosted GitLab and an actual multi-reviewer run remain open. |
@@ -1366,3 +1366,23 @@ completes the U04 manual and existing-client sequence in combination
 with the earlier live repeat consent. U05 still requires a live
 account-switch or genuinely expired pending callback, separate from
 replaying a consumed callback.
+
+### U05 live expiry and GitLab account switch
+
+The real OAuth provider returned a code for a new pending intent.
+Before that callback reached ReviewRouter, the rehearsal moved only
+the matching intent's deadline into the past on the isolated database
+copy. The expired callback showed the recovery message and preserved
+the existing setup grant.
+
+A separate browser context signed in to GitLab as the second synthetic
+user. The original ReviewRouter session then began setup consent while
+using that GitLab session. The real OAuth callback returned the
+owner-conflict message and left the existing setup access visible.
+The isolated database still held one grant for the original GitLab
+user, active with API scope at revision 0. Installation, authorization
+and usage counts stayed at 1, 11 and 17. Together with cancellation,
+replay and registration refusal evidence above, this completes U05.
+The second synthetic user was blocked again and its temporary OAuth
+access revoked. The first test login and app remain scoped to the
+resumed stage for the remaining OAuth-dependent checks.
