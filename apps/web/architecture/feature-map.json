@@ -1129,12 +1129,6 @@
       "kind": "module",
       "target": "src/features/account-gateway/application/accounts-copy.ts"
     },
-    "app/dashboard/accounts-grid.ts": {
-      "feature": "account-gateway",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/account-gateway/application/accounts-grid.ts"
-    },
     "app/dashboard/actions-codex-rotating-contract.test.ts": {
       "feature": "codex-oauth-rotating",
       "sub": null,
@@ -3516,6 +3510,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/account-gateway/interface/components/account-gateway-operation-readback.tsx"
+    },
+    "src/features/account-gateway/interface/components/connections-table.tsx": {
+      "feature": "account-gateway",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/account-gateway/interface/components/connections-table.tsx"
     },
     "src/features/account-gateway/interface/components/account-gateway-own-inventory.tsx": {
       "feature": "account-gateway",

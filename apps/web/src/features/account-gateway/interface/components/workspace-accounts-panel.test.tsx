@@ -113,7 +113,7 @@ test.each([
     );
     if (overviewIncludesAccount && ownIncludesAccount)
       expect(
-        within(screen.getByRole("article", { name: "Org MiMo" })).getByText(
+        within(screen.getByRole("row", { name: "Org MiMo" })).getByText(
           "Waiting for completion",
         ),
       ).toBe(status);
@@ -225,7 +225,7 @@ test("an organization connection offers one confirmed removal and can be added b
   // While the overview rereads, the row stays, says it is not added here, and
   // focus is back on its menu.
   await waitFor(() => expect(overview.list).toHaveBeenCalled());
-  const row = screen.getByRole("article", { name: "Org MiMo" });
+  const row = screen.getByRole("row", { name: "Org MiMo" });
   expect(within(row).getByText("Not added to this workspace")).toBeTruthy();
   await waitFor(() =>
     expect(document.activeElement).toBe(

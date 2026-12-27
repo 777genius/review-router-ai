@@ -34,7 +34,8 @@ import { AccountConnectionWarning } from "./account-connection-warning";
 import { AccountOwner } from "./account-owner";
 import { AccountUsageLine } from "../../../account-metadata/ui";
 import { readAccountResult } from "../../application/account-read-result";
-import { accountsGridColumns } from "../../application/accounts-grid";
+import { AccountMetadataLine } from "../../../account-metadata/ui";
+import { ConnectionTableRow, ConnectionsTable } from "./connections-table";
 import {
   accountsCopy,
   connectionRowStatus,
@@ -352,132 +353,148 @@ function WorkspacePersonalRows({
             : accountsCopy.noConnections}
         </p>
       ) : null}
-      {ownConnectionIds ? null : (
-        <div
-          className={`hidden gap-3 border-b border-cyan-200/15 py-2 text-xs uppercase tracking-wider text-slate-400 lg:grid ${accountsGridColumns}`}
-          aria-hidden="true"
+      {shown.length ? (
+        <ConnectionsTable
+          label="Workspace connections"
+          hideDuplicateHeading={Boolean(ownConnectionIds?.size)}
         >
-          <span>Account</span>
-          <span>Owner</span>
-          <span>Status</span>
-          <span />
-        </div>
-      )}
-      {shown.map((row) => (
-        <article
-          key={row.connectionId}
-          aria-label={row.label}
-          className={`grid min-w-0 items-center gap-3 border-b border-cyan-200/10 py-4 ${accountsGridColumns}`}
-        >
-          <div className="min-w-0">
-            <AccountIdentity
+          {shown.map((row) => (
+            <ConnectionTableRow
+              key={row.connectionId}
               label={row.label}
-              profileLabel={row.profileLabel}
-              provider={row.provider}
-              authKind={row.authKind}
-              nativeCredential={row.nativeCredential}
-              connection={row.connection}
-              metadata={
-                lifecycleActivities.has(row.connectionId)
-                  ? { status: "unknown", displayToken: "restricted" }
-                  : row.metadata
+              account={
+                <AccountIdentity
+                  label={row.label}
+                  profileLabel={row.profileLabel}
+                  provider={row.provider}
+                  authKind={row.authKind}
+                  nativeCredential={row.nativeCredential}
+                  connection={row.connection}
+                />
               }
-            />
-            <AccountUsageLine usage={row.usage} />
-            <AccountLimitsLine
-              refresh={refreshAccountLimits}
-              scope={limitsScope}
-              context={limitsContext}
-              connectionId={row.connectionId}
-              workspaceId={workspaceId}
-              client={client}
-              expectedDisplayToken={
-                initialPage?.status === "ok"
-                  ? initialPage.value.accounts.find(
-                      (account) => account.connectionId === row.connectionId,
-                    )?.limits?.displayToken
-                  : inheritedLimits?.projections?.get(row.connectionId)
-                      ?.displayToken
+              details={
+                <AccountMetadataLine
+                  metadata={
+                    lifecycleActivities.has(row.connectionId)
+                      ? { status: "unknown", displayToken: "restricted" }
+                      : row.metadata
+                  }
+                />
               }
-              expectedFetchedAt={
-                initialPage?.status === "ok"
-                  ? initialPage.value.accounts.find(
-                      (account) => account.connectionId === row.connectionId,
-                    )?.limits?.fetchedAt
-                  : inheritedLimits?.projections?.get(row.connectionId)
-                      ?.fetchedAt
+              limits={
+                <>
+                  <AccountUsageLine usage={row.usage} />
+                  <AccountLimitsLine
+                    refresh={refreshAccountLimits}
+                    scope={limitsScope}
+                    context={limitsContext}
+                    connectionId={row.connectionId}
+                    workspaceId={workspaceId}
+                    client={client}
+                    expectedDisplayToken={
+                      initialPage?.status === "ok"
+                        ? initialPage.value.accounts.find(
+                            (account) =>
+                              account.connectionId === row.connectionId,
+                          )?.limits?.displayToken
+                        : inheritedLimits?.projections?.get(row.connectionId)
+                            ?.displayToken
+                    }
+                    expectedFetchedAt={
+                      initialPage?.status === "ok"
+                        ? initialPage.value.accounts.find(
+                            (account) =>
+                              account.connectionId === row.connectionId,
+                          )?.limits?.fetchedAt
+                        : inheritedLimits?.projections?.get(row.connectionId)
+                            ?.fetchedAt
+                    }
+                    expectedStatus={
+                      initialPage?.status === "ok"
+                        ? initialPage.value.accounts.find(
+                            (account) =>
+                              account.connectionId === row.connectionId,
+                          )?.limits?.status
+                        : inheritedLimits?.projections?.get(row.connectionId)
+                            ?.status
+                    }
+                    blocked={
+                      removedByBootstrap.has(row.connectionId) ||
+                      inheritedLimits?.removed?.has(row.connectionId) ||
+                      inheritedLimits?.denied ||
+                      (initialPage !== undefined &&
+                        initialPage.status !== "ok" &&
+                        initialPage.status !== "unavailable") ||
+                      denied ||
+                      lifecycleActivities.has(row.connectionId) ||
+                      row.state === "tombstoned"
+                    }
+                  />
+                </>
               }
-              expectedStatus={
-                initialPage?.status === "ok"
-                  ? initialPage.value.accounts.find(
-                      (account) => account.connectionId === row.connectionId,
-                    )?.limits?.status
-                  : inheritedLimits?.projections?.get(row.connectionId)?.status
+              status={
+                <>
+                  <AccountConnectionWarning
+                    account={row}
+                    listed={accounts}
+                    unsettled={
+                      failed || lifecycleActivities.has(row.connectionId)
+                    }
+                  />
+                  <AccountStatusLine
+                    {...connectionRowStatus({
+                      account: row,
+                      refreshFailed: failed,
+                      localAction: lifecycleActivities.get(row.connectionId),
+                    })}
+                  />
+                  {managementStatus?.(row)}
+                </>
               }
-              blocked={
-                removedByBootstrap.has(row.connectionId) ||
-                inheritedLimits?.removed?.has(row.connectionId) ||
-                inheritedLimits?.denied ||
-                (initialPage !== undefined &&
-                  initialPage.status !== "ok" &&
-                  initialPage.status !== "unavailable") ||
-                denied ||
-                lifecycleActivities.has(row.connectionId) ||
-                row.state === "tombstoned"
-              }
-            />
-            <AccountConnectionWarning
-              account={row}
-              listed={accounts}
-              unsettled={failed || lifecycleActivities.has(row.connectionId)}
-            />
-          </div>
-          <AccountOwner account={row} />
-          <div className="text-sm text-slate-300">
-            <AccountStatusLine
-              {...connectionRowStatus({
-                account: row,
-                refreshFailed: failed,
-                localAction: lifecycleActivities.get(row.connectionId),
-              })}
-            />
-            {/* It cannot be added before it is connected, so "not added"
+              access={
+                <>
+                  <AccountOwner account={row} />
+                  {/* It cannot be added before it is connected, so "not added"
                 would point to the wrong next step. */}
-            {failed || neverConnected(row) ? null : (
-              <WorkspaceUseLine use={bindingWorkspaceUse(row.binding)} />
-            )}
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {!failed &&
-            !lifecycleActivities.has(row.connectionId) &&
-            row.readiness === "ready" &&
-            row.binding?.state === "active" &&
-            !row.binding.fencePending ? (
-              <ChooseForReviewsLink workspaceId={workspaceId} />
-            ) : null}
-            {!failed &&
-            (managementActions ||
-              canDetach ||
-              row.canManage ||
-              row.isOwnedByViewer) ? (
-              <AccountRowMenu
-                account={row}
-                lifecycleContext={personalScope ?? ""}
-                workspaceId={workspaceId ?? ""}
-                client={client}
-                managementRows={managementRows}
-                managementActions={managementActions}
-                canDetach={canDetach}
-                selectDetach={(next) => {
-                  setSelection(next);
-                  setConfirming(true);
-                }}
-              />
-            ) : null}
-          </div>
-          {managementStatus?.(row)}
-        </article>
-      ))}
+                  {failed || neverConnected(row) ? null : (
+                    <WorkspaceUseLine use={bindingWorkspaceUse(row.binding)} />
+                  )}
+                </>
+              }
+              actions={
+                <>
+                  {!failed &&
+                  !lifecycleActivities.has(row.connectionId) &&
+                  row.readiness === "ready" &&
+                  row.binding?.state === "active" &&
+                  !row.binding.fencePending ? (
+                    <ChooseForReviewsLink workspaceId={workspaceId} />
+                  ) : null}
+                  {!failed &&
+                  (managementActions ||
+                    canDetach ||
+                    row.canManage ||
+                    row.isOwnedByViewer) ? (
+                    <AccountRowMenu
+                      account={row}
+                      lifecycleContext={personalScope ?? ""}
+                      workspaceId={workspaceId ?? ""}
+                      client={client}
+                      managementRows={managementRows}
+                      managementActions={managementActions}
+                      canDetach={canDetach}
+                      selectDetach={(next) => {
+                        setSelection(next);
+                        setConfirming(true);
+                      }}
+                    />
+                  ) : null}
+                </>
+              }
+            />
+          ))}
+        </ConnectionsTable>
+      ) : null}
       {managementRows
         .filter(
           (account) =>
