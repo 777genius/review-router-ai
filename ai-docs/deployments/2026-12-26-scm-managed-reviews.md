@@ -1712,3 +1712,20 @@ read outside that owner's scope returned HTTP 403. These are live
 Gateway inventory results and do not establish provider token
 redemption, browser binding or inference. Sent no inference request.
 Stopped the service processes and the temporary wrapper after the check.
+
+### U07 live Gateway loss and binding isolation
+
+Ran the production model-account reader against the retained test
+PostgreSQL database with read-only sessions. The old Basic workspace had
+a saved Gateway policy and active local binding. The adjacent rotation
+workspace had neither. Looking up the Basic binding in the adjacent
+workspace was denied before any Gateway request. Reading it in the
+authorized workspace attempted one real Gateway read, returned
+unavailable and left the selected model unready without a fallback.
+
+The earlier catalogue recovery was verified, but a later restart of the
+same Gateway service returned startup_denied during native startup.
+The readback was run with that Gateway offline. No policy, binding,
+native authority or account state was changed, and no inference was
+requested. The live account-selection and review paths still require
+a healthy Gateway run.
