@@ -96,6 +96,13 @@ export function LandingAnalytics(): React.ReactElement | null {
         // eslint-disable-next-line prefer-rest-params
         window.dataLayer?.push(arguments);
       };
+      window.gtag("consent", "default", {
+        analytics_storage: "denied",
+        ad_storage: "denied",
+        ad_user_data: "denied",
+        ad_personalization: "denied",
+      });
+      window.gtag("consent", "update", { analytics_storage: "granted" });
       window.gtag("js", new Date());
       window.gtag("config", measurementId, {
         send_page_view: false,

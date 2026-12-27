@@ -57,6 +57,21 @@ describe("landing analytics", () => {
     fireEvent.click(screen.getByText("Connect"));
     const calls = window.dataLayer as IArguments[];
     expect(Object.prototype.toString.call(calls[0])).toBe("[object Arguments]");
+    expect(Array.from(calls[0] ?? [])).toEqual([
+      "consent",
+      "default",
+      {
+        analytics_storage: "denied",
+        ad_storage: "denied",
+        ad_user_data: "denied",
+        ad_personalization: "denied",
+      },
+    ]);
+    expect(Array.from(calls[1] ?? [])).toEqual([
+      "consent",
+      "update",
+      { analytics_storage: "granted" },
+    ]);
     expect(calls.some((call) => call[1] === "install_github_app")).toBe(true);
     expect(calls.some((call) => call[1] === "connect_gitlab")).toBe(true);
     expect(JSON.stringify(calls)).toContain("https://reviewrouter.org/");
