@@ -6,6 +6,7 @@ import { createGitLabReviewLifecycleAccess } from "./gitlab/gitlab-review-lifecy
 import {
   assertReviewIntentRolloutConfiguration,
   reviewActionV2IntentAdmissionRequiredEnv,
+  reviewActionV2IntentIngressEnabledEnv,
 } from "./review-v2-intent-rollout-configuration.js";
 export {
   assertReviewIntentRolloutConfiguration,
@@ -769,7 +770,7 @@ export function composeReviewActionV2ProductionRoutes(input: {
     requestedIntents: requestedIntentStore,
     requestedIntentRequired:
       input.env[reviewActionV2IntentAdmissionRequiredEnv] === "1",
-    ...(input.env[reviewActionV2IntentAdmissionRequiredEnv] === "1"
+    ...(input.env[reviewActionV2IntentIngressEnabledEnv] === "1"
       ? {
           clock,
           requestedIntentAdmission: new ProductionHostedReviewPreleaseGate({
