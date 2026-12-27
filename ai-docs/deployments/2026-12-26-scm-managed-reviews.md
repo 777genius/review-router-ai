@@ -497,8 +497,10 @@ workflow-update action in completed GitHub Gateway setup. It passed
 58 targeted tests and the Web typecheck after the full check.
 
 The temporary Web, API, worker, public tunnels, Gateway and VM guests
-were stopped after readback. Disk state and the database were preserved
-for the outstanding checks.
+were stopped after readback. The guest disks and recorded evidence were
+preserved. The stage database used a tmpfs PostgreSQL data directory.
+Its original contents were lost when that container stopped. The empty
+schema on restart and the tmpfs mount were independently confirmed.
 
 ## R11 GitHub evidence and GitLab contract regression
 
@@ -553,3 +555,16 @@ PEM patterns. All counts were zero. Only the counts and job metadata
 left the authorized browser session. No trace was saved and no job
 was restarted. R11 still needs the authenticated browser check against
 the running candidate.
+
+## R09 durable rehearsal database
+
+A separate PostgreSQL 17.10 instance on Hetzner was initialized with
+217 migrations and a named data volume. The transition fixture from
+`917f9b897` passed against a disposable copy of that schema. It exercises
+the normal Basic installation through a loopback provider fixture before
+the operator prepares the inventory, retries the operation and restores
+the Basic path. It also verifies rejection with a sibling or Managed
+receipt. The test database was dropped. The stage database retained all
+217 migrations after a stop/start. The container is stopped and the data
+volume is retained. No prior project rows have been reconstructed and
+no live GitLab or model call was made for this rehearsal.
