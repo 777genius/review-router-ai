@@ -382,3 +382,20 @@ was restored. The inherited model and depth were verified independently.
 The earlier Medium snapshot remained unchanged. A second reviewer slot
 was inspected without saving or running it. GitHub, GitLab.com and the
 multi-reviewer run remain open for U08.
+
+## Isolated service rollback rehearsal
+
+R12 rehearsed `53dedd7ae → 6da8f4c02 → 53dedd7ae` on a disposable copy
+of the PostgreSQL 17.10 schema with 216 migrations and the configured
+database roles. API readiness, web health and a worker-once startup
+passed on all three legs. The publication recovery harness used a
+simulated SCM and stopped after recording the accepted write. The prior
+build recovered the same external ID, the restored build reported
+`already_completed` and one attempt, one effect and one receipt remained.
+
+The old attested runtime `42ece762…` reached sandbox-ready offline on
+the dedicated Debian guest while the attempt was pending. The harness
+did not run a live SCM job against the rolled-back services. The
+rehearsal used the compiled executor for recovery and did not rely on
+the empty worker-once queue for that result. The isolated database and
+processes were removed. Evidence is in `tmp/r12-53d/result.md`.
