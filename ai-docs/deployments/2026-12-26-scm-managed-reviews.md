@@ -813,3 +813,21 @@ completed and its managed branch ready, and the connection-intent
 count remained one. No fresh grant or OAuth intent was created by that
 stale submission. This covers the stale-form branch and preservation
 of an existing installation, not the complete U05 matrix.
+
+### R11 post-cutover trace and log audit
+
+On Hetzner, an in-memory scan of the 11 retained R09 Web, API and worker
+logs (202,969 bytes) found zero matches for five exact temporary
+credentials from the running stage configuration. It also found no
+complete GitLab PAT, signed JWT, private-key PEM or OpenAI key patterns.
+Only counts left the stage. The scanner checked the running API's
+worktree and disposable database before reading its configuration.
+
+The GitLab artifact records for successful protected jobs 32 and 33
+each contained one 4,899-byte trace and no other retained artifact.
+Both traces passed the same credential format checks with zero matches.
+The trace check used patterns rather than exact values, and neither
+raw traces nor credentials were copied from GitLab. This supplements the
+previous browser canary, GitHub and GitLab.com artifact checks. The
+stopped sibling runner guest and its retained witness disk were verified
+after the audit.
