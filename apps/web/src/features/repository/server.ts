@@ -22,3 +22,5 @@ export {
 } from "./application/review-banner/v1.svg/banner";
 export { OrgRulesetAdvancedCard } from "./interface/components/dashboard-org-ruleset-card";
 export { SetupPage } from "./interface/components/setup-page";
+
+export { reviewRiskBannerResponse } from "./application/review-banner/v1.svg/risk-banner";

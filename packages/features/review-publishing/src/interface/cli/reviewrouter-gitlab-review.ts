@@ -342,6 +342,10 @@ export async function runGitLabReviewCli(
       publisher: new GitLabReviewPublisher({
         token: publisherToken,
         apiBaseUrl: instance.apiUrl,
+        bannerBaseUrl: readOptionalEnv(
+          env,
+          "REVIEWROUTER_REVIEW_BANNER_BASE_URL",
+        ),
         fetchImpl: input.fetchImpl ?? fetch,
       }),
     },
@@ -851,6 +855,7 @@ function buildGitLabReviewPrompt(input: {
     "",
     "Review only the provided GitLab merge request diff for bugs, security issues, and clear regressions.",
     "Return only JSON that matches the provided schema.",
+    "Use category security only for a concrete issue affecting confidentiality, integrity, or a security control. Cite the relevant changed line. Use category other for general correctness issues.",
     "Use current/new-file line numbers for findings when available. For findings without a precise current line, set path, startLine, and endLine to null.",
     "",
     "Context:",
@@ -1455,8 +1460,17 @@ const modelOutputJsonSchema = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["severity", "title", "body", "path", "startLine", "endLine"],
+        required: [
+          "severity",
+          "category",
+          "title",
+          "body",
+          "path",
+          "startLine",
+          "endLine",
+        ],
         properties: {
+          category: { type: "string", enum: ["security", "other"] },
           severity: {
             type: "string",
             enum: ["critical", "major", "minor", "info"],

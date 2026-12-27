@@ -275,9 +275,9 @@ describe("compact summary contracts", () => {
     const markdown = renderReviewSummaryMarkdown({
       plan: { ...planWith([finding("one", body)]), outputLanguage: "Chinese" },
     });
-    // Status heading and review score, but no invented preview.
+    // Status heading and both risk summaries, but no invented preview.
     expect(markdown.split("<details>")[0]!.trim().split(/\n\n/)).toHaveLength(
-      3,
+      4,
     );
     expect(markdown).toContain(body);
   });
@@ -310,7 +310,7 @@ describe("compact summary contracts", () => {
         plan: planWith([finding("one", body)]),
       });
       const preview = markdown.split("<details>")[0]!.trim();
-      expect(preview.split(/\n\n/)).toHaveLength(3);
+      expect(preview.split(/\n\n/)).toHaveLength(4);
     },
   );
 
@@ -522,15 +522,41 @@ describe("compact summary contracts", () => {
         paths: ["src/auth/session.ts", "pnpm-lock.yaml"],
       },
     });
-    expect(markdown).toContain(
-      "**Review score: 2/5 · High merge risk**\n<sub>Why this score: 1 major finding; touches authentication and dependency lockfiles.</sub>",
-    );
+    expect(markdown).toContain("**Merge risk: High · Level 4 of 5**");
   });
 
   it("keeps clean text neutral when completeness is unknown", () => {
     const markdown = renderReviewSummaryMarkdown({ plan: planWith([]) });
     expect(markdown).toContain("**No findings**");
+    expect(markdown).toContain("**Merge risk: Insufficient evidence**");
+    expect(markdown).toContain("**Security risk: Insufficient evidence**");
     expect(markdown).not.toMatch(/all.clear|complete|picture/i);
+  });
+
+  it("shows level one for a fully reviewed clean diff without guessing security risk", () => {
+    const markdown = renderReviewSummaryMarkdown({
+      plan: planWith([]),
+      bannerBaseUrl: "https://public.example",
+      reviewState: "complete",
+      change: { changedFiles: 1, changedLines: 3, paths: ["README.md"] },
+    });
+    expect(markdown).toContain("**Merge risk: Minimal · Level 1 of 5**");
+    expect(markdown).toContain(
+      "/review-risk/v1.svg?merge=1&amp;security=unknown",
+    );
+  });
+
+  it("leaves both indicators unknown for a clean, incomplete review", () => {
+    const markdown = renderReviewSummaryMarkdown({
+      plan: planWith([]),
+      bannerBaseUrl: "https://public.example",
+      reviewState: "incomplete",
+      change: { changedFiles: 1, changedLines: 3, paths: ["src/readme.md"] },
+    });
+    expect(markdown).toContain(
+      "/review-risk/v1.svg?merge=unknown&amp;security=unknown",
+    );
+    expect(markdown).toContain("full review coverage unavailable");
   });
 
   it("renders HTTPS auto-theme images with only a width-based compact source", () => {
@@ -541,20 +567,22 @@ describe("compact summary contracts", () => {
     });
     expect(markdown).toContain("<picture>");
     expect(markdown).toContain(
-      '<source media="(max-width: 600px)" srcset="https://public.example/review-banner/v1.svg?state=complete&amp;variant=first&amp;critical=0&amp;major=1&amp;minor=0&amp;info=0&amp;risk=3&amp;theme=auto&amp;layout=compact">',
+      '<source media="(max-width: 600px)" srcset="https://public.example/review-risk/v1.svg?merge=3&amp;security=unknown&amp;layout=compact">',
     );
     expect(markdown).toContain(
-      '<img src="https://public.example/review-banner/v1.svg?',
+      '<img src="https://public.example/review-risk/v1.svg?',
     );
     expect(markdown.split("<picture>")[1]!.split("</picture>")[0]).not.toMatch(
       /private-name|owner|repo|src%|headSha/,
     );
     expect(markdown).toContain("**1 major finding**");
     expect(markdown).toContain('width="100%"');
-    expect(markdown).toContain('alt="Review complete"');
+    expect(markdown).toContain(
+      'alt="Merge risk: Moderate · Level 3 of 5. Security risk: Insufficient evidence."',
+    );
     expect(markdown).toContain("(max-width: 600px)");
     expect(markdown).toContain("layout=compact");
-    expect(markdown).toContain("theme=auto&amp;layout=wide");
+    expect(markdown).toContain("security=unknown&amp;layout=wide");
     expect(markdown.match(/<source /g)).toHaveLength(1);
     expect(markdown).not.toMatch(/prefers-color-scheme|theme=dark|theme=light/);
     expect(markdown).not.toContain('height="110"');
@@ -576,26 +604,23 @@ describe("compact summary contracts", () => {
     ).not.toContain("<picture>");
   });
 
-  it("omits images for unknown completeness, GitLab and excessive counts", () => {
-    const bannerBaseUrl = "https://public.example";
-    expect(
-      renderReviewSummaryMarkdown({ plan: planWith([]), bannerBaseUrl }),
-    ).not.toContain("<picture>");
-    expect(
-      renderReviewSummaryMarkdown({
-        plan: planWith([], "gitlab"),
-        bannerBaseUrl,
-        reviewState: "complete",
-      }),
-    ).not.toContain("<picture>");
-    expect(
-      renderReviewSummaryMarkdown({
-        plan: planWith(
-          Array.from({ length: 10_000 }, (_, i) => finding(String(i))),
-        ),
-        bannerBaseUrl,
-        reviewState: "complete",
-      }),
-    ).not.toContain("<picture>");
+  it("renders both indicators for GitLab and grounds security risk in its own finding", () => {
+    const markdown = renderReviewSummaryMarkdown({
+      plan: planWith(
+        [
+          finding("other", "Critical correctness finding", "critical"),
+          { ...finding("security"), category: "security" },
+        ],
+        "gitlab",
+      ),
+      sourceBaseUrl: "https://gitlab.example",
+      bannerBaseUrl: "https://public.example",
+    });
+    expect(markdown).toContain("**Merge risk: Critical · Level 5 of 5**");
+    expect(markdown).toContain("**Security risk: High · Level 4 of 5**");
+    expect(markdown).toContain("reviewed commit");
+    expect(markdown).toContain("/review-risk/v1.svg?merge=5&security=4");
+    expect(markdown).toContain("Security finding:");
+    expect(markdown).toContain("https://gitlab.example/owner/repo/-/blob/");
   });
 });
