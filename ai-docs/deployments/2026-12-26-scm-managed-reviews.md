@@ -1118,7 +1118,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | U09 | pass | Controlled Chromium and PG17 verified the role/save matrix, stale cache and data hiding. Live GitLab CE confirmed direct/inherited Maintainer, Developer and lost access against the product permission adapter. |
 | U10 | pass | Controlled stage and PG17 saved one of two, retained the successful version on reload and retried only the failed project. Server checks reject foreign repository IDs and incompatible GitLab reviewer configuration. |
 | U11 | blocked | GitHub repository pause and self-managed workspace hierarchy ran live. GitLab.com and the remaining GitHub workspace hierarchy require live rechecks. |
-| U12 | blocked | Authenticated browser verified Accounts layout, focus and scrolling, actual pause persistence and runner guidance. Full wizard matrix including long subgroup path and all OAuth return/error routes remains open. |
+| U12 | blocked | Authenticated browser verified Accounts layout, focus and scrolling, actual pause persistence and runner guidance. A controlled browser also passed long subgroup paths, keyboard recovery and refresh in both themes. End-to-end verification of every OAuth return/error route and status-filter parity remains open. |
 | R01 | fail | Older live GitLab.com runtime duplicated an open discussion. Replacement engine built and tested locally. Signed image, then three live revisions on both GitLab targets, are required. |
 | R02 | pass | Isolated local and Hetzner PostgreSQL crash cases preserved one submission and either recovered its receipt or recorded unknown outcome. |
 | R03 | pass | PostgreSQL simulated response loss and delayed or absent markers across all five publication kinds. A second publication was never issued. |
@@ -1299,3 +1299,16 @@ It did not create projects, apps or workspaces. The two read-only test
 tokens returned 401 after revocation and the synthetic user's
 memberships were removed before blocking the user again. The setup,
 namespace and role suites passed all 42 tests.
+
+### U12 long GitLab subgroup path and keyboard recovery
+
+Chromium used the current GitLab setup component and the CSS from the
+post-merge Hetzner Web build. A controlled same-origin route first
+returned 503, then returned the selected project with a 393-character
+path. In dark and light themes at 375 px and 1,440 px, Tab reached the
+retry button and Enter recovered the project. The alert cleared, setup
+became available, and reload still showed the selected path. The page
+width equaled the viewport in all four cases, without script errors.
+The synthetic screenshots and measurements remain in
+`tmp/visual-qa/u12`. The test did not perform an OAuth exchange or apply
+GitLab setup.
