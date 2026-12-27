@@ -644,3 +644,9 @@ its deadline, a new Codex device sign-in was attempted. It also returned
 `native_ack_unknown`, without a device code. The stage still had zero
 review intents and zero model calls. No CI cutover or runner unpause
 was performed.
+
+Three subsequent clicks in Brave created three additional device-code
+intents, all `unknown / starting`. No code appeared in the form. A new
+form was opened with browser sign-in selected and the browser-tab
+instruction visible before handing the click back to the account owner.
+The Basic CI and credentials remain in place and runner 5 is paused.
