@@ -460,3 +460,38 @@ handover needs to keep the Basic configuration recoverable until managed
 publication and billing have been proved. The group installation must
 remain intact for siblings. The PostgreSQL reproduction and live job
 receipts are saved in `tmp/save-r09/REPORT.md`.
+
+## GitHub pause and temporary provider cleanup
+
+The repository pause was saved and read back before pushing corrected head
+`177213a5c77731ec73a208e2ea4e2bfaa84b2fde`. GitHub delivered the
+`synchronize` webhook. It did not create a new review intent, run or
+model call. After resuming and reopening the same PR, one new
+[run](https://github.com/777genius/rr-saas-fresh-e2e-20260601-github/actions/runs/52069007432)
+completed on the corrected head. Generation 4 publication
+`publication-0cf36446765e357e4276fac6978ef02a847b54b7` succeeded,
+with two calls and 4580 tokens. No second inline finding was posted.
+The prior finding retained ID 5064868516. This covers repository pause
+and resume on GitHub. The GitHub workspace pause and combined pause
+cases remain open.
+
+The temporary GitHub installation 197982384 was uninstalled and its App
+deleted. The fixture PR was closed. The two test branches and workflow
+were removed, with only the original README on the default branch.
+The production-like App used during preliminary setup had already had
+its callbacks and webhook restored. The GitHub workspace model grant and
+the self-managed R01 grant were locally revoked. Remote binding fence
+acknowledgments were pending. The donor test account was independently
+disabled through the Gateway and read back at metadata revision 3.
+
+On GitLab.com, temporary OAuth grants and applications for test login
+and project connection were removed. For project 90739571, deletion
+readback confirmed zero webhooks, project variables and project service
+accounts and a closed MR !1. Only stage-created branches were removed.
+The default branch and earlier protected branch were preserved. Other
+GitLab.com applications were untouched.
+
+Candidate `3a9a77f0e` built on Hetzner with 57 successful tasks.
+`check:fast` passed locally. Commit `6cb793ac9` removes the false
+workflow-update action in completed GitHub Gateway setup. It passed
+58 targeted tests and the Web typecheck after the full check.
