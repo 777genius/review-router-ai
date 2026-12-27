@@ -1521,3 +1521,20 @@ covers the live provider write and reconciliation. A complete run through
 the worker lease, database transition and a funded post-switch pipeline
 remains open. The focused local CLI and worker run passed 23 tests with
 five environment-gated cases skipped.
+
+### R07 worker restart with a persisted target
+
+Extended the real PG17 worker test to recover the lost provider response
+with a fresh sweep instance, an empty rollout allowlist and a different
+default image. The worker inspected only the persisted target, retained
+the sole accepted provider commit, moved the receipt to ready, cleared
+the target and let the waiting request capture the new commit. Earlier
+assertions in the same run verified that an active job, a publication
+within its effect-reporting window and parallel capture block the claim.
+
+The inventory contract replayed the schema and grants on a fresh local
+PG17 instance. Both gated worker tests and the full inventory SQL
+contract passed. The worker TypeScript check passed. The worker restart
+used a controlled GitLab adapter, and the separate Hetzner rehearsal
+exercised the real GitLab write. These runs do not establish the
+combined production worker and live post-switch pipeline.

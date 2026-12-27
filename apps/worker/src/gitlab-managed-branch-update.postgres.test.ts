@@ -468,13 +468,20 @@ describe.skipIf(!workerUrl || !adminUrl)(
       });
       expect(state.posts).toBe(1);
       expect(fetchImpl).not.toHaveBeenCalled();
-      clock += sixHours;
-
-      await expect(run()).resolves.toEqual({
+      // Restart with updates disabled and a different default image. A pending
+      // claim must finish with its recorded target, even on a restarted worker.
+      const restarted = new GitLabManagedBranchUpdateSweep({
+        ...dependencies,
+        currentImage: image("3"),
+        projects: parseGitLabBranchUpdateProjects(undefined),
+      });
+      release.inspect.mockClear();
+      await expect(restarted.run(10)).resolves.toEqual({
         scanned: 1,
         updated: 1,
         failed: 0,
       });
+      expect(release.inspect).toHaveBeenCalledExactlyOnceWith(newImage);
       await expect(receipt()).resolves.toEqual({
         state: "ready",
         sha: newSha,
