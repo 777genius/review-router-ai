@@ -93,7 +93,6 @@ export function LandingAnalytics(): React.ReactElement | null {
       window.dataLayer = window.dataLayer || [];
       window.gtag = function () {
         // Google consumes the arguments object as a gtag command.
-        // eslint-disable-next-line prefer-rest-params
         window.dataLayer?.push(arguments);
       };
       window.gtag("consent", "default", {

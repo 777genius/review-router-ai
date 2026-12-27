@@ -74,6 +74,11 @@ export default [
     ],
     rules: { "max-lines": ["error", { max: webMaxLines }] },
   },
+  // Google tag commands require the native arguments object in the data layer.
+  {
+    files: ["apps/web/src/features/marketing/interface/analytics/landing-analytics.tsx"],
+    rules: { "prefer-rest-params": "off" },
+  },
   // Two sign-in modes per deployment behind one composition port. The Identity
   // adapter and the self-hosted native adapter never import each other; only
   // auth-deployment.ts selects between them.
