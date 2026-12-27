@@ -751,3 +751,33 @@ The sibling kept the same main commit and no project variables. Its
 post-cutover pipeline 31 used dedicated runner 4. Job 29 passed the
 `scope_witness` assertions for an inherited audience and absence of the
 project token. It did not run the review engine.
+
+With the Gateway and ReviewRouter lifetimes aligned, two live managed
+reviews in MR !2 completed on the migrated GitLab CE project. Both used
+the same protected branch, pinned runtime, and dedicated runner 5.
+The sibling retained its independent runner and inherited audience.
+
+| MR head | Pipeline / job | Generation | Execution | Publication | Gateway calls | Tokens |
+| --- | --- | --- | --- | --- | --- | --- |
+| `00e865b31115fa5277e395cdb148db509b75cdc5` | 34 / 32 | 2 | `rr:execution:94fe4cbf5aeb8832e38dbe5737af579b38029261` | `publication-3884f561adcab01e6ac2b62c655bb25e32639a7a` | 5 | 12,819 |
+| `432aa182b89265f98eeb80d0a0fb9f8681deb17a` | 35 / 33 | 3 | `rr:execution:9c769b34c18bba900dccacf9b4a2c039bd4766a1` | `publication-0a4b34289e7cd095057a20e3456b109d6a25372e` | 6 | 15,263 |
+
+Requests were
+`review-request-c9ad02046dcbe4864df5e3c1f7b2fb3914c983b8921fdf237e331050b37ce692`
+and
+`review-request-80b9f87a02333eb35bbcc4d8cf307e72bdf09f50902d886bb2682370c90e9101`.
+Both publications succeeded and all usage rows were complete. The
+selected model was `gpt-5.6-sol`, Low, through the workspace Gateway
+binding. No monetary amount or actual model identifier was supplied
+in the usage observations. The trace of job 32 had zero matches for
+complete JWT, GitLab PAT, private PEM key or OpenAI key patterns.
+
+The first successful review created inline discussion
+`7cdb236cdaffd3144d19bfe88954c861e702baaf` (note 43).
+The second revision changed addition to subtraction on the marked line.
+It retained that discussion, added no second inline thread and
+published a new summary (note 46). The original discussion remained open.
+These runs prove the migrated project's single managed lane and current
+Gateway usage on two revisions. They do not qualify the unresolved and
+resolved discussion behavior of the unpublished R01 recurrence image.
+The previous CI revision and quarantined rollback credentials are retained.
