@@ -1201,3 +1201,11 @@ stayed stopped. The database retained 13 intents, 11 authorizations and
 17 usage rows. This verifies the product's stage status readers with
 controlled faults. It does not exercise new event delivery under those
 faults or a live Gateway grant revocation.
+
+The same two database faults were exercised through the worker's
+production GitLab ingress handler and authority adapter on Hetzner. A
+synthetic post-authentication synchronize event for the exact repository
+was rejected before asking for an OAuth lease or calling either intent
+mutation. In both cases the active ingress scope and scheduling permission
+returned after the transaction rollback. This verifies handler behavior
+with real database state. It does not deliver an external HTTP webhook.
