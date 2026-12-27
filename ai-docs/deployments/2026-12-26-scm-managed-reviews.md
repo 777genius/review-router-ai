@@ -689,3 +689,38 @@ GitLab project 2. Basic was still at `595e32be84c1ed1b8024ae99ca4891b21feab39b`
 with zero unfinished jobs, and the sibling still had no project variables.
 The test tunnels retained their origins and were given a longer runtime
 through runtime-only service overrides.
+
+## R09 Basic cutover and first protected dispatches
+
+On GitLab CE 19.7, project 2 was verified as `r09/basic` and its old
+runner 3 was paused after the baseline job had completed. Commit
+`634d7b47a6acca3a3b1cfe9baa986bfe8a608a2b` removed the Basic CI file
+from protected main, with the old file recoverable from its prior commit.
+The three project variables were renamed and confined to an inactive
+rollback environment. The masked token stayed masked. The namespace
+audience variable was retained, and no variable was added to project 3.
+The scope-checked inventory operation recorded `r09/basic` without
+changing the installation or repository IDs.
+
+The normal product installer verified the webhook and provisioned the
+protected review branch at `3d73d752077471c8967baaa41cc25cda00e9999f`.
+The recorded runner tag is empty. For this test, dedicated runner 5 was
+therefore set to accept untagged jobs, with its protected-ref-only and
+project-2-only restrictions verified and runner 3 paused. The temporary
+API and worker needed Gateway Relay enabled. After that configuration
+was applied, the worker activated the repository at mutation epoch 1.
+
+The first managed MR was !2 at `b7aae5d8f433158aa3384175a2146b3797f4a674`.
+Pipelines 24 and 25 used the protected branch and ran jobs 22 and 23
+on runner 5. Authorization was recorded. The first job confirmed the
+pinned runtime digest and failed while loading runtime configuration.
+Neither authorization had a Gateway allocation execution, so these
+runs do not prove inference or publication. The first attempt was
+superseded by controlled recovery.
+
+When the GitLab loopback relay reached its temporary timeout, the public
+GitLab tunnel returned HTTP 502 while Web and API stayed healthy. The
+worker could not fetch the MR and the affected webhook events exhausted
+their retries. The relay was restored on the same address, normal GitLab
+authentication and the existing OIDC issuer were verified, and a fresh
+ready event admitted head `6140815378710beb8ed373f2c5b20635f9ee027a`.
