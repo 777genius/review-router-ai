@@ -317,7 +317,9 @@ export function GitLabAccountSetup({
           gitlab_project_selection_unavailable:
             "This project is unavailable, archived, or empty.",
           gitlab_project_variable_conflict:
-            "A ReviewRouter variable already exists in this project. Existing values were not changed.",
+            "Existing ReviewRouter project variables or publisher files need review. Ask the project owner to check the current setup before switching.",
+          gitlab_repository_installation_conflict:
+            "This project has an existing ReviewRouter installation. Ask the workspace owner to check it before switching to managed reviews.",
           gitlab_project_setup_existing_or_repair_required:
             "This project already has a setup or needs repair. No duplicate was created.",
           gitlab_project_setup_repair_required:

@@ -410,6 +410,7 @@ async function installPost(
       "gitlab_project_permission_required",
       "gitlab_project_archived",
       "gitlab_project_variable_conflict",
+      "gitlab_repository_installation_conflict",
       "gitlab_project_setup_existing_or_repair_required",
       "gitlab_project_setup_repair_required",
       "gitlab_service_account_rate_limited",

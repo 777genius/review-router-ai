@@ -1,10 +1,11 @@
 # GitLab Basic inventory and migration
 
 This runbook implements the compatibility procedure in [the SCM plan, L0–L2](../plans/2026-12-26-scm-onboarding-and-managed-reviews.md#6-переход-с-basic).
-It does not record a completed migration. Live consumer inventory and R09 remain
-**blocked** until an authorized operator can inspect the relevant installation
-and a disposable project can exercise both paths. Keep existing Basic contracts
-available while consumers or supported runtime versions remain unknown.
+The disposable Basic baseline and sibling check ran on GitLab CE 19.7.
+The Managed cutover and live consumer inventory remain open. See the
+[deployment evidence](../deployments/2026-12-26-scm-managed-reviews.md#gitlab-basic-baseline).
+Keep Basic contracts available while consumers or supported runtime versions
+remain unknown.
 
 ## L0: permitted metadata
 
@@ -147,6 +148,19 @@ away when checking external references or assume it has no consumers.
    stop new managed runs, reconcile all effects and restore old CI only when
    safe and its credentials remain valid. Never recreate revoked credentials.
    Otherwise keep reviews stopped and record the exact repair required.
+
+The disposable pilot hit two guards before publisher creation. Its Basic
+inventory was scoped to the project but stored the parent namespace path.
+Managed installation requires the full project path. It also requires
+existing project-level ReviewRouter variables and publisher files to be
+reconciled. These errors call for checking the existing installation with
+its owner. Preserve the old CI revision and its ability to run until there
+is a project-specific handover with a tested rollback.
+
+An inventory rename alone only covers the database portion. Even a
+project-scoped installation can contain several repositories after a
+Basic group fallback. The preflight and the transaction both require a
+sole selected repository before they can rename that installation.
 
 ## L2 and acceptance evidence
 
