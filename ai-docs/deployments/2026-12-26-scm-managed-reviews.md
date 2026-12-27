@@ -597,3 +597,27 @@ lock device differed after the container restart. Both underlying
 databases were reachable. No retained authority record was rewritten
 and no model request was made. R09 still needs a working isolated
 Gateway, a test model login and the live Managed cutover.
+
+A new disposable Gateway uses separate empty kernel and native databases
+and a bind-mounted launcher authority directory. The previous launcher
+receipts remain untouched. Both native readiness and scoped Gateway
+readiness passed. Management and execution are scoped to the new
+`r09` workspace. Web and API returned HTTP 200 after updating their
+Gateway connection settings.
+
+The synthetic owner created the new personal GitLab application through
+the product form, revoked temporary PAT 11 with HTTP 204 and completed
+setup OAuth. The existing bootstrap project produced its expected
+variable conflict, without creating another publisher. The product
+created namespace workspace `cmy5jbbrs0002ks2r6svilbn2`. After the
+previous database loss, the Basic inventory for the same GitLab project
+2 was re-recorded through the inventory adapter from the preserved
+project and baseline evidence. The new repository connection is
+`c5f6c8977bcf8da86a6aea37c`, installation `cmy5jk3zb00008j2r234p0vk2`.
+Its GitLab CI, project variables and runner were left as found.
+
+The first fresh Codex device authorization returned no code. Gateway
+reported `native_ack_unknown`; native recorded `unknown / starting`
+with deadline 2026-12-27 07:51:06 UTC. No model token was issued and no
+model request was made. The same authorization request was not retried.
+The live cutover is still open.
