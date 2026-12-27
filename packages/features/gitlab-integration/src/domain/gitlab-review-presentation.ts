@@ -191,7 +191,7 @@ export function presentGitLabReview(
       ? "Setup is ready. Publication evidence is temporarily unavailable."
       : input.latestSuccess
         ? "A previous review succeeded. The current configuration has not been verified."
-        : "Open a merge request to verify the runner, model and publication. If the job stays pending, check that a GitLab runner is online and matches the job tags.",
+        : "Open a merge request to verify the runner, model and publication. If the review job stays pending, open it in GitLab. Check that a runner for this project is online, unpaused, allowed to run jobs on the protected review branch and matches the job tags.",
   };
 }
 

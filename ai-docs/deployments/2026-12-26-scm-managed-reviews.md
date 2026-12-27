@@ -951,3 +951,10 @@ revoked, verified to return HTTP 401, and removed from the guest.
 This verifies dispatch and billing behavior for the runner case. A
 runner-specific recovery message in ReviewRouter was not verified. The
 other R06 failure modes retain their separate verification status.
+
+The setup guidance now directs users with a pending review job to open
+the job in GitLab and check that the project runner is online, unpaused,
+allowed on the protected review branch and matches the job tags. This is
+conditional troubleshooting guidance. The dashboard does not currently
+read live runner assignment for an in-flight pipeline. The presentation
+suite passed all 14 tests, including the new guidance regression.

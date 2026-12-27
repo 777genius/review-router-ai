@@ -50,6 +50,16 @@ describe("GitLab setup and dashboard presentation", () => {
       }).reason,
     ).toBe("current_configuration_unverified");
   });
+  it("gives runner recovery steps without claiming an active job is blocked", () => {
+    const presentation = presentGitLabReview({
+      setupStatus: "active",
+      configurationReady: true,
+    });
+    expect(presentation.status).toBe("ready");
+    expect(presentation.detail).toContain("If the review job stays pending");
+    expect(presentation.detail).toContain("online, unpaused");
+    expect(presentation.detail).toContain("protected review branch");
+  });
   it.each(["needs_attention", "paused", "pending", "unknown"] as const)(
     "keeps %s ahead of model and result",
     (setupStatus) => {
