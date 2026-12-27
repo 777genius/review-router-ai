@@ -888,3 +888,31 @@ implementations depend on the selected SCM and sit outside that
 estimate. Preserve the existing AI selection and accounting contracts.
 Extend a provider-specific form or port only for capabilities the provider
 actually supports. No broad generic integration layer is needed.
+
+## Current Web candidate on the temporary stand
+
+Built committed tree `ec9b66fc9` in a separate Hetzner directory. The
+offline store lacked a pinned tarball, so the candidate used a separate
+copy of the existing qualified dependency installation after confirming
+the root manifest, workspace configuration and lockfile were identical.
+Prisma generation and all 57 build tasks completed. The candidate Web
+returned HTTP 200 on a private loopback port before replacing the
+temporary Web process. The public stage health endpoint returned 200
+after the switch. API, worker and database were left on the verified
+rehearsal configuration.
+
+The authenticated Brave dashboard displayed the Accounts tab and the six
+table columns with a Ready connection. The selected tab had an 8 px
+upper radius and a tinted background. The sidebar measured 224 px, the
+table wrapper allowed horizontal scrolling and document width matched
+the 1,312 px viewport. There was no repeated Accounts or Connections
+heading. This workspace now had only one visible workspace entry, so the
+switcher was absent on this page. The workspace icon remains covered by
+the earlier two-workspace browser fixture and component regression test.
+
+Thirteen local tests covered dashboard shell and pause controls. The
+authenticated stage's workspace checkbox was rendered, but its React
+change handler was not attached while the assigned Brave tab was hidden
+and unfocused. The browser write still requires verification with a
+hydrated foreground page. Live pause admission, continuation and usage
+remain covered by the previous application-service rehearsal.
