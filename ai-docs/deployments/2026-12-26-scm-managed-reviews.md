@@ -11,7 +11,7 @@
 
 | Environment / target | Status    | Actual deployed version / image                              | Last verified (UTC) | Evidence / next step / blocker                                       |
 | -------------------- | --------- | ------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------- |
-| Temporary Hetzner    | Stopped   | Live candidate `2bafb4c13`; build-only candidate `3a9a77f0e` | 2026-12-27          | GitHub and both GitLab paths reviewed live. R01 and R09 remain open. |
+| Temporary Hetzner | Active at last check | R09 Web `ec9b66fc9`, API with role fix `3436db4b2`, worker from the R09 candidate | 2026-12-27 09:53 | Web and API returned HTTP 200, GitLab returned the expected unauthenticated HTTP 401. R09 passed on its disposable project. R01 awaits a signed runtime. |
 | production           | `pending` | Unknown                                                      | Pending             | Await release qualification                                          |
 
 ## Applicability and prerequisites
@@ -972,3 +972,20 @@ runtime image, and an unavailable or missing model. It also covered
 recovery of the dashboard state when the integration facts returned to
 normal. These are local checks. The runner witness above is the live
 self-managed check.
+
+## Recovery verification scope
+
+- R02 is covered for the controlled failure on local and Hetzner PostgreSQL
+  using the exact worker crash boundary and simulated remote acceptance.
+  See Dispatch recovery and admission pause above.
+- R05 passed the operator transfer on an isolated Hetzner PostgreSQL database
+  with deployed runtime grants. The earlier retained-history and SQL
+  privilege failures predate the origin/project lock fix. The temporary
+  stage kept transfer cutover disabled. See the
+  [transfer qualification](2026-12-27-gitlab-repository-transfer.md#qualification-with-deployed-role-grants).
+- R07 has local concurrency, partial installation and verified branch
+  update coverage. A separate staging installation and rotation with
+  GitLab remains to be verified against the full scenario.
+- R12 has isolated service rollback, durable effect recovery and offline
+  runner evidence. A real SCM job on the rolled-back stage with the old
+  trusted runtime and an outstanding attempt remains unverified.
