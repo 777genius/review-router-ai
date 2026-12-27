@@ -5,14 +5,14 @@
 - Targets — web, API, worker, PostgreSQL schema and runtime grants.
 - [Plan and acceptance matrix](../plans/2026-12-26-scm-onboarding-and-managed-reviews.md). Development baseline `d1ba2a609`. Implementation on local branch `feat/scm-managed-reviews`. No release selected.
 - Dependencies — [GitLab account connections](2026-12-13-gitlab-account-connections.md) and [repeat review verification](2026-12-26-webhook-lock-gitlab-rereview.md).
-- Last updated 2026-12-26.
+- Last updated 2026-12-27.
 
 ## Environment status
 
-| Environment / target | Status      | Actual deployed version / image                            | Last verified (UTC) | Evidence / next step / blocker                                             |
-| -------------------- | ----------- | ---------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------- |
-| Temporary Hetzner    | In progress | Development snapshot current2 with API probe fix 9d2701372 | 2026-12-26          | Self-managed project installed. Review V2 activated. Awaiting live review. |
-| production           | `pending`   | Unknown                                                    | Pending             | Await release qualification                                                |
+| Environment / target | Status    | Actual deployed version / image                              | Last verified (UTC) | Evidence / next step / blocker                                       |
+| -------------------- | --------- | ------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------- |
+| Temporary Hetzner    | Stopped   | Live candidate `2bafb4c13`; build-only candidate `3a9a77f0e` | 2026-12-27          | GitHub and both GitLab paths reviewed live. R01 and R09 remain open. |
+| production           | `pending` | Unknown                                                      | Pending             | Await release qualification                                          |
 
 ## Applicability and prerequisites
 
@@ -495,3 +495,7 @@ Candidate `3a9a77f0e` built on Hetzner with 57 successful tasks.
 `check:fast` passed locally. Commit `6cb793ac9` removes the false
 workflow-update action in completed GitHub Gateway setup. It passed
 58 targeted tests and the Web typecheck after the full check.
+
+The temporary Web, API, worker, public tunnels, Gateway and VM guests
+were stopped after readback. Disk state and the database were preserved
+for the outstanding checks.
