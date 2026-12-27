@@ -1749,3 +1749,24 @@ Sent no inference request. The service shut down through its original
 supervisor, the native authority reported retired and the test wrapper
 was stopped. This establishes live backend readiness and isolation; it
 does not exercise an authenticated browser policy change or paid review.
+
+### Live diagnostic with separated Gateway roles
+
+The first bounded diagnostic reached account authorization and then
+received access denied before requesting inference. On the live Gateway,
+the preparation role returned HTTP 403 for the account read. The scoped
+consumer-control role could read the same exact account and the native
+catalogue. The native API probe now uses consumer-control readback and
+retains the existing run-control credential solely to prepare execution.
+The legacy path retains its existing configuration.
+
+Replayed the production private API route and Web diagnostic client
+on Hetzner with the corrected source and a disposable copy of the test
+database. The signed application request passed binding validation. One
+bounded live Codex request streamed, validated and closed successfully
+in 2524 ms. No SCM data was sent. The disposable database and staged
+source overlay were removed. The Gateway authority was retired and the
+test container stopped. The API suite passed 12 tests and typecheck.
+
+This proves the saved test account can still answer through Gateway.
+It does not substitute for a real GitHub PR or GitLab MR review.
