@@ -355,3 +355,30 @@ execution `rr:execution:135ff91adcdec4a7d78dc04de866b3b6cd7fe815`,
 and publication `publication-1b39a54cfaa968ed6fba08cbc29f97614b518690`.
 ReviewRouter reconciled 16956 tokens over six calls. The GitHub and
 GitLab.com pause scenarios remain open.
+
+## Integrated candidate and self-managed model settings
+
+The `53dedd7ae` candidate was built on Hetzner from the verified
+`6da8f4c02` archive and a Git archive of changed paths through the newer
+commit. The delta checksum was
+`10b3887148c03491ed4e77323096100adfe01c435aa47f2195dc8e27b90ebe9c`.
+All 57 build tasks, API/worker smoke and 21 Review V2 cases passed.
+The separate PG17 harness applied migrations 000206 and 000207 first.
+The main worktree passed `check:fast`.
+
+The drained staging database then applied only 000207, the additive
+repository retirement migration. Web, API and worker switched to the
+candidate. Both HTTP health endpoints returned 200 and all three process
+directories matched the candidate. The operator cutover script has
+not been applied and no repository transfer was attempted on the stage.
+
+In the self-managed U08 check, MR !3 job 18 used a repository reviewer
+override with Medium depth. It completed with 17974 tokens over six
+calls. After returning to workspace reviewers, job 19 used Low depth
+and completed with 8114 tokens over three calls. Both used `gpt-5.6-sol`.
+The saved workspace version stayed at 1. Repository versions were 1
+and 2. The overall snapshot source stayed `repository` after inheritance
+was restored. The inherited model and depth were verified independently.
+The earlier Medium snapshot remained unchanged. A second reviewer slot
+was inspected without saving or running it. GitHub, GitLab.com and the
+multi-reviewer run remain open for U08.
