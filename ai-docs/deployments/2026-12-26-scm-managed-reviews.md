@@ -1634,3 +1634,15 @@ versioned policy saves. The separate write-authority scenario remains
 behind its own environment gate. Removed the temporary container and
 test overlay after the run. The local replay was abandoned after the
 test disk ran out of space and its scratch database was removed.
+
+### Hetzner build with the U07 readiness fix
+
+Built application tree `b49830239486d37d2d01de42bdf1d3e3282e6984`
+in a separate Hetzner directory, overlaying the committed source changes
+on the previously qualified `1f64cf090` baseline. Root dependencies
+and the lockfile matched. All 57 package build tasks succeeded. The
+production Web artifact started on loopback and returned a successful
+`/api/health` response. The smoke process exited after the check.
+The preserved PostgreSQL stage was idle and its previous test OAuth app
+was revoked. This verifies the new build and unauthenticated startup;
+the authenticated browser cases remain open.
