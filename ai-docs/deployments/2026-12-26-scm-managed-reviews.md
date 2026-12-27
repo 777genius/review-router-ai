@@ -1335,3 +1335,13 @@ migrations. The original R09 database is retained independently.
 The Gateway and review workers were not started for this OAuth-only
 rehearsal. The live browser proof and restoration of the original guest
 and app configuration remain to be completed.
+
+The dedicated login application's callback was temporarily moved to the
+new Web origin, with the original callback retained inside the GitLab
+guest. A foreground Chromium session signed in as the synthetic test
+owner, visited the actual new GitLab authorization origin and returned
+to ReviewRouter's repositories page. It offered the self-managed GitLab
+connection action. This verifies a real browser return on the resumed
+stage. Both test tunnels are time-bounded. The callback, guest origin
+and temporary synthetic password still need cleanup after the next
+OAuth cases.
