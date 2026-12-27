@@ -283,3 +283,18 @@ successful project version and workspace default. After reloading the page,
 the failed project had to be selected manually. This rehearsal used an
 isolated admin database role and synthetic provider responses.
 Evidence is in `tmp/save-qualification/REPORT.md`.
+
+## Repository identity transfer with retained history
+
+The R05 PostgreSQL 17.11 rehearsal applied all 214 migrations and passed
+seven tests. Equal numeric project IDs on separate GitLab origins remained
+isolated after a rename. Rotation hid previous success from the current
+binding while retaining the historical authorization. Transfer succeeded
+for a test repository without prior runs.
+
+With retained review history, migration 000029's foreign key cascades
+the attempted null identity into a non-null historical scope. PostgreSQL
+rejects the unbind and rolls back the transaction. This keeps history and
+authorization fenced but blocks the transfer required by R05. A permanent
+fix must preserve the historical connection tuple, provide a new current
+connection and update current-only lookup and uniqueness rules together.
