@@ -1098,3 +1098,45 @@ application passed 21 risk rendering and publication tests after
 resolving the main overlap. The existing stage evidence still refers
 to the prior running version and attested digest. The new engine has
 not been published and there is no attested runtime image for this pin.
+
+## E2E acceptance index
+
+This index describes historical evidence on the revisions named above.
+A pass applies to the stated scenario and environment. Cases affected by
+the Action 251 candidate still require the release reruns in plan §9.3.
+
+| Case | Status | Verified scope or remaining condition |
+| --- | --- | --- |
+| U01 | pass | GitHub isolated App with one selected repository, merged setup PR, one model-backed result on the intended head. Initial preflight retries made no model calls. |
+| U02 | pass | GitLab.com OAuth without PAT or personal client, hosted protected job, matching workspace model and published discussion on the old trusted image. |
+| U03 | pass | GitLab CE 19.7 personal application, PAT revoked before funded protected job 13, scoped dedicated runner and recorded publication. Other CE/EE versions require their own qualification. |
+| U04 | blocked | Existing client and repeat real OAuth passed with unchanged counts. Initial setup with a separately preconfigured default client is still unverified. |
+| U05 | blocked | Local OAuth, PostgreSQL and browser recoveries passed. Staging stale-form replay passed. Remaining live consent cancellation, account switch and registration denial require restored ingress. |
+| U06 | blocked | PostgreSQL and controlled browser tests cover group and personal roots. Live group Owner passed. Live Maintainer before and after an Owner and the personal namespace sequence require restored ingress. |
+| U07 | blocked | Model and account readiness branches covered locally. Complete browser transitions on both SCMs and adjacent-workspace isolation remain open. |
+| U08 | blocked | Self-managed override and natural inheritance each completed with expected depth and usage. GitHub, hosted GitLab and an actual multi-reviewer run remain open. |
+| U09 | blocked | PostgreSQL authorization and controlled browser showed permitted and denied roles, including an open form after revocation. Stage verification with real roles and expired role cache remains open. |
+| U10 | blocked | Controlled browser and PostgreSQL saved one of two, retained success on reload and retried only the failed project. Live provider revocation in the mixed batch remains open. |
+| U11 | blocked | GitHub repository pause and self-managed workspace hierarchy ran live. GitLab.com and the remaining GitHub workspace hierarchy require live rechecks. |
+| U12 | blocked | Authenticated browser verified Accounts layout, focus and scrolling, actual pause persistence and runner guidance. Full wizard matrix including long subgroup path and all OAuth return/error routes remains open. |
+| R01 | fail | Older live GitLab.com runtime duplicated an open discussion. Replacement engine built and tested locally. Signed image, then three live revisions on both GitLab targets, are required. |
+| R02 | pass | Isolated local and Hetzner PostgreSQL crash cases preserved one submission and either recovered its receipt or recorded unknown outcome. |
+| R03 | pass | PostgreSQL simulated response loss and delayed or absent markers across all five publication kinds. A second publication was never issued. |
+| R04 | pass | Self-managed live head change superseded the stale job before execution; fresh head published and the human control note was unchanged. |
+| R05 | pass | Distinct origins with equal IDs, rename, retained history and operator transfer validated on PG17 with deployed grants. Transfer cutover remains disabled on the shared stage. |
+| R06 | blocked | Runner unavailability, no fallback or model use and conditional recovery guidance verified on self-managed. Remaining live access, installation, image and model states require stage. |
+| R07 | blocked | PG17 controlled failures and rotation passed. Live installation and rotation against qualified old and new images remain open. |
+| R08 | pass | Local and PG17 projection passed incomplete, partial, unknown, success, expired evidence and read-failure presentation cases. |
+| R09 | pass | Same isolated project exercised Basic and then managed protected execution with model usage; sibling kept inherited audience and no project token. Basic rollback artifacts remain quarantined. |
+| R10 | pass | Local contract third adapter with independent consent and summary-only recovery, without calls to GitHub or GitLab APIs. |
+| R11 | pass | Local marker tests and scoped stage browser, log and three-provider trace evidence passed. Scope is limited to the enumerated test data and retained artifacts. |
+| R12 | blocked | Service and effect rollback rehearsed on isolated PG17 and old trusted image started offline. A real SCM job with an outstanding attempt on the rolled-back services remains open. |
+
+### Post-merge build on Hetzner
+
+Candidate `1f64cf090` built in a separate directory from the previous
+qualified Web tree. The manifests, workspace configuration and lockfile
+matched. The delta contained no removed or moved paths. All 57 package
+tasks passed. The candidate Web returned HTTP 200 on a private loopback
+smoke port and was stopped immediately after the response. The drained
+public stage remained offline.
