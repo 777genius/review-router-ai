@@ -1424,3 +1424,16 @@ one each. Review intents, authorizations and usage remained 13, 11 and
 controlled PG17 worker-role qualification remains the restricted-role
 evidence. The stage has only one signed self-managed runtime binding
 (`42ece762…`), so switching to a second attested image is still open.
+
+### U07 live self-managed setup without a model
+
+Ran the standard worker on the isolated stage copy after rotation. It
+activated project 5 as `v2_active`. The new workspace had no saved
+review configuration. The authenticated wizard displayed Review
+configuration required and exactly one Set up an AI provider link.
+The link led to the workspace's provider settings. No dispatch was
+pending and usage remained at 17 records. The stage Gateway remained
+stopped, so this witness does not establish live catalogue discovery or
+a compatible default in the new workspace. The page's Accounts link
+and account table were verified in the previous authenticated browser
+checks.
