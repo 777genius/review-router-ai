@@ -11,7 +11,7 @@
 
 | Environment / target | Status    | Actual deployed version / image                              | Last verified (UTC) | Evidence / next step / blocker                                       |
 | -------------------- | --------- | ------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------- |
-| Temporary Hetzner | Active at last check | R09 Web `8b7ae2b0a`, API with role fix `3436db4b2`, worker from the R09 candidate | 2026-12-27 09:53 | Web and API returned HTTP 200, GitLab returned the expected unauthenticated HTTP 401. R09 passed on its disposable project. R01 awaits a signed runtime. |
+| Temporary Hetzner | Public exposure ended | Last Web `8b7ae2b0a`, API with role fix `3436db4b2`, worker from the R09 candidate | 2026-12-27 10:10 | Public tunnels expired. Web, API, worker and the isolated Gateway were stopped. Durable evidence retained. |
 | production           | `pending` | Unknown                                                      | Pending             | Await release qualification                                          |
 
 ## Applicability and prerequisites
@@ -1057,3 +1057,21 @@ supplied. Targeted runs passed 27 tests and the 14-case presentation
 suite passed again after tightening the read-failure assertion. The
 retention fixture deletes only its own expired record. It does not
 exercise a production retention scheduler.
+
+### Temporary stage drain and resume boundary
+
+All three public tunnels expired after their configured three-hour
+lifetime. At drain, the staging database showed zero queued or
+awaiting-authorization intents, four terminal publication attempts and
+four finished executions (three completed and one partial). Five
+historical run authorizations were still active and unexpired. The
+isolated worker, API and Web were stopped, their HTTP loopback listeners
+closed, and the exact test Gateway container stopped. Both durable
+database containers and the GitLab guests were retained. This suspends
+the test runtime. It does not revoke the Codex account grant.
+
+A subsequent live run needs a qualified SCM callback origin and GitLab
+OIDC issuer, reconciled with the retained installation before resuming
+workloads. The previous ephemeral public names are no longer usable.
+Recheck the known completed attempts and pending queue before reopening
+ingress, and keep the protected runner paused until the next scoped run.
