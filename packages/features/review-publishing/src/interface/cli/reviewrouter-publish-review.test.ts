@@ -60,7 +60,6 @@ describe("reviewrouter-publish-review CLI", () => {
       "Bearer ghs-expired-token",
       "Bearer ghs-refreshed-token",
       "Bearer ghs-refreshed-token",
-      "Bearer ghs-refreshed-token",
     ]);
     expect(refreshBodies.map((body) => JSON.parse(body))).toEqual([
       {
@@ -77,16 +76,19 @@ describe("reviewrouter-publish-review CLI", () => {
     { state: "unknown", banner: false, incomplete: false },
     { state: undefined, banner: false, incomplete: false },
   ])(
-    "uses only explicit valid coverage for optional GitHub banners: $state",
+    "renders GitHub risk indicators while respecting review coverage: $state",
     async ({ state, banner, incomplete }) => {
       let posted = "";
-      const fetchImpl = vi.fn(
-        async (_url: string | URL, init?: RequestInit) => {
-          if (init?.method === "GET") return jsonResponse([]);
-          posted = JSON.parse(String(init?.body)).body;
-          return jsonResponse({ id: 1 });
-        },
-      ) as unknown as typeof fetch;
+      const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+        if (String(url).endsWith("/pulls/1"))
+          return jsonResponse({
+            head: { sha: "a".repeat(40) },
+            base: { sha: "b".repeat(40) },
+          });
+        if (init?.method === "GET") return jsonResponse([]);
+        posted = JSON.parse(String(init?.body)).body;
+        return jsonResponse({ id: 1 });
+      }) as unknown as typeof fetch;
       await runReviewPublisherCli({
         argv: ["--provider", "github"],
         env: {
@@ -94,6 +96,7 @@ describe("reviewrouter-publish-review CLI", () => {
           GITHUB_REPOSITORY: "owner/repo",
           PR_NUMBER: "1",
           GITHUB_SHA: "a".repeat(40),
+          REVIEWROUTER_BASE_SHA: "b".repeat(40),
           REVIEWROUTER_REVIEW_BANNER_BASE_URL: "https://public.example",
           REVIEWROUTER_REVIEW_STATE: state,
         },
@@ -111,8 +114,8 @@ describe("reviewrouter-publish-review CLI", () => {
       expect(posted.includes("<picture>")).toBe(banner);
       expect(posted.includes("Review incomplete")).toBe(incomplete);
       expect(posted).not.toContain("Untrusted model");
-      // Comment lookup, pull request files for the score, comment create.
-      expect(fetchImpl).toHaveBeenCalledTimes(3);
+      // Comment lookup, revision lookup, file list, revision validation, post.
+      expect(fetchImpl).toHaveBeenCalledTimes(5);
     },
   );
 

@@ -11,6 +11,7 @@ describe("review model output artifact", () => {
         findings: [
           {
             severity: "major",
+            category: "security",
             title: "Bug title",
             body: "Bug body",
             path: "src/app.ts",
@@ -28,6 +29,7 @@ describe("review model output artifact", () => {
       findings: [
         {
           severity: "major",
+          category: "security",
           title: "Bug title",
           body: "Bug body",
           location: { filePath: "src/app.ts", newLine: 12 },

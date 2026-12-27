@@ -9,6 +9,7 @@ import type {
 } from "./review-publication";
 
 export type ReviewModelOutputFinding = {
+  readonly category?: "security";
   readonly severity: ReviewFindingSeverity;
   readonly title: string;
   readonly body: string;
@@ -83,6 +84,7 @@ function normalizeModelFinding(value: unknown): ReviewModelOutputFinding {
         });
   return {
     severity: value.severity,
+    ...(value.category === "security" ? { category: "security" as const } : {}),
     title,
     body,
     ...(path ? { path } : {}),
@@ -96,6 +98,7 @@ function toReviewFinding(finding: ReviewModelOutputFinding): ReviewFinding {
   return {
     fingerprint: buildFindingFingerprint(finding),
     severity: finding.severity,
+    ...(finding.category ? { category: finding.category } : {}),
     title: finding.title,
     body: finding.body,
     ...(finding.path && line

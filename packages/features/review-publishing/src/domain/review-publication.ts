@@ -17,6 +17,7 @@ export type ReviewFindingLocation = {
 
 export type ReviewFinding = {
   readonly fingerprint: string;
+  readonly category?: "security";
   readonly severity: ReviewFindingSeverity;
   readonly title: string;
   readonly body: string;

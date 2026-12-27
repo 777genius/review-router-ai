@@ -1,10 +1,10 @@
 import {
   assessMergeRisk,
   formatMergeRiskReason,
-  mergeRiskLabel,
   type MergeRiskAssessment,
   type MergeRiskChangeFacts,
   type MergeRiskPriorFindings,
+  type MergeRiskScore,
 } from "@reviewrouter/shared";
 import type {
   ReviewFinding,
@@ -160,16 +160,51 @@ export function renderFindingsSummaryMarkdown(input: {
           : "⚪";
   const lines = [`${icon} **${heading}**`];
   if (input.reviewState === "incomplete") lines.push("", copy.incomplete);
-  const risk = assessMergeRisk({
+  const riskInput = {
     findings: counts,
     reviewState: input.reviewState,
     change: input.change,
     priorFindings: input.priorFindings,
-  });
-  lines.push("", renderMergeRisk(risk));
-  const banner = renderBanner(input, counts, risk);
-  if (banner) lines.push("", banner);
+  };
+  const risk = assessMergeRisk(riskInput);
+  const complete =
+    input.reviewState === "complete" && !!input.change && !input.change.partial;
+  // Incomplete review lowers the existing score by design. That penalty alone
+  // is insufficient evidence for a risk level on the public indicator.
+  const evidenceScore =
+    input.reviewState === "incomplete"
+      ? assessMergeRisk({ ...riskInput, reviewState: undefined }).score
+      : risk.score;
+  const merge =
+    complete || evidenceScore <= 3 ? levelByMergeScore[risk.score] : "unknown";
   const sorted = [...input.findings].sort(compareFindings);
+  const securityFinding = sorted.find(
+    (finding) => finding.category === "security" && finding.location,
+  );
+  const security = securityFinding
+    ? securityLevels[securityFinding.severity]
+    : "unknown";
+  lines.push(
+    "",
+    renderRisks({
+      merge,
+      security,
+      risk,
+      complete,
+      reviewState: input.reviewState,
+      headSha: input.target?.headSha,
+      securityEvidence: securityFinding
+        ? renderLocation(securityFinding, input) ||
+          escapeMarkdownInline(securityFinding.title)
+        : undefined,
+    }),
+  );
+  const banner =
+    input.target?.provider === "github" &&
+    (input.reviewState === "complete" || input.reviewState === "incomplete")
+      ? renderRiskBanner(input.bannerBaseUrl, merge, security)
+      : "";
+  if (banner) lines.push("", banner);
   let omitted = 0;
   for (let index = 0; index < sorted.length; index += 1) {
     const finding = sorted[index]!;
@@ -445,54 +480,96 @@ function renderLocation(
   return `[${escapeMarkdownInline(label)}](<${url}>)`;
 }
 
-function renderBanner(
-  input: {
-    readonly target?: ReviewPublicationTarget | undefined;
-    readonly bannerBaseUrl?: string | undefined;
-    readonly reviewState?: ReviewSummaryState | undefined;
-  },
-  counts: SeverityCounts,
-  risk: MergeRiskAssessment,
+type RiskLevel = MergeRiskScore | "unknown";
+
+const riskLabels: Record<RiskLevel, string> = {
+  1: "Minimal",
+  2: "Low",
+  3: "Moderate",
+  4: "High",
+  5: "Critical",
+  unknown: "Insufficient evidence",
+};
+
+const levelByMergeScore: Record<MergeRiskScore, MergeRiskScore> = {
+  1: 5,
+  2: 4,
+  3: 3,
+  4: 2,
+  5: 1,
+};
+
+const securityLevels: Record<ReviewFindingSeverity, MergeRiskScore> = {
+  critical: 5,
+  major: 4,
+  minor: 3,
+  info: 2,
+};
+
+function riskText(level: RiskLevel): string {
+  return level === "unknown"
+    ? riskLabels[level]
+    : `${riskLabels[level]} · Level ${level} of 5`;
+}
+
+function renderRiskBanner(
+  bannerBaseUrl: string | undefined,
+  merge: RiskLevel,
+  security: RiskLevel,
 ): string {
-  const base = safeHttpsBase(input.bannerBaseUrl ?? "");
-  if (
-    !base ||
-    input.target?.provider !== "github" ||
-    (input.reviewState !== "complete" && input.reviewState !== "incomplete") ||
-    [counts.critical, counts.major, counts.minor, counts.info].some(
-      (count) => !Number.isInteger(count) || count < 0 || count > 9999,
-    )
-  )
-    return "";
+  const base = safeHttpsBase(bannerBaseUrl ?? "");
+  if (!base) return "";
   const url = (layout: "wide" | "compact") => {
     const query = new URLSearchParams({
-      state: input.reviewState!,
-      variant: "first",
-      critical: String(counts.critical),
-      major: String(counts.major),
-      minor: String(counts.minor),
-      info: String(counts.info),
-      risk: String(risk.score),
-      theme: "auto",
+      merge: String(merge),
+      security: String(security),
       layout,
     });
-    return escapeHtml(`${base}/review-banner/v1.svg?${query}`);
+    return `${base}/review-risk/v1.svg?${query}`;
   };
-  const alt =
-    input.reviewState === "complete" ? "Review complete" : "Review incomplete";
+  const alt = `Merge risk: ${riskText(merge)}. Security risk: ${riskText(security)}.`;
   return [
     "<picture>",
-    `<source media="(max-width: 600px)" srcset="${url("compact")}">`,
-    `<img src="${url("wide")}" alt="${alt}" width="100%">`,
+    `<source media="(max-width: 600px)" srcset="${escapeHtml(url("compact"))}">`,
+    `<img src="${escapeHtml(url("wide"))}" alt="${escapeHtml(alt)}" width="100%">`,
     "</picture>",
   ].join("\n");
 }
 
-/** Banner-style chrome stays English, like the review banner image. */
-function renderMergeRisk(risk: MergeRiskAssessment): string {
+function renderRisks(input: {
+  readonly merge: RiskLevel;
+  readonly security: RiskLevel;
+  readonly risk: MergeRiskAssessment;
+  readonly complete: boolean;
+  readonly reviewState: ReviewSummaryState | undefined;
+  readonly headSha: string | undefined;
+  readonly securityEvidence: string | undefined;
+}): string {
+  const reasons = input.risk.reasons
+    .filter(
+      (reason) =>
+        input.complete ||
+        (reason.code !== "no_blocking_findings" &&
+          reason.code !== "small_change" &&
+          reason.code !== "review_incomplete"),
+    )
+    .map(formatMergeRiskReason);
+  const incompleteReason =
+    input.reviewState === "complete"
+      ? "complete change statistics unavailable"
+      : "full review coverage unavailable";
+  if (!input.complete) reasons.push(incompleteReason);
+  const head = input.headSha
+    ? ` · reviewed commit \`${escapeMarkdownInline(input.headSha.slice(0, 12))}\``
+    : "";
   return [
-    `**Review score: ${risk.score}/5 · ${mergeRiskLabel(risk.score)}**`,
-    `<sub>Why this score: ${escapeHtml(risk.reasons.map(formatMergeRiskReason).join("; "))}.</sub>`,
+    `**Merge risk: ${riskText(input.merge)}**${head}`,
+    `<sub>Why this level: ${escapeHtml(reasons.join("; "))}.</sub>`,
+    "",
+    `**Security risk: ${riskText(input.security)}**`,
+    input.securityEvidence
+      ? `Security finding: ${input.securityEvidence}. Assessment scoped to review findings.${input.reviewState === "complete" ? "" : " Full review coverage unavailable."}`
+      : "This review has no location-backed security finding to support a rating.",
   ].join("\n");
 }
 

@@ -30,3 +30,4 @@ export { OrgRulesetAdvancedCard } from "./interface/components/dashboard-org-rul
 export { SetupPage } from "./interface/components/setup-page";
 
 export { assertDashboardScmRepositoryConfigMutationAllowed } from "./adapters/server/dashboard-repository-mutation-authorization";
+export { reviewRiskBannerResponse } from "./application/review-banner/v1.svg/risk-banner";

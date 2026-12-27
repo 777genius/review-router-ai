@@ -2763,6 +2763,19 @@
       "kind": "route",
       "target": "app/review-banner/v2.svg/route.ts"
     },
+    "app/review-risk/v1.svg/route.test.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "test",
+      "target": "app/review-risk/v1.svg/route.test.ts",
+      "testHow": "stem"
+    },
+    "app/review-risk/v1.svg/route.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "route",
+      "target": "app/review-risk/v1.svg/route.ts"
+    },
     "app/robots.ts": {
       "feature": null,
       "sub": null,
@@ -4933,6 +4946,12 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/repository/application/repository-setup-issues.ts"
+    },
+    "src/features/repository/application/review-banner/v1.svg/risk-banner.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/repository/application/review-banner/v1.svg/risk-banner.ts"
     },
     "src/features/repository/application/review-config-action-toast.ts": {
       "feature": "repository",
