@@ -140,3 +140,16 @@ The production SCM parser still rejects the test source.
 The targeted independent review passed 18 tests without skips. The broader
 publication suite passed 368 tests with 10 conditional PostgreSQL or paired
 Action cases skipped. This proof covers R10 only.
+
+## Final engine artifact candidate
+
+Engine `53d134ddffa069f573cc3aa58cb56988295c09b2` adds the three rebuilt
+distribution files to the recurrence repair at `a2ae1f77`. A fresh normal
+build, context metadata verification and clean-tree check passed after commit.
+The macOS run passed 260 suites and had four platform-dependent failures.
+All four failed suites passed separately on Linux, including the 22-case
+Docker ground-truth suite on the dedicated Debian guest. Across these runs,
+264 suites and 4683 tests passed, with 5 suites and 15 tests skipped.
+This is combined evidence from separate runs, not a fully green CI run.
+The source pin now targets the final artifact commit. A new image binding
+and live R01 verification are still required.
