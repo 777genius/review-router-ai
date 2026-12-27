@@ -1218,3 +1218,14 @@ before any revision read, GitLab setup, receipt write or pipeline start.
 The worker's 16-case dispatch suite also passed with explicit zero-call
 assertions. This witness used the real durable dispatch scope with
 controlled SCM and receipt ports. No old attempt was replayed.
+
+For the existing authorization from pipeline 36, the API model settings
+reader reached the controlled Gateway boundary with the original model
+binding. A rollback-only transaction applied a local binding revocation,
+including the required revision increments and pending fence fields.
+The same captured selection then failed with `binding_unavailable`
+before any Gateway call. The rollback restored the exact binding state
+and revisions. The stage retained 13 intents, 11 authorizations and 17
+usage rows. The focused model settings and multi-reviewer checkout
+suites passed all 78 tests. This exercises local revocation against
+real stage records. No remote Gateway revocation or new job was issued.
