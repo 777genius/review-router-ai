@@ -958,3 +958,17 @@ allowed on the protected review branch and matches the job tags. This is
 conditional troubleshooting guidance. The dashboard does not currently
 read live runner assignment for an in-flight pipeline. The presentation
 suite passed all 14 tests, including the new guidance regression.
+
+The live database confirmed one intent for the runner-witness head. After
+closing the MR, the intent for pipeline 37 reached `superseded` with
+neither an authorization nor an execution. This closes the pending
+request as well as the GitLab job.
+
+A targeted local rerun of 71 tests covered the dashboard projection,
+activation facts, protected credential exchange, GitLab dispatch and
+shared presentation. It exercised distinct repair reasons for
+unavailable GitLab access, an inactive installation, an unsupported
+runtime image, and an unavailable or missing model. It also covered
+recovery of the dashboard state when the integration facts returned to
+normal. These are local checks. The runner witness above is the live
+self-managed check.
