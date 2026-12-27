@@ -1646,3 +1646,20 @@ production Web artifact started on loopback and returned a successful
 The preserved PostgreSQL stage was idle and its previous test OAuth app
 was revoked. This verifies the new build and unauthenticated startup;
 the authenticated browser cases remain open.
+
+### U07 GitLab wizard browser actions
+
+In Chromium, ran the current wizard against controlled responses on both
+the hosted and self-managed install paths. The five cases on each path
+were missing configuration, incompatible provider, existing policy
+requiring repair, unavailable selected account and a ready model.
+Asserted a single scoped action where appropriate and followed its
+link. The ready model offered no additional provider action.
+
+Without leaving the mounted wizard, changed the controlled repair status
+to ready and clicked Check review status. The repair action disappeared.
+For a user without workspace management rights, an unavailable account
+showed the administrator instruction instead of a settings link. The
+repair view fit at 390 CSS px with no horizontal overflow. This exercise
+uses the actual browser component, a fixture API and the snapshot CSS,
+so GitHub, live OAuth and Gateway-backed model transitions remain open.
