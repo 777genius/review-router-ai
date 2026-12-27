@@ -1169,3 +1169,14 @@ commit `aa1423e830663bd3798f7e9dfa704e2f84ccd8e1` changes the fixture
 to send bounded batches of ignored lines and leaves runtime sources and
 bundles unchanged. The isolated suite passed all ten tests. The complete
 Linux unit rerun is required before qualifying this new source commit.
+
+The complete Linux rerun on engine `aa1423e830663bd3798f7e9dfa704e2f84ccd8e1`
+passed 248 suites and 4,464 tests, with two suites and eight tests skipped.
+The application pins that revision. Its only difference from the engine
+in the local runtime above is the test fixture. The application rerun
+passed 78 focused tests with five live-only cases skipped.
+
+The locally built image also converted a synthetic model result into a
+one-finding artifact. The CLI reported `artifact_written` and the
+artifact had mode 0600. The test container ran with a read-only root,
+temporary in-memory output and no networking, so no review was published.
