@@ -71,6 +71,21 @@ function fixture(repository: unknown, identity: unknown = null) {
 }
 
 describe("dashboard repository SCM binding", () => {
+  it("scopes the detail query to the current workspace and active binding", async () => {
+    const { input, prisma } = fixture(null);
+    await expect(loadDashboardRepository(input)).rejects.toThrow(
+      "repository_not_found",
+    );
+    expect(
+      prisma.repositoryConnection.findUnique,
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        where: { id: "repo", workspaceId: "workspace", retiredAt: null },
+      }),
+    );
+    expect(prisma.scmRepositoryIdentity.findUnique).not.toHaveBeenCalled();
+  });
+
   it("retains the explicit GitHub workflow and secrets boundary", async () => {
     const { input } = fixture(githubRepository());
     expect(await loadDashboardGitHubRepository(input)).toMatchObject({

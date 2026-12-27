@@ -1116,7 +1116,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | U07 | blocked | Model and account readiness branches covered locally. Complete browser transitions on both SCMs and adjacent-workspace isolation remain open. |
 | U08 | blocked | Self-managed override and natural inheritance each completed with expected depth and usage. GitHub, hosted GitLab and an actual multi-reviewer run remain open. |
 | U09 | pass | Controlled Chromium and PG17 verified the role/save matrix, stale cache and data hiding. Live GitLab CE confirmed direct/inherited Maintainer, Developer and lost access against the product permission adapter. |
-| U10 | blocked | Controlled browser and PostgreSQL saved one of two, retained success on reload and retried only the failed project. Live provider revocation in the mixed batch remains open. |
+| U10 | pass | Controlled stage and PG17 saved one of two, retained the successful version on reload and retried only the failed project. Server checks reject foreign repository IDs and incompatible GitLab reviewer configuration. |
 | U11 | blocked | GitHub repository pause and self-managed workspace hierarchy ran live. GitLab.com and the remaining GitHub workspace hierarchy require live rechecks. |
 | U12 | blocked | Authenticated browser verified Accounts layout, focus and scrolling, actual pause persistence and runner guidance. Full wizard matrix including long subgroup path and all OAuth return/error routes remains open. |
 | R01 | fail | Older live GitLab.com runtime duplicated an open discussion. Replacement engine built and tested locally. Signed image, then three live revisions on both GitLab targets, are required. |
@@ -1261,3 +1261,22 @@ user was blocked and the temporary read-only token was revoked and
 verified to return HTTP 401. The first aborted fixture's membership and
 temporary credential were also reconciled. No project settings or model
 resources were written during this provider role witness.
+
+### U10 mixed assignment and cross-workspace lookup
+
+The dashboard repository detail query now applies workspace and current
+binding constraints before returning any selected fields. On the
+retained Hetzner PG17 database, the known project ID resolved for its
+own workspace and returned no row under the other workspace. The
+server validation suite rejected direct providers in GitLab, including
+an inherited default and a mixed roster, before model catalog requests
+or configuration writes. The dashboard and action suites passed 46
+tests, and Web typechecking passed.
+
+This complements the earlier controlled Chromium/PG17 batch. One of two
+projects saved after the other lost its GitLab permission. The dialog
+retried only the failed project and the successful version stayed
+unchanged. After a full page reload the tester selected the failed
+project manually, then confirmed that the successful project and
+workspace default were still unchanged. No cross-workspace details
+were returned.

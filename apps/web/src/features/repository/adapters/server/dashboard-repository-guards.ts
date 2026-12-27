@@ -62,7 +62,11 @@ export async function loadDashboardRepository(input: {
   readonly repositoryId: string;
 }): Promise<DashboardRepository> {
   const repository = await input.prisma.repositoryConnection.findUnique({
-    where: { id: input.repositoryId },
+    where: {
+      id: input.repositoryId,
+      workspaceId: input.workspaceId,
+      retiredAt: null,
+    },
     select: {
       id: true,
       workspaceId: true,
