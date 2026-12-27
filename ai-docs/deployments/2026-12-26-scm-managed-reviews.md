@@ -218,3 +218,10 @@ The new synthetic instance installation completed in workspace
 `cmy5d2r7t000pl22rpmt9pt5l`. Its model selector shows the donor account,
 `gpt-5.6-sol` and Low review depth after reload. No new review was triggered,
 and the dedicated runner remains stopped pending the new runtime binding.
+
+For U02, the hosted workspace's saved model was `gpt-5.6-sol`. The immutable
+authorization for pipeline 3250195955 contains that model and profile
+`openai-codex-oauth-responses-v1`. Gateway readback reported the same
+actual model for the five calls. The ReviewRouter usage rows reconcile the
+token totals but have no actual-model value. The browser completed hosted
+OAuth and project selection without a PAT or a user-supplied OAuth client.
