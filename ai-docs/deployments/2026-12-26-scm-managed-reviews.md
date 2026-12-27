@@ -54,3 +54,38 @@ The disposable database was checked for the single expected repository before co
 - U03 partial. Jobs 1–4 exposed missing OCR vote configuration. Jobs 5–7 required Gateway consumer-control read access. Jobs 8–9 could not start the isolated engine on the Ubuntu runner. A separate stock Debian 12 runner passed isolation with the same image. Job 10 at `c1d7f48` acquired both work slots and published note 4 on MR !1. Publication succeeded but the review was partial with zero of two files reviewed. Gateway recorded no inference or usage. This does not qualify as R01.
 
 All remaining matrix items are unverified on the live candidate. No production promotion, public Action update or Basic retirement is authorized by this evidence.
+
+## Live GitLab.com qualification update
+
+The disposable project `rr-e2e-ns-20261225/rr-ns-root` (90739571), MR !1,
+used the protected managed branch and GitLab-hosted runner.
+Pipeline 3250195955, job 19327431662, reviewed head
+`46fc9ab89026b0d1e088957e825d1e5a5ec36bb0` and completed publication.
+It created inline note 4578915418 in discussion
+`8c04237a3f9939a595a358cbeafb1eeef6adfc5f`.
+Both Gateway and ReviewRouter reconciled 15119 tokens over five requests.
+
+R01 failed on adjacent change `eea5c4c9`. Pipeline 3250201983 completed but
+created duplicate discussion `318ee097badb64c348565d478273da34f241a411`.
+Its five requests consumed 15029 tokens. After the fix at `10551402`,
+pipeline 3250208473 completed with two requests and 4425 tokens, but left
+both earlier issues unverified. Cost was not supplied by the provider.
+These outcomes establish live inference and publication, not R01 acceptance.
+
+The API misclassified GitLab system activity as a human reply. Commit
+`57ac318bf` corrects that classification while retaining the activity in the
+thread count, state hash and publication authority checks. Twelve targeted
+tests passed. The recurrence fix in the separately pinned engine remains
+pending and must be tested live before R01 is accepted.
+
+Self-managed job 12 received upstream `429 usage_limit_reached`. Its effect
+and usage remain unknown. The first test account was subsequently disabled
+through the Gateway SDK with owner and revision checks. Its evidence was
+retained. The second account remains available for the hosted tests.
+
+Temporary GitHub App `reviewrouter-local-777genius` was authorized for staging.
+Its original callback, setup and webhook values are recorded in the ignored
+`tmp/staging-clients/github-restore.md`. Browser access currently requires
+GitHub confirmation. Verify saved settings and restore them after testing.
+Temporary GitLab applications and project resources still require cleanup.
+No production rollout or public runtime update has occurred.
