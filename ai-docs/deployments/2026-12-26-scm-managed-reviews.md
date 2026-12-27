@@ -1663,3 +1663,21 @@ showed the administrator instruction instead of a settings link. The
 repair view fit at 390 CSS px with no horizontal overflow. This exercise
 uses the actual browser component, a fixture API and the snapshot CSS,
 so GitHub, live OAuth and Gateway-backed model transitions remain open.
+
+### U07 GitHub provider choice after workflow installation
+
+When a GitHub workflow is already installed and no model is selected,
+the provider line is the available action. The progress step now points
+to it and omits the locked Enable review action and premature credential
+instruction. For a selected provider with missing credentials, the
+credential action remains available. The provider progress suite passed
+43 cases.
+
+Built `edf968d8b` on Hetzner with all 57 tasks passing. Chromium
+exercised the actual production-build preview route on loopback. With
+no default, there was exactly one provider chooser in the setup panel
+and it opened the provider dialog. With an existing provider, the card
+showed the selected model and Add secret opened its credential dialog.
+The mobile setup panel fit the viewport. The fixture route uses a local
+catalogue, with no real GitHub authorization or account mutation. The
+preview process was stopped after the run.
