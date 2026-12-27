@@ -1125,7 +1125,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | R04 | pass | Self-managed live head change superseded the stale job before execution; fresh head published and the human control note was unchanged. |
 | R05 | pass | Distinct origins with equal IDs, rename, retained history and operator transfer validated on PG17 with deployed grants. Transfer cutover remains disabled on the shared stage. |
 | R06 | blocked | Runner unavailability, no fallback or model use and conditional recovery guidance verified on self-managed. Remaining live access, installation, image and model states require stage. |
-| R07 | blocked | PG17 controlled failures, live concurrent setup and live publisher rotation on the old trusted image passed. A second signed baseline passed offline startup. The live protected-branch switch and recovery checks remain open. |
+| R07 | blocked | PG17 controlled failures, live concurrent setup and live publisher rotation on the old trusted image passed. Two signed images were switched on a real protected branch and the lost write response recovered without a second commit. Full worker authority, persisted transition and the post-switch pipeline remain open. |
 | R08 | pass | Local and PG17 projection passed incomplete, partial, unknown, success, expired evidence and read-failure presentation cases. |
 | R09 | pass | Same isolated project exercised Basic and then managed protected execution with model usage; sibling kept inherited audience and no project token. Basic rollback artifacts remain quarantined. |
 | R10 | pass | Local contract third adapter with independent consent and summary-only recovery, without calls to GitHub or GitLab APIs. |
@@ -1489,3 +1489,35 @@ GitLab origin. A competing CI URL override received no requests. This
 used an injected HTTP adapter inside the container with networking
 disabled. No live project, credential, trusted binding or GitLab
 pipeline was touched.
+
+### R07 real GitLab protected-branch image switch
+
+On the Hetzner GitLab CE 19.7 guest, reused private project 5 and a new
+disposable branch with the production managed-branch and protection
+adapters compiled from `1f64cf090`. The adapters were unchanged on the
+branch under review. The only transport was the private GitLab guest
+connection. The harness used a temporarily scoped service-account
+credential and invoked the provider adapters directly.
+
+1. Created and protected the rehearsal branch at
+   `7330de4164aedfa0001fc96338fdb33cdb990b80` with signed image
+   `42ece762…` and an isolated runner tag.
+2. Updated it to signed image `d3da7e96…` at
+   `9f44d0d1ddb2f7a9846eac43393d474995e700ec`. The harness discarded
+   GitLab's real HTTP 201 commit response. The retry recovered the exact
+   commit through the production reconciliation path, with no additional
+   commit. Protection inspection succeeded.
+3. Switched the branch back to `42ece762…` at
+   `1f33472c810d2f048f643349d4b6feb4942d7dda`. Verified that protection
+   and the runner tag remained, the file referred only to the old image,
+   and the default branch head was unchanged.
+
+The run observed exactly three accepted commits: fixture creation,
+switch, and rollback. Removed the temporary protected branch and its
+rule, revoked the rehearsal token, reverted the original service-account
+role, and verified the project archived again with no webhook.
+No merge request, managed dispatch or model call was requested. This
+covers the live provider write and reconciliation. A complete run through
+the worker lease, database transition and a funded post-switch pipeline
+remains open. The focused local CLI and worker run passed 23 tests with
+five environment-gated cases skipped.
