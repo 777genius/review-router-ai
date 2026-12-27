@@ -1,13 +1,13 @@
 # GitLab repository transfer
 
-Task `2026-12-27-gitlab-repository-transfer` covers R05 in the [SCM plan](../plans/2026-12-26-scm-onboarding-and-managed-reviews.md). It keeps the original workspace's review history when an operator transfers a paused GitLab project. A project on another origin with the same numeric ID keeps its own identity. Web, API, worker and PostgreSQL must ship together. Implementation pending review after `2dbf7312d`. Last updated 2026-12-27.
+Task `2026-12-27-gitlab-repository-transfer` covers R05 in the [SCM plan](../plans/2026-12-26-scm-onboarding-and-managed-reviews.md). It keeps the original workspace's review history when an operator transfers a paused GitLab project. A project on another origin with the same numeric ID keeps its own identity. Web, API, worker and PostgreSQL must ship together. The expansion candidate is `53dedd7ae`. Last updated 2026-12-27.
 
 ## Environment status
 
-| Target     | Status  | Installed version and verification | Next step                                       |
-| ---------- | ------- | ---------------------------------- | ----------------------------------------------- |
-| Staging    | pending | Unverified                         | Confirm the release and rehearse the two phases |
-| Production | pending | Unverified                         | Require staging evidence and approved rollout   |
+| Target     | Status   | Installed version and verification    | Next step                                       |
+| ---------- | -------- | ------------------------------------- | ----------------------------------------------- |
+| Staging    | expanded | Migration 000207, candidate 53dedd7ae | Keep cutover off until the operator path passes |
+| Production | pending  | Unverified                            | Require staging evidence and approved rollout   |
 
 ## Ordered rollout
 
@@ -31,3 +31,20 @@ Task `2026-12-27-gitlab-repository-transfer` covers R05 in the [SCM plan](../pla
 Before cutover keep the expanded schema on rollback. A failed cutover transaction rolls back as a unit. Inspect RLS, policy, indexes and actual binding before any retry. After cutover keep compatible readers and SQL guards. Resolve ambiguous outcomes by reading current identity and versions. A reverse transfer requires fresh approval, pause and drain and another new connection. Never rewrite historical scope or restore old unique indexes over history.
 
 Local PG17 qualification uses `apps/worker/src/gitlab-repository-identity-synchronization.postgres.test.ts` and `scripts/gitlab-repository-transfer/roles.postgres.sql`. The latter creates synthetic roles inside a rolled-back transaction on a disposable migrated database named `rr_transfer_test`. It does not verify deployed grants.
+
+## Qualification with deployed role grants
+
+The exact candidate built on Hetzner and passed the 21-case Review V2
+PostgreSQL harness after both additive migrations. The temporary stage
+has migration 000207 and the new readers. Its unfiltered indexes remain
+in place and row-level security for retirement is disabled.
+
+A separate PostgreSQL 17.10 rehearsal applied all 216 migrations, the
+canonical ACL policy and the GitLab grants. Cutover committed on that
+disposable database, while a rollback rehearsal left it disabled.
+The operator command then failed with SQLSTATE 42501 on the provisioning
+table lock. The role `reviewrouter` has the relevant column-level
+permissions but cannot acquire the table lock. The transaction preserved
+the original binding and retired zero connections. Do not activate this
+cutover on a deployed database before the provisioning fence is fixed
+and validated with the same grants.
