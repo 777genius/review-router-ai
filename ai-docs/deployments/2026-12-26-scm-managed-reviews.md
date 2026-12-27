@@ -11,7 +11,7 @@
 
 | Environment / target | Status    | Actual deployed version / image                              | Last verified (UTC) | Evidence / next step / blocker                                       |
 | -------------------- | --------- | ------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------- |
-| Temporary Hetzner | Active at last check | R09 Web `ec9b66fc9`, API with role fix `3436db4b2`, worker from the R09 candidate | 2026-12-27 09:53 | Web and API returned HTTP 200, GitLab returned the expected unauthenticated HTTP 401. R09 passed on its disposable project. R01 awaits a signed runtime. |
+| Temporary Hetzner | Active at last check | R09 Web `8b7ae2b0a`, API with role fix `3436db4b2`, worker from the R09 candidate | 2026-12-27 09:53 | Web and API returned HTTP 200, GitLab returned the expected unauthenticated HTTP 401. R09 passed on its disposable project. R01 awaits a signed runtime. |
 | production           | `pending` | Unknown                                                      | Pending             | Await release qualification                                          |
 
 ## Applicability and prerequisites
@@ -1017,5 +1017,18 @@ previous verified review status and the new pending-job guidance.
 The text named the online, unpaused, protected-branch and job tag checks.
 At 1,312 px, the page width matched the viewport. This verifies the
 conditional recovery guidance on a project with an existing result.
-It does not claim that ReviewRouter observed a runner assignment, and
-the repository details surface was tested locally.
+This does not establish live runner assignment detection. A separate
+authenticated foreground Chromium session confirmed the same guidance in
+expanded repository details and verified that the last successful review
+link still targeted MR !2. The setup page matched the browser viewport at
+1,440 px and at 375 px. The check made no configuration changes.
+
+The earlier U06 isolated Chromium fixture covered six screens using
+controlled SCM responses and a real PostgreSQL database. For each root
+type, the first Maintainer screen disabled setup and explained the Owner
+requirement. Setup was enabled for the Owner and then for the Maintainer
+on the second project after the root workspace existed. Both projects
+used the same workspace and the Maintainer received no workspace role.
+The fixture checked the workspace and donor account state, confirming
+that no AI account or authority was copied. The browser recorded no
+errors. Evidence is in `tmp/visual-qa/u06/{browser.json,run.log}`.
