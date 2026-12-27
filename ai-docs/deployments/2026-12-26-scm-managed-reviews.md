@@ -1696,3 +1696,19 @@ A new live catalogue run requires the original Gateway service launch
 configuration or a freshly provisioned isolated Gateway. The transport
 result does not determine the state of the previously authorized Codex
 account. No account credential or inference request was sent.
+
+### Retained Gateway catalogue restored
+
+Found the original R09 service configuration and proxy in the stopped
+test container. Verified the configuration still pointed at the
+isolated Gateway database, its dedicated authority directory and the
+matching management role. Started the real service and proxy in the
+original namespace. The service reported ready and the management
+client returned one Codex OAuth profile with one model.
+
+The exact owner allowed by the test management bearer returned one
+active and six quarantined connections for that profile. A separate
+read outside that owner's scope returned HTTP 403. These are live
+Gateway inventory results and do not establish provider token
+redemption, browser binding or inference. Sent no inference request.
+Stopped the service processes and the temporary wrapper after the check.
