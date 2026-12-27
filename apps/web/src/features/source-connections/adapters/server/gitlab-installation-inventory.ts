@@ -94,6 +94,25 @@ export class PrismaGitLabInstallationInventory {
     ) {
       throw new Error("gitlab_repository_installation_conflict");
     }
+    if (input.expectedInstallationId) {
+      const target = input.projects[0];
+      const installation =
+        target && input.projects.length === 1
+          ? await this.prisma.gitLabInstallation.findFirst({
+              where: {
+                id: input.expectedInstallationId,
+                workspaceId: input.workspaceId,
+                sourceBaseUrl: input.sourceBaseUrl,
+                sourceKind: "project",
+                status: "active",
+                repositories: singleProjectRenameScope(input, target.projectId),
+              },
+              select: { id: true },
+            })
+          : null;
+      if (!installation)
+        throw new Error("gitlab_repository_installation_conflict");
+    }
     if (
       existing.some((row) => {
         const requestedId = projectIdsByName.get(row.fullName);
@@ -184,12 +203,6 @@ export class PrismaGitLabInstallationInventory {
           `;
         }
         if (input.renameInstallation) {
-          const matchingProject = {
-            provider: "gitlab" as const,
-            workspaceId: input.workspaceId,
-            sourceBaseUrl: input.sourceBaseUrl,
-            externalRepositoryId: successfulProjects[0]!.projectId,
-          };
           const changed = await tx.gitLabInstallation.updateMany({
             where: {
               id: input.renameInstallation.id,
@@ -199,12 +212,10 @@ export class PrismaGitLabInstallationInventory {
               status: "active",
               installedByUserId: input.installedByUserId,
               namespacePath: input.renameInstallation.oldNamespacePath,
-              // Basic group fallback can record several projects under a
-              // project-scoped installation. Renaming it would move siblings.
-              repositories: {
-                some: { ...matchingProject, selected: true, retiredAt: null },
-                every: matchingProject,
-              },
+              repositories: singleProjectRenameScope(
+                input,
+                successfulProjects[0]!.projectId,
+              ),
             },
             data: { namespacePath: input.namespacePath },
           });
@@ -399,4 +410,22 @@ function ownerFromFullName(fullName: string): string {
   const index = fullName.lastIndexOf("/");
   if (index <= 0) return fullName;
   return fullName.slice(0, index);
+}
+
+// Basic group fallback can place several projects on a project-scoped
+// installation. Match the complete scope before provider I/O and at commit.
+function singleProjectRenameScope(
+  input: { readonly workspaceId: string; readonly sourceBaseUrl: string },
+  projectId: string,
+): Prisma.RepositoryConnectionListRelationFilter {
+  const project = {
+    provider: "gitlab" as const,
+    workspaceId: input.workspaceId,
+    sourceBaseUrl: input.sourceBaseUrl,
+    externalRepositoryId: projectId,
+  };
+  return {
+    some: { ...project, selected: true, retiredAt: null },
+    every: project,
+  };
 }

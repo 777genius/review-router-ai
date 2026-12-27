@@ -262,6 +262,15 @@ describe.skipIf(!adminUrl)(
         sourceKind: "project",
       });
       const target = project("101");
+      await expect(
+        inventory.assertProjectsNotOwned({
+          workspaceId: "workspace_1",
+          sourceBaseUrl: "https://gitlab.com",
+          namespacePath: target.fullName,
+          projects: [target],
+          expectedInstallationId: existing.installationId,
+        }),
+      ).rejects.toThrow("gitlab_repository_installation_conflict");
       const finalize = async () => {
         throw new Error("managed_receipt_must_not_be_touched");
       };
