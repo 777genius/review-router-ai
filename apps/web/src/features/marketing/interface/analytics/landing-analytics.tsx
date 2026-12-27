@@ -91,8 +91,10 @@ export function LandingAnalytics(): React.ReactElement | null {
     window[`ga-disable-${measurementId}`] = false;
     if (!initialized.current) {
       window.dataLayer = window.dataLayer || [];
-      window.gtag = function (...args: unknown[]) {
-        window.dataLayer?.push(args);
+      window.gtag = function () {
+        // Google consumes the arguments object as a gtag command.
+        // eslint-disable-next-line prefer-rest-params
+        window.dataLayer?.push(arguments);
       };
       window.gtag("js", new Date());
       window.gtag("config", measurementId, {

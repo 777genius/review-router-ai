@@ -55,7 +55,8 @@ describe("landing analytics", () => {
     ).not.toBeNull();
     fireEvent.click(screen.getByText("Install"));
     fireEvent.click(screen.getByText("Connect"));
-    const calls = window.dataLayer as unknown[][];
+    const calls = window.dataLayer as IArguments[];
+    expect(Object.prototype.toString.call(calls[0])).toBe("[object Arguments]");
     expect(calls.some((call) => call[1] === "install_github_app")).toBe(true);
     expect(calls.some((call) => call[1] === "connect_gitlab")).toBe(true);
     expect(JSON.stringify(calls)).toContain("https://reviewrouter.org/");
@@ -121,7 +122,7 @@ describe("landing analytics", () => {
     route.pathname = "/";
     view.rerender(<LandingAnalytics />);
     expect(window["ga-disable-G-1C098WPQR3"]).toBe(false);
-    const views = (window.dataLayer as unknown[][]).filter(
+    const views = (window.dataLayer as IArguments[]).filter(
       (call) => call[1] === "page_view",
     );
     expect(views).toHaveLength(2);
