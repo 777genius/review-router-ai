@@ -1322,3 +1322,16 @@ successful historical review. A temporarily unreachable catalog remains
 unverified. The wizard, repository details and readiness suites passed
 65 tests. This verifies the projection locally. It does not repeat the
 browser OAuth return with live provider state.
+
+### Isolated OAuth rehearsal restarted
+
+Started two bounded temporary tunnels for Web and GitLab. The new
+GitLab tunnel initially returned the expired origin as its discovery
+issuer. The isolated GitLab guest was reconfigured to its new public
+origin after saving the exact previous configuration for restoration.
+Discovery now matches its new origin. Web returned HTTP 200 using a
+separate PostgreSQL copy `rr_scm_oauth_resume_test` with all 217
+migrations. The original R09 database is retained independently.
+The Gateway and review workers were not started for this OAuth-only
+rehearsal. The live browser proof and restoration of the original guest
+and app configuration remain to be completed.
