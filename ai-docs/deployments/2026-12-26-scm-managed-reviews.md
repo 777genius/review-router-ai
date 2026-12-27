@@ -1796,3 +1796,17 @@ not verified on that screen in this run. No model was changed and no
 review was submitted. The live Gateway was stopped after the read. The
 temporary Web and GitLab entry points have bounded service lifetimes and
 an armed timer to restore the original OAuth callback and GitLab URL.
+
+### U08 repository override in the authenticated GitLab browser
+
+Enabled dashboard writes in the stage copy only. Signed in through the
+isolated GitLab provider, opened the reviewer editor for `r09/basic`,
+changed the inherited review depth from Low to Medium, and saved.
+Chromium reloaded the page and reopened the repository editor with
+Medium selected. PostgreSQL recorded a new repository version with
+Medium and preserved the workspace version with Low. The intent,
+authorization, and usage counts stayed at 13, 11, and 17.
+
+This verifies the repository override path in the self-managed browser.
+GitHub, GitLab.com, and a live multi-reviewer run still require their
+own verification.
