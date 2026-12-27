@@ -255,6 +255,45 @@ describe.skipIf(!adminUrl)(
       ).toMatchObject({ namespacePath: renamed.fullName });
     });
 
+    it("preserves sibling projects when a Basic fallback installation contains multiple projects", async () => {
+      const namespacePath = "group";
+      const existing = await inventory.record({
+        ...snapshot("workspace_1", ["101", "102"], undefined, namespacePath),
+        sourceKind: "project",
+      });
+      const target = project("101");
+      const finalize = async () => {
+        throw new Error("managed_receipt_must_not_be_touched");
+      };
+
+      await expect(
+        inventory.record({
+          ...snapshot("workspace_1", ["101"], undefined, target.fullName),
+          sourceKind: "project",
+          renameInstallation: {
+            id: existing.installationId,
+            oldNamespacePath: namespacePath,
+          },
+          finalize,
+        }),
+      ).rejects.toThrow("gitlab_project_setup_changed");
+
+      expect(
+        await prisma.gitLabInstallation.findMany({
+          select: { namespacePath: true },
+        }),
+      ).toEqual([{ namespacePath }]);
+      expect(
+        await prisma.repositoryConnection.findMany({
+          orderBy: { externalRepositoryId: "asc" },
+          select: { externalRepositoryId: true, selected: true },
+        }),
+      ).toEqual([
+        { externalRepositoryId: "101", selected: true },
+        { externalRepositoryId: "102", selected: true },
+      ]);
+    });
+
     it("rolls back deselections and new repository inserts when an existing inventory update fails", async () => {
       const first = await inventory.record(snapshot("workspace_1", ["101"]));
       const before = await prisma.gitLabInstallation.findUniqueOrThrow({

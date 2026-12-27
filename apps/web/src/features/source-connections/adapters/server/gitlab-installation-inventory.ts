@@ -184,6 +184,12 @@ export class PrismaGitLabInstallationInventory {
           `;
         }
         if (input.renameInstallation) {
+          const matchingProject = {
+            provider: "gitlab" as const,
+            workspaceId: input.workspaceId,
+            sourceBaseUrl: input.sourceBaseUrl,
+            externalRepositoryId: successfulProjects[0]!.projectId,
+          };
           const changed = await tx.gitLabInstallation.updateMany({
             where: {
               id: input.renameInstallation.id,
@@ -193,6 +199,12 @@ export class PrismaGitLabInstallationInventory {
               status: "active",
               installedByUserId: input.installedByUserId,
               namespacePath: input.renameInstallation.oldNamespacePath,
+              // Basic group fallback can record several projects under a
+              // project-scoped installation. Renaming it would move siblings.
+              repositories: {
+                some: { ...matchingProject, selected: true, retiredAt: null },
+                every: matchingProject,
+              },
             },
             data: { namespacePath: input.namespacePath },
           });
