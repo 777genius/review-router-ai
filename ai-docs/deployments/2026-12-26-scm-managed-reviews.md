@@ -1312,3 +1312,13 @@ width equaled the viewport in all four cases, without script errors.
 The synthetic screenshots and measurements remain in
 `tmp/visual-qa/u12`. The test did not perform an OAuth exchange or apply
 GitLab setup.
+
+The dashboard readiness regression checks that the repository row
+receives the expected shared GitLab presentation and that the filter uses
+the corresponding state. It covers missing, incompatible, denied and
+unreachable models, the first-review state, and a prior success, pause
+or pending setup. A denied model remains in Needs attention even with a
+successful historical review. A temporarily unreachable catalog remains
+unverified. The wizard, repository details and readiness suites passed
+65 tests. This verifies the projection locally. It does not repeat the
+browser OAuth return with live provider state.
