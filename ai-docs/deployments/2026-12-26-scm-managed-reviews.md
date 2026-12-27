@@ -1621,3 +1621,16 @@ including its revision token. Trying to select the adjacent workspace's
 profile was refused and neither version changed. This was a storage and
 application contract check. The browser and live Gateway were outside
 this run. Nine storage tests and the review-config typecheck passed.
+
+### PostgreSQL CI migration frontier
+
+The inherited-policy and compare-and-swap gate still expected 208
+migrations through `000198_gitlab_revoked_publication_reconcile`.
+Updated the pinned test inventory to 217 migrations, including the SCM
+instance, branch recovery and project transfer changes. The CI command's
+inherited-policy scenario passed on disposable PostgreSQL 17.10 on
+Hetzner, including the legacy backfill, scoped binding rejection and
+versioned policy saves. The separate write-authority scenario remains
+behind its own environment gate. Removed the temporary container and
+test overlay after the run. The local replay was abandoned after the
+test disk ran out of space and its scratch database was removed.
