@@ -2505,3 +2505,20 @@ The temporary GitLab and runner guests and Gateway stopped after the run.
 This proves this self-managed review path; the recurrence matrix and
 other pending environments remain open. The older independent model
 operation retains its unknown effect.
+
+### Recurrence release review
+
+Opened draft upstream [PR 431](https://github.com/777genius/review-router/pull/431)
+for the GitLab stale-position repair. Independent review found that the
+initial fuzzy claim match could conflate different authorization defects
+on the same line. Commit `770307b2` replaces that match with an exact
+claim check, retaining punctuation, operators and code. The 49-test
+projection suite, TypeScript and changed bundle builds passed; the latest
+GitHub build remained queued at this checkpoint.
+
+This safety restriction is not full R01 acceptance: a reworded claim may
+still create a duplicate discussion. A regression explicitly records this
+limitation. The draft must not be treated as a completed recurrence fix,
+and live R01 on both GitLab environments remains open. A three-revision
+self-managed launcher is prepared but has not been run against an image
+containing this candidate.
