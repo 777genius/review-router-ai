@@ -2258,3 +2258,20 @@ supervisor emitted the documented `ready` marker. A generic HTTP
 health probe found no supported path, so this is process readiness
 only. Stopped the supervisor container. The existing model custody
 was not modified and no device enrollment was initiated.
+
+### Published runtime for the GitLab recurrence rerun
+
+Application main `78fe7d77981263a52cfcead138c95bdfbd8ad33c` pairs
+public Action v1.0.252 with engine source
+`6ba25b76361e430310b9783e803da926f69e2999`. The official
+[GitLab Runtime Image run](https://github.com/777genius/review-router-ai/actions/runs/52248704449)
+published immutable image digest
+`sha256:44a38b8c5fcb7e08ae9ba9b3cb4eb5b165f787cf392f8ef09e0a59126b6e3014`.
+The run verified its attestation and anonymous pull. A separate
+`gh attestation verify` also succeeded with the repository, signer
+workflow and source SHA pinned. This replaces the runtime artifact
+prerequisite for the live recurrence rerun.
+
+The fresh-issuer OAuth retry reached GitLab's sign-in URL and timed
+out waiting for browser navigation. No Codex device request was
+started. The disposable services stopped after that attempt.
