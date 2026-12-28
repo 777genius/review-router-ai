@@ -1857,3 +1857,10 @@ listener through its default QEMU gateway (HTTP 000). The probe stopped
 before reading or verifying the registration token, and stopped both
 guests. The next transport needs an explicit guest forward limited to
 the existing allowed host alias and the single test listener.
+
+The loopback-only SSH forward into the GitLab guest and reverse SSH
+forward into the R09 guest worked together. R09 received HTTP 200 from
+the GitLab sign-in route. GitLab Runner 19.7 verified the retained
+Basic runner registration using a temporary config with that route.
+The original config was unchanged. The probe started no job polling
+or pipeline and stopped both guests and both forwards afterward.
