@@ -1,3 +1,4 @@
+import { LandingAnalytics } from "../src/features/marketing/ui";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { AppToaster } from "../src/features/dashboard-mutations/ui";
@@ -113,6 +114,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body>
+        <LandingAnalytics />
         <AuthSignInProvider configuration={webAuth.publicConfiguration()}>
           <a
             href="#content"
