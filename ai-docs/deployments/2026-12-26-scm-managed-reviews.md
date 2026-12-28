@@ -2522,3 +2522,29 @@ limitation. The draft must not be treated as a completed recurrence fix,
 and live R01 on both GitLab environments remains open. A three-revision
 self-managed launcher is prepared but has not been run against an image
 containing this candidate.
+
+### Follow-up isolated failure-state checks
+
+An additional GitLab CE snapshot used project 2, a separate database clone,
+a stopped runner and a blocked model relay. The second isolated OAuth
+attempt reached `connected` and protected setup returned HTTP 200. Counts
+remained at 11 review authorizations, 17 usage calls and four executions;
+the blocked relay received no attempts.
+
+With the cloned installation marked removed, the authenticated UI showed
+`GitLab installation inactive` and recovery guidance. A real MR !4 webhook
+produced no intent during two bounded worker cycles. With a simulated
+unsupported image digest, the UI showed `Review image unsupported`; MR !5
+remained `dispatching` at observation. MR !3 without a configured model
+remained `pending_dispatch`, with the runner also stopped. These are not
+terminal admission proofs. A simulated access revocation was rejected by
+a database constraint, so the live access failure remains unverified.
+Temporary state was restored; the guests and Gateway stopped and the
+ingress was removed.
+
+Independent review of upstream PR 431 also exposed stale-link placement
+and suggestion ambiguity. The revised candidate `d5b299bb` limits the
+new fallback, requires the assigned lineage before suppressing inline
+placement, and retains existing human suppression behavior. Sixty-seven
+focused tests and TypeScript passed. Reworded and separately suggested
+stale findings may still create duplicate threads, so R01 remains open.
