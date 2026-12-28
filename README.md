@@ -280,3 +280,5 @@ The public GitHub Action entrypoint lives in
 ## Licensing
 
 ReviewRouter original contributions are distributed under [Apache License 2.0](LICENSE). It uses [OpenCodeReview](https://github.com/alibaba/open-code-review) (also Apache-2.0); third-party components keep their separate notices. See [`NOTICE`](NOTICE), the bundled font license and the action's third-party license inventory.
+
+[Open Source Alternative](https://opensourcealternative.dev/)
