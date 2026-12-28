@@ -2207,3 +2207,10 @@ the review command, with no matched OIDC, TLS, DNS, ngrok or Git
 failure indicator. The authorization and usage counts stayed 11 and
 17. The next probe extracts only known CLI error codes and exact
 command markers. It does not print trace lines or credentials.
+
+The repeat job trace had no recognized safe CLI error code. Exact
+command markers did not match, so the earlier substring checks do
+not prove that the review CLI executed. The job still failed and
+authorization and usage were unchanged. The next run records GitLab
+trace section boundaries and approved execution-failure categories
+in addition to the command markers. The snapshots were stopped.
