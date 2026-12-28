@@ -2285,3 +2285,13 @@ was stopped after the probe.
 The fresh-issuer OAuth retry reached GitLab's sign-in URL and timed
 out waiting for browser navigation. No Codex device request was
 started. The disposable services stopped after that attempt.
+
+After checking the database clone before launch, Chromium completed the
+real GitLab login, personal OAuth application setup and project 2
+installation. The install endpoint returned HTTP 200 with
+`protected_setup_ready`, and the new namespace workspace was present
+in PostgreSQL. The Accounts route returned HTTP 200. The run did not
+find the expected Add account control and did not initiate device
+sign-in. The launcher had omitted the personal-account-sharing flag
+from this temporary Web instance. The probe now enables it only on
+the disposable stage and records which connection controls render.
