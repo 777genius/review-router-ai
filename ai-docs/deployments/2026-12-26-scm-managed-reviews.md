@@ -2163,3 +2163,12 @@ workspace, with one active binding there. It is not owned by the
 new issuer actor. No binding or custody was changed. A new live run
 must obtain an authorized scoped grant from that owner or enroll a
 test account in the new workspace.
+
+The public ingress routed GitLab and its ReviewRouter webhook separately.
+On the disposable VM snapshot, project 2 activated and actual MR !3 at
+`8faa9a7879f5e82e70bc0f62f0a2f11a9aeef6b5` generated one
+`lifecycle_changed` intent. The one-shot worker ended before its 15-second
+dispatch deadline, so it was still pending and admission unevaluated.
+Authorization and usage stayed at 11 and 17. No new API pipeline was
+observed. The snapshot was discarded. Prepared a fresh clone and a
+bounded multi-cycle worker check to observe admission after the deadline.
