@@ -2316,3 +2316,9 @@ method. PostgreSQL also confirmed completed project provisioning, a
 ready protected branch and owner access in the same workspace. The
 code is not included in this record. Device confirmation and live
 inference are pending.
+
+The browser kept polling for 260 seconds. It did not receive completion,
+and the operation was still submitted with no result account. No review
+was triggered in this workspace. Verified the GitLab and Debian snapshot
+units inactive, the Gateway container exited, and both temporary public
+ingress processes stopped.
