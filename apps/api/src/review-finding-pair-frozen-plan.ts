@@ -18,7 +18,7 @@ export function validateFindingPairFrozenPlan(
 ): boolean {
   try {
     if (
-      execution.assignmentManifestVersion !== 2 ||
+      execution.assignmentManifestVersion !== 3 ||
       !execution.assignmentManifestHash ||
       !execution.assignmentManifestJson ||
       slots.some(
@@ -32,7 +32,12 @@ export function validateFindingPairFrozenPlan(
       execution.assignmentManifestJson,
       slots.map((slot) => slot.workSlotId),
     );
-    if (manifest.manifestVersion !== 2 || !manifest.lifecyclePlan) return false;
+    if (
+      manifest.manifestVersion !== 3 ||
+      !manifest.lifecyclePlan ||
+      !manifest.pairPlan
+    )
+      return false;
     const canonical = canonicalReviewAssignmentManifestJson(manifest);
     const digest = (value: string) =>
       createHash("sha256").update(value).digest("hex");
@@ -71,6 +76,16 @@ export function validateFindingPairFrozenPlan(
           slot.taskKind === "lifecycle_revalidation" &&
           !assigned.has(slot.workSlotId),
       )
+    )
+      return false;
+    const pairSlots = slots.filter(
+      (slot) => slot.taskKind === "finding_pair_verification",
+    );
+    if (
+      pairSlots.length !== 1 ||
+      pairSlots[0]!.workSlotId !== manifest.pairPlan.assignment.workSlotId ||
+      pairSlots[0]!.required ||
+      pairSlots[0]!.attemptBudget !== 1
     )
       return false;
     const plans = slots.map((slot) => ({

@@ -13,7 +13,7 @@ export type ReviewRunRuntimeSnapshotV6 = Readonly<{
   baseSnapshotCanonicalJson: string;
   allocationId: string;
   totalRequests: number;
-  discoveryMaxRequests: number;
+  nonPairMaxRequests: number;
   pairMaxRequests: 1;
 }>;
 
@@ -60,7 +60,7 @@ export function createReviewRunRuntimeSnapshotV6(
     baseSnapshotCanonicalJson: canonical,
     allocationId: allocation.allocationId,
     totalRequests: allocation.limits.requests,
-    discoveryMaxRequests: allocation.limits.requests - 1,
+    nonPairMaxRequests: allocation.limits.requests - 1,
     pairMaxRequests: 1,
   };
 }
@@ -85,11 +85,15 @@ export function parseReviewRunAdmissionSnapshot(
   if (typeof original !== "string")
     throw new Error("gateway_v6_snapshot_invalid");
   const base = parseReviewRunRuntimeSnapshot(original);
-  if (
-    !base ||
-    base.snapshotVersion !== 4 ||
-    canonicalJson(createReviewRunRuntimeSnapshotV6(base)) !== value
-  )
+  if (!base || base.snapshotVersion !== 4)
     throw new Error("gateway_v6_snapshot_invalid");
+  const expected = createReviewRunRuntimeSnapshotV6(base);
+  if (canonicalJson(expected) !== value) {
+    // Read-only compatibility for previously persisted staged rows. They are
+    // still denied runtime tokens; no capability may rely on the old name.
+    const { nonPairMaxRequests, ...other } = expected;
+    if (canonicalJson({ ...other, discoveryMaxRequests: nonPairMaxRequests }) !== value)
+      throw new Error("gateway_v6_snapshot_invalid");
+  }
   return base;
 }

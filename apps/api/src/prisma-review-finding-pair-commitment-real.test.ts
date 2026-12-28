@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { findingPairPlanDescriptorDigest } from "@reviewrouter/shared";
 import {
   canonicalReviewAssignmentManifestHashPreimage,
   canonicalReviewAssignmentManifestJson,
@@ -127,7 +128,7 @@ db("pair commitment repository on PostgreSQL", () => {
     const targets = [target1, target2];
     const manifest = validateReviewAssignmentManifest(
       {
-        manifestVersion: 2,
+        manifestVersion: 3,
         assignments: slots
           .map((slot) => ({
             workSlotId: slot.workSlotId,
@@ -172,6 +173,20 @@ db("pair commitment repository on PostgreSQL", () => {
             },
           ],
         },
+        pairPlan: {
+          version: 1,
+          capabilityHash: digest("pair-capability"),
+          descriptorDigest: findingPairPlanDescriptorDigest,
+          policyDigest: digest("pair-policy"),
+          outputSchemaDigest: digest("pair-output"),
+          inventoryHash,
+          liveLifecycleStateHash: digest("live-state"),
+          targets,
+          assignment: {
+            workSlotId: claim.workSlotId,
+            targetIds: targets.map((item) => item.targetId),
+          },
+        },
       },
       slots.map((slot) => slot.workSlotId),
     );
@@ -201,7 +216,7 @@ db("pair commitment repository on PostgreSQL", () => {
     await prisma.reviewExecutionV2.update({
       where: { executionId },
       data: {
-        assignmentManifestVersion: 2,
+        assignmentManifestVersion: 3,
         assignmentManifestHash,
         assignmentManifestJson: manifest,
         planHash,

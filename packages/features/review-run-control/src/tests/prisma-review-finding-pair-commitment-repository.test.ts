@@ -89,6 +89,11 @@ function fixture() {
         inventoryHash: commitment.inventoryHash,
         targets: [target],
       },
+      pairPlan: {
+        inventoryHash: commitment.inventoryHash,
+        assignment: { workSlotId: commitment.workSlotId },
+        targets: [target],
+      },
       assignments: [{ workSlotId: commitment.workSlotId, paths: [] }],
     },
   };
@@ -307,5 +312,12 @@ describe("pair commitment repository gates (transaction adapter)", () => {
         f.repository.commit(f.authority, f.commitment),
       ).rejects.toThrow();
     }
+  });
+  it("rejects a target outside the pair plan even when it exists in lifecycle inventory", async () => {
+    const f = fixture();
+    f.execution.assignmentManifestJson.pairPlan.targets = [];
+    await expect(
+      f.repository.commit(f.authority, f.commitment),
+    ).rejects.toThrow();
   });
 });

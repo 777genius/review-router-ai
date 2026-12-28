@@ -201,7 +201,11 @@ export class PrismaReviewFindingPairCommitmentRepository {
         !row(manifest) ||
         !row(manifest.lifecyclePlan) ||
         manifest.lifecyclePlan.inventoryHash !== commitment.inventoryHash ||
-        !Array.isArray(manifest.lifecyclePlan.targets) ||
+        !row(manifest.pairPlan) ||
+        manifest.pairPlan.inventoryHash !== commitment.inventoryHash ||
+        !row(manifest.pairPlan.assignment) ||
+        manifest.pairPlan.assignment.workSlotId !== slot.workSlotId ||
+        !Array.isArray(manifest.pairPlan.targets) ||
         !Array.isArray(manifest.assignments) ||
         !manifest.assignments.some(
           (entry) =>
@@ -212,7 +216,7 @@ export class PrismaReviewFindingPairCommitmentRepository {
         )
       )
         fail();
-      const targets = manifest.lifecyclePlan.targets.map((target) => {
+      const targets = manifest.pairPlan.targets.map((target) => {
         if (!row(target)) return fail();
         return target;
       });

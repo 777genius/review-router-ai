@@ -103,9 +103,20 @@ describe("private runtime snapshot v4", () => {
     if (!base || base.snapshotVersion !== 4) throw new Error("v4 required");
     const v6 = createReviewRunRuntimeSnapshotV6(base);
     expect(v6.totalRequests).toBe(8);
-    expect(v6.discoveryMaxRequests).toBe(7);
+    expect(v6.nonPairMaxRequests).toBe(7);
     expect(v6.pairMaxRequests).toBe(1);
     expect(parseReviewRunAdmissionSnapshot(canonicalJson(v6))).toEqual(base);
+    const { nonPairMaxRequests, ...legacy } = v6;
+    expect(
+      parseReviewRunAdmissionSnapshot(
+        canonicalJson({ ...legacy, discoveryMaxRequests: nonPairMaxRequests }),
+      ),
+    ).toEqual(base);
+    expect(() =>
+      parseReviewRunAdmissionSnapshot(
+        canonicalJson({ ...v6, discoveryMaxRequests: nonPairMaxRequests }),
+      ),
+    ).toThrow();
     expect(() => parseReviewRunRuntimeSnapshot(canonicalJson(v6))).toThrow();
     for (const changed of [
       { ...v6, pairMaxRequests: 2 },
