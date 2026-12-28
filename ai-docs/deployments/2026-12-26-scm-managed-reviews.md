@@ -2482,3 +2482,26 @@ identified `forbidden` with effect `not_dispatched`. The workspace
 recorded no model usage. The worker completed the partial publication,
 and the job ended with `script_failure`. The temporary services stopped.
 The earlier independent request remains `effect_unknown`.
+
+### Completed protected review with the test Gateway owner configured
+
+The `forbidden` refusal was traced to the isolated Gateway's run-control
+owner allowlist. The confirmed test account owner was absent. Added that
+owner to the stopped test Gateway's existing allowlist, retaining the
+original configuration and its existing entry. QEMU temporary snapshots
+used the scratch volume to avoid writing their overlays to the full root
+filesystem.
+
+Self-managed project 2 MR !3, head
+`30ddbfbc0dbbf9c61cbe0c9ed98ec27b3edf5aab`, ran on protected pipeline
+40 job 38 and dedicated runner 5. Session exchange returned HTTP 200,
+authorization HTTP 201, and five model responses returned HTTP 200. Job
+38 completed successfully. Execution generation 1 reached `completed`
+with artifact `rr:artifact:536fde80f9f3cd17d697ef4d29485d02248e8e4748dbc6f0eb8580620e8f6c82`.
+Publication `publication-6f5cab07d9c8f360e2bf915c234067f64179c4e4`
+reached `terminal:succeeded`, with acknowledged GitLab discussion notes
+54 and 55. Five OpenAI usage records were captured for the workspace.
+The temporary GitLab and runner guests and Gateway stopped after the run.
+This proves this self-managed review path; the recurrence matrix and
+other pending environments remain open. The older independent model
+operation retains its unknown effect.
