@@ -2429,3 +2429,18 @@ and job 38 failed. No model retry was submitted after the unknown
 effect. This qualifies live partial publication and does not qualify
 complete model-backed review. Both temporary VMs and the HTTPS
 ingress were stopped, and the replacement Gateway retired gracefully.
+
+### Model request contract check
+
+Read-only inspection confirmed that the retained model dispatch has
+`effect_unknown` and a forwarding timestamp, with no terminal receipt.
+The supported model-dispatch readback requires the original receipt or
+an active run token. The retained evidence contains neither.
+
+The GitLab engine's actual path uses `PreparedModelDispatch` before the
+relay. Four synthetic bodies were normalized through the engine and API
+implementations, covering absent and configured reasoning and different
+output caps. Their bytes matched in each case. The alternative Codex
+codec which removes `max_output_tokens` is not selected by this path.
+These checks do not establish the cause of the live HTTP 400. A future
+independent test needs the bounded relay error code and receipt readback.
