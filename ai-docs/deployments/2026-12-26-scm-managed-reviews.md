@@ -2140,3 +2140,10 @@ worker with that gate enabled completed a cycle and bound project 2
 to the fresh issuer identity. Activation then reported a failure
 after the issuer had been retired. No authority was created. Prepared
 a fresh clone and the paired API and worker settings for a live retry.
+
+With live GitLab, the paired API and protected worker completed
+OAuth registration, webhook verification and protected setup on the
+disposable snapshot. The compiled worker then created
+`hosted_reviewrouter_app | v2_active | epoch 1` for project 2 on the
+new issuer. The probe ended after the database readback and shut down
+the snapshot. No review pipeline or model request was sent.
