@@ -1864,3 +1864,11 @@ the GitLab sign-in route. GitLab Runner 19.7 verified the retained
 Basic runner registration using a temporary config with that route.
 The original config was unchanged. The probe started no job polling
 or pipeline and stopped both guests and both forwards afterward.
+
+A read-only runner inventory confirmed that the verified
+`/srv/r09-basic` registration is runner 3, the previous Basic lane.
+The sibling config is runner 4. The funded managed jobs used runner 5,
+a protected, project-2-only registration that accepts untagged jobs.
+Runner 5 is absent from the preserved R09 guest configs. Reuse the
+project and recover its managed registration or create an equivalent
+scoped replacement before dispatching a managed job.
