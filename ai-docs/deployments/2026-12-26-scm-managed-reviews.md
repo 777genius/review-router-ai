@@ -2575,3 +2575,17 @@ On the upstream recurrence draft, `1e178481` additionally restricts the new
 stale fallback to active discussions so a human reply cannot cause a new
 finding to be hidden. Its focused projection tests passed; complete R01
 qualification still requires handling reworded findings.
+
+### GitHub browser retest blocked by certificate quota
+
+Created a separate private GitHub App `rr-scm-u07-e2e-20261228` for the
+existing disposable GitHub repository. The GitHub installation form selected
+only that repository; installation was not confirmed. Preparing the isolated
+HTTPS endpoint returned Let's Encrypt HTTP 429, with retry-after
+2026-12-29 14:59:16 UTC. No further hosted deployment was attempted.
+
+Readback showed zero installations. Deleted the temporary App and verified
+its authenticated App endpoint returned 404. Temporary local and host App
+credentials were removed; the stage processes stopped, both VMs were inactive,
+and listeners on 80, 443, 38580 and 38581 were closed. U07 and U11 GitHub
+live transitions were not performed by this attempt.
