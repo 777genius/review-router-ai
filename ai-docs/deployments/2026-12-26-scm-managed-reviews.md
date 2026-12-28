@@ -1966,3 +1966,13 @@ tests, skipped 40, and failed 13 in five suites. The failures were in
 hosted pool failover, Account Gateway process lifecycle, native OCR
 publication, Skills diagnostics, and the ground-truth E2E suite.
 The separate Git-fixture rerun passed 180 tests in two suites.
+
+Replayed all five suites with local failures from an exact archive of
+engine `f6212068` on Hetzner Linux with Node 26.11.1. Hosted pool failover,
+Account Gateway lifecycle, native OCR publication and Skills diagnostics
+passed all 61 tests. The ground-truth suite initially lacked Docker
+access. After using the host's existing operator Docker access and
+local PostgreSQL 17 image, the suite passed. These checks cover the
+local failures on the release host platform. Live SCM qualification
+remains open. No second accessible HTTPS ingress host was found among
+the checked worker aliases.
