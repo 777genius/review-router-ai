@@ -2473,3 +2473,12 @@ collector allowlist. No usage was recorded. Publication was pending
 when the bounded job observer finished and the snapshot teardown began,
 so this run does not establish a terminal job or publication result.
 The temporary ingress, GitLab guest and Gateway stopped.
+
+The next isolated run routed QEMU snapshot files to the scratch volume,
+leaving the full root filesystem unchanged. Protected job 38 for MR !3
+at `de5079adf79edd9c1e73389ab4f5294dfc0e5494` reached session exchange
+HTTP 200 and authorization HTTP 201. The bounded relay diagnostic
+identified `forbidden` with effect `not_dispatched`. The workspace
+recorded no model usage. The worker completed the partial publication,
+and the job ended with `script_failure`. The temporary services stopped.
+The earlier independent request remains `effect_unknown`.
