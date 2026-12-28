@@ -2407,3 +2407,25 @@ publication flow. Both temporary proxy layers sent those paths to the
 wrong upstream. The temporary launcher now routes the paths to the
 ReviewRouter API. A superseded diagnostic was stopped before MR
 dispatch, and teardown was verified before starting the corrected run.
+
+### Live publication receipt with a partial review
+
+With the corrected Action v2 ingress, project 2 MR !3 at head
+`0ce9ff35891e27b2f1e745ce115a4d50983f6ecd` ran as pipeline 40 job 38
+on dedicated runner 5. Its protected session returned HTTP 200 and
+authorization returned HTTP 201. The runner created generation 1,
+finalized a review artifact in `partial` state and requested
+publication. The worker delivered the publication, and the GitLab
+database independently confirmed service account 15 posted discussion
+note 54 on MR !3. The publication receipt records
+`gitlab-discussion:1d66350dc9d35b0eb0b1810e457b1f647a8a7786:54`
+with terminal outcome `succeeded`.
+
+The model responses route returned HTTP 400. The companion dispatch
+record is `effect_unknown` with a forwarding timestamp and no usage
+receipt. ReviewRouter and Gateway showed no usage for this run. The
+runner correctly reported `gitlab_review_managed_partial_completed`
+and job 38 failed. No model retry was submitted after the unknown
+effect. This qualifies live partial publication and does not qualify
+complete model-backed review. Both temporary VMs and the HTTPS
+ingress were stopped, and the replacement Gateway retired gracefully.
