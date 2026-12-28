@@ -5522,6 +5522,16 @@ GRANT EXECUTE ON FUNCTION public."codex_oauth_authorize_runtime_completion"(text
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${username};
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${username};
 REVOKE ALL ON TABLE public."_prisma_migrations" FROM ${username};
+-- Pair commitments are append-only for the API. Retention deletes their
+-- parent slots; the FK cascade does not require runtime DELETE on this table.
+DO $finding_pair_commitment_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."ReviewFindingPairCommitmentV1"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public."ReviewFindingPairCommitmentV1" FROM ${username};
+    ${role === "api" ? `GRANT SELECT, INSERT ON TABLE public."ReviewFindingPairCommitmentV1" TO ${username};` : ""}
+  END IF;
+END
+$finding_pair_commitment_acl$;
 -- Account connection credentials are web-owned. The canonical blanket table
 -- grant above must never give other roles access to these tables.
 DO $gitlab_account_connection_acl$

@@ -517,6 +517,7 @@ function fromPrismaTaskKind(value: PrismaTaskKind): ReviewTaskKind {
     case PrismaTaskKind.lifecycle_revalidation:
       return ReviewTaskKind.LifecycleRevalidation;
     case PrismaTaskKind.pr_description:
+    case PrismaTaskKind.finding_pair_verification:
     case PrismaTaskKind.code_review:
     case PrismaTaskKind.finding_revalidation:
     case PrismaTaskKind.conflict_review:

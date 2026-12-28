@@ -512,6 +512,34 @@ describe("application database release-authority isolation", () => {
 });
 
 describe("canonical exclusive release migration caller", () => {
+  it("keeps pair commitments append-only for API and inaccessible to other runtime roles", () => {
+    const configuration = resolveReleaseMigrationConfiguration(environment());
+    const grants = runtimeGrantSql(configuration);
+    const blocks = grants.match(
+      /DO \$finding_pair_commitment_acl\$[\s\S]*?\$finding_pair_commitment_acl\$;/gu,
+    );
+    expect(blocks).toHaveLength(3);
+    for (const block of blocks ?? []) {
+      expect(block).toContain(
+        'REVOKE ALL ON TABLE public."ReviewFindingPairCommitmentV1"',
+      );
+      expect(block).not.toMatch(/GRANT[^;]*(?:UPDATE|DELETE)/u);
+    }
+    expect(
+      blocks?.filter((block) =>
+        block.includes(
+          'GRANT SELECT, INSERT ON TABLE public."ReviewFindingPairCommitmentV1"',
+        ),
+      ),
+    ).toHaveLength(1);
+    expect(
+      blocks?.find((block) =>
+        block.includes(
+          'GRANT SELECT, INSERT ON TABLE public."ReviewFindingPairCommitmentV1"',
+        ),
+      ),
+    ).toContain("reviewrouter_api");
+  });
   it("denies every installation and repository webhook helper in closed gate paths", () => {
     const configuration = resolveReleaseMigrationConfiguration(environment());
     const gate = runtimeAclGateStatements(configuration);

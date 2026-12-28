@@ -1,0 +1,770 @@
+import { createHash, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  canonicalReviewAssignmentManifestHashPreimage,
+  canonicalReviewAssignmentManifestJson,
+  canonicalReviewExecutionPlanHashPreimage,
+  validateReviewAssignmentManifest,
+  type ReviewWorkSlotPlan,
+} from "@reviewrouter/features-review-executions";
+import { validateFindingPairFrozenPlan } from "./review-finding-pair-frozen-plan";
+import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
+import {
+  findingPairCanonicalJson,
+  type FindingPairCommitmentV1,
+} from "@reviewrouter/features-review-run-control";
+import {
+  findingPairFindingHash,
+  findingPairTargetHash,
+  PrismaReviewFindingPairCommitmentRepository,
+} from "@reviewrouter/features-review-run-control/composition";
+import { createReviewDispatchDatabaseFixture } from "./test-support/review-dispatch-database-fixture";
+
+const url = process.env.REVIEW_ROUTER_TEST_DATABASE_URL;
+const db = url ? describe : describe.skip;
+const digest = (value: string) =>
+  createHash("sha256").update(value).digest("hex");
+db("pair commitment repository on PostgreSQL", () => {
+  const prefix = `pair-commitment-test-${randomUUID()}`;
+  let fixture: Awaited<ReturnType<typeof createReviewDispatchDatabaseFixture>>;
+  let repository: PrismaReviewFindingPairCommitmentRepository;
+  let authority: Parameters<
+    PrismaReviewFindingPairCommitmentRepository["commit"]
+  >[0];
+  let commitment: FindingPairCommitmentV1;
+  let secondPair: unknown;
+  const observationId = `${prefix}-observation`;
+  beforeAll(async () => {
+    fixture = await createReviewDispatchDatabaseFixture(url!, prefix, {
+      skipInitialLease: true,
+    });
+    const { prisma, scope, executionId } = fixture;
+    await prisma.reviewExecutionWorkSlotV2.update({
+      where: {
+        executionId_workSlotId: { executionId, workSlotId: "discovery" },
+      },
+      data: { providerKind: "ocr" },
+    });
+    const discoveryClaim = await fixture.acquireClaim(0);
+    await fixture.releaseClaim(discoveryClaim);
+    const claim = await fixture.acquireClaim(1);
+    const execution = await prisma.reviewExecutionV2.findUniqueOrThrow({
+      where: { executionId },
+    });
+    const auth = await prisma.reviewRunAuthorization.findUniqueOrThrow({
+      where: { authorizationId: claim.authorizationId },
+    });
+    const target = (number: number) => ({
+      targetId: `${prefix}-target-${number}`,
+      threadId: `${prefix}-thread-${number}`,
+      fingerprint: `${prefix}-marker-${number}`,
+      parentId: `${prefix}-parent-${number}`,
+      parentCreatedAt: "2026-10-20T00:00:00.000Z",
+      parentUpdatedAt: "2026-10-20T00:00:00.000Z",
+      parentBodyHash: digest(`body-${number}`),
+      claimHash: digest(`claim-${number}`),
+      commentStateHash: digest(`comment-${number}`),
+      ledgerWatermark: "0",
+      originalPath: "src/a.ts",
+      currentPath: null,
+      originalLine: 1,
+      currentLine: null,
+      severity: "major" as const,
+      resolutionHistory: {
+        historyCut: "2026-10-19T00:00:00.000Z",
+        guardVersion: "0",
+        state: "before_cut_unobserved" as const,
+      },
+    });
+    const target1 = target(1);
+    const target2 = target(2);
+    const finding = {
+      category: "security",
+      normalizedFailureModeHash: digest("issue"),
+      severity: "major",
+      title: "Access",
+      message: "Check the authorization role",
+      evidence: [],
+      path: "src/a.ts",
+      startLine: 1,
+      endLine: 1,
+      placementConfidence: 0.75,
+      suggestion: null,
+    };
+    const payload = {
+      payloadVersion: 2,
+      normalizedFindings: [finding],
+      normalizedLifecycleRevalidations: [],
+      safeUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+    };
+    const payloadHash = digest(findingPairCanonicalJson(payload));
+    const inventoryHash = digest(`${prefix}-inventory`);
+    await prisma.reviewExecutionWorkSlotV2.update({
+      where: {
+        executionId_workSlotId: { executionId, workSlotId: claim.workSlotId },
+      },
+      data: { taskKind: "finding_pair_verification" },
+    });
+    await prisma.reviewExecutionWorkSlotV2.update({
+      where: {
+        executionId_workSlotId: { executionId, workSlotId: "lifecycle-3" },
+      },
+      data: { taskKind: "pr_description" },
+    });
+    await prisma.reviewExecutionWorkSlotV2.update({
+      where: {
+        executionId_workSlotId: { executionId, workSlotId: "discovery" },
+      },
+      data: { providerKind: "ocr" },
+    });
+    const slots = await prisma.reviewExecutionWorkSlotV2.findMany({
+      where: { executionId },
+      orderBy: { planOrdinal: "asc" },
+    });
+    const discoverySlot = slots.find(
+      (slot) => slot.workSlotId === "discovery",
+    )!;
+    const targets = [target1, target2];
+    const manifest = validateReviewAssignmentManifest(
+      {
+        manifestVersion: 2,
+        assignments: slots
+          .map((slot) => ({
+            workSlotId: slot.workSlotId,
+            paths: slot.workSlotId === "discovery" ? ["src/a.ts"] : [],
+          }))
+          .sort((left, right) =>
+            left.workSlotId < right.workSlotId
+              ? -1
+              : left.workSlotId > right.workSlotId
+                ? 1
+                : 0,
+          ),
+        eligiblePaths: ["src/a.ts"],
+        uncoveredPaths: [],
+        excludedPaths: [],
+        lifecyclePlan: {
+          version: 1,
+          capabilityHash: digest("capability"),
+          descriptorDigest: `sha256:${digest("descriptor")}`,
+          policyDigest: digest("policy"),
+          inventoryHash,
+          inventoryCount: 2,
+          dispositionCounts: {
+            eligible: 2,
+            manual: 0,
+            unsupported: 0,
+            capped: 0,
+            unavailable: 0,
+            resolved: 0,
+          },
+          participantRoster: [
+            { providerVoteIdentityHash: slots[1]!.providerVoteIdentityHash },
+          ],
+          targets,
+          assignments: [
+            {
+              workSlotId: "lifecycle-2",
+              packetHash: digest("packet"),
+              targetIds: targets.map((item) => item.targetId),
+              lifecycleTargetSetHash: digest(findingPairCanonicalJson(targets)),
+              liveLifecycleStateHash: digest("live-state"),
+            },
+          ],
+        },
+      },
+      slots.map((slot) => slot.workSlotId),
+    );
+    const assignmentManifestHash = digest(
+      canonicalReviewAssignmentManifestHashPreimage(
+        canonicalReviewAssignmentManifestJson(manifest),
+      ),
+    );
+    const workSlots = slots.map((slot) => ({
+      workSlotId: slot.workSlotId,
+      taskKind: slot.taskKind,
+      providerKind: slot.providerKind,
+      providerVoteIdentityHash: slot.providerVoteIdentityHash,
+      shardKey: slot.shardKey,
+      required: slot.required,
+      attemptBudget: slot.attemptBudget,
+      retryPolicyVersion: slot.retryPolicyVersion,
+    })) as unknown as readonly ReviewWorkSlotPlan[];
+    const planHash = digest(
+      canonicalReviewExecutionPlanHashPreimage({
+        assignmentManifestHash,
+        compatibilityKey: execution.compatibilityKey,
+        reviewRevisionHash: execution.reviewRevisionHash,
+        workSlots,
+      }),
+    );
+    await prisma.reviewExecutionV2.update({
+      where: { executionId },
+      data: {
+        assignmentManifestVersion: 2,
+        assignmentManifestHash,
+        assignmentManifestJson: manifest,
+        planHash,
+      },
+    });
+    expect(
+      validateFindingPairFrozenPlan(
+        await prisma.reviewExecutionV2.findUniqueOrThrow({
+          where: { executionId },
+        }),
+        slots,
+      ),
+    ).toBe(true);
+    const now = new Date();
+    await prisma.reviewEvidenceObservation.create({
+      data: {
+        observationId,
+        ...scope,
+        manifestKey: discoveryClaim.preparedManifestKey,
+        providerInvocationKey: discoveryClaim.providerInvocationKey,
+        providerVoteIdentityHash: discoverySlot.providerVoteIdentityHash,
+        manifestVersion: 1,
+        providerKind: "ocr",
+        requestedModel: "model",
+        actualModel: "model",
+        providerRuntimeVersion: "fixture",
+        taskKindSet: ["finding_discovery"],
+        producerReleaseId: auth.producerReleaseId,
+        selectedProtocolVersion: auth.selectedProtocolVersion,
+        trustedCapabilityProfile: "fixture",
+        executionProfile: "prompt_only_envelope_v1",
+        trustDomain: "trusted_managed",
+        authorizationScopeHash: digest("scope"),
+        sourceBaseSha: auth.baseSha,
+        sourceMergeBaseSha: auth.mergeBaseSha,
+        sourceHeadSha: auth.headSha,
+        sourceReviewRevisionHash: auth.reviewRevisionHash,
+        sourcePlanHash: planHash,
+        sourceExecutionId: executionId,
+        sourceWorkSlotId: "discovery",
+        sourceAuthorizationId: auth.authorizationId,
+        evidenceWriteSafetyDecisionHash: digest("safety"),
+        sourceRunId: auth.sourceRunId,
+        sourceRunAttempt: "1",
+        attemptId: `${prefix}-attempt-0`,
+        sourceLeaseId: discoveryClaim.leaseId,
+        sourceFencingToken: discoveryClaim.fencingToken,
+        payloadJson: payload,
+        payloadHash,
+        byteCount: Buffer.byteLength(findingPairCanonicalJson(payload)),
+        findingCount: 1,
+        qualityFlagsJson: [],
+        transportAttemptCount: 1,
+        createdAt: now,
+        reuseExpiresAt: new Date(now.getTime() + 60_000),
+        retainUntil: new Date(now.getTime() + 120_000),
+      },
+    });
+    const refId = `${prefix}-ref`;
+    await prisma.reviewExecutionObservationRefV2.create({
+      data: {
+        observationRefId: refId,
+        executionId,
+        workSlotId: "discovery",
+        providerInvocationKey: discoveryClaim.providerInvocationKey,
+        observationId,
+        providerVoteIdentityHash: discoverySlot.providerVoteIdentityHash,
+        attachmentKind: "fresh_lease",
+        eligibilityPolicyVersion: "fixture",
+        sourceExecutionId: executionId,
+        sourceLeaseId: discoveryClaim.leaseId,
+        sourceFencingToken: discoveryClaim.fencingToken,
+        payloadHash,
+        byteCount: Buffer.byteLength(findingPairCanonicalJson(payload)),
+        findingCount: 1,
+        attachedAt: now,
+      },
+    });
+    await prisma.reviewExecutionWorkSlotV2.update({
+      where: {
+        executionId_workSlotId: { executionId, workSlotId: "discovery" },
+      },
+      data: {
+        state: "satisfied",
+        acceptedObservationRefId: refId,
+        providerKind: "ocr",
+      },
+    });
+    const pair = (target: typeof target1) => ({
+      observationId,
+      payloadHash,
+      findingIndex: 0,
+      findingHash: findingPairFindingHash(finding),
+      targetId: target.targetId,
+      fingerprint: target.fingerprint,
+      targetStateHash: findingPairTargetHash(target),
+    });
+    commitment = {
+      version: 1,
+      executionId,
+      workSlotId: claim.workSlotId,
+      reviewRevisionHash: auth.reviewRevisionHash,
+      headSha: auth.headSha,
+      staticPlanHash: planHash,
+      inventoryHash,
+      pairs: [pair(target1)],
+    };
+    authority = {
+      authorizationId: claim.authorizationId,
+      workspaceId: scope.workspaceId,
+      repositoryConnectionId: scope.repositoryConnectionId,
+      leaseId: claim.leaseId,
+      leaseCapabilityId: claim.leaseCapabilityId,
+      ownerIdHash: claim.ownerIdHash,
+      fencingToken: claim.fencingToken,
+    };
+    repository = new PrismaReviewFindingPairCommitmentRepository(prisma, {
+      lockSelection: async () => true,
+      validateFrozenPlan: validateFindingPairFrozenPlan,
+    });
+    secondPair = pair(target2);
+  });
+  afterAll(async () => {
+    if (!fixture) return;
+    await fixture.prisma.reviewExecutionObservationRefV2.deleteMany({
+      where: { observationId },
+    });
+    await fixture.prisma.reviewEvidenceObservation.deleteMany({
+      where: { observationId },
+    });
+    await fixture.dispose();
+  });
+  it("serializes duplicate commits, rejects conflict, stale fence, and revocation", async () => {
+    // An otherwise valid frozen plan with a Codex discovery observation must
+    // not be accepted by the OCR-only source binding contract.
+    const originalExecution =
+      await fixture.prisma.reviewExecutionV2.findUniqueOrThrow({
+        where: { executionId: fixture.executionId },
+      });
+    await fixture.prisma.reviewExecutionWorkSlotV2.update({
+      where: {
+        executionId_workSlotId: {
+          executionId: fixture.executionId,
+          workSlotId: "discovery",
+        },
+      },
+      data: { providerKind: "codex" },
+    });
+    const codexSlots = await fixture.prisma.reviewExecutionWorkSlotV2.findMany({
+      where: { executionId: fixture.executionId },
+      orderBy: { planOrdinal: "asc" },
+    });
+    const codexPlanHash = digest(
+      canonicalReviewExecutionPlanHashPreimage({
+        assignmentManifestHash: originalExecution.assignmentManifestHash!,
+        compatibilityKey: originalExecution.compatibilityKey,
+        reviewRevisionHash: originalExecution.reviewRevisionHash,
+        workSlots: codexSlots.map((slot) => ({
+          workSlotId: slot.workSlotId,
+          taskKind: slot.taskKind,
+          providerKind: slot.providerKind,
+          providerVoteIdentityHash: slot.providerVoteIdentityHash,
+          shardKey: slot.shardKey,
+          required: slot.required,
+          attemptBudget: slot.attemptBudget,
+          retryPolicyVersion: slot.retryPolicyVersion,
+        })) as unknown as readonly ReviewWorkSlotPlan[],
+      }),
+    );
+    await fixture.prisma.reviewExecutionV2.update({
+      where: { executionId: fixture.executionId },
+      data: { planHash: codexPlanHash },
+    });
+    await fixture.prisma.reviewEvidenceObservation.update({
+      where: { observationId },
+      data: { providerKind: "codex", sourcePlanHash: codexPlanHash },
+    });
+    try {
+      expect(
+        validateFindingPairFrozenPlan(
+          await fixture.prisma.reviewExecutionV2.findUniqueOrThrow({
+            where: { executionId: fixture.executionId },
+          }),
+          codexSlots,
+        ),
+      ).toBe(true);
+      await expect(
+        repository.commit(authority, {
+          ...commitment,
+          staticPlanHash: codexPlanHash,
+        }),
+      ).rejects.toThrow("finding_pair_commitment_invalid");
+    } finally {
+      await fixture.prisma.reviewExecutionWorkSlotV2.update({
+        where: {
+          executionId_workSlotId: {
+            executionId: fixture.executionId,
+            workSlotId: "discovery",
+          },
+        },
+        data: { providerKind: "ocr" },
+      });
+      await fixture.prisma.reviewExecutionV2.update({
+        where: { executionId: fixture.executionId },
+        data: { planHash: originalExecution.planHash },
+      });
+      await fixture.prisma.reviewEvidenceObservation.update({
+        where: { observationId },
+        data: {
+          providerKind: "ocr",
+          sourcePlanHash: originalExecution.planHash,
+        },
+      });
+    }
+    // Each source provenance link must be enforced even when the frozen
+    // manifest and its hashes remain valid. These are synthetic rows only.
+    const originalObservation =
+      await fixture.prisma.reviewEvidenceObservation.findUniqueOrThrow({
+        where: { observationId },
+      });
+    const originalRef =
+      await fixture.prisma.reviewExecutionObservationRefV2.findUniqueOrThrow({
+        where: { observationRefId: `${prefix}-ref` },
+      });
+    expect(originalObservation.providerVoteIdentityHash).toBe(
+      originalRef.providerVoteIdentityHash,
+    );
+    const rejected = (reason = "finding_pair_commitment_invalid") =>
+      expect(repository.commit(authority, commitment)).rejects.toThrow(reason);
+    try {
+      await fixture.prisma.reviewEvidenceObservation.update({
+        where: { observationId },
+        data: { providerVoteIdentityHash: digest("wrong-observation-vote") },
+      });
+      await rejected();
+      await fixture.prisma.reviewEvidenceObservation.update({
+        where: { observationId },
+        data: {
+          providerVoteIdentityHash:
+            originalObservation.providerVoteIdentityHash,
+        },
+      });
+      await fixture.prisma.reviewExecutionObservationRefV2.update({
+        where: { observationRefId: originalRef.observationRefId },
+        data: { providerVoteIdentityHash: digest("wrong-reference-vote") },
+      });
+      await rejected();
+      await fixture.prisma.reviewExecutionObservationRefV2.update({
+        where: { observationRefId: originalRef.observationRefId },
+        data: {
+          providerVoteIdentityHash: originalRef.providerVoteIdentityHash,
+        },
+      });
+      await fixture.prisma.reviewExecutionObservationRefV2.update({
+        where: { observationRefId: originalRef.observationRefId },
+        data: { providerInvocationKey: digest("wrong-reference-invocation") },
+      });
+      await rejected();
+      await fixture.prisma.reviewExecutionObservationRefV2.update({
+        where: { observationRefId: originalRef.observationRefId },
+        data: { providerInvocationKey: originalRef.providerInvocationKey },
+      });
+      for (const { data, reason } of [
+        {
+          data: { sourceLeaseId: `${prefix}-wrong-source-lease` },
+          reason: "finding_pair_commitment_denied",
+        },
+        {
+          data: { sourceLeaseId: null },
+          reason: "finding_pair_commitment_denied",
+        },
+        {
+          data: { sourceFencingToken: originalRef.sourceFencingToken! + 1n },
+          reason: "finding_pair_commitment_invalid",
+        },
+        {
+          data: { sourceFencingToken: null },
+          reason: "finding_pair_commitment_invalid",
+        },
+      ]) {
+        await fixture.prisma.reviewExecutionObservationRefV2.update({
+          where: { observationRefId: originalRef.observationRefId },
+          data,
+        });
+        await rejected(reason);
+        await fixture.prisma.reviewExecutionObservationRefV2.update({
+          where: { observationRefId: originalRef.observationRefId },
+          data: {
+            sourceLeaseId: originalRef.sourceLeaseId,
+            sourceFencingToken: originalRef.sourceFencingToken,
+          },
+        });
+      }
+      // Fresh refs must be bound to an actually released discovery lease,
+      // and attachment counts must reflect the actual persisted payload.
+      const sourceLease =
+        await fixture.prisma.reviewInvocationLeaseV2.findUniqueOrThrow({
+          where: { leaseId: originalRef.sourceLeaseId! },
+        });
+      expect(sourceLease.state).toBe("released");
+      for (const data of [
+        { attemptId: `${prefix}-wrong-attempt` },
+        { preparedManifestKey: digest("wrong-source-manifest") },
+        { executionGeneration: sourceLease.executionGeneration + 1n },
+        { state: "expired" as const },
+      ]) {
+        await fixture.prisma.reviewInvocationLeaseV2.update({
+          where: { leaseId: sourceLease.leaseId },
+          data,
+        });
+        try {
+          await rejected();
+        } finally {
+          await fixture.prisma.reviewInvocationLeaseV2.update({
+            where: { leaseId: sourceLease.leaseId },
+            data: {
+              attemptId: sourceLease.attemptId,
+              preparedManifestKey: sourceLease.preparedManifestKey,
+              executionGeneration: sourceLease.executionGeneration,
+              state: sourceLease.state,
+            },
+          });
+        }
+      }
+      for (const data of [
+        { byteCount: originalRef.byteCount + 1 },
+        { findingCount: originalRef.findingCount + 1 },
+      ]) {
+        await fixture.prisma.reviewExecutionObservationRefV2.update({
+          where: { observationRefId: originalRef.observationRefId },
+          data,
+        });
+        try {
+          await rejected();
+        } finally {
+          await fixture.prisma.reviewExecutionObservationRefV2.update({
+            where: { observationRefId: originalRef.observationRefId },
+            data: {
+              byteCount: originalRef.byteCount,
+              findingCount: originalRef.findingCount,
+            },
+          });
+        }
+      }
+      await fixture.prisma.reviewEvidenceObservation.update({
+        where: { observationId },
+        data: { sourcePlanHash: digest("wrong-source-plan") },
+      });
+      await rejected();
+    } finally {
+      await fixture.prisma.reviewEvidenceObservation.update({
+        where: { observationId },
+        data: {
+          providerVoteIdentityHash:
+            originalObservation.providerVoteIdentityHash,
+          sourcePlanHash: originalObservation.sourcePlanHash,
+        },
+      });
+      await fixture.prisma.reviewExecutionObservationRefV2.update({
+        where: { observationRefId: originalRef.observationRefId },
+        data: {
+          providerVoteIdentityHash: originalRef.providerVoteIdentityHash,
+          providerInvocationKey: originalRef.providerInvocationKey,
+          sourceLeaseId: originalRef.sourceLeaseId,
+          sourceFencingToken: originalRef.sourceFencingToken,
+        },
+      });
+    }
+    // A mismatched discovery slot vote must also fail after rehashing the
+    // complete frozen plan; otherwise the plan-hash check alone masks a gap.
+    await fixture.prisma.reviewExecutionWorkSlotV2.update({
+      where: {
+        executionId_workSlotId: {
+          executionId: fixture.executionId,
+          workSlotId: "discovery",
+        },
+      },
+      data: { providerVoteIdentityHash: digest("wrong-slot-vote") },
+    });
+    const mismatchedSlots =
+      await fixture.prisma.reviewExecutionWorkSlotV2.findMany({
+        where: { executionId: fixture.executionId },
+        orderBy: { planOrdinal: "asc" },
+      });
+    const mismatchedPlanHash = digest(
+      canonicalReviewExecutionPlanHashPreimage({
+        assignmentManifestHash: originalExecution.assignmentManifestHash!,
+        compatibilityKey: originalExecution.compatibilityKey,
+        reviewRevisionHash: originalExecution.reviewRevisionHash,
+        workSlots: mismatchedSlots.map((slot) => ({
+          workSlotId: slot.workSlotId,
+          taskKind: slot.taskKind,
+          providerKind: slot.providerKind,
+          providerVoteIdentityHash: slot.providerVoteIdentityHash,
+          shardKey: slot.shardKey,
+          required: slot.required,
+          attemptBudget: slot.attemptBudget,
+          retryPolicyVersion: slot.retryPolicyVersion,
+        })) as unknown as readonly ReviewWorkSlotPlan[],
+      }),
+    );
+    await fixture.prisma.reviewExecutionV2.update({
+      where: { executionId: fixture.executionId },
+      data: { planHash: mismatchedPlanHash },
+    });
+    await fixture.prisma.reviewEvidenceObservation.update({
+      where: { observationId },
+      data: { sourcePlanHash: mismatchedPlanHash },
+    });
+    try {
+      expect(
+        validateFindingPairFrozenPlan(
+          await fixture.prisma.reviewExecutionV2.findUniqueOrThrow({
+            where: { executionId: fixture.executionId },
+          }),
+          mismatchedSlots,
+        ),
+      ).toBe(true);
+      await expect(
+        repository.commit(authority, {
+          ...commitment,
+          staticPlanHash: mismatchedPlanHash,
+        }),
+      ).rejects.toThrow("finding_pair_commitment_invalid");
+    } finally {
+      await fixture.prisma.reviewExecutionWorkSlotV2.update({
+        where: {
+          executionId_workSlotId: {
+            executionId: fixture.executionId,
+            workSlotId: "discovery",
+          },
+        },
+        data: {
+          providerVoteIdentityHash:
+            originalObservation.providerVoteIdentityHash,
+        },
+      });
+      await fixture.prisma.reviewExecutionV2.update({
+        where: { executionId: fixture.executionId },
+        data: { planHash: originalExecution.planHash },
+      });
+      await fixture.prisma.reviewEvidenceObservation.update({
+        where: { observationId },
+        data: { sourcePlanHash: originalObservation.sourcePlanHash },
+      });
+    }
+    const versions = await Promise.all([
+      repository.commit(authority, commitment),
+      repository.commit(authority, commitment),
+    ]);
+    expect(versions.map((value) => value.status).sort()).toEqual([
+      "created",
+      "restored",
+    ]);
+    expect(
+      await fixture.prisma.reviewFindingPairCommitmentV1.count({
+        where: {
+          executionId: fixture.executionId,
+          workSlotId: commitment.workSlotId,
+        },
+      }),
+    ).toBe(1);
+    const first = versions[0]!;
+    const manifestHash = originalExecution.assignmentManifestHash!;
+    await fixture.prisma.reviewExecutionV2.update({
+      where: { executionId: fixture.executionId },
+      data: { assignmentManifestHash: digest("tampered") },
+    });
+    try {
+      await expect(repository.commit(authority, commitment)).rejects.toThrow(
+        "finding_pair_commitment_denied",
+      );
+    } finally {
+      await fixture.prisma.reviewExecutionV2.update({
+        where: { executionId: fixture.executionId },
+        data: { assignmentManifestHash: manifestHash },
+      });
+    }
+    expect(
+      await repository.read(
+        authority.authorizationId,
+        fixture.executionId,
+        first.commitment.workSlotId,
+      ),
+    ).toMatchObject({ commitmentHash: first.commitmentHash });
+    await expect(
+      repository.commit(authority, {
+        ...first.commitment,
+        pairs: [secondPair],
+      }),
+    ).rejects.toThrow("finding_pair_commitment_denied");
+    await expect(
+      repository.commit(
+        { ...authority, fencingToken: authority.fencingToken + 1n },
+        commitment,
+      ),
+    ).rejects.toThrow("finding_pair_commitment_denied");
+    let allowCommit!: () => void;
+    let reachedCommit!: () => void;
+    let startedRevoke!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      allowCommit = resolve;
+    });
+    const reached = new Promise<void>((resolve) => {
+      reachedCommit = resolve;
+    });
+    const revokeStarted = new Promise<void>((resolve) => {
+      startedRevoke = resolve;
+    });
+    const gatedRepository = new PrismaReviewFindingPairCommitmentRepository(
+      fixture.prisma,
+      {
+        validateFrozenPlan: validateFindingPairFrozenPlan,
+        lockSelection: async () => {
+          reachedCommit();
+          await gate;
+          return true;
+        },
+      },
+    );
+    const inFlightCommit = gatedRepository.commit(authority, commitment);
+    await reached;
+    let revokeFinished = false;
+    let revokePid = 0;
+    const revoke = fixture.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<
+        readonly { pid: number }[]
+      >`SELECT pg_backend_pid() AS pid`;
+      revokePid = rows[0]!.pid;
+      startedRevoke();
+      await acquireCurrentScopeGuards(tx, [
+        { scope: "global", mode: "exclusive" },
+      ]);
+      await tx.reviewRunAuthorization.update({
+        where: { authorizationId: authority.authorizationId },
+        data: { state: "revoked" },
+      });
+      revokeFinished = true;
+    });
+    await revokeStarted;
+    try {
+      let blocked = false;
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const rows = await fixture.prisma.$queryRaw<
+          readonly { waiting: boolean }[]
+        >`
+          SELECT (wait_event_type = 'Lock' AND wait_event = 'advisory') AS waiting
+          FROM pg_stat_activity WHERE pid = ${revokePid}`;
+        if (rows[0]?.waiting) {
+          blocked = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(blocked).toBe(true);
+      expect(revokeFinished).toBe(false);
+    } finally {
+      allowCommit();
+    }
+    await expect(inFlightCommit).resolves.toMatchObject({ status: "restored" });
+    await revoke;
+    await expect(repository.commit(authority, commitment)).rejects.toThrow(
+      "finding_pair_commitment_denied",
+    );
+  });
+});

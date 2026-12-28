@@ -1,4 +1,5 @@
 export * from "./domain/review-run-control-types";
+export * from "./domain/review-finding-pair-commitment";
 export * from "./domain/producer-release";
 export * from "./domain/review-agent-profile";
 export * from "./domain/scm-repository-identity";

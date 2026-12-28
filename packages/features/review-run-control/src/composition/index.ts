@@ -18,3 +18,5 @@ export {
 export { producerReleaseToDomain } from "../infrastructure/prisma/prisma-review-run-control-mappers";
 
 export * from "../infrastructure/prisma/prisma-review-run-companion-dispatch-repository";
+export * from "../infrastructure/prisma/prisma-review-finding-pair-commitment-repository";
+export * from "../infrastructure/finding-pair-digest";

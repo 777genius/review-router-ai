@@ -2056,6 +2056,7 @@ model ReviewProgressInstallationBudgetV1 {
 }
 
 model ReviewExecutionWorkSlotV2 {
+  findingPairCommitment    ReviewFindingPairCommitmentV1?
   executionId              String
   workSlotId               String
   planOrdinal              Int
@@ -2813,6 +2814,25 @@ model ReviewExecutionObservationRefV2 {
 
   @@unique([executionId, workSlotId])
   @@index([observationId])
+}
+
+// Reserved for the opt-in post-discovery verifier. No provider dispatch is
+// enabled by this table; each committed pair set is write-once per work slot.
+model ReviewFindingPairCommitmentV1 {
+  workSlot                 ReviewExecutionWorkSlotV2 @relation(fields: [executionId, workSlotId], references: [executionId, workSlotId], onDelete: Cascade)
+  executionId              String
+  workSlotId               String
+  authorizationId          String
+  leaseId                  String
+  fencingToken             BigInt
+  commitmentHash           String
+  commitmentCanonicalJson  String   @db.Text
+  createdAt                DateTime @default(now())
+  retainUntil              DateTime
+
+  @@id([executionId, workSlotId])
+  @@index([authorizationId, executionId])
+  @@index([retainUntil])
 }
 
 model ReviewInvestigation {
@@ -4030,6 +4050,7 @@ enum ReviewTaskKindV2 {
   pr_description
   finding_discovery
   lifecycle_revalidation
+  finding_pair_verification
   code_review
   finding_revalidation
   conflict_review

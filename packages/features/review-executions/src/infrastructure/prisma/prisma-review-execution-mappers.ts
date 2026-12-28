@@ -952,6 +952,7 @@ function taskKindFromPrisma(value: PrismaTaskKind): ReviewTaskKind {
     case PrismaTaskKind.lifecycle_revalidation:
       return ReviewTaskKind.LifecycleRevalidation;
     case PrismaTaskKind.code_review:
+    case PrismaTaskKind.finding_pair_verification:
     case PrismaTaskKind.finding_revalidation:
     case PrismaTaskKind.conflict_review:
       throw new Error("review_execution_task_kind_not_supported");
