@@ -2302,3 +2302,9 @@ The dialog displayed OpenAI Codex. The initial browser probe timed out
 on the legacy sign-in control. The next probe targets the current
 connection form and selects its device method when the choice is
 available. No device authorization was issued by the first probe.
+
+The active Codex form accepted one native connection operation. Its
+database receipt selected `browser`, which explains the absent device
+challenge. The check now selects the device option through the form and
+asserts the displayed method before submitting. No model calls or
+additional device operations were recorded.
