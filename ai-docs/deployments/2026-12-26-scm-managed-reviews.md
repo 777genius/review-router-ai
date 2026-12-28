@@ -1119,7 +1119,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | U10 | pass | Controlled stage and PG17 saved one of two, retained the successful version on reload and retried only the failed project. Server checks reject foreign repository IDs and incompatible GitLab reviewer configuration. |
 | U11 | blocked | GitHub repository pause and self-managed workspace hierarchy ran live. GitLab.com and the remaining GitHub workspace hierarchy require live rechecks. |
 | U12 | pass | The live browser covered OAuth success, cancellation, expired and conflicting returns, setup and repository details. Chromium verified long paths, failure recovery, keyboard and narrow/wide layouts in both themes. The managed status projection regression checks the row/filter states. |
-| R01 | fail | Older live GitLab.com runtime duplicated an open discussion. The replacement runtime is published and attested. Three live revisions on both GitLab targets are required. |
+| R01 | fail | Older live GitLab.com runtime duplicated an open discussion. The upstream runtime is attested. The broader stale-position recurrence fix remains local. Three live revisions on both GitLab targets are required. |
 | R02 | pass | Isolated local and Hetzner PostgreSQL crash cases preserved one submission and either recovered its receipt or recorded unknown outcome. |
 | R03 | pass | PostgreSQL simulated response loss and delayed or absent markers across all five publication kinds. A second publication was never issued. |
 | R04 | pass | Self-managed live head change superseded the stale job before execution; fresh head published and the human control note was unchanged. |
@@ -2269,8 +2269,11 @@ published immutable image digest
 `sha256:44a38b8c5fcb7e08ae9ba9b3cb4eb5b165f787cf392f8ef09e0a59126b6e3014`.
 The run verified its attestation and anonymous pull. A separate
 `gh attestation verify` also succeeded with the repository, signer
-workflow and source SHA pinned. This replaces the runtime artifact
-prerequisite for the live recurrence rerun.
+workflow and source SHA pinned. This provides an official runtime for the
+upstream open-thread fix. The engine is missing the local
+`51fddecb` change that matches verified repeated findings across stale
+positions. That revision still needs a published artifact to qualify
+the broader recurrence fix.
 
 The fresh-issuer OAuth retry reached GitLab's sign-in URL and timed
 out waiting for browser navigation. No Codex device request was
