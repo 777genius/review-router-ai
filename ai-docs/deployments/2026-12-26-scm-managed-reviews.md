@@ -2230,3 +2230,10 @@ ID and no added usage. The job exited 1. This verifies transport and
 protected session exchange without a model binding. The authorization
 endpoint deliberately returns a generic refusal. The next probe
 reads the service's existing safe denial category from its local log.
+
+The repeat protected job again exchanged its session (HTTP 200) and
+received HTTP 403 for review authorization. The existing denial hook
+did not emit a reason, so the check has not established where the
+authorize handler refused the request. Prepared a disposable API loader
+probe that captures only an allowlisted error code at the route catch
+site, with the HTTP response and deployed files unchanged.
