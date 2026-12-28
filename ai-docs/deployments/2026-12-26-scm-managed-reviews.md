@@ -1872,3 +1872,9 @@ a protected, project-2-only registration that accepts untagged jobs.
 Runner 5 is absent from the preserved R09 guest configs. Reuse the
 project and recover its managed registration or create an equivalent
 scoped replacement before dispatching a managed job.
+
+Recovered the location of the original managed runner on the isolated
+Debian guest. Container `r09-managed-runner` is stopped, and
+`/srv/rr-r09-managed-runner/config.toml` identifies Docker runner 5.
+The other container on that guest is runner 2 for a different project.
+No registration was changed. The guest was stopped after inspection.
