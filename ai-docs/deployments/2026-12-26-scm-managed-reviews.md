@@ -2013,3 +2013,10 @@ passed on both dedicated Web and API hostnames. Brave could not open
 the manifest form because its task-group extension was unavailable.
 The local form awaits manual confirmation. The existing broad-scope
 GitHub App was not modified.
+
+The GitHub-isolated candidate API served health over the dedicated
+HTTPS hostname on Hetzner. The temporary proxy exposed only health
+and returned 404 for the webhook route. Standalone Node could not
+load an extensionless workspace import from the compiled entrypoint;
+the source entrypoint with the existing tsx loader passed. The API
+and proxy were stopped. GitHub App confirmation remains pending.
