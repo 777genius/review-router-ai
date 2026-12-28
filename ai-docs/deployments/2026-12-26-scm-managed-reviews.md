@@ -2455,3 +2455,12 @@ so the collector recorded `unclassified`. The review completed partially
 and the job failed. The earlier request retains its independent
 `effect_unknown` status. The disposable GitLab and runner guests and
 Gateway were stopped after the run.
+
+An independent follow-up used an expanded allowlist for relay error
+codes. It installed the test project, saved its Codex reviewer and
+started protected job 38 for head
+`ab459d2342de4e2381eb14fb9927cbd900ea33e0`. The job failed before the
+session exchange reached the temporary ingress. No authorization or
+usage was recorded and the new error collector did not observe a model
+response. The earlier `not_dispatched` diagnostic remains the last
+observed model refusal. The temporary guests and Gateway stopped.
