@@ -1906,3 +1906,12 @@ request and generated the authorize URL on the exact issuer returned
 by discovery. The test stopped at the authorization redirect, before
 consent or registration. The GitLab config was restored, verified and
 synced to disk before shutdown.
+
+The browser signed in as the isolated GitLab user on the new issuer
+and returned to ReviewRouter. It verified the callback shown on the
+manual OAuth setup screen against the test application configured in
+GitLab. GitLab CE 19.7 required the application's organization ID.
+After assigning the test login application's organization, the browser
+reached the setup consent step. The harness stopped before consent;
+the new issuer had no persisted grant. Teardown restored the login
+callback and guest config and removed the temporary test app.
