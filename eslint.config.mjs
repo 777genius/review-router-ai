@@ -76,7 +76,9 @@ export default [
   },
   // Google tag commands require the native arguments object in the data layer.
   {
-    files: ["apps/web/src/features/marketing/interface/analytics/landing-analytics.tsx"],
+    files: [
+      "apps/web/src/features/marketing/interface/analytics/landing-analytics.tsx",
+    ],
     rules: { "prefer-rest-params": "off" },
   },
   // Two sign-in modes per deployment behind one composition port. The Identity
