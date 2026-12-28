@@ -2,6 +2,10 @@ import {
   validateReviewLifecycleAssignmentPlan,
   type ReviewLifecycleAssignmentPlan,
 } from "./review-lifecycle-assignment-plan";
+import {
+  parseFindingPairPlanV1,
+  type FindingPairPlanV1,
+} from "@reviewrouter/shared";
 export const reviewExecutionAbsoluteMaxWorkSlots = 256;
 export const reviewExecutionAbsoluteMaxAttemptBudget = 32;
 export const reviewExecutionAbsoluteMaxProjectionBytes = 2 * 1024 * 1024;
@@ -124,8 +128,9 @@ export type ReviewWorkSlot = ReviewWorkSlotPlan & {
 };
 
 export type ReviewAssignmentManifest = Readonly<{
-  manifestVersion: 1 | 2;
+  manifestVersion: 1 | 2 | 3;
   lifecyclePlan?: ReviewLifecycleAssignmentPlan;
+  pairPlan?: FindingPairPlanV1;
   assignments: readonly Readonly<{
     workSlotId: string;
     paths: readonly string[];
@@ -406,9 +411,10 @@ export function canonicalReviewAssignmentManifestHashPreimage(
       parsed !== null &&
       typeof parsed === "object" &&
       !Array.isArray(parsed) &&
-      (parsed as Record<string, unknown>).manifestVersion === 2
+      ((parsed as Record<string, unknown>).manifestVersion === 2 ||
+        (parsed as Record<string, unknown>).manifestVersion === 3)
     )
-      version = 2;
+      version = (parsed as Record<string, number>).manifestVersion!;
   } catch {
     /* Historical v1 preimages accepted arbitrary strings. */
   }
@@ -426,10 +432,15 @@ export function validateReviewAssignmentManifest(
     "eligiblePaths",
     "uncoveredPaths",
     "excludedPaths",
-    ...(root.manifestVersion === 2 ? ["lifecyclePlan"] : []),
+    ...(root.manifestVersion === 2 || root.manifestVersion === 3
+      ? ["lifecyclePlan"]
+      : []),
+    ...(root.manifestVersion === 3 ? ["pairPlan"] : []),
   ]);
   if (
-    (root.manifestVersion !== 1 && root.manifestVersion !== 2) ||
+    (root.manifestVersion !== 1 &&
+      root.manifestVersion !== 2 &&
+      root.manifestVersion !== 3) ||
     !Array.isArray(root.assignments)
   ) {
     throw new Error("review_assignment_manifest_shape_invalid");
@@ -505,16 +516,25 @@ export function validateReviewAssignmentManifest(
     throw new Error("review_assignment_manifest_path_count_out_of_bounds");
   }
   if (
-    root.manifestVersion === 2 &&
+    (root.manifestVersion === 2 || root.manifestVersion === 3) &&
     new TextEncoder().encode(canonicalObjectJson(root.lifecyclePlan))
       .byteLength >
       64 * 1024
   )
     throw new Error("review_lifecycle_assignment_bounds_invalid");
   const lifecyclePlan =
-    root.manifestVersion === 2
+    root.manifestVersion === 2 || root.manifestVersion === 3
       ? validateReviewLifecycleAssignmentPlan(
           root.lifecyclePlan,
+          assignments,
+          knownWorkSlotIds,
+        )
+      : undefined;
+  const pairPlan =
+    root.manifestVersion === 3 && lifecyclePlan
+      ? parseFindingPairPlanV1(
+          root.pairPlan,
+          lifecyclePlan,
           assignments,
           knownWorkSlotIds,
         )
@@ -527,6 +547,7 @@ export function validateReviewAssignmentManifest(
   return {
     manifestVersion: root.manifestVersion,
     ...(lifecyclePlan ? { lifecyclePlan } : {}),
+    ...(pairPlan ? { pairPlan } : {}),
     assignments,
     eligiblePaths,
     uncoveredPaths,

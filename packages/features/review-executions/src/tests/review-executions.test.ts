@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import findingPairGolden from "./fixtures/finding-pair-manifest-v3.golden.json";
 import {
   CurrentReviewRevisionStatus,
   DispatchDueReviewRequestedIntents,
@@ -1533,6 +1534,28 @@ describe("start and admission saga", () => {
         }),
       ]),
     );
+  });
+
+  it("rejects a valid v3 manifest until pair authority and reservation exist", async () => {
+    const store = new InMemoryReviewExecutionStore();
+    const useCase = startUseCase(store, {
+      authorizationRevision: revision,
+      revisions: [revision],
+    });
+    const base = startInput("execution-manifest-v3-disabled");
+    const result = await useCase.execute({
+      ...base,
+      workSlots: findingPairGolden.knownWorkSlotIds.map((id) =>
+        slotFixture(id, false, 1),
+      ),
+      assignmentManifestCanonicalJson: findingPairGolden.canonicalJson,
+      assignmentManifestHash: findingPairGolden.manifestHash,
+    });
+    expect(result).toMatchObject({
+      status: StartReviewExecutionStatus.AssignmentManifestRejected,
+      rejectionReason: "review_pair_verification_not_enabled",
+    });
+    expect(await store.findExecution(base.executionId)).toBeNull();
   });
 
   it("persists v2 zero-work lifecycle inventory under the same admitted plan identity", async () => {

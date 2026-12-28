@@ -1210,6 +1210,9 @@ importers:
       '@reviewrouter/platform-db':
         specifier: workspace:*
         version: link:../../platform/db
+      '@reviewrouter/shared':
+        specifier: workspace:*
+        version: link:../../shared
 
   packages/features/review-history:
     dependencies:
