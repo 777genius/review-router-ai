@@ -2252,3 +2252,9 @@ and zero active account bindings. Runtime snapshot capture refuses
 a missing workspace configuration. No model usage was added. The
 next funded acceptance run needs an authorized test binding and a
 saved reviewer in this new issuer workspace.
+
+Restarted the isolated native Gateway for enrollment preflight. Its
+supervisor emitted the documented `ready` marker. A generic HTTP
+health probe found no supported path, so this is process readiness
+only. Stopped the supervisor container. The existing model custody
+was not modified and no device enrollment was initiated.
