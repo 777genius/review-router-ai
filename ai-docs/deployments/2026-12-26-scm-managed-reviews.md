@@ -2020,3 +2020,9 @@ and returned 404 for the webhook route. Standalone Node could not
 load an extensionless workspace import from the compiled entrypoint;
 the source entrypoint with the existing tsx loader passed. The API
 and proxy were stopped. GitHub App confirmation remains pending.
+
+The compiled API starts on Hetzner when invoked with the deployment
+command's `--conditions=production` flag. The earlier direct Node probe
+omitted this flag. The stage branch was also synchronized with main,
+combining the upstream analytics component with the flex footer layout.
+Web typecheck passed.
