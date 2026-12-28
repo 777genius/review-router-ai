@@ -2589,3 +2589,7 @@ its authenticated App endpoint returned 404. Temporary local and host App
 credentials were removed; the stage processes stopped, both VMs were inactive,
 and listeners on 80, 443, 38580 and 38581 were closed. U07 and U11 GitHub
 live transitions were not performed by this attempt.
+
+The upstream Action CI run 52301199831 completed successfully for exact
+head `1e178481d0c8aa28d8ed1beede5d12b0e5e825e7`. The PR remains draft:
+this build result does not qualify R01 or authorize a runtime release.
