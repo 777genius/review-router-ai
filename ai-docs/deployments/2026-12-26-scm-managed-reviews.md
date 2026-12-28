@@ -2126,3 +2126,10 @@ Reused the existing inert GitHub key and the earlier isolated Gateway
 policies. The compiled API then listened with Relay and run control
 enabled on the fresh clone. No live GitHub credentials were used.
 The GitLab stage was restored without dispatch.
+
+The paired API and worker rehearsal again passed protected setup.
+The worker reported one cycle but no authority row. The worker feature
+is gated separately by `REVIEW_ROUTER_REVIEW_V2_WORKER_ENABLED`, omitted
+from the inherited launch configuration. Prepared a new clone and
+explicitly enabled the worker feature in the next launcher. The
+previous snapshot and temporary endpoints were stopped.
