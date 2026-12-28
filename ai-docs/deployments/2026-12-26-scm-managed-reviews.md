@@ -2038,3 +2038,10 @@ An approved direct HTTPS reverse proxy returned HTTP 200 through
 ngrok, but the OIDC discovery body did not verify the selected issuer.
 Both routes were stopped and the isolated GitLab configuration was
 restored. Neither route changed the ReviewRouter denied CIDRs.
+
+The corrected ngrok-to-Hetzner proxy preserved the GitLab issuer host.
+Public discovery returned the exact allocated HTTPS issuer and a JWKS
+URL under it without changing the ReviewRouter egress deny list.
+The paired Web hostname then returned a TLS error before the OAuth
+form could run. The probe stopped both proxies and restored the
+original GitLab configuration.
