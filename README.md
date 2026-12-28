@@ -1,12 +1,14 @@
 # ReviewRouter
 
-AI code review for GitHub/Gitlab pull requests, powered by [OpenCodeReview](https://github.com/alibaba/open-code-review).
-Run reviews in GitHub/Gitlab Actions with your own AI providers; manage findings, models
-and review rules in one dashboard.
+Open-source AI code review for GitHub pull requests and GitLab merge requests, powered by [OpenCodeReview](https://github.com/alibaba/open-code-review).
+Run reviews in GitHub Actions or GitLab CI/CD with your own supported AI providers;
+manage findings, models and review rules in one dashboard.
 
 [Set up your reviewer now](https://reviewrouter.org) with a guided setup.
 
-[Self-host](./docs/operations/review-router-self-hosted-end-to-end.md) · [Documentation](./docs/README.md)
+[Self-host](./docs/operations/review-router-self-hosted-end-to-end.md) · [GitLab setup and limits](./docs/capabilities.md#gitlab) · [Documentation](./docs/README.md)
+
+Guides: [open-source AI code review](https://reviewrouter.org/ai-code-review/open-source) · [self-hosted setup](https://reviewrouter.org/ai-code-review/self-hosted) · [GitHub pull requests](https://reviewrouter.org/ai-code-review/github) · [GitLab merge requests](https://reviewrouter.org/ai-code-review/gitlab)
 
 ## Dashboard preview
 

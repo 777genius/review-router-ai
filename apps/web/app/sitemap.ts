@@ -4,6 +4,18 @@ import { reviewRouterWebUrl } from "../src/features/site-identity/public";
 const publicRoutes = [
   { path: "/", priority: 1, lastModified: "2026-05-29" },
   { path: "/getting-started", priority: 0.9, lastModified: "2026-05-27" },
+  {
+    path: "/ai-code-review/open-source",
+    priority: 0.8,
+    lastModified: "2026-12-27",
+  },
+  {
+    path: "/ai-code-review/self-hosted",
+    priority: 0.8,
+    lastModified: "2026-12-27",
+  },
+  { path: "/ai-code-review/github", priority: 0.8, lastModified: "2026-12-27" },
+  { path: "/ai-code-review/gitlab", priority: 0.8, lastModified: "2026-12-27" },
   { path: "/providers", priority: 0.86, lastModified: "2026-11-28" },
   { path: "/security", priority: 0.85, lastModified: "2026-05-27" },
   { path: "/privacy", priority: 0.8, lastModified: "2026-05-16" },
