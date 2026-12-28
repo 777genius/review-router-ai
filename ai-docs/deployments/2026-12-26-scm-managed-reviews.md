@@ -2155,3 +2155,11 @@ were stopped. A database readback confirmed the newly activated
 workspace had zero active account bindings and its issuer-specific
 actor owned no provider account. A funded run needs a scoped binding
 from the existing test account or a fresh test enrollment.
+
+The old one-time grant page was scoped to the earlier R01 donor
+workspace, which is absent from the current clone. The only active
+Codex connection in this clone is owned by the earlier Basic
+workspace, with one active binding there. It is not owned by the
+new issuer actor. No binding or custody was changed. A new live run
+must obtain an authorized scoped grant from that owner or enroll a
+test account in the new workspace.
