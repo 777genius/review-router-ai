@@ -1850,3 +1850,10 @@ before enabling the runner. The bounded probes stopped both guests.
 Verified the GitLab sign-in route on Hetzner over a loopback SSH
 forward to guest port 8080. It returned HTTP 200 after GitLab startup.
 The forwarding process and guest were stopped after the probe.
+
+With GitLab and R09 running together, the host-side SSH forward again
+returned HTTP 200. The R09 guest could not reach that host loopback
+listener through its default QEMU gateway (HTTP 000). The probe stopped
+before reading or verifying the registration token, and stopped both
+guests. The next transport needs an explicit guest forward limited to
+the existing allowed host alias and the single test listener.
