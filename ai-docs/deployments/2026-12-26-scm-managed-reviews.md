@@ -2354,3 +2354,24 @@ The GitLab and Debian snapshot units were inactive, the Gateway container
 had exited, and both public ingress processes were stopped. No funded
 review was dispatched. A fresh device confirmation is needed to resume
 the funded self-managed run.
+
+### Confirmed Codex and workspace reviewer on the replacement Gateway
+
+The retained Gateway refused startup and its authority evidence was
+preserved. A separate Gateway with fresh kernel and native databases,
+a separate authority directory and the test CA bundle reported ready.
+The user completed the Codex device challenge. The personal connect
+operation became `applied`, with one active source and a personal
+binding. The service retired gracefully after the run.
+
+The same test user signed in on a fresh GitLab ingress and reused the
+confirmed Codex account. The disposable database clone retired only
+the prior test issuer registration to stay within the normal
+three-instance limit. The authenticated browser added the account to
+the intended workspace through the Accounts access dialog and saved
+OpenAI Codex as the workspace default. The exact test workspace
+contained one active binding, one active review configuration and one
+provider profile. The browser's expectation that the dialog disappear
+timed out after the save had persisted. The runner launcher now checks
+the persisted configuration version with its Gateway binding before
+dispatch. This checkpoint recorded no new run authorization or usage.
