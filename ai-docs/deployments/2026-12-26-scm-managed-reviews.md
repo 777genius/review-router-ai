@@ -2069,3 +2069,11 @@ submitting setup authorization, despite the browser missing the
 intermediate redirect. The next browser check accepts either the
 consent page or the successful callback before opening project setup.
 The stage was restored after this probe.
+
+The combined registration and setup attempt reached GitLab
+`/oauth/authorize` after application save. The consent control did
+not become actionable within the test window. Database readback
+confirmed the new instance and no grant for its exact origin. The
+next browser probe distinguishes a consent control, sign-in prompt,
+ngrok interstitial and OAuth validation error. The start-state clone
+was prepared and the previous stage restored.
