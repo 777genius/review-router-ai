@@ -2030,3 +2030,11 @@ Web typecheck passed.
 After the application main merge, `pnpm check:fast` passed and the
 focused dashboard tabs, provider list and pause suites passed all
 38 tests. The GitHub App manifest still awaits confirmation.
+
+The configured ngrok account served a plain HTTPS preflight after
+updating a disposable copy of the local agent. The Hetzner host
+rejected workstation SSH forwarding under its existing policy.
+An approved direct HTTPS reverse proxy returned HTTP 200 through
+ngrok, but the OIDC discovery body did not verify the selected issuer.
+Both routes were stopped and the isolated GitLab configuration was
+restored. Neither route changed the ReviewRouter denied CIDRs.
