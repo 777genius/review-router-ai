@@ -2221,3 +2221,12 @@ artifact handling. No allowed CLI error code was emitted in the trace,
 and authorization and usage did not change. The next diagnostic records
 only the HTTP status at the session-exchange and review-authorize routes
 and the numeric job exit status. Snapshot resources were stopped.
+
+On the live protected job at head
+`b079892cf89acabe97c4011f61d8e3a7e32b613b`, the scoped HTTPS proxy
+observed session exchange HTTP 200 and review-run authorization HTTP
+403. PostgreSQL recorded one admitted changed line, no authorization
+ID and no added usage. The job exited 1. This verifies transport and
+protected session exchange without a model binding. The authorization
+endpoint deliberately returns a generic refusal. The next probe
+reads the service's existing safe denial category from its local log.
