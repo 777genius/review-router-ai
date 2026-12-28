@@ -1920,3 +1920,8 @@ A repeat browser run verified login and the new setup callback again,
 then timed out before the manual application save was confirmed. The
 next probe captures the form result code instead of relying on the
 success notice. The guest configuration was restored after the run.
+
+A later rehearsal stopped at public OIDC discovery before Web or the
+registration form. It restored the guest configuration and stopped the
+tunnel. The two local instance registration suites passed all 25 tests.
+The stage harness now records the HTTP status when discovery fails.
