@@ -2191,3 +2191,11 @@ authorization, with no authorization ID. Authorization and usage
 counts stayed at 11 and 17. Both snapshots were discarded. Prepared
 a fresh clone and a test that classifies the job trace before shutdown
 without printing raw trace lines or credentials.
+
+The trace rehearsal submitted a second exact-head request for MR !3
+at `89aeca21ed42f39d284e5e83a51cea592bd910e7` and captured pipeline 40.
+The supervisor stopped both guests before the trace was collected.
+The database still showed awaiting authorization, no authorization
+ID and 17 usage rows. The next launcher reads the pipeline ID
+immediately after dispatch and polls its jobs before any further
+worker cycles. Prepared a new isolated clone for that run.
