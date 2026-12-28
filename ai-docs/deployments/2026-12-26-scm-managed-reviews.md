@@ -1899,3 +1899,10 @@ discovery probe. The returned issuer matched the new origin exactly and
 its JWKS URL used that same origin. The original GitLab configuration
 was restored and compared byte-for-byte, then the guest and tunnel
 were stopped. No ReviewRouter registration or pipeline was created.
+
+A paired temporary Web and GitLab deployment verified the first OAuth
+step on the cloned stage. Auth.js accepted the CSRF-protected sign-in
+request and generated the authorize URL on the exact issuer returned
+by discovery. The test stopped at the authorization redirect, before
+consent or registration. The GitLab config was restored, verified and
+synced to disk before shutdown.
