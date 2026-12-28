@@ -1846,3 +1846,7 @@ guest loopback port 8080, where the HTTP response advanced from 502 to
 404 on the health path as services started. Verify the real sign-in
 route over the guest connection and use a private forward to port 8080
 before enabling the runner. The bounded probes stopped both guests.
+
+Verified the GitLab sign-in route on Hetzner over a loopback SSH
+forward to guest port 8080. It returned HTTP 200 after GitLab startup.
+The forwarding process and guest were stopped after the probe.
