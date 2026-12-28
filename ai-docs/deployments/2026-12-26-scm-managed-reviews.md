@@ -2214,3 +2214,10 @@ not prove that the review CLI executed. The job still failed and
 authorization and usage were unchanged. The next run records GitLab
 trace section boundaries and approved execution-failure categories
 in addition to the command markers. The snapshots were stopped.
+
+The GitLab trace confirms job 38 reached `step_script` and echoed
+both the protected fetch and review commands. It then entered failure
+artifact handling. No allowed CLI error code was emitted in the trace,
+and authorization and usage did not change. The next diagnostic records
+only the HTTP status at the session-exchange and review-authorize routes
+and the numeric job exit status. Snapshot resources were stopped.
