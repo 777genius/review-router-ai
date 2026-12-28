@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
 import { performance } from "node:perf_hooks";
 import Fastify from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +16,10 @@ import {
   type ReviewRunCompanionDispatchClaim,
   type ReviewRunCompanionDispatch,
 } from "@reviewrouter/features-review-run-control";
-import { PrismaReviewRunCompanionDispatchRepository } from "@reviewrouter/features-review-run-control/composition";
+import {
+  PrismaReviewRunCompanionDispatchRepository,
+  PrismaReviewFindingPairHoldRepository,
+} from "@reviewrouter/features-review-run-control/composition";
 import {
   reviewModelDispatchContract,
   reviewModelDispatchCapacity128Contract,
@@ -582,6 +586,7 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
     frozenCapacity128 = capacity128,
     nativeRetry = false,
     gatewayDeadline?: Date,
+    findingPairHoldsEnabled = false,
   ): Promise<Fixture> {
     const prefix = `model-dispatch-test-${randomUUID()}`;
     const deadline = new Date(Date.now() + 600_000).toISOString();
@@ -707,6 +712,9 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
         runtimeSnapshotCanonicalJson,
         modelDispatchProfile: profile,
         skipInitialLease: true,
+        ...(findingPairHoldsEnabled
+          ? { findingPairHoldsEnabled: true as const }
+          : {}),
         ...(nativeRetry ? { deadlineAt: new Date(deadline) } : {}),
         ...(gatewayDeadline
           ? { authorizationDeadlineAt: gatewayDeadline }
@@ -791,6 +799,147 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
       data: { state: "exhausted" },
     });
   }
+
+  it("serializes a pair hold against ordinary dispatch and restores without another budget unit", async () => {
+    const f = await fixture(
+      1,
+      "runner_local_responses",
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    );
+    const base = await f.acquireClaim(0);
+    const dispatch = claim(base, f);
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    const result = await Promise.allSettled([
+      holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+      f.repository.claim(dispatch),
+    ]);
+    expect(result.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rows = await f.prisma.$queryRaw<
+      readonly { count: bigint }[]
+    >`SELECT COUNT(*) AS "count" FROM "ReviewFindingPairHoldV1" WHERE "authorizationId" = ${base.authorizationId}`;
+    const reserved = await f.prisma.reviewRunCompanionDispatchV1.count({
+      where: { authorizationId: base.authorizationId },
+    });
+    expect(Number(rows[0]!.count) + reserved).toBe(1);
+    if (Number(rows[0]!.count)) {
+      await expect(
+        holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+      ).resolves.toMatchObject({
+        status: "restored",
+        routeIdentityHash: f.budget.routeIdentityHash,
+      });
+      await expect(f.repository.claim(dispatch)).rejects.toMatchObject({
+        code: "model_dispatch_budget_exhausted",
+      });
+    } else {
+      await expect(
+        holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+      ).rejects.toThrow("finding_pair_hold_budget_exhausted");
+    }
+  });
+
+  it("reserves one unit for pair while retaining the remaining dispatch capacity", async () => {
+    const f = await fixture(
+      2,
+      "runner_local_responses",
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    );
+    const base = await f.acquireClaim(0);
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    await expect(
+      holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+    ).resolves.toMatchObject({
+      status: "created",
+    });
+    await finish(f, claim(base, f));
+    await expect(f.repository.claim(claim(base, f, 2))).rejects.toMatchObject({
+      code: "model_dispatch_budget_exhausted",
+    });
+  });
+
+  it("does not create a pair hold when ordinary dispatch has exhausted the budget", async () => {
+    const f = await fixture(
+      1,
+      "runner_local_responses",
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    );
+    const base = await f.acquireClaim(0);
+    await finish(f, claim(base, f));
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    await expect(
+      holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+    ).rejects.toThrow("finding_pair_hold_budget_exhausted");
+  });
+
+  it("rechecks revocation after the current-scope guard", async () => {
+    const f = await fixture(
+      1,
+      "runner_local_responses",
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    );
+    const base = await f.acquireClaim(0);
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    let unlock!: () => void;
+    let locked!: () => void;
+    const lockedPromise = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const unlockPromise = new Promise<void>((resolve) => {
+      unlock = resolve;
+    });
+    const revoke = f.prisma.$transaction(async (tx) => {
+      await acquireCurrentScopeGuards(tx, [
+        { scope: "global", mode: "exclusive" },
+      ]);
+      locked();
+      await unlockPromise;
+      await tx.reviewMutationAuthority.update({
+        where: {
+          scmRepositoryIdentityId_laneKind: {
+            scmRepositoryIdentityId: f.scope.scmRepositoryIdentityId,
+            laneKind: "hosted_reviewrouter_app",
+          },
+        },
+        data: { epoch: { increment: 1 } },
+      });
+    });
+    await lockedPromise;
+    const pending = holds.reserve({
+      authorizationId: base.authorizationId,
+      ...f.scope,
+    });
+    unlock();
+    await revoke;
+    await expect(pending).rejects.toThrow("finding_pair_hold_denied");
+  });
 
   it.each([false, true])(
     "serializes duplicate claims, preserves unknown fences and never refunds positively unpaid reservations (capacity128=%s)",

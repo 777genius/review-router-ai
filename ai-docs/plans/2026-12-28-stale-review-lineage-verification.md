@@ -85,3 +85,11 @@ explicitly refuses starting v3 executions. Authentication capability,
 server-owned budget reservation, production scheduling, dispatch, restart
 reconciliation and thread-reply publication are still unimplemented;
 no model operation has been enabled by this work.
+
+A further disabled V3-only hold prototype serializes reservation against the
+existing companion-dispatch budget. PostgreSQL 17 tests covered concurrent
+hold versus dispatch, exhausted limits and revocation; the existing dispatch
+also passed with the hold gate off and the new table absent. This is not an
+activation guarantee: before enabling it, all writers require a real rollout
+fence and the hold table needs an authority/ACL model. V4 Gateway reservation,
+consumption, signed checkout and publication remain open.

@@ -45,6 +45,8 @@ type ManifestFacts = Readonly<{
   workSlotId: string;
 }>;
 type DispatchDependencies = Readonly<{
+  /** Internal server rollout gate; never selected from request input. */
+  findingPairHoldsEnabled?: true;
   validateManifest(
     authorization: ReviewRunAuthorization,
     slot: ManifestFacts,
@@ -383,7 +385,12 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         const reserved = await tx.reviewRunCompanionDispatchV1.count({
           where: { authorizationId: input.authorizationId },
         });
-        if (reserved >= budget.maxRequests)
+        const held = this.dependencies.findingPairHoldsEnabled
+          ? await tx.$queryRaw<
+              readonly { count: bigint }[]
+            >`SELECT COUNT(*) AS "count" FROM "ReviewFindingPairHoldV1" WHERE "authorizationId" = ${input.authorizationId}`
+          : [];
+        if (reserved + Number(held[0]?.count ?? 0n) >= budget.maxRequests)
           fail("model_dispatch_budget_exhausted");
         const uncertain = await tx.reviewRunCompanionDispatchV1.count({
           where: {

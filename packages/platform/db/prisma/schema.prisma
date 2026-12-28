@@ -1582,6 +1582,7 @@ model ReviewSafetyEmergencyControl {
 }
 
 model ReviewRunAuthorization {
+  findingPairHold                                         ReviewFindingPairHoldV1?
   gatewayAllocationExecutions                             ReviewRunGatewayAllocationExecution[]
   authorizationId                                         String                                @id
   version                                                 Int                                   @default(1)
@@ -1624,6 +1625,14 @@ model ReviewRunAuthorization {
   @@unique([workspaceId, repositoryConnectionId, scmRepositoryIdentityId, sourceRunId, sourceRunAttempt, protocolOfferHash])
   @@index([repositoryConnectionId, pullRequestNumber, state, expiresAt])
   @@index([producerReleaseId, state])
+}
+
+model ReviewFindingPairHoldV1 {
+  authorizationId   String                 @id
+  routeIdentityHash String
+  snapshotHash      String
+  createdAt         DateTime               @default(now())
+  authorization     ReviewRunAuthorization @relation(fields: [authorizationId], references: [authorizationId], onDelete: Cascade)
 }
 
 model ReviewRunGatewayAllocationExecution {

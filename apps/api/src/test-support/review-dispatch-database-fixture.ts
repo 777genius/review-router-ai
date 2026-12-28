@@ -54,6 +54,7 @@ export async function createReviewDispatchDatabaseFixture(
     sourceRunId?: string;
     reviewRevisionHash?: string;
     githubRepositoryId?: bigint;
+    findingPairHoldsEnabled?: true;
   } = {},
 ) {
   const providerVoteIdentityHash = digest(`${prefix}-vote`);
@@ -69,6 +70,9 @@ export async function createReviewDispatchDatabaseFixture(
   const prisma = createPrismaClient({ databaseUrl: databaseUrl, poolMax: 8 });
   const executions = new PrismaReviewExecutionStore(prisma);
   const repository = new PrismaReviewRunCompanionDispatchRepository(prisma, {
+    ...(options.findingPairHoldsEnabled
+      ? { findingPairHoldsEnabled: true as const }
+      : {}),
     lockSelection: async () => true,
     validateManifest(_authorization, slot, manifest) {
       if (
