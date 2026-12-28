@@ -2346,3 +2346,11 @@ The merged candidate passed `pnpm check:fast`, including all 57
 package typechecks. The continuous Hetzner run completed protected
 installation and displayed a fresh Codex device challenge. The funded
 runner is gated on completion of that connection and reviewer setup.
+
+The continuous run ended after the 15-minute device confirmation window.
+Its Codex operation reached `unknown` with no result account. Review
+authorization and usage remained at the template counts of 11 and 17.
+The GitLab and Debian snapshot units were inactive, the Gateway container
+had exited, and both public ingress processes were stopped. No funded
+review was dispatched. A fresh device confirmation is needed to resume
+the funded self-managed run.
