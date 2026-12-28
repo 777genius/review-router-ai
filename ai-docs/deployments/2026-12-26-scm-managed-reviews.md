@@ -2006,3 +2006,10 @@ isolated fixture without affecting other repositories. The previously
 scoped app was deleted during teardown, and the alternate test slug
 was not visible to the current GitHub API credentials. No app or
 installation was modified.
+
+Prepared a private single-fixture GitHub App manifest and a separate
+PostgreSQL clone for the next GitHub run. Direct HTTPS validation
+passed on both dedicated Web and API hostnames. Brave could not open
+the manifest form because its task-group extension was unavailable.
+The local form awaits manual confirmation. The existing broad-scope
+GitHub App was not modified.
