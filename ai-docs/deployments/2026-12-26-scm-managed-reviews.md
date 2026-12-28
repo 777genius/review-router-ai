@@ -2391,3 +2391,19 @@ live native catalog from the replacement Gateway, observed its relay
 policy and captured the saved runtime configuration. The probe did
 not authorize a review or call the model. Capture in isolation does
 not establish that the live authorization transaction can commit.
+
+The instrumented replay identified `provider_vote_lane_unavailable`.
+The staging launcher had loaded the baseline vote lanes but omitted
+the approved OCR lane from `votes.env`. Loading that file gave
+protected session exchange HTTP 200, authorization HTTP 201, runtime
+configuration HTTP 200 and GitLab metadata HTTP 200. Project 2
+MR !3 at `ac8456429bd52a9a8af5c8c4e805c8927d2d6eb1` ran as job 38 on
+runner 5. Its engine still failed before creating an execution or
+Gateway allocation. There were zero usage calls and publication
+attempts in the workspace.
+
+The signed engine uses `/api/action/v2/*` for the review execution and
+publication flow. Both temporary proxy layers sent those paths to the
+wrong upstream. The temporary launcher now routes the paths to the
+ReviewRouter API. A superseded diagnostic was stopped before MR
+dispatch, and teardown was verified before starting the corrected run.
