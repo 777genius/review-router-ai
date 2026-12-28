@@ -1826,3 +1826,14 @@ The temporary Web and tunnel units were no longer active. The dedicated
 runner guest rejected the local SSH connection at port 38542. The
 runner needs to be brought up and checked against the isolated GitLab
 project before scheduling another live pipeline.
+
+### Runner recovery preflight
+
+Both dedicated Hetzner guests booted and accepted SSH. The older
+`gl-runner` container was stopped and pointed to an expired temporary
+origin. Its GitLab registration (runner 1, project 1) was inactive.
+The R09 guest retained separate stopped Docker runner containers
+`r09-basic` and `r09-sibling`. The GitLab database had no pending or
+running jobs during inspection. Both inspected guests were stopped
+afterward. A live run needs the matching project runner and a reachable
+isolated GitLab origin.
