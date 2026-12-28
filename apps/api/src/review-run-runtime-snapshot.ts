@@ -59,6 +59,7 @@ import {
   type ReviewRunReviewerV4,
   type ReviewRunGatewayAllocation,
   parseReviewRunRuntimeSnapshot,
+  parseReviewRunAdmissionSnapshot,
   parseProducerPrDescriptionProfile,
   parseProducerLifecycleVerificationProfile,
   reviewAgentExecutionProviderKind,
@@ -1415,7 +1416,7 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
   isAdmissionFresh(candidate: ReviewRunAuthorizationCandidate): boolean {
     if (!this.nativePolicySource) return true;
     try {
-      const snapshot = parseReviewRunRuntimeSnapshot(
+      const snapshot = parseReviewRunAdmissionSnapshot(
         candidate.runtimeSnapshotCanonicalJson,
       );
       if (!snapshot) return false;
@@ -1438,7 +1439,7 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
     transaction: Prisma.TransactionClient,
     candidate: ReviewRunAuthorizationCandidate,
   ): Promise<boolean> {
-    const original = parseReviewRunRuntimeSnapshot(
+    const original = parseReviewRunAdmissionSnapshot(
       candidate.runtimeSnapshotCanonicalJson,
     );
     if (!original) return false;

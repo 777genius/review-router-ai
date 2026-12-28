@@ -103,3 +103,12 @@ rights at rollout. This fence does not prove that Gateway execution cannot
 bypass the ledger, or protect the parent authorization from trusted-runtime
 SQL. It must remain disabled as a product capability until those boundaries,
 reservation consumption and mixed-version rollout are qualified.
+
+An isolated V6 authorization foundation adds a versioned snapshot and
+storage CHECK while leaving the public authorize path disabled before any
+write or bearer issuance. Existing runtime/checkout paths reject V6. Local
+unit tests and PG17 repository fixtures cover snapshot roundtrip, immutable
+owner restoration, and the old relay refusal. The PG tests use controlled
+admission fixtures and do not prove a production Gateway call. Delivery of
+the capability, a per-allocation ledger for every V6 relay request, the
+reserved pair request, and safe publication/reconciliation are still open.

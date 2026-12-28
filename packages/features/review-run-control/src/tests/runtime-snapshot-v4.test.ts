@@ -2,6 +2,10 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../domain/review-run-control-types";
 import {
+  createReviewRunRuntimeSnapshotV6,
+  parseReviewRunAdmissionSnapshot,
+} from "../domain/review-run-runtime-snapshot-v6";
+import {
   canonicalReviewRunReviewerIdentity,
   canonicalReviewRunReviewerVoteIdentity,
 } from "../domain/review-run-reviewer-identity";
@@ -94,6 +98,25 @@ function fixture(count = 2) {
 }
 
 describe("private runtime snapshot v4", () => {
+  it("admits a strictly bounded V6 envelope only through the admission parser", () => {
+    const base = parseReviewRunRuntimeSnapshot(canonicalJson(fixture()));
+    if (!base || base.snapshotVersion !== 4) throw new Error("v4 required");
+    const v6 = createReviewRunRuntimeSnapshotV6(base);
+    expect(v6.totalRequests).toBe(8);
+    expect(v6.discoveryMaxRequests).toBe(7);
+    expect(v6.pairMaxRequests).toBe(1);
+    expect(parseReviewRunAdmissionSnapshot(canonicalJson(v6))).toEqual(base);
+    expect(() => parseReviewRunRuntimeSnapshot(canonicalJson(v6))).toThrow();
+    for (const changed of [
+      { ...v6, pairMaxRequests: 2 },
+      { ...v6, totalRequests: 9 },
+      { ...v6, allocationId: "other" },
+      { ...v6, extra: true },
+    ])
+      expect(() =>
+        parseReviewRunAdmissionSnapshot(canonicalJson(changed)),
+      ).toThrow();
+  });
   it("captures every exact reviewer while exporting only safe scheduling facts", () => {
     const raw = fixture();
     const parsed = parseReviewRunRuntimeSnapshot(canonicalJson(raw));

@@ -18,7 +18,7 @@ import {
 import type { ReviewRunAuthorizationTokenAudience } from "./review-run-control-types";
 
 import { reviewAgentExecutionProviderKind } from "./review-agent-profile";
-import { parseReviewRunRuntimeSnapshot } from "./review-run-runtime-snapshot";
+import { parseReviewRunAdmissionSnapshot } from "./review-run-runtime-snapshot-v6";
 import {
   canonicalReviewSkillsJson,
   parseCapturedReviewSkills,
@@ -295,7 +295,7 @@ function assertAuthorizationCandidate(
   ) {
     invalid("authorization_expiry_invalid");
   }
-  const runtime = parseReviewRunRuntimeSnapshot(
+  const runtime = parseReviewRunAdmissionSnapshot(
     candidate.runtimeSnapshotCanonicalJson,
   );
   if (runtime && runtime.deadline !== candidate.maxExpiresAt.toISOString()) {

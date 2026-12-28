@@ -5,6 +5,9 @@ import {
   type PrismaClient,
 } from "@reviewrouter/platform-db";
 import { createPrismaReviewRunControlRepositories } from "../composition/prisma-review-run-control";
+import { canonicalJson } from "../domain/review-run-control-types";
+import { parseReviewRunRuntimeSnapshot } from "../domain/review-run-runtime-snapshot";
+import { createReviewRunRuntimeSnapshotV6, parseReviewRunAdmissionSnapshot } from "../domain/review-run-runtime-snapshot-v6";
 import { ResolveReviewSafetyPolicy } from "../application/use-cases/resolve-review-safety-policy";
 import { reviewRunAuthorizedEvent } from "../application/integration-events/review-run-authorized-event";
 import {
@@ -277,6 +280,31 @@ describeWithDatabase("review-run-control Prisma adapters", () => {
       });
       expect(saved.state).toBe("revoked");
       expect(saved.runtimeSnapshotCanonicalJson).toBeNull();
+    } finally {
+      await seeded.restoreGlobalEmergencyControl();
+      await cleanup();
+    }
+  });
+
+  it("creates and restores an immutable V6 owner through the atomic repository", async () => {
+    const seeded = await seedAtomicAdmissionContext(`${prefix}-v6-owner`);
+    try {
+      const c = seeded.candidate;
+      const allocation = { allocationId: "allocation", bindingId: "binding", connectionId: "connection", bindingRevision: 1, policySubject: "binding", policyRevision: 1, permittedAccountRef: "account", profileRef: "profile", invocationId: "invocation", attemptId: "attempt", operationId: "operation", limits: { requests: 4, concurrency: 1, requestBytes: 16384, outputBytes: 16384, tokens: 1024 } };
+      const agentProfile = { profileRef: "codex-approved", agentKind: "codex", binarySha256: "a".repeat(64), packageVersion: "1.2.3", modelTransports: ["account_gateway"], contextGateway: true, cancellation: true };
+      const base = parseReviewRunRuntimeSnapshot(canonicalJson({ snapshotVersion: 4, configurationSource: "workspace", configurationVersion: 1, workspaceConfigurationVersion: 1, repositoryConfigurationVersion: null, effectivePolicyDigest: `sha256:${"c".repeat(64)}`, producer: { producerReleaseId: c.producerReleaseId, actionCommitSha: "a".repeat(40), runtimeCommitSha: "b".repeat(40) }, configurationCanonicalJson: canonicalJson({ schemaVersion: 3, providers: [{ authMode: "codex_account_gateway", gatewayBindingId: "binding", gatewayProfileRef: "profile", model: "model", reasoningEffort: "high", agenticContext: true, fastMode: false }] }), deadline: c.maxExpiresAt.toISOString(), primaryReviewerId: "reviewer", maxParallelReviewers: 1, inlineMinAgreement: 1, reviewers: [{ reviewerId: "reviewer", providerIndex: 0, providerVoteIdentityHash: c.providerVoteLanes[0]!.providerVoteIdentityHash, required: true, transport: { kind: "account_gateway", allocationId: "allocation" }, requestedModel: "model", reasoningEffort: "high", agenticContext: true, fastMode: false, agentProfile, agentProfileDigest: "b".repeat(64), concurrencyGroupId: "allocation", investigationGrant: null }], allocations: [allocation] }));
+      if (!base || base.snapshotVersion !== 4) throw new Error("fixture_v4_invalid");
+      const canonical = canonicalJson(createReviewRunRuntimeSnapshotV6(base));
+      const fixtureRepositories = createPrismaReviewRunControlRepositories(prisma, async (_tx, candidate) => !!parseReviewRunAdmissionSnapshot(candidate.runtimeSnapshotCanonicalJson));
+      const input = { ...seeded, candidate: { ...c, runtimeSnapshotCanonicalJson: canonical } };
+      const first = await fixtureRepositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(input);
+      expect(first.status).toBe(ReviewRunAuthorizationCreateStatus.Created);
+      const second = await fixtureRepositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(input);
+      expect(second.status).toBe(ReviewRunAuthorizationCreateStatus.Restored);
+      const saved = await prisma.reviewRunAuthorization.findUniqueOrThrow({ where: { authorizationId: c.authorizationId } });
+      expect(saved.runtimeSnapshotCanonicalJson).toBe(canonical);
+      expect(() => parseReviewRunRuntimeSnapshot(canonical)).toThrow();
+      await expect(prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "runtimeSnapshotCanonicalJson" = NULL WHERE "authorizationId" = ${c.authorizationId}`).rejects.toThrow("review_run_runtime_snapshot_immutable");
     } finally {
       await seeded.restoreGlobalEmergencyControl();
       await cleanup();

@@ -6,6 +6,9 @@ import {
 } from "@reviewrouter/platform-db";
 import {
   canonicalJson,
+  createReviewRunRuntimeSnapshotV6,
+  parseReviewRunRuntimeSnapshot,
+  parseReviewRunAdmissionSnapshot,
   reviewRunGatewayOwnedIdentity,
   ReviewTrustDomain,
   type ReviewRunGatewayExecutionBinding,
@@ -154,7 +157,7 @@ describe.skipIf(!enabled)(
       await prisma.workspace.deleteMany({ where: { id: prefix } });
       await prisma.$disconnect();
     });
-    async function seed(label: string) {
+    async function seed(label: string, version6 = false) {
       const authorizationId = `${prefix}-${label}`;
       const deadline = new Date(
         Math.floor((Date.now() + 120000) / 1000) * 1000,
@@ -219,7 +222,7 @@ describe.skipIf(!enabled)(
           fastMode: false,
         })),
       });
-      const runtimeSnapshotCanonicalJson = canonicalJson({
+      const baseCanonicalJson = canonicalJson({
         snapshotVersion: 4,
         configurationSource: "workspace",
         configurationVersion: 1,
@@ -239,6 +242,12 @@ describe.skipIf(!enabled)(
         reviewers,
         allocations,
       });
+      const parsed = parseReviewRunRuntimeSnapshot(baseCanonicalJson);
+      if (!parsed || parsed.snapshotVersion !== 4)
+        throw new Error("fixture_v4_invalid");
+      const runtimeSnapshotCanonicalJson = version6
+        ? canonicalJson(createReviewRunRuntimeSnapshotV6(parsed))
+        : baseCanonicalJson;
       const identity = {
         workspaceId: prefix,
         repositoryConnectionId: prefix,
@@ -296,6 +305,29 @@ describe.skipIf(!enabled)(
       };
       return { owner, binding };
     }
+    it("stores V6 immutably and the old attachment path rejects it", async () => {
+      const { owner, binding } = await seed("v6-staging", true);
+      const row = await prisma.reviewRunAuthorization.findUniqueOrThrow({
+        where: { authorizationId: owner.authorizationId },
+      });
+      expect(row.runtimeSnapshotCanonicalJson).toBe(
+        owner.runtimeSnapshotCanonicalJson,
+      );
+      expect(
+        parseReviewRunAdmissionSnapshot(row.runtimeSnapshotCanonicalJson)
+          ?.snapshotVersion,
+      ).toBe(4);
+      await expect(adapter.read(owner)).rejects.toThrow();
+      await expect(adapter.attach(owner, binding)).rejects.toThrow();
+      await expect(
+        prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "runtimeSnapshotCanonicalJson" = NULL WHERE "authorizationId" = ${owner.authorizationId}`,
+      ).rejects.toThrow("review_run_runtime_snapshot_immutable");
+      expect(
+        await prisma.reviewRunGatewayAllocationExecution.count({
+          where: { authorizationId: owner.authorizationId },
+        }),
+      ).toBe(0);
+    });
     it("serializes identical first users, rejects foreign authority and reads back each exact allocation", async () => {
       const { owner, binding } = await seed("concurrent");
       expect(await adapter.read(owner)).toEqual({

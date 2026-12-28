@@ -8,6 +8,7 @@ import {
 } from "@reviewrouter/shared";
 import {
   canonicalJson,
+  createReviewRunRuntimeSnapshotV6,
   parseReviewRunRuntimeSnapshot,
   ReviewRunAuthorizationTokenResolutionStatus,
   ReviewTrustDomain,
@@ -256,6 +257,18 @@ function fixture(
 }
 
 describe("multi-reviewer checkout projection", () => {
+  it("rejects staged V6 before issuing checkout capabilities", async () => {
+    const f = fixture();
+    Object.assign(f.authorization, {
+      runtimeSnapshotCanonicalJson: canonicalJson(
+        createReviewRunRuntimeSnapshotV6(f.snapshot),
+      ),
+    });
+    await expect(f.issue()).rejects.toThrow();
+    await expect(f.issueGitLab()).rejects.toThrow();
+    expect(f.issuer).not.toHaveBeenCalled();
+    expect(f.settings).not.toHaveBeenCalled();
+  });
   it("serves only the scoped GitLab runtime configuration with a bearer capability", async () => {
     const f = fixture();
     const app = Fastify();
