@@ -2111,3 +2111,10 @@ The baseline 13 review intents were unchanged. The GitLab guest
 snapshot was discarded after readback. This qualifies live protected
 installation with the baseline image. It did not execute a pipeline
 or qualify the recurrence-fix image.
+
+Protected setup succeeded again and the compiled worker completed one
+cycle. No mutation authority was created. The inherited stage config
+had direct initialization enabled but omitted Account Gateway Relay
+and API run control. The worker only builds the GitLab activation
+sweep when Relay is enabled. Prepared a fresh clone and explicit
+settings for the next activation run. GitLab was restored.
