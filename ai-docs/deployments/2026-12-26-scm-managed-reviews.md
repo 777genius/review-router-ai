@@ -2244,3 +2244,11 @@ code follows a non-authorized outcome from the run-authority use case.
 The existing optional logger did not surface its enum. Prepared a
 probe at that exact enum emission point. Session exchange was HTTP
 200 and no authorization or usage row was added.
+
+The live protected authorization denial enum was
+`admission_facts_changed`. The exact request passed changed-line
+admission, but its workspace had zero active review configurations
+and zero active account bindings. Runtime snapshot capture refuses
+a missing workspace configuration. No model usage was added. The
+next funded acceptance run needs an authorized test binding and a
+saved reviewer in this new issuer workspace.
