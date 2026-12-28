@@ -1985,3 +1985,9 @@ ownership. Installed the exact shallow Git metadata, restored the
 candidate's generated bundles after the preceding run and isolated
 temporary state. All 63 tests in those three suites then passed.
 This is split-run evidence. Live SCM and signing gates remain open.
+
+The full exact checkout passed on Hetzner Linux with Node 26.11.1,
+private temporary state and the local PostgreSQL 17 test fixture.
+Jest reported 278 suites passed, nine skipped, 4,787 tests passed and
+34 skipped. Cloudflare still did not allocate a temporary origin for
+the fresh-clone SCM run, which stopped before applying configuration.
