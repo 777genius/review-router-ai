@@ -2172,3 +2172,14 @@ dispatch deadline, so it was still pending and admission unevaluated.
 Authorization and usage stayed at 11 and 17. No new API pipeline was
 observed. The snapshot was discarded. Prepared a fresh clone and a
 bounded multi-cycle worker check to observe admission after the deadline.
+
+The worker processed the delayed live MR !3 request at
+`822a7c2fbaedd9bc3c82ed9d2435160a76582f8b`. It dispatched protected
+pipeline 40 and captured protected config commit
+`214c476d0de9d675cd056ebdabbc22da705675c2`. PostgreSQL tied source run
+and submitted pipeline 40 to the same request
+`review-request-a216ea8d7bf2359947203edd4ee7b33e6983b81c9cad08efb7944975f0583d4b`.
+The request was awaiting authorization and the job was pending. The
+runner was still paused and authorization and usage counts remained
+11 and 17. Discarded the snapshot. Prepared a fresh clone and a runner
+launcher scoped to project 2 to observe the job's authorization path.
