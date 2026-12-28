@@ -64,6 +64,11 @@ describe("landing analytics", () => {
         ad_personalization: "denied",
       },
     ]);
+    expect(Array.from(calls()[1] ?? [])).toEqual([
+      "set",
+      { page_location: "https://reviewrouter.org/", page_referrer: "" },
+    ]);
+    expect(calls()[2]?.[0]).toBe("js");
     fireEvent.click(screen.getByText("Install"));
     fireEvent.click(screen.getByText("Connect"));
     fireEvent.click(screen.getByText("Other"));

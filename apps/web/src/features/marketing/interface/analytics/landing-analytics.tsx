@@ -62,6 +62,12 @@ export function LandingAnalytics(): null {
         ad_user_data: "denied",
         ad_personalization: "denied",
       });
+      // The tag can emit its own initial events before the config command.
+      // Set safe defaults first so those events cannot pick up the raw URL.
+      window.gtag("set", {
+        page_location: `https://reviewrouter.org${pathname}`,
+        page_referrer: referrerOrigin(),
+      });
       window.gtag("js", new Date());
       window.gtag("config", measurementId, {
         send_page_view: false,
@@ -76,6 +82,10 @@ export function LandingAnalytics(): null {
       document.head.appendChild(script);
       initialized.current = true;
     }
+    window.gtag?.("set", {
+      page_location: `https://reviewrouter.org${pathname}`,
+      page_referrer: referrerOrigin(),
+    });
     if (lastPath.current !== pathname) {
       window.gtag?.("event", "page_view", {
         page_location: `https://reviewrouter.org${pathname}`,
