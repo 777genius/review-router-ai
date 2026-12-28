@@ -2375,3 +2375,19 @@ provider profile. The browser's expectation that the dialog disappear
 timed out after the save had persisted. The runner launcher now checks
 the persisted configuration version with its Gateway binding before
 dispatch. This checkpoint recorded no new run authorization or usage.
+
+The next run confirmed the schema-4 workspace policy persisted with
+the selected profile, active Gateway binding and model `gpt-5.6-sol`.
+In the following protected dispatch, self-managed project 2 MR !3 at
+`ba62a6275e9a414ad65500b63ad5ad62b064df5d` produced pipeline 40 and
+job 38 on dedicated runner 5. The job entered the review script and
+exchanged its protected session with HTTP 200. Review authorization
+returned HTTP 403. The request recorded three admitted changed lines
+and no authorization ID. There were no usage calls or publication
+attempts for that workspace. The pipeline result was `script_failure`.
+
+A read-only capture on the retained initial candidate DB loaded the
+live native catalog from the replacement Gateway, observed its relay
+policy and captured the saved runtime configuration. The probe did
+not authorize a review or call the model. Capture in isolation does
+not establish that the live authorization transaction can commit.
