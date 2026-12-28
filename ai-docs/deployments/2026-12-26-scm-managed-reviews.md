@@ -2237,3 +2237,10 @@ did not emit a reason, so the check has not established where the
 authorize handler refused the request. Prepared a disposable API loader
 probe that captures only an allowlisted error code at the route catch
 site, with the HTTP response and deployed files unchanged.
+
+The isolated authorize-route probe classified the live failure as
+`gitlab_review_authorization_denied`. In the authorize service that
+code follows a non-authorized outcome from the run-authority use case.
+The existing optional logger did not surface its enum. Prepared a
+probe at that exact enum emission point. Session exchange was HTTP
+200 and no authorization or usage row was added.
