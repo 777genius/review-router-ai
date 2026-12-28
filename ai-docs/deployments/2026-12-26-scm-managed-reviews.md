@@ -1933,3 +1933,9 @@ disposable PostgreSQL clone, `rr_scm_e2e_fresh_issuer`, from the earlier
 stage snapshot. It has two instances and retains the 13 review intents.
 No prior instance was deleted and the temporary GitLab settings were
 restored.
+
+The fresh-clone retry stopped before GitLab configuration or Web startup
+because Cloudflare Quick Tunnel allocation was rate-limited. A separate
+allocation probe reported the rate limit without allocating an origin.
+Stopped the guest. The fresh clone remains available for a later
+registration run with a reachable HTTPS origin.
