@@ -2077,3 +2077,9 @@ confirmed the new instance and no grant for its exact origin. The
 next browser probe distinguishes a consent control, sign-in prompt,
 ngrok interstitial and OAuth validation error. The start-state clone
 was prepared and the previous stage restored.
+
+The consent probe found one GitLab authorization control, with no
+interstitial, sign-in prompt or OAuth error text. Playwright timed out
+waiting for pointer actionability. The next probe checks the enabled
+POST control and submits via its native form action, as in the earlier
+consent witness. The test guest was restored and stopped.
