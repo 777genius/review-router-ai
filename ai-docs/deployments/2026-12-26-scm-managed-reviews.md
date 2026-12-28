@@ -2090,3 +2090,11 @@ callback and opened the enabled protected setup for project 2
 (`r09/basic`). Database readback confirmed an active API grant and
 13 intents, unchanged from the baseline. No setup write or pipeline
 was submitted. Restored GitLab and prepared a separate install clone.
+
+With the compiled API healthy, submitted the real protected setup POST
+for project 2 on a disposable GitLab VM snapshot. GitLab installation
+returned HTTP 409 `gitlab_project_variable_conflict`. The fixture
+already had ReviewRouter API URL and OIDC audience project variables
+from the former stage. The installer preserved the existing settings.
+The guest snapshot was discarded. Prepared a new database clone and
+a snapshot-only fixture reset for those two known keys before retry.
