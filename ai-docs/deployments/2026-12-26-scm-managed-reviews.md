@@ -2199,3 +2199,11 @@ The database still showed awaiting authorization, no authorization
 ID and 17 usage rows. The next launcher reads the pipeline ID
 immediately after dispatch and polls its jobs before any further
 worker cycles. Prepared a new isolated clone for that run.
+
+The shortened runner probe captured the job trace before shutdown.
+Runner 5 executed job 38, which ended `script_failure`. The trace
+contained repository checkout, the protected MR fetch command and
+the review command, with no matched OIDC, TLS, DNS, ngrok or Git
+failure indicator. The authorization and usage counts stayed 11 and
+17. The next probe extracts only known CLI error codes and exact
+command markers. It does not print trace lines or credentials.
