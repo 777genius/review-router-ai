@@ -611,7 +611,7 @@ jobs:
               assert 0 < web_composition_report.stat().st_size <= 1_048_576
               web_composition = json.loads(web_composition_report.read_bytes())
               web_composition_cases = [case for suite in web_composition["testResults"] for case in suite["assertionResults"]]
-              assert web_composition["success"] is True and web_composition["numPassedTests"] == web_composition["numTotalTests"] == len(web_composition_cases) == 7
+              assert web_composition["success"] is True and web_composition["numPassedTests"] == web_composition["numTotalTests"] == len(web_composition_cases) == 8
               assert web_composition["numPendingTests"] == web_composition["numTodoTests"] == 0
               assert len(web_composition["testResults"]) == 1 and Path(web_composition["testResults"][0]["name"]).relative_to(root).as_posix() == "apps/web/src/features/auth/application/central-production-composition.test.ts"
               assert all(case["status"] == "passed" for case in web_composition_cases)

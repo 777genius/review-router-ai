@@ -2618,6 +2618,34 @@
       "kind": "route",
       "target": "app/operator/provider-usage/page.tsx"
     },
+    "app/ai-code-review/github/page.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "route",
+      "target": "app/ai-code-review/github/page.tsx",
+      "routeOwner": "marketing"
+    },
+    "app/ai-code-review/gitlab/page.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "route",
+      "target": "app/ai-code-review/gitlab/page.tsx",
+      "routeOwner": "marketing"
+    },
+    "app/ai-code-review/open-source/page.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "route",
+      "target": "app/ai-code-review/open-source/page.tsx",
+      "routeOwner": "marketing"
+    },
+    "app/ai-code-review/self-hosted/page.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "route",
+      "target": "app/ai-code-review/self-hosted/page.tsx",
+      "routeOwner": "marketing"
+    },
     "app/page.tsx": {
       "feature": null,
       "sub": null,
@@ -4255,6 +4283,18 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/hosted-account-pool/ui.ts"
+    },
+    "src/features/marketing/interface/analytics/landing-analytics.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/analytics/landing-analytics.tsx"
+    },
+    "src/features/marketing/interface/content/review-guides.tsx": {
+      "feature": "marketing",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/marketing/interface/content/review-guides.tsx"
     },
     "src/features/marketing/interface/components/compare-page.tsx": {
       "feature": "marketing",
