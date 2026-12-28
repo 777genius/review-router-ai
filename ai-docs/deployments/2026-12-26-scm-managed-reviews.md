@@ -2083,3 +2083,10 @@ interstitial, sign-in prompt or OAuth error text. Playwright timed out
 waiting for pointer actionability. The next probe checks the enabled
 POST control and submits via its native form action, as in the earlier
 consent witness. The test guest was restored and stopped.
+
+In one browser run, saved the app on the current issuer, submitted
+the enabled native GitLab consent form, observed the connected
+callback and opened the enabled protected setup for project 2
+(`r09/basic`). Database readback confirmed an active API grant and
+13 intents, unchanged from the baseline. No setup write or pipeline
+was submitted. Restored GitLab and prepared a separate install clone.
