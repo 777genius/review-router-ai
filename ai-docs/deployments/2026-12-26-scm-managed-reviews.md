@@ -1915,3 +1915,8 @@ After assigning the test login application's organization, the browser
 reached the setup consent step. The harness stopped before consent;
 the new issuer had no persisted grant. Teardown restored the login
 callback and guest config and removed the temporary test app.
+
+A repeat browser run verified login and the new setup callback again,
+then timed out before the manual application save was confirmed. The
+next probe captures the form result code instead of relying on the
+success notice. The guest configuration was restored after the run.
