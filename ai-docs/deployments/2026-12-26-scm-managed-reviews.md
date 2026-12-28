@@ -2118,3 +2118,11 @@ had direct initialization enabled but omitted Account Gateway Relay
 and API run control. The worker only builds the GitLab activation
 sweep when Relay is enabled. Prepared a fresh clone and explicit
 settings for the next activation run. GitLab was restored.
+
+The enabled stage initially failed API startup before installation.
+A separate startup probe identified the required GitHub composition
+inputs, OIDC audience, projection policy and both Gateway policies.
+Reused the existing inert GitHub key and the earlier isolated Gateway
+policies. The compiled API then listened with Relay and run control
+enabled on the fresh clone. No live GitHub credentials were used.
+The GitLab stage was restored without dispatch.
