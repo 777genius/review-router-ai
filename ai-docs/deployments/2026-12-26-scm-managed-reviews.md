@@ -1939,3 +1939,9 @@ because Cloudflare Quick Tunnel allocation was rate-limited. A separate
 allocation probe reported the rate limit without allocating an origin.
 Stopped the guest. The fresh clone remains available for a later
 registration run with a reachable HTTPS origin.
+
+No named tunnel or dedicated staging GitLab service was present on the
+Hetzner host. Independently integrated engine main `6ba25b76` into the
+local recurrence branch at `f6212068`, rebuilt the Action and T0 bundles,
+and ran the three changed-path suites: 236 passed and one skipped. The
+signed runtime still requires the reviewed upstream engine pin.
