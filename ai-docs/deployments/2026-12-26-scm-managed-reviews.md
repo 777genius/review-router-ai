@@ -2553,3 +2553,25 @@ The candidate was completed at engine `1f154244`: the duplicate-marker
 guard used by the focused test run was committed separately after
 `d5b299bb`. Its generated bundles were rebuilt. The upstream PR remains
 draft and its latest-head CI and live recurrence qualification are pending.
+
+### R06 provider-side OAuth revocation
+
+In a new isolated GitLab CE snapshot and database clone, revoked the
+single GitLab OAuth grant for the disposable test application and verified
+that it had no unrevoked tokens for the test owner. A real project 2 MR !3
+at `0d23f22d5c92fdc7cab613eb0b45e1c17ded754e` delivered its webhook with
+HTTP 202. After two bounded worker cycles no intent existed for this head,
+and the stored grant was `reconnect-required`. Review authorizations, usage
+calls and executions remained at 11, 17 and four; the blocked model relay
+received no requests. The runner was stopped.
+
+The authenticated page viewed before processing did not yet show the access
+error; the page was not rechecked after the grant changed. This demonstrates
+recognition of revoked access and no admission during the observed interval,
+not a terminal refusal or the final browser recovery label. The temporary
+VMs and Gateway stopped and the ingress was removed.
+
+On the upstream recurrence draft, `1e178481` additionally restricts the new
+stale fallback to active discussions so a human reply cannot cause a new
+finding to be hidden. Its focused projection tests passed; complete R01
+qualification still requires handling reworded findings.
