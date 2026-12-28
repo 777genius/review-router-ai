@@ -2308,3 +2308,11 @@ database receipt selected `browser`, which explains the absent device
 challenge. The check now selects the device option through the form and
 asserts the displayed method before submitting. No model calls or
 additional device operations were recorded.
+
+Chromium selected the Codex device option and displayed the provider's
+one-time verification challenge. ReviewRouter recorded a single
+`connect` operation in `submitted` phase with the `device_code`
+method. PostgreSQL also confirmed completed project provisioning, a
+ready protected branch and owner access in the same workspace. The
+code is not included in this record. Device confirmation and live
+inference are pending.
