@@ -5532,6 +5532,17 @@ BEGIN
   END IF;
 END
 $finding_pair_commitment_acl$;
+-- Every ledger writer may read holds for the database fence; only the API
+-- may create them. Deletion is reserved for authorization retention.
+DO $finding_pair_hold_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."ReviewFindingPairHoldV1"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public."ReviewFindingPairHoldV1" FROM ${username};
+    GRANT SELECT ON TABLE public."ReviewFindingPairHoldV1" TO ${username};
+    ${role === "api" ? `GRANT INSERT ON TABLE public."ReviewFindingPairHoldV1" TO ${username};` : ""}
+  END IF;
+END
+$finding_pair_hold_acl$;
 -- Account connection credentials are web-owned. The canonical blanket table
 -- grant above must never give other roles access to these tables.
 DO $gitlab_account_connection_acl$

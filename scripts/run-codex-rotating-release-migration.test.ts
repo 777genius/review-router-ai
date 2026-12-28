@@ -512,6 +512,35 @@ describe("application database release-authority isolation", () => {
 });
 
 describe("canonical exclusive release migration caller", () => {
+  it("grants read-only hold access to runtime and insertion only to API", () => {
+    const grants = runtimeGrantSql(
+      resolveReleaseMigrationConfiguration(environment()),
+    );
+    const blocks = grants.match(
+      /DO \$finding_pair_hold_acl\$[\s\S]*?\$finding_pair_hold_acl\$;/gu,
+    );
+    expect(blocks).toHaveLength(3);
+    for (const block of blocks ?? []) {
+      expect(block).toContain(
+        'GRANT SELECT ON TABLE public."ReviewFindingPairHoldV1"',
+      );
+      expect(block).not.toMatch(/GRANT[^;]*(?:UPDATE|DELETE)/u);
+    }
+    expect(
+      blocks?.filter((block) =>
+        block.includes(
+          'GRANT INSERT ON TABLE public."ReviewFindingPairHoldV1"',
+        ),
+      ),
+    ).toHaveLength(1);
+    expect(
+      blocks?.find((block) =>
+        block.includes(
+          'GRANT INSERT ON TABLE public."ReviewFindingPairHoldV1"',
+        ),
+      ),
+    ).toContain("reviewrouter_api");
+  });
   it("keeps pair commitments append-only for API and inaccessible to other runtime roles", () => {
     const configuration = resolveReleaseMigrationConfiguration(environment());
     const grants = runtimeGrantSql(configuration);

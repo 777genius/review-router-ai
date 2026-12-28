@@ -892,6 +892,77 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
     ).rejects.toThrow("finding_pair_hold_budget_exhausted");
   });
 
+  it("fences an old gate-off ledger writer and keeps holds immutable", async () => {
+    const f = await fixture(1);
+    const base = await f.acquireClaim(0);
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    await holds.reserve({ authorizationId: base.authorizationId, ...f.scope });
+    await expect(f.repository.claim(claim(base, f))).rejects.toThrow("finding_pair_hold_budget_exhausted");
+    await expect(
+      f.prisma
+        .$executeRaw`UPDATE "ReviewFindingPairHoldV1" SET "routeIdentityHash" = ${"f".repeat(64)} WHERE "authorizationId" = ${base.authorizationId}`,
+    ).rejects.toThrow();
+    await expect(
+      f.prisma
+        .$executeRaw`DELETE FROM "ReviewFindingPairHoldV1" WHERE "authorizationId" = ${base.authorizationId}`,
+    ).rejects.toThrow();
+    expect(
+      await f.prisma.reviewRunCompanionDispatchV1.count({
+        where: { authorizationId: base.authorizationId },
+      }),
+    ).toBe(0);
+  });
+
+  it("serializes an old gate-off writer against hold creation", async () => {
+    const f = await fixture(1);
+    const base = await f.acquireClaim(0);
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    const result = await Promise.allSettled([
+      holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+      f.repository.claim(claim(base, f)),
+    ]);
+    expect(result.filter((row) => row.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("enforces the fence for an old database role without hold or authorization privileges", async () => {
+    const f = await fixture(1);
+    const base = await f.acquireClaim(0);
+    const role = `pair_old_${randomUUID().replaceAll("-", "")}`;
+    await f.prisma.$executeRawUnsafe(`CREATE ROLE "${role}" NOLOGIN`);
+    try {
+      await f.prisma.$executeRawUnsafe(
+        `GRANT INSERT ON "ReviewRunCompanionDispatchV1" TO "${role}"`,
+      );
+      const insertOldWriter = () =>
+        f.prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe(`SET LOCAL ROLE "${role}"`);
+        return tx.$executeRaw`INSERT INTO "ReviewRunCompanionDispatchV1" ("authorizationId", "dispatchId", "role", "executionId", "workSlotId", "attemptOrdinal", "leaseId", "fencingToken", "preparedManifestKey", "providerRequestEnvelopeHash", "nativeRequestRef", "state", "claimedAt", "updatedAt", "retainUntil") VALUES (${base.authorizationId}, 'old-writer', 'lifecycle_verification', ${base.executionId}, ${base.workSlotId}, 1, ${base.leaseId}, ${base.fencingToken}, ${base.preparedManifestKey}, ${base.providerRequestEnvelopeHash}, 'old-request', 'dispatch_may_have_started', now(), now(), now() + interval '1 day')`;
+        });
+      await expect(insertOldWriter()).resolves.toBe(1);
+      await f.prisma.reviewRunCompanionDispatchV1.deleteMany({
+        where: { authorizationId: base.authorizationId },
+      });
+      const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+        enabled: true,
+        lockSelection: async () => true,
+      });
+      await holds.reserve({
+        authorizationId: base.authorizationId,
+        ...f.scope,
+      });
+      await expect(insertOldWriter()).rejects.toThrow("finding_pair_hold_budget_exhausted");
+    } finally {
+      await f.prisma.$executeRawUnsafe(`DROP OWNED BY "${role}"`);
+      await f.prisma.$executeRawUnsafe(`DROP ROLE "${role}"`);
+    }
+  });
+
   it("rechecks revocation after the current-scope guard", async () => {
     const f = await fixture(
       1,

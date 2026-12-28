@@ -93,3 +93,13 @@ also passed with the hold gate off and the new table absent. This is not an
 activation guarantee: before enabling it, all writers require a real rollout
 fence and the hold table needs an authority/ACL model. V4 Gateway reservation,
 consumption, signed checkout and publication remain open.
+
+Migration 000211 stages a database fence for companion-ledger writers,
+including an older writer with its application gate disabled. A PG17 test
+using an INSERT-only runtime role without SELECT on the new tables confirmed
+an ordinary insert without a hold and the expected budget denial with a
+hold. The SECURITY DEFINER function's owner must retain its required table
+rights at rollout. This fence does not prove that Gateway execution cannot
+bypass the ledger, or protect the parent authorization from trusted-runtime
+SQL. It must remain disabled as a product capability until those boundaries,
+reservation consumption and mixed-version rollout are qualified.
