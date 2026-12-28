@@ -1893,3 +1893,9 @@ OIDC issuer. A new live managed pipeline requires registering the
 temporary instance at its new reachable origin through the product and
 provisioning a protected branch for that registration. The frozen
 evidence retains its original origins and was not edited.
+
+A fresh bounded HTTPS tunnel to the isolated GitLab passed the OIDC
+discovery probe. The returned issuer matched the new origin exactly and
+its JWKS URL used that same origin. The original GitLab configuration
+was restored and compared byte-for-byte, then the guest and tunnel
+were stopped. No ReviewRouter registration or pipeline was created.
