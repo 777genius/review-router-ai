@@ -1976,3 +1976,12 @@ local PostgreSQL 17 image, the suite passed. These checks cover the
 local failures on the release host platform. Live SCM qualification
 remains open. No second accessible HTTPS ingress host was found among
 the checked worker aliases.
+
+The full Hetzner run reported 4,778 passing tests, 34 skipped and nine
+failures in three suites. The archive lacked the Git index required by
+the reusable-workflow and committed-entrypoint tests. The OpenRouter
+fixtures hit a shared temporary rate-limit directory with different
+ownership. Installed the exact shallow Git metadata, restored the
+candidate's generated bundles after the preceding run and isolated
+temporary state. All 63 tests in those three suites then passed.
+This is split-run evidence. Live SCM and signing gates remain open.
