@@ -2061,3 +2061,11 @@ API grant. The browser timed out waiting for a GitLab consent page after
 submitting the setup action. No review intent was added. A new clone was
 prepared to open project setup directly after the saved registration
 using the active grant. All temporary GitLab settings were restored.
+
+A fresh project-route probe established that saving the application
+alone leaves no API grant for the new issuer. The direct project page
+did not load the fixture. Earlier active grants appeared only after
+submitting setup authorization, despite the browser missing the
+intermediate redirect. The next browser check accepts either the
+consent page or the successful callback before opening project setup.
+The stage was restored after this probe.
