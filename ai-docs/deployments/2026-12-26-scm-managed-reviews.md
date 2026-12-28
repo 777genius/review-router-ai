@@ -1884,3 +1884,12 @@ over the private forward. The database showed it locked to project 2,
 protected-ref-only, configured for untagged jobs and paused. Verification
 used a scratch config and did not start job polling. Both guests and
 forwards were stopped.
+
+The source and cloned stage inventories both retain 13 protected
+review configs and the same two enabled temporary GitLab origins.
+Neither registered hostname resolves on Hetzner anymore. The private
+runner route proves connectivity but cannot stand in for either bound
+OIDC issuer. A new live managed pipeline requires registering the
+temporary instance at its new reachable origin through the product and
+provisioning a protected branch for that registration. The frozen
+evidence retains its original origins and was not edited.
