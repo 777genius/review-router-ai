@@ -1,7 +1,7 @@
 # ReviewRouter
 
-AI code review for GitHub pull requests, powered by [OpenCodeReview](https://github.com/alibaba/open-code-review).
-Run reviews in GitHub Actions with your own AI providers; manage findings, models
+AI code review for GitHub/Gitlab pull requests, powered by [OpenCodeReview](https://github.com/alibaba/open-code-review).
+Run reviews in GitHub/Gitlab Actions with your own AI providers; manage findings, models
 and review rules in one dashboard.
 
 [Set up your reviewer now](https://reviewrouter.org) with a guided setup.
