@@ -2098,3 +2098,16 @@ already had ReviewRouter API URL and OIDC audience project variables
 from the former stage. The installer preserved the existing settings.
 The guest snapshot was discarded. Prepared a new database clone and
 a snapshot-only fixture reset for those two known keys before retry.
+
+The fresh registration and protected setup passed in the same
+browser run after clearing the two old stage variables in the QEMU
+snapshot only. The install POST returned HTTP 200
+`protected_setup_ready` and GitLab had recreated both variables.
+PostgreSQL recorded project 2 provisioning `completed`, webhook
+verified and managed branch `ready` at
+`55041e4a4d7c20039ca036875a89589079c03ad6`, using the earlier signed
+runtime `sha256:42ece7622811281b07bb7541597acf7a9c4b43879664f26ca502ecc31b91272b`.
+The baseline 13 review intents were unchanged. The GitLab guest
+snapshot was discarded after readback. This qualifies live protected
+installation with the baseline image. It did not execute a pipeline
+or qualify the recurrence-fix image.
