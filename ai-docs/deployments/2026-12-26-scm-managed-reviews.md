@@ -1991,3 +1991,10 @@ private temporary state and the local PostgreSQL 17 test fixture.
 Jest reported 278 suites passed, nine skipped, 4,787 tests passed and
 34 skipped. Cloudflare still did not allocate a temporary origin for
 the fresh-clone SCM run, which stopped before applying configuration.
+
+The reusable private GitHub fixture 1255760274 is reachable and has only
+its default branch, zero open PRs and zero workflows. A separate fresh
+PG17 container on Hetzner passed the scheduling-pause persistence,
+server action and control suites (35 tests). The checks did not dispatch
+a GitHub workflow. A scoped App installation and temporary API are still
+needed for the live workspace pause and combined pause scenarios.
