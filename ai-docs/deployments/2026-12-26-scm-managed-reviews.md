@@ -1925,3 +1925,11 @@ A later rehearsal stopped at public OIDC discovery before Web or the
 registration form. It restored the guest configuration and stopped the
 tunnel. The two local instance registration suites passed all 25 tests.
 The stage harness now records the HTTP status when discovery fails.
+
+The warmed stage got through discovery and browser login. The manual
+application form returned `gitlab_instance_limit`: that clone already
+contained three GitLab instances for the test user. Created a new
+disposable PostgreSQL clone, `rr_scm_e2e_fresh_issuer`, from the earlier
+stage snapshot. It has two instances and retains the 13 review intents.
+No prior instance was deleted and the temporary GitLab settings were
+restored.
