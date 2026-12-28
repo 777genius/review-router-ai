@@ -66,3 +66,22 @@ provide another authoritative aggregate, rather than trusting source IDs
 alone. A preliminary follow-up estimate for server and publication work is
 2,000–4,000 lines including tests and migrations, plus engine changes. This
 is an estimate, not an implementation or a claim of security.
+
+## Implemented, not activated
+
+Platform commit `71afe9538` adds the fenced, persisted pair commitment and
+its source-evidence verification. Its PostgreSQL fixture exercises concurrent
+create/restore, conflict, stale fencing, revoked authorization and invalid
+source provenance on PostgreSQL 17. The fixture directly constructs the pair
+slot and uses a controlled selection callback; it does not establish real
+admission or a model call. The runtime writer is trusted: direct SQL that
+deletes a parent slot can cascade-delete a commitment. Retention follows the
+existing terminal-execution prune, not a separately guaranteed deadline.
+
+Platform commit `4cd3bcb10` and local engine commits `0aa7fe64` and
+`01733594` add a shared generated structural v3 contract with v1/v2 golden
+compatibility tests. The engine and server golden hashes match. The server
+explicitly refuses starting v3 executions. Authentication capability,
+server-owned budget reservation, production scheduling, dispatch, restart
+reconciliation and thread-reply publication are still unimplemented;
+no model operation has been enabled by this work.
