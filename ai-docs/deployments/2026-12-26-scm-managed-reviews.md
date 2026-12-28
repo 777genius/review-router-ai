@@ -2147,3 +2147,11 @@ disposable snapshot. The compiled worker then created
 `hosted_reviewrouter_app | v2_active | epoch 1` for project 2 on the
 new issuer. The probe ended after the database readback and shut down
 the snapshot. No review pipeline or model request was sent.
+
+The dedicated Debian runner could not reach the host's direct API
+address (HTTP 000). The same runner got HTTP 200 through the separate
+ngrok ingress to the isolated HTTPS fixture. The gateway and guest
+were stopped. A database readback confirmed the newly activated
+workspace had zero active account bindings and its issuer-specific
+actor owned no provider account. A funded run needs a scoped binding
+from the existing test account or a fresh test enrollment.
