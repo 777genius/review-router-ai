@@ -2183,3 +2183,11 @@ The request was awaiting authorization and the job was pending. The
 runner was still paused and authorization and usage counts remained
 11 and 17. Discarded the snapshot. Prepared a fresh clone and a runner
 launcher scoped to project 2 to observe the job's authorization path.
+
+Runner 5 accepted protected pipeline 40, job 38, for a new snapshot MR
+!3 at `982e3f461d9ae69f25d9ae05839ad44632dea160`. The GitLab job moved
+from running to `script_failure`. The request stayed awaiting
+authorization, with no authorization ID. Authorization and usage
+counts stayed at 11 and 17. Both snapshots were discarded. Prepared
+a fresh clone and a test that classifies the job trace before shutdown
+without printing raw trace lines or credentials.
