@@ -2322,3 +2322,22 @@ and the operation was still submitted with no result account. No review
 was triggered in this workspace. Verified the GitLab and Debian snapshot
 units inactive, the Gateway container exited, and both temporary public
 ingress processes stopped.
+
+### Continuous protected-review rehearsal
+
+The current ngrok session issued different HTTPS addresses on two
+consecutive starts. Re-requesting the prior address returned
+`ERR_NGROK_313`. The next rehearsal keeps one endpoint, VM snapshot and
+database for sign-in, reviewer setup and protected dispatch. It checks
+an active workspace account binding and a saved workspace review
+configuration before creating the disposable MR. The launcher is
+local scratch and its shell and browser JavaScript passed syntax checks.
+
+Merged application main `78fe7d77981263a52cfcead138c95bdfbd8ad33c`.
+The public Action CI pairing follows main at `6ba25b76`. The local
+GitLab engine pin now names `f621206873cf5500f71e9de8a1646468f93c2615`,
+the Linux-tested revision that includes main and the stale-position
+recurrence change. This pin is for the local qualification candidate.
+It still requires the published upstream engine and an attested image
+before release. The strict Web architecture check passed with zero
+boundary findings.
