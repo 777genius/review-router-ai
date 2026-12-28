@@ -3,6 +3,7 @@ import {
   canonicalJson,
   parseReviewRunGatewayExecutionBinding,
   parseReviewRunRuntimeSnapshot,
+  parseReviewRunAdmissionSnapshot,
   reviewRunGatewayEpochMatches,
   reviewRunGatewayOwnedIdentity,
   type ReviewRunGatewayExecutionAttachment,
@@ -20,7 +21,15 @@ export class PrismaReviewRunGatewayExecutionBinding implements ReviewRunGatewayE
   constructor(
     private readonly prisma: PrismaClient,
     private readonly snapshots: ProductionReviewRunRuntimeSnapshot,
+    private readonly options: Readonly<{ allowStagedV6Binding?: true }> = {},
   ) {}
+
+  /** Admission-only V6 projection for binding; never grants checkout or dispatch. */
+  private parseSnapshot(value: string) {
+    return this.options.allowStagedV6Binding
+      ? parseReviewRunAdmissionSnapshot(value)
+      : parseReviewRunRuntimeSnapshot(value);
+  }
 
   async read(
     raw: ReviewRunGatewayExecutionOwner,
@@ -42,9 +51,7 @@ export class PrismaReviewRunGatewayExecutionBinding implements ReviewRunGatewayE
     const owner = copyOwner(raw);
     const canonical = canonicalJson(selected);
     const binding = parseReviewRunGatewayExecutionBinding(canonical);
-    const snapshot = parseReviewRunRuntimeSnapshot(
-      owner.runtimeSnapshotCanonicalJson,
-    );
+    const snapshot = this.parseSnapshot(owner.runtimeSnapshotCanonicalJson);
     const original = snapshot ? selectedAllocation(snapshot, owner) : null;
     if (
       !snapshot ||
@@ -114,9 +121,7 @@ export class PrismaReviewRunGatewayExecutionBinding implements ReviewRunGatewayE
     raw: ReviewRunGatewayExecutionOwner,
   ): Promise<ReviewRunGatewayExecutionBinding | null> {
     const owner = copyOwner(raw);
-    const snapshot = parseReviewRunRuntimeSnapshot(
-      owner.runtimeSnapshotCanonicalJson,
-    );
+    const snapshot = this.parseSnapshot(owner.runtimeSnapshotCanonicalJson);
     const original = snapshot ? selectedAllocation(snapshot, owner) : null;
     if (!snapshot || !original) return null;
     const row = await this.prisma.reviewRunAuthorization.findUnique({
@@ -212,9 +217,7 @@ export class PrismaReviewRunGatewayExecutionBinding implements ReviewRunGatewayE
     tx: Prisma.TransactionClient,
     owner: ReviewRunGatewayExecutionOwner,
   ) {
-    const snapshot = parseReviewRunRuntimeSnapshot(
-      owner.runtimeSnapshotCanonicalJson,
-    );
+    const snapshot = this.parseSnapshot(owner.runtimeSnapshotCanonicalJson);
     const original = snapshot ? selectedAllocation(snapshot, owner) : null;
     if (!snapshot || !original?.limits) return null;
     // Live donor authority precedes source/binding locks, as at admission/save.

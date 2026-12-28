@@ -157,7 +157,7 @@ describe.skipIf(!enabled)(
       await prisma.workspace.deleteMany({ where: { id: prefix } });
       await prisma.$disconnect();
     });
-    async function seed(label: string, version6 = false) {
+    async function seed(label: string, version6 = false, tamperV6 = false) {
       const authorizationId = `${prefix}-${label}`;
       const deadline = new Date(
         Math.floor((Date.now() + 120000) / 1000) * 1000,
@@ -245,8 +245,11 @@ describe.skipIf(!enabled)(
       const parsed = parseReviewRunRuntimeSnapshot(baseCanonicalJson);
       if (!parsed || parsed.snapshotVersion !== 4)
         throw new Error("fixture_v4_invalid");
+      const v6 = createReviewRunRuntimeSnapshotV6(parsed);
       const runtimeSnapshotCanonicalJson = version6
-        ? canonicalJson(createReviewRunRuntimeSnapshotV6(parsed))
+        ? canonicalJson(
+            tamperV6 ? { ...v6, allocationId: "foreign-allocation" } : v6,
+          )
         : baseCanonicalJson;
       const identity = {
         workspaceId: prefix,
@@ -327,6 +330,50 @@ describe.skipIf(!enabled)(
           where: { authorizationId: owner.authorizationId },
         }),
       ).toBe(0);
+    });
+    it("binds a staged V6 allocation once to the exact Gateway operation, account and epoch", async () => {
+      const { owner, binding } = await seed("v6-binding", true);
+      const staged = new PrismaReviewRunGatewayExecutionBinding(
+        prisma,
+        {
+          lockGatewaySelection: async () => {},
+          isLive: async () => true,
+          isAllocationLive: async () => true,
+        } as never,
+        { allowStagedV6Binding: true },
+      );
+      await expect(
+        staged.attach(owner, { ...binding, accountRef: "wrong-account" }),
+      ).resolves.toEqual({ status: "denied" });
+      await expect(
+        staged.attach(owner, { ...binding, authorizationEpoch: 3 }),
+      ).resolves.toEqual({ status: "denied" });
+      await expect(
+        staged.attach(owner, { ...binding, operationId: "wrong-operation" }),
+      ).resolves.toEqual({ status: "denied" });
+      const results = await Promise.all([
+        staged.attach(owner, binding),
+        staged.attach(owner, binding),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([
+        "attached",
+        "restored",
+      ]);
+      await expect(staged.read(owner)).resolves.toEqual({
+        status: "live",
+        binding,
+      });
+      await expect(
+        staged.attach(owner, { ...binding, executionRef: "other-execution" }),
+      ).resolves.toEqual({ status: "conflict" });
+      await expect(adapter.read(owner)).rejects.toThrow();
+      await staged.completeCleanup(owner, binding);
+    });
+    it("rejects a direct SQL binding with a V6 envelope naming a different primary allocation", async () => {
+      const { owner, binding } = await seed("v6-forged", true, true);
+      await expect(
+        prisma.$executeRaw`INSERT INTO "ReviewRunGatewayAllocationExecution" ("authorizationId", "allocationId", "gatewayExecutionCanonicalJson") VALUES (${owner.authorizationId}, ${owner.allocationId}, ${canonicalJson(binding)})`,
+      ).rejects.toThrow("review_run_gateway_allocation_v6_invalid");
     });
     it("serializes identical first users, rejects foreign authority and reads back each exact allocation", async () => {
       const { owner, binding } = await seed("concurrent");

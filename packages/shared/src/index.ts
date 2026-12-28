@@ -8,6 +8,7 @@ export * from "./scm/index";
 export * from "./time/index";
 export * from "./validation/index";
 export * from "./review-model-dispatch-contract";
+export * from "./review-gateway-dispatch-v3";
 export { reviewRouterApiUrlsMatch } from "./reviewrouter-service-origin";
 export {
   providerApiCheckoutCompanionContract,
