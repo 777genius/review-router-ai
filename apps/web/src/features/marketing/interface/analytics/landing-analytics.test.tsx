@@ -11,7 +11,10 @@ const calls = () => (window.dataLayer ?? []) as IArguments[];
 describe("landing analytics", () => {
   beforeEach(() => {
     route.pathname = "/";
-    vi.stubGlobal("location", { hostname: "reviewrouter.org" });
+    vi.stubGlobal("location", {
+      hostname: "reviewrouter.org",
+      search: "?token=private",
+    });
     delete window.gtag;
     delete window.dataLayer;
     delete window["ga-disable-G-1C098WPQR3"];
@@ -73,6 +76,7 @@ describe("landing analytics", () => {
     );
     expect(calls().some((call) => call[1] === "other")).toBe(false);
     expect(JSON.stringify(calls())).not.toContain("?");
+    expect(JSON.stringify(calls())).not.toContain("private");
   });
 
   it("keeps only the origin of the referrer", () => {
