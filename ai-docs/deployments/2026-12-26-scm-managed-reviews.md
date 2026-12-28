@@ -2275,6 +2275,13 @@ upstream open-thread fix. The engine is missing the local
 positions. That revision still needs a published artifact to qualify
 the broader recurrence fix.
 
+On the disposable Hetzner Debian snapshot, the immutable image's
+application and engine labels matched the producer commits. The
+context-gateway entrypoint matched its release digest. The networkless
+engine process, launched with the production sandbox directory layout
+and unprivileged UID, returned `sandbox-ready` version 1. The snapshot
+was stopped after the probe.
+
 The fresh-issuer OAuth retry reached GitLab's sign-in URL and timed
 out waiting for browser navigation. No Codex device request was
 started. The disposable services stopped after that attempt.
