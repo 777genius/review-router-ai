@@ -1119,7 +1119,7 @@ the Action 251 candidate still require the release reruns in plan §9.3.
 | U10 | pass | Controlled stage and PG17 saved one of two, retained the successful version on reload and retried only the failed project. Server checks reject foreign repository IDs and incompatible GitLab reviewer configuration. |
 | U11 | blocked | GitHub repository pause and self-managed workspace hierarchy ran live. GitLab.com and the remaining GitHub workspace hierarchy require live rechecks. |
 | U12 | pass | The live browser covered OAuth success, cancellation, expired and conflicting returns, setup and repository details. Chromium verified long paths, failure recovery, keyboard and narrow/wide layouts in both themes. The managed status projection regression checks the row/filter states. |
-| R01 | fail | Older live GitLab.com runtime duplicated an open discussion. Replacement engine built and tested locally. Signed image, then three live revisions on both GitLab targets, are required. |
+| R01 | fail | Older live GitLab.com runtime duplicated an open discussion. The replacement runtime is published and attested. Three live revisions on both GitLab targets are required. |
 | R02 | pass | Isolated local and Hetzner PostgreSQL crash cases preserved one submission and either recovered its receipt or recorded unknown outcome. |
 | R03 | pass | PostgreSQL simulated response loss and delayed or absent markers across all five publication kinds. A second publication was never issued. |
 | R04 | pass | Self-managed live head change superseded the stale job before execution; fresh head published and the human control note was unchanged. |
