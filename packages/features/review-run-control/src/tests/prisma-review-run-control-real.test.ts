@@ -18,6 +18,7 @@ import {
   ReviewProtocolVersion,
   ReviewProviderKind,
   ReviewRunAuthorizationTokenAudience,
+  ReviewRunAuthorizationState,
   ReviewSafetyDecisionKind,
   ReviewTaskKind,
   ReviewTrustDomain,
@@ -226,6 +227,56 @@ describeWithDatabase("review-run-control Prisma adapters", () => {
           },
         }),
       ).toBe(1);
+    } finally {
+      await seeded.restoreGlobalEmergencyControl();
+      await cleanup();
+    }
+  });
+
+  it("retains the run owner after revocation and refuses snapshot replacement", async () => {
+    const seeded = await seedAtomicAdmissionContext(`${prefix}-terminal-owner`);
+    try {
+      const created =
+        await repositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(
+          seeded,
+        );
+      expect(created.status).toBe(ReviewRunAuthorizationCreateStatus.Created);
+      await expect(
+        prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "runtimeSnapshotCanonicalJson" = '{"snapshotVersion":1}' WHERE "authorizationId" = ${seeded.candidate.authorizationId}`,
+      ).rejects.toThrow("review_run_runtime_snapshot_immutable");
+      const terminated =
+        await repositories.authorizations.terminateReviewRunAuthorization({
+          authorizationId: seeded.candidate.authorizationId,
+          expectedVersion: 1,
+          state: ReviewRunAuthorizationState.Revoked,
+          at: new Date(),
+        });
+      expect(terminated.status).toBe("terminated");
+      await repositories.authorizations.pruneRenewalReceipts({
+        retentionMs: 1,
+        batchSize: 10,
+      });
+      const competing = {
+        ...seeded,
+        candidate: {
+          ...seeded.candidate,
+          authorizationId: `${prefix}-terminal-new-owner`,
+          protocolOfferHash: fixtureDigest(prefix, "terminal-new-offer"),
+          oidcReplayKeyHash: fixtureDigest(prefix, "terminal-new-replay"),
+        },
+      };
+      await expect(
+        repositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(
+          competing,
+        ),
+      ).resolves.toEqual({
+        status: ReviewRunAuthorizationCreateStatus.RunAttemptConflict,
+      });
+      const saved = await prisma.reviewRunAuthorization.findUniqueOrThrow({
+        where: { authorizationId: seeded.candidate.authorizationId },
+      });
+      expect(saved.state).toBe("revoked");
+      expect(saved.runtimeSnapshotCanonicalJson).toBeNull();
     } finally {
       await seeded.restoreGlobalEmergencyControl();
       await cleanup();
