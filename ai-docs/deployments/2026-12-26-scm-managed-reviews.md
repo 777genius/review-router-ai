@@ -2444,3 +2444,14 @@ output caps. Their bytes matched in each case. The alternative Codex
 codec which removes `max_output_tokens` is not selected by this path.
 These checks do not establish the cause of the live HTTP 400. A future
 independent test needs the bounded relay error code and receipt readback.
+
+### Bounded relay error diagnostic
+
+A separate isolated run on project 2 MR !3 at head
+`3d10a5fa9a604fb3f8415b13ec6a17190a1c492f` reached protected job 38.
+The model responses endpoint returned HTTP 400 with the response effect
+`not_dispatched`. Its error code was outside the diagnostic allowlist,
+so the collector recorded `unclassified`. The review completed partially
+and the job failed. The earlier request retains its independent
+`effect_unknown` status. The disposable GitLab and runner guests and
+Gateway were stopped after the run.
