@@ -1945,3 +1945,9 @@ Hetzner host. Independently integrated engine main `6ba25b76` into the
 local recurrence branch at `f6212068`, rebuilt the Action and T0 bundles,
 and ran the three changed-path suites: 236 passed and one skipped. The
 signed runtime still requires the reviewed upstream engine pin.
+
+The integrated engine candidate `f6212068` compiled and loaded the
+GitLab managed entrypoint using the release Dockerfile build flags.
+Context Gateway release metadata verification and all 33 application
+release-gate tests passed. The workflow still requires the selected
+engine revision on upstream main before publishing and signing.
