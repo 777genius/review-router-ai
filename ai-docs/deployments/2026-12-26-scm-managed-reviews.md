@@ -1878,3 +1878,9 @@ Debian guest. Container `r09-managed-runner` is stopped, and
 `/srv/rr-r09-managed-runner/config.toml` identifies Docker runner 5.
 The other container on that guest is runner 2 for a different project.
 No registration was changed. The guest was stopped after inspection.
+
+GitLab confirmed the original managed runner 5 on the Debian guest
+over the private forward. The database showed it locked to project 2,
+protected-ref-only, configured for untagged jobs and paused. Verification
+used a scratch config and did not start job polling. Both guests and
+forwards were stopped.
