@@ -2464,3 +2464,12 @@ session exchange reached the temporary ingress. No authorization or
 usage was recorded and the new error collector did not observe a model
 response. The earlier `not_dispatched` diagnostic remains the last
 observed model refusal. The temporary guests and Gateway stopped.
+
+A further diagnostic on self-managed MR !3 head
+`00f852d02287bb4751ce19122b2ea3149366f707` reached session exchange
+HTTP 200 and review authorization HTTP 201. The model endpoint returned
+HTTP 400 with effect `not_dispatched`; its code again fell outside the
+collector allowlist. No usage was recorded. Publication was pending
+when the bounded job observer finished and the snapshot teardown began,
+so this run does not establish a terminal job or publication result.
+The temporary ingress, GitLab guest and Gateway stopped.
