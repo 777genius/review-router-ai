@@ -2055,3 +2055,9 @@ app and stored token. The test credential was revoked when its
 temporary app was removed. GitLab configuration was restored.
 Prepared another separate clone for combining registration, project
 setup and a protected pipeline in one staged run.
+
+A second isolated registration returned `saved` and persisted an active
+API grant. The browser timed out waiting for a GitLab consent page after
+submitting the setup action. No review intent was added. A new clone was
+prepared to open project setup directly after the saved registration
+using the active grant. All temporary GitLab settings were restored.
