@@ -32,6 +32,16 @@ describe("Public Privacy response", () => {
     );
   });
 
+  it("describes automatic public-page analytics without consent controls", async () => {
+    const page = await privacyDocument();
+    const text = page.querySelector("main")?.textContent?.replace(/\s+/g, " ");
+    expect(text).toContain("This hosted website uses Google Analytics");
+    expect(text).not.toContain(
+      "With your permission, this hosted website uses Google Analytics",
+    );
+    expect(text).not.toContain("Analytics settings on a public page");
+  });
+
   it("documents runtime removal and redaction before maintenance deletion", async () => {
     const page = await privacyDocument();
     const text = page.querySelector("main")?.textContent?.replace(/\s+/g, " ");

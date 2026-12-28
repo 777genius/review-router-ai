@@ -6,30 +6,32 @@ import { LandingAnalytics } from "./landing-analytics";
 const route = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }));
 
+const calls = () => (window.dataLayer ?? []) as IArguments[];
+
 describe("landing analytics", () => {
   beforeEach(() => {
     route.pathname = "/";
+    vi.stubGlobal("location", { hostname: "reviewrouter.org" });
+    delete window.gtag;
+    delete window.dataLayer;
+    delete window["ga-disable-G-1C098WPQR3"];
     const storage = new Map<string, string>();
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
     });
-    vi.stubGlobal("location", {
-      hostname: "reviewrouter.org",
-      reload: vi.fn(),
-    });
-    delete window.gtag;
-    delete window.dataLayer;
   });
   afterEach(() => {
     cleanup();
     document
       .querySelectorAll('script[src*="googletagmanager"]')
       .forEach((node) => node.remove());
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it("does not load the tag until consent and sends only fixed page URLs and CTA names", () => {
+  it("loads on a public page without a banner and sends only supported events", () => {
+    localStorage.setItem("reviewrouter-analytics-consent", "rejected");
     render(
       <>
         <LandingAnalytics />
@@ -39,96 +41,66 @@ describe("landing analytics", () => {
         <span data-analytics-cta="connect_gitlab">
           <button>Connect</button>
         </span>
+        <span data-analytics-cta="other">
+          <button>Other</button>
+        </span>
       </>,
-    );
-    expect(
-      document.querySelector('script[src*="googletagmanager"]'),
-    ).toBeNull();
-    fireEvent.click(screen.getByText("Install"));
-    expect(window.dataLayer).toBeUndefined();
-    fireEvent.click(screen.getByText("Allow analytics"));
-    expect(localStorage.getItem("reviewrouter-analytics-consent")).toBe(
-      "accepted",
     );
     expect(
       document.querySelector('script[src*="G-1C098WPQR3"]'),
     ).not.toBeNull();
-    fireEvent.click(screen.getByText("Install"));
-    fireEvent.click(screen.getByText("Connect"));
-    const calls = window.dataLayer as IArguments[];
-    expect(Object.prototype.toString.call(calls[0])).toBe("[object Arguments]");
-    expect(Array.from(calls[0] ?? [])).toEqual([
+    expect(screen.queryByText("Allow analytics")).toBeNull();
+    expect(screen.queryByText("Analytics settings")).toBeNull();
+    expect(Array.from(calls()[0] ?? [])).toEqual([
       "consent",
       "default",
       {
-        analytics_storage: "denied",
+        analytics_storage: "granted",
         ad_storage: "denied",
         ad_user_data: "denied",
         ad_personalization: "denied",
       },
     ]);
-    expect(Array.from(calls[1] ?? [])).toEqual([
-      "consent",
-      "update",
-      { analytics_storage: "granted" },
-    ]);
-    expect(calls.some((call) => call[1] === "install_github_app")).toBe(true);
-    expect(calls.some((call) => call[1] === "connect_gitlab")).toBe(true);
-    expect(JSON.stringify(calls)).toContain("https://reviewrouter.org/");
-    expect(JSON.stringify(calls)).not.toContain("?");
+    fireEvent.click(screen.getByText("Install"));
+    fireEvent.click(screen.getByText("Connect"));
+    fireEvent.click(screen.getByText("Other"));
+    expect(calls().filter((call) => call[1] === "page_view")).toHaveLength(1);
+    expect(
+      calls().filter((call) => call[1] === "install_github_app"),
+    ).toHaveLength(1);
+    expect(calls().filter((call) => call[1] === "connect_gitlab")).toHaveLength(
+      1,
+    );
+    expect(calls().some((call) => call[1] === "other")).toBe(false);
+    expect(JSON.stringify(calls())).not.toContain("?");
   });
 
-  it("keeps the traffic source origin while stripping the referrer path and query", () => {
+  it("keeps only the origin of the referrer", () => {
     vi.spyOn(document, "referrer", "get").mockReturnValue(
       "https://www.google.com/search?q=private",
     );
-    localStorage.setItem("reviewrouter-analytics-consent", "accepted");
     render(<LandingAnalytics />);
-    const calls = JSON.stringify(window.dataLayer);
-    expect(calls).toContain("https://www.google.com/");
-    expect(calls).not.toContain("private");
-    vi.restoreAllMocks();
+    expect(JSON.stringify(calls())).toContain("https://www.google.com/");
+    expect(JSON.stringify(calls())).not.toContain("private");
   });
 
-  it("stops analytics after a visitor revokes consent", () => {
-    localStorage.setItem("reviewrouter-analytics-consent", "accepted");
-    render(<LandingAnalytics />);
-    fireEvent.click(screen.getByText("Analytics settings"));
-    fireEvent.click(screen.getByText("Decline analytics"));
-    expect(localStorage.getItem("reviewrouter-analytics-consent")).toBe(
-      "rejected",
-    );
-    expect(window["ga-disable-G-1C098WPQR3"]).toBe(true);
-    expect(location.reload).toHaveBeenCalled();
-    delete window["ga-disable-G-1C098WPQR3"];
-  });
-
-  it("stops collection when another tab revokes consent", () => {
-    localStorage.setItem("reviewrouter-analytics-consent", "accepted");
-    render(<LandingAnalytics />);
-    window.dispatchEvent(
-      new StorageEvent("storage", {
-        key: "reviewrouter-analytics-consent",
-        newValue: "rejected",
-      }),
-    );
-    expect(window["ga-disable-G-1C098WPQR3"]).toBe(true);
-    expect(location.reload).toHaveBeenCalled();
-    delete window["ga-disable-G-1C098WPQR3"];
-  });
-
-  it("does not load on the dashboard even if analytics was accepted", () => {
-    localStorage.setItem("reviewrouter-analytics-consent", "accepted");
+  it("does not load on the dashboard or a non-production hostname", () => {
     route.pathname = "/dashboard";
-    render(<LandingAnalytics />);
+    const view = render(<LandingAnalytics />);
+    expect(
+      document.querySelector('script[src*="googletagmanager"]'),
+    ).toBeNull();
+    expect(window.dataLayer).toBeUndefined();
+    route.pathname = "/";
+    vi.stubGlobal("location", { hostname: "localhost" });
+    view.rerender(<LandingAnalytics />);
     expect(
       document.querySelector('script[src*="googletagmanager"]'),
     ).toBeNull();
     expect(window.dataLayer).toBeUndefined();
   });
 
-  it("disables measurement in the dashboard and resumes on a public page", () => {
-    localStorage.setItem("reviewrouter-analytics-consent", "accepted");
+  it("disables measurement on dashboard navigation and resumes on returning", () => {
     const view = render(<LandingAnalytics />);
     expect(window["ga-disable-G-1C098WPQR3"]).toBe(false);
     route.pathname = "/dashboard";
@@ -137,19 +109,9 @@ describe("landing analytics", () => {
     route.pathname = "/";
     view.rerender(<LandingAnalytics />);
     expect(window["ga-disable-G-1C098WPQR3"]).toBe(false);
-    const views = (window.dataLayer as IArguments[]).filter(
-      (call) => call[1] === "page_view",
-    );
-    expect(views).toHaveLength(2);
-  });
-
-  it("does not load a rejected choice and offers settings to change it", () => {
-    localStorage.setItem("reviewrouter-analytics-consent", "rejected");
-    render(<LandingAnalytics />);
+    expect(calls().filter((call) => call[1] === "page_view")).toHaveLength(2);
     expect(
-      document.querySelector('script[src*="googletagmanager"]'),
-    ).toBeNull();
-    fireEvent.click(screen.getByText("Analytics settings"));
-    expect(screen.getByText("Allow analytics")).toBeDefined();
+      document.querySelectorAll('script[src*="G-1C098WPQR3"]'),
+    ).toHaveLength(1);
   });
 });

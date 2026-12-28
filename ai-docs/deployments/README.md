@@ -1,5 +1,7 @@
 # Deployment tasks
 
+[Automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md) — pending Web rollout and verification.
+
 [SEO guides and GA4 landing measurement](2026-12-27-seo-ga4.md) — implementation in progress; web rollout and consent/event verification pending.
 
 Keep one Markdown file per task whose implementation still needs deployment or
