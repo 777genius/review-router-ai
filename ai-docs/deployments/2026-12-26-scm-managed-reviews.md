@@ -1998,3 +1998,11 @@ PG17 container on Hetzner passed the scheduling-pause persistence,
 server action and control suites (35 tests). The checks did not dispatch
 a GitHub workflow. A scoped App installation and temporary API are still
 needed for the live workspace pause and combined pause scenarios.
+
+Read-only GitHub App authentication confirmed that the available
+`reviewrouter-local-777genius` app has two installations with all
+repositories selected. Its webhook cannot be redirected to the
+isolated fixture without affecting other repositories. The previously
+scoped app was deleted during teardown, and the alternate test slug
+was not visible to the current GitHub API credentials. No app or
+installation was modified.
