@@ -2548,3 +2548,8 @@ new fallback, requires the assigned lineage before suppressing inline
 placement, and retains existing human suppression behavior. Sixty-seven
 focused tests and TypeScript passed. Reworded and separately suggested
 stale findings may still create duplicate threads, so R01 remains open.
+
+The candidate was completed at engine `1f154244`: the duplicate-marker
+guard used by the focused test run was committed separately after
+`d5b299bb`. Its generated bundles were rebuilt. The upstream PR remains
+draft and its latest-head CI and live recurrence qualification are pending.
