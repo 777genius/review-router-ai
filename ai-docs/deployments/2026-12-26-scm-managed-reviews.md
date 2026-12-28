@@ -2341,3 +2341,8 @@ recurrence change. This pin is for the local qualification candidate.
 It still requires the published upstream engine and an attested image
 before release. The strict Web architecture check passed with zero
 boundary findings.
+
+The merged candidate passed `pnpm check:fast`, including all 57
+package typechecks. The continuous Hetzner run completed protected
+installation and displayed a fresh Codex device challenge. The funded
+runner is gated on completion of that connection and reviewer setup.
