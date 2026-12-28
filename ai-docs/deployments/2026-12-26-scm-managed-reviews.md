@@ -1951,3 +1951,18 @@ GitLab managed entrypoint using the release Dockerfile build flags.
 Context Gateway release metadata verification and all 33 application
 release-gate tests passed. The workflow still requires the selected
 engine revision on upstream main before publishing and signing.
+
+Direct temporary HTTPS on Hetzner worked for two dedicated test
+hostnames using Caddy and publicly trusted certificates. The fresh
+clone passed discovery and browser login. Its registration form
+returned `gitlab_instance_unreachable`. The GitLab address resolves
+to the same worker public IP included in the application's outbound
+deny list. The next ingress must present a distinct reachable address
+while keeping that protection. Caddy, the guest, and the temporary
+applications were removed or stopped, and the GitLab config restored.
+
+The full engine Jest run with isolated Git configuration passed 4,768
+tests, skipped 40, and failed 13 in five suites. The failures were in
+hosted pool failover, Account Gateway process lifecycle, native OCR
+publication, Skills diagnostics, and the ground-truth E2E suite.
+The separate Git-fixture rerun passed 180 tests in two suites.
