@@ -1837,3 +1837,12 @@ The R09 guest retained separate stopped Docker runner containers
 running jobs during inspection. Both inspected guests were stopped
 afterward. A live run needs the matching project runner and a reachable
 isolated GitLab origin.
+
+The next runner recovery probe located the retained Basic runner config
+at `/srv/r09-basic` inside the R09 guest. The GitLab guest also booted
+and its stopped GitLab container could be started. The existing QEMU
+forward to guest port 80 timed out. The container actually publishes to
+guest loopback port 8080, where the HTTP response advanced from 502 to
+404 on the health path as services started. Verify the real sign-in
+route over the guest connection and use a private forward to port 8080
+before enabling the runner. The bounded probes stopped both guests.
