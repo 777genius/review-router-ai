@@ -2295,3 +2295,10 @@ find the expected Add account control and did not initiate device
 sign-in. The launcher had omitted the personal-account-sharing flag
 from this temporary Web instance. The probe now enables it only on
 the disposable stage and records which connection controls render.
+
+With personal-account sharing enabled, Chromium repeated the protected
+setup and opened the Add account dialog in the new GitLab workspace.
+The dialog displayed OpenAI Codex. The initial browser probe timed out
+on the legacy sign-in control. The next probe targets the current
+connection form and selects its device method when the choice is
+available. No device authorization was issued by the first probe.
