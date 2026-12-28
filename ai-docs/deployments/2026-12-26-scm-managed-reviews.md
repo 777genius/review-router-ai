@@ -2133,3 +2133,10 @@ is gated separately by `REVIEW_ROUTER_REVIEW_V2_WORKER_ENABLED`, omitted
 from the inherited launch configuration. Prepared a new clone and
 explicitly enabled the worker feature in the next launcher. The
 previous snapshot and temporary endpoints were stopped.
+
+The worker with Review V2 enabled still needed the independent
+protected GitLab gate. On the retained isolated clone, the compiled
+worker with that gate enabled completed a cycle and bound project 2
+to the fresh issuer identity. Activation then reported a failure
+after the issuer had been retired. No authority was created. Prepared
+a fresh clone and the paired API and worker settings for a live retry.
