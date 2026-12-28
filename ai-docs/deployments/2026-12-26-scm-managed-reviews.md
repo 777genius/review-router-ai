@@ -2045,3 +2045,13 @@ URL under it without changing the ReviewRouter egress deny list.
 The paired Web hostname then returned a TLS error before the OAuth
 form could run. The probe stopped both proxies and restored the
 original GitLab configuration.
+
+The separated HTTPS stage passed Web TLS and GitLab OIDC discovery.
+Chromium signed in through GitLab and the manual registration form
+returned `saved`. The browser harness stopped before it could confirm
+the final screen, but PostgreSQL readback on the fresh clone showed one
+new ngrok-origin instance and an active `api` grant with an instance
+app and stored token. The test credential was revoked when its
+temporary app was removed. GitLab configuration was restored.
+Prepared another separate clone for combining registration, project
+setup and a protected pipeline in one staged run.
