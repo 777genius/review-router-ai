@@ -2026,3 +2026,7 @@ command's `--conditions=production` flag. The earlier direct Node probe
 omitted this flag. The stage branch was also synchronized with main,
 combining the upstream analytics component with the flex footer layout.
 Web typecheck passed.
+
+After the application main merge, `pnpm check:fast` passed and the
+focused dashboard tabs, provider list and pause suites passed all
+38 tests. The GitHub App manifest still awaits confirmation.
