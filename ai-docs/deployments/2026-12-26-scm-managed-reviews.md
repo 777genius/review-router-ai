@@ -2622,6 +2622,9 @@ Qualify the upgrade and legacy paths before release. The profile and admission
 tests exercised PostgreSQL 17 with real locks and an immutable profile; the
 attestation roundtrip used an in-memory store. Neither result proves a real
 Gateway session binding, relay fence, model execution, or R01 acceptance.
+The legacy companion ledger now rejects a V6 snapshot explicitly instead of
+falling back to V1. PostgreSQL tests covered that refusal and the existing V1
+path. A unified V6 ledger and authenticated, single-forward relay remain open.
 
 ### R06 revocation recovery UI follow-up
 

@@ -1014,6 +1014,14 @@ function modelBudget(
 ): ReviewModelDispatchCapability | undefined {
   if (!snapshot) return undefined;
   const raw: unknown = JSON.parse(snapshot);
+  // V6 requires the allocation ledger; it must never fall through to the
+  // legacy unmetered V1 companion path while that ledger is unavailable.
+  if (
+    raw &&
+    typeof raw === "object" &&
+    Reflect.get(raw, "snapshotVersion") === 6
+  )
+    fail("gateway_v6_dispatch_unavailable");
   if (
     !raw ||
     typeof raw !== "object" ||

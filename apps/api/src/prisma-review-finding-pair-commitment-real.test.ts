@@ -38,6 +38,13 @@ const digest = (value: string) =>
 db("pair commitment repository on PostgreSQL", () => {
   const prefix = `pair-commitment-test-${randomUUID()}`;
   let fixture: Awaited<ReturnType<typeof createReviewDispatchDatabaseFixture>>;
+  let legacyClaim: Awaited<
+    ReturnType<
+      Awaited<
+        ReturnType<typeof createReviewDispatchDatabaseFixture>
+      >["acquireClaim"]
+    >
+  >;
   let repository: PrismaReviewFindingPairCommitmentRepository;
   let authority: Parameters<
     PrismaReviewFindingPairCommitmentRepository["commit"]
@@ -181,6 +188,7 @@ db("pair commitment repository on PostgreSQL", () => {
     const discoveryClaim = await fixture.acquireClaim(0);
     await fixture.releaseClaim(discoveryClaim);
     const claim = await fixture.acquireClaim(1);
+    legacyClaim = claim;
     const execution = await prisma.reviewExecutionV2.findUniqueOrThrow({
       where: { executionId },
     });
@@ -483,6 +491,9 @@ db("pair commitment repository on PostgreSQL", () => {
     await fixture.dispose();
   });
   it("serializes duplicate commits, rejects conflict, stale fence, and revocation", async () => {
+    await expect(fixture.repository.claim(legacyClaim)).rejects.toMatchObject({
+      code: "gateway_v6_dispatch_unavailable",
+    });
     const auth = await fixture.prisma.reviewRunAuthorization.findUniqueOrThrow({
       where: { authorizationId: authority.authorizationId },
     });
