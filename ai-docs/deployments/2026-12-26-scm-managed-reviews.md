@@ -2737,6 +2737,12 @@ This validator does not create a lease or establish signed admission; a
 commitment is deliberately created only after a real lease exists. The
 production scheduler, paid claim, budget and relay remain unimplemented.
 
+The existing lease acquisition transaction was extracted into a private store
+method without enabling V3 or changing its SERIALIZABLE/retry behavior. Review
+compared the implementation with the previous body; 136 unit and 65 historical
+PG17 store tests passed. The historical fixture omits a later Prisma field.
+This refactor alone does not provide signed V3 lease admission.
+
 An opt-in V3 execution mapper and explicit pair safety selector are staged;
 default legacy mapping rejects V3 even without a loaded pair slot. V2 contract
 values remain fixed. Pair selector writes remain blocked until all readers are
