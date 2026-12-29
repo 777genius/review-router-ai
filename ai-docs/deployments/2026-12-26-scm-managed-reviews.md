@@ -2730,6 +2730,13 @@ execution fields; its lifecycle lease was seeded because the production runtime
 mapper does not yet support the pair slot. This is not a scheduler or dispatch
 E2E. Signed bearer/lease and current selection remain caller obligations.
 
+A versioned static pair-lease manifest and closed validator now bind the
+stored V7 route, frozen plan and Gateway selection before a future lease.
+PG17 and cross-repository golden tests exercised matching and altered fields.
+This validator does not create a lease or establish signed admission; a
+commitment is deliberately created only after a real lease exists. The
+production scheduler, paid claim, budget and relay remain unimplemented.
+
 A private V7 snapshot and V4 wire contract now stage server-derived gateway
 normalization and separate engine/upstream hashes without changing V3. The
 binding rechecks the locked producer identity, commits and attested profile.

@@ -9,6 +9,9 @@ import {
   extractReviewLifecycleClaimV1,
   lifecycleVerificationContract,
   lifecycleVerificationDescriptorDigest,
+  reviewFindingPairLeasePlanV1Prefix,
+  reviewFindingPairLeaseManifestV1Preimage,
+  reviewFindingPairLeaseInvocationV1Preimage,
 } from "@reviewrouter/shared";
 import {
   normalizeProviderInvocationManifest,
@@ -28,6 +31,7 @@ import {
   lifecycleVerificationOutputSchemaHash,
 } from "./review-lifecycle-verification";
 import { assertStagedV7LifecyclePlanWithinTransaction } from "./review-lifecycle-v7-plan-gate";
+import { validateFindingPairLeaseManifestWithinTransaction } from "./review-finding-pair-lease-manifest";
 import {
   canonicalReviewAssignmentManifestHashPreimage,
   canonicalReviewAssignmentManifestJson,
@@ -614,6 +618,104 @@ db.each([false, true])("pair V7=%s", (v7) => {
   it.skipIf(!v7)(
     "prepares a V7 request from persisted evidence and rejects revoked lease",
     async () => {
+      const storedAuthForLease =
+        await fixture.prisma.reviewRunAuthorization.findUniqueOrThrow({
+          where: { authorizationId: authority.authorizationId },
+        });
+      const storedExecutionForLease =
+        await fixture.prisma.reviewExecutionV2.findUniqueOrThrow({
+          where: { executionId: commitment.executionId },
+        });
+      const storedSlotsForLease =
+        await fixture.prisma.reviewExecutionWorkSlotV2.findMany({
+          where: { executionId: commitment.executionId },
+          orderBy: { planOrdinal: "asc" },
+        });
+      const v7ForLease = parseReviewRunRuntimeSnapshotV7(
+        storedAuthForLease.runtimeSnapshotCanonicalJson!,
+      );
+      const v6ForLease = parseReviewRunRuntimeSnapshotV6(
+        v7ForLease.baseSnapshotCanonicalJson,
+      );
+      const baseForLease = parseReviewRunRuntimeSnapshot(
+        v6ForLease.baseSnapshotCanonicalJson,
+      );
+      const assignmentForLease = validateReviewAssignmentManifest(
+        storedExecutionForLease.assignmentManifestJson,
+        storedSlotsForLease.map((slot) => slot.workSlotId),
+      );
+      if (
+        !baseForLease ||
+        baseForLease.snapshotVersion !== 4 ||
+        !v6ForLease.pairCapability ||
+        assignmentForLease.manifestVersion !== 3 ||
+        !assignmentForLease.pairPlan
+      )
+        throw new Error("v7_lease_fixture_invalid");
+      const staticManifest = {
+        version: 1,
+        purpose: "finding_pair_verification",
+        authorizationId: authority.authorizationId,
+        producerReleaseId: storedAuthForLease.producerReleaseId,
+        executionId: commitment.executionId,
+        workSlotId: commitment.workSlotId,
+        reviewerId: baseForLease.primaryReviewerId,
+        allocationId: v6ForLease.allocationId,
+        headSha: storedAuthForLease.headSha,
+        reviewRevisionHash: storedAuthForLease.reviewRevisionHash,
+        snapshotHash: digest(storedAuthForLease.runtimeSnapshotCanonicalJson!),
+        staticPlanHash: storedExecutionForLease.planHash,
+        assignmentManifestHash: storedExecutionForLease.assignmentManifestHash!,
+        pairPlanHash: digest(
+          `${reviewFindingPairLeasePlanV1Prefix}${canonicalJson(assignmentForLease.pairPlan)}`,
+        ),
+        capabilityHash: digest(canonicalJson(v6ForLease.pairCapability)),
+        providerVoteIdentityHash:
+          v6ForLease.pairCapability.providerVoteIdentityHash,
+        routeIdentityHash: v6ForLease.pairCapability.routeIdentityHash,
+        routePolicyDigest: v7ForLease.routePolicyDigest,
+        policyDigest: v6ForLease.pairCapability.policyDigest,
+        outputSchemaDigest: v6ForLease.pairCapability.outputSchemaDigest,
+        normalization: "gateway-responses-v1",
+        model: v6ForLease.pairCapability.model,
+        requestBuilderVersion: 1,
+        attemptOrdinal: 1,
+      };
+      const validateLeaseManifest = (candidate: unknown) =>
+        fixture.prisma.$transaction((tx) =>
+          validateFindingPairLeaseManifestWithinTransaction(tx, candidate),
+        );
+      const checked = await validateLeaseManifest(staticManifest);
+      expect(checked.manifestKey).toBe(
+        digest(reviewFindingPairLeaseManifestV1Preimage(staticManifest)),
+      );
+      expect(checked.providerInvocationKey).toBe(
+        digest(
+          reviewFindingPairLeaseInvocationV1Preimage(
+            checked.manifestKey,
+            staticManifest.providerVoteIdentityHash,
+          ),
+        ),
+      );
+      for (const changed of [
+        { snapshotHash: "0".repeat(64) },
+        { staticPlanHash: "0".repeat(64) },
+        { assignmentManifestHash: "0".repeat(64) },
+        { pairPlanHash: "0".repeat(64) },
+        { capabilityHash: "0".repeat(64) },
+        { providerVoteIdentityHash: "0".repeat(64) },
+        { routeIdentityHash: "0".repeat(64) },
+        { routePolicyDigest: "0".repeat(64) },
+        { policyDigest: "0".repeat(64) },
+        { outputSchemaDigest: "0".repeat(64) },
+        { reviewerId: "foreign-reviewer" },
+        { allocationId: "foreign-allocation" },
+        { model: "foreign-model" },
+        { normalization: "codex-subscription-v1" },
+      ])
+        await expect(
+          validateLeaseManifest({ ...staticManifest, ...changed }),
+        ).rejects.toThrow("finding_pair_lease_manifest_denied");
       await expect(fixture.repository.claim(legacyClaim)).rejects.toMatchObject(
         {
           code: "gateway_v6_dispatch_unavailable",

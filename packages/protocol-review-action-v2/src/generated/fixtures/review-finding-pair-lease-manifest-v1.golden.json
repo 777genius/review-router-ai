@@ -1,0 +1,32 @@
+{
+  "input": {
+    "version": 1,
+    "purpose": "finding_pair_verification",
+    "authorizationId": "auth-1",
+    "producerReleaseId": "release-1",
+    "executionId": "exec-1",
+    "workSlotId": "slot-pair",
+    "reviewerId": "reviewer-1",
+    "allocationId": "allocation-1",
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "reviewRevisionHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "snapshotHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "staticPlanHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "assignmentManifestHash": "b3b7707a3ca7fd49b0b98920c0ce689104c8177eae3d4b7d96080260b45b57a2",
+    "pairPlanHash": "e123d32f523bb70c36a9d0458bbe96e0b44d113bc0cefdfbd9ff33983177d404",
+    "capabilityHash": "775772eb21f5afea5b05c5c86be5634ff96b064c9fc3057e537dc40d65fb639f",
+    "providerVoteIdentityHash": "ab274474a6aa82c100dddca63977facb556f66f489fb558c044a456f9ba919ce",
+    "routeIdentityHash": "8a84e406c08ac9594f47222406598f7598e15c55f8044b04813e28c9dee70976",
+    "routePolicyDigest": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "policyDigest": "823412d1eacb67956220e532959f0104603057c88704863ca38e7cd188fda812",
+    "outputSchemaDigest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+    "normalization": "gateway-responses-v1",
+    "model": "fixture-model",
+    "requestBuilderVersion": 1,
+    "attemptOrdinal": 1
+  },
+  "preimage": "rr.finding-pair-lease-manifest.v1\u0000{\"allocationId\":\"allocation-1\",\"assignmentManifestHash\":\"b3b7707a3ca7fd49b0b98920c0ce689104c8177eae3d4b7d96080260b45b57a2\",\"attemptOrdinal\":1,\"authorizationId\":\"auth-1\",\"capabilityHash\":\"775772eb21f5afea5b05c5c86be5634ff96b064c9fc3057e537dc40d65fb639f\",\"executionId\":\"exec-1\",\"headSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"model\":\"fixture-model\",\"normalization\":\"gateway-responses-v1\",\"outputSchemaDigest\":\"e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a\",\"pairPlanHash\":\"e123d32f523bb70c36a9d0458bbe96e0b44d113bc0cefdfbd9ff33983177d404\",\"policyDigest\":\"823412d1eacb67956220e532959f0104603057c88704863ca38e7cd188fda812\",\"producerReleaseId\":\"release-1\",\"providerVoteIdentityHash\":\"ab274474a6aa82c100dddca63977facb556f66f489fb558c044a456f9ba919ce\",\"purpose\":\"finding_pair_verification\",\"requestBuilderVersion\":1,\"reviewRevisionHash\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"reviewerId\":\"reviewer-1\",\"routeIdentityHash\":\"8a84e406c08ac9594f47222406598f7598e15c55f8044b04813e28c9dee70976\",\"routePolicyDigest\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"snapshotHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"staticPlanHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"version\":1,\"workSlotId\":\"slot-pair\"}",
+  "manifestKey": "891962fa26d59a175147b5f4dfe64a6bff1287c41496e32c90efb75af7373edd",
+  "invocationPreimage": "rr.finding-pair-lease-invocation.v1\u0000891962fa26d59a175147b5f4dfe64a6bff1287c41496e32c90efb75af7373edd\u0000ab274474a6aa82c100dddca63977facb556f66f489fb558c044a456f9ba919ce",
+  "providerInvocationKey": "f31951c21efed3ccd883457e38252f7a6f47dcc532fe7836e04587898d5327e7"
+}

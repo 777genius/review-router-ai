@@ -10,6 +10,7 @@ export * from "./validation/index";
 export * from "./review-model-dispatch-contract";
 export * from "./review-gateway-dispatch-v3";
 export * from "./review-gateway-dispatch-v4";
+export * from "./review-finding-pair-lease-manifest-v1";
 export { reviewRouterApiUrlsMatch } from "./reviewrouter-service-origin";
 export {
   providerApiCheckoutCompanionContract,

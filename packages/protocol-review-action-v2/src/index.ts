@@ -16,6 +16,7 @@ export * from "./generated/review-finding-pair-request-v1.js";
 export * from "./generated/review-finding-pair-route-policy-v1.js";
 export * from "./generated/review-gateway-dispatch-v3.js";
 export * from "./generated/review-gateway-dispatch-v4.js";
+export * from "./generated/review-finding-pair-lease-manifest-v1.js";
 export * from "./generated/review-gateway-checkout-v2.js";
 export * from "./generated/review-lifecycle-assignment-plan.js";
 export * from "./generated/review-lifecycle-claim-v1.js";
