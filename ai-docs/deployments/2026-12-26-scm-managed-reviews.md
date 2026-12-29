@@ -2723,6 +2723,13 @@ model effect. Buffers and SCM/history remain mutable after preparation; recheck
 them and the authoritative lease/budget at the effect boundary. Public V7 and
 dispatch remain disabled.
 
+A separate staged V7 lifecycle gate validates the persisted V3 plan and
+capability, canonical manifest and invocation keys, and execution/auth scope
+under database locks. PG17 tested a positive case and mismatched keys and
+execution fields; its lifecycle lease was seeded because the production runtime
+mapper does not yet support the pair slot. This is not a scheduler or dispatch
+E2E. Signed bearer/lease and current selection remain caller obligations.
+
 A private V7 snapshot and V4 wire contract now stage server-derived gateway
 normalization and separate engine/upstream hashes without changing V3. The
 binding rechecks the locked producer identity, commits and attested profile.

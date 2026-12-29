@@ -50,6 +50,10 @@ export async function createReviewDispatchDatabaseFixture(
     runtimeSnapshotCanonicalJson?: string;
     modelDispatchProfile?: ReviewModelDispatchProfile;
     findingPairProfile?: ProducerFindingPairProfile;
+    lifecycleVerificationProfile?: {
+      extensionId: string;
+      descriptorDigest: string;
+    };
     agentProfilesJson?: string;
     reviewerPlanProfile?: { planVersion: 1 | 2; descriptorDigest: string };
     skipInitialLease?: boolean;
@@ -137,6 +141,13 @@ export async function createReviewDispatchDatabaseFixture(
         : {}),
       ...(options.findingPairProfile
         ? { findingPairProfile: { ...options.findingPairProfile } }
+        : {}),
+      ...(options.lifecycleVerificationProfile
+        ? {
+            lifecycleVerificationProfile: {
+              ...options.lifecycleVerificationProfile,
+            },
+          }
         : {}),
       ...(options.agentProfilesJson
         ? { agentProfilesJson: options.agentProfilesJson }

@@ -8,7 +8,26 @@ import {
   findingPairRoutePolicyDigestV1,
   extractReviewLifecycleClaimV1,
   lifecycleVerificationContract,
+  lifecycleVerificationDescriptorDigest,
 } from "@reviewrouter/shared";
+import {
+  normalizeProviderInvocationManifest,
+  canonicalizeProviderInvocationManifest,
+  serializeProviderInvocationManifestCanonicalWireJson,
+  providerInvocationIdentityPreimage,
+  ReviewTaskKind as EvidenceTaskKind,
+  ProviderExecutionProfile,
+} from "@reviewrouter/features-review-evidence";
+import { providerInvocationManifestV1GoldenFixture } from "@reviewrouter/protocol-review-action-v2";
+import {
+  workspacePolicyFixture,
+  workspaceProviderFixture,
+} from "../../../packages/features/review-config/src/tests/current-policy-fixture";
+import {
+  lifecycleVerificationCapabilityHash,
+  lifecycleVerificationOutputSchemaHash,
+} from "./review-lifecycle-verification";
+import { assertStagedV7LifecyclePlanWithinTransaction } from "./review-lifecycle-v7-plan-gate";
 import {
   canonicalReviewAssignmentManifestHashPreimage,
   canonicalReviewAssignmentManifestJson,
@@ -25,6 +44,8 @@ import {
   canonicalJson,
   createReviewRunRuntimeSnapshotV6,
   createReviewRunRuntimeSnapshotV7,
+  parseReviewRunRuntimeSnapshotV7,
+  parseReviewRunRuntimeSnapshotV6,
   parseReviewRunRuntimeSnapshot,
   type FindingPairCommitmentV1,
 } from "@reviewrouter/features-review-run-control";
@@ -61,6 +82,21 @@ db.each([false, true])("pair V7=%s", (v7) => {
   let secondPair: unknown;
   const observationId = `${prefix}-observation`;
   let capabilityHash: string;
+  const lifecycleCapability = {
+    extensionId: lifecycleVerificationContract.extensionId,
+    descriptorDigest: lifecycleVerificationDescriptorDigest,
+    executor: lifecycleVerificationContract.executor,
+    modelTransport: "account_gateway",
+    providerIndex: 0,
+    providerKind: "codex",
+    model: "model",
+    maxDispatches: 2,
+    maxPromptBytes: 8192,
+    maxResponseBytes: 8192,
+    maxOutputTokens: 4096,
+    deadlineMs: 10000,
+    attemptBudget: 1,
+  };
   beforeAll(async () => {
     const deadline = new Date(Math.floor((Date.now() + 600_000) / 1000) * 1000);
     const agentProfile = {
@@ -89,7 +125,7 @@ db.each([false, true])("pair V7=%s", (v7) => {
         concurrency: 1,
         requestBytes: 16384,
         outputBytes: 16384,
-        tokens: 1024,
+        tokens: v7 ? 4096 : 1024,
       },
     };
     const vote = digest(`${prefix}-vote`);
@@ -105,20 +141,36 @@ db.each([false, true])("pair V7=%s", (v7) => {
         actionCommitSha: "a".repeat(40),
         runtimeCommitSha: "b".repeat(40),
       },
-      configurationCanonicalJson: canonicalJson({
-        schemaVersion: 3,
-        providers: [
-          {
-            authMode: "codex_account_gateway",
-            gatewayBindingId: "binding",
-            gatewayProfileRef: "profile",
-            model: "model",
-            reasoningEffort: "high",
-            agenticContext: true,
-            fastMode: false,
-          },
-        ],
-      }),
+      configurationCanonicalJson: canonicalJson(
+        v7
+          ? {
+              ...workspacePolicyFixture,
+              providers: [
+                {
+                  ...workspaceProviderFixture,
+                  authMode: "codex_account_gateway",
+                  model: "model",
+                  gatewayBindingId: "binding",
+                  gatewayProfileRef: "profile",
+                },
+              ],
+            }
+          : {
+              schemaVersion: 3,
+              providers: [
+                {
+                  authMode: "codex_account_gateway",
+                  gatewayBindingId: "binding",
+                  gatewayProfileRef: "profile",
+                  model: "model",
+                  reasoningEffort: "high",
+                  agenticContext: true,
+                  fastMode: false,
+                },
+              ],
+            },
+      ),
+      ...(v7 ? { lifecycleVerificationCapability: lifecycleCapability } : {}),
       deadline: deadline.toISOString(),
       primaryReviewerId: "reviewer",
       maxParallelReviewers: 1,
@@ -202,6 +254,14 @@ db.each([false, true])("pair V7=%s", (v7) => {
         ? canonicalJson(createReviewRunRuntimeSnapshotV7(v6, profile))
         : v6,
       findingPairProfile: profile,
+      ...(v7
+        ? {
+            lifecycleVerificationProfile: {
+              extensionId: lifecycleVerificationContract.extensionId,
+              descriptorDigest: lifecycleVerificationDescriptorDigest,
+            },
+          }
+        : {}),
     });
     const { prisma, scope, executionId } = fixture;
     await prisma.reviewExecutionWorkSlotV2.update({
@@ -321,8 +381,12 @@ db.each([false, true])("pair V7=%s", (v7) => {
         excludedPaths: [],
         lifecyclePlan: {
           version: 1,
-          capabilityHash: digest("capability"),
-          descriptorDigest: `sha256:${digest("descriptor")}`,
+          capabilityHash: v7
+            ? lifecycleVerificationCapabilityHash(lifecycleCapability as never)
+            : digest("capability"),
+          descriptorDigest: v7
+            ? lifecycleVerificationDescriptorDigest
+            : `sha256:${digest("descriptor")}`,
           policyDigest: digest("policy"),
           inventoryHash,
           inventoryCount: 2,
@@ -550,9 +614,11 @@ db.each([false, true])("pair V7=%s", (v7) => {
   it.skipIf(!v7)(
     "prepares a V7 request from persisted evidence and rejects revoked lease",
     async () => {
-      await expect(fixture.repository.claim(legacyClaim)).rejects.toMatchObject({
-        code: "gateway_v6_dispatch_unavailable",
-      });
+      await expect(fixture.repository.claim(legacyClaim)).rejects.toMatchObject(
+        {
+          code: "gateway_v6_dispatch_unavailable",
+        },
+      );
       await repository.commit(authority, commitment);
       const capture = await repository.readForRequestV7(authority, commitment);
       const sameTransactionCapture = await fixture.prisma.$transaction((tx) =>
@@ -648,10 +714,269 @@ db.each([false, true])("pair V7=%s", (v7) => {
       expect(await prepareFindingPairRequest(input)).toBeNull();
       observation.body = body;
       await fixture.prisma.reviewInvocationLeaseV2.update({
-        where: { leaseId: authority.leaseId },
+        where: { leaseId: legacyClaim.leaseId },
         data: { state: "released" },
       });
       expect(await prepareFindingPairRequest(input)).toBeNull();
+      const execution =
+        await fixture.prisma.reviewExecutionV2.findUniqueOrThrow({
+          where: { executionId: commitment.executionId },
+        });
+      const frozen = execution.assignmentManifestJson as unknown as {
+        lifecyclePlan: {
+          assignments: {
+            packetHash: string;
+            lifecycleTargetSetHash: string;
+            liveLifecycleStateHash: string;
+          }[];
+        };
+      };
+      const assignment = frozen.lifecyclePlan.assignments[0]!;
+      const invocation = normalizeProviderInvocationManifest({
+        ...providerInvocationManifestV1GoldenFixture.input,
+        taskKindSet: [EvidenceTaskKind.LifecycleRevalidation],
+        providerKind: "codex" as never,
+        requestedModel: "model",
+        providerPolicyVersion: lifecycleVerificationContract.policyVersion,
+        providerCapabilityHash: lifecycleVerificationCapabilityHash(
+          lifecycleCapability as never,
+        ),
+        outputSchemaHash: lifecycleVerificationOutputSchemaHash,
+        executionProfile: ProviderExecutionProfile.PromptOnlyEnvelopeV1,
+        contextManifestHash: assignment.packetHash,
+        lifecycleTargetSetHash: assignment.lifecycleTargetSetHash,
+        liveLifecycleStateHash: assignment.liveLifecycleStateHash,
+      });
+      const manifestKey = createHash("sha256")
+        .update(canonicalizeProviderInvocationManifest(invocation))
+        .digest("hex");
+      const providerInvocationKey = createHash("sha256")
+        .update(
+          providerInvocationIdentityPreimage(
+            manifestKey,
+            digest(`${prefix}-vote`),
+          ),
+        )
+        .digest("hex");
+      // Staged repository fixture: the production execution mapper does not
+      // yet admit pair slots, so this is not a scheduler/lease E2E assertion.
+      const pairLease =
+        await fixture.prisma.reviewInvocationLeaseV2.findUniqueOrThrow({
+          where: { leaseId: legacyClaim.leaseId },
+        });
+      const { fencingToken: _oldFence, ...leaseData } = pairLease;
+      const lifecycleLease =
+        await fixture.prisma.reviewInvocationLeaseV2.create({
+          data: {
+            ...leaseData,
+            leaseId: `${prefix}-lifecycle-seeded`,
+            leaseCapabilityId: `${prefix}-lifecycle-cap`,
+            attemptId: `${prefix}-lifecycle-attempt`,
+            workSlotId: "lifecycle-2",
+            state: "active",
+            preparedManifestCanonicalJson:
+              serializeProviderInvocationManifestCanonicalWireJson(invocation),
+            preparedManifestKey: manifestKey,
+            providerInvocationKey,
+            acquireRequestIdHash: digest(`${prefix}-lifecycle-acquire`),
+            acquireRequestHash: digest(`${prefix}-lifecycle-request`),
+          },
+        });
+      await fixture.prisma.reviewExecutionWorkSlotV2.update({
+        where: {
+          executionId_workSlotId: {
+            executionId: commitment.executionId,
+            workSlotId: lifecycleLease.workSlotId,
+          },
+        },
+        data: { state: "leased", activeLeaseId: lifecycleLease.leaseId },
+      });
+      const gate = (leaseId: string) =>
+        fixture.prisma.$transaction((tx) =>
+          assertStagedV7LifecyclePlanWithinTransaction(tx, {
+            authorizationId: authority.authorizationId,
+            executionId: commitment.executionId,
+            workSlotId: lifecycleLease.workSlotId,
+            leaseId,
+          }),
+        );
+      await expect(gate(lifecycleLease.leaseId)).resolves.toBeUndefined();
+      await fixture.prisma.$transaction(async (tx) => {
+        await assertStagedV7LifecyclePlanWithinTransaction(tx, {
+          authorizationId: authority.authorizationId,
+          executionId: commitment.executionId,
+          workSlotId: lifecycleLease.workSlotId,
+          leaseId: lifecycleLease.leaseId,
+        });
+        const storedAuth = await tx.reviewRunAuthorization.findUniqueOrThrow({
+          where: { authorizationId: authority.authorizationId },
+        });
+        const storedRelease = await tx.producerRelease.findUniqueOrThrow({
+          where: { producerReleaseId: storedAuth.producerReleaseId },
+        });
+        const storedExecution = await tx.reviewExecutionV2.findUniqueOrThrow({
+          where: { executionId: commitment.executionId },
+        });
+        const storedSlots = await tx.reviewExecutionWorkSlotV2.findMany({
+          where: { executionId: commitment.executionId },
+          orderBy: { planOrdinal: "asc" },
+        });
+        expect(
+          validateFindingPairFrozenCapability(
+            storedAuth,
+            storedRelease,
+            storedExecution,
+            storedSlots,
+          ),
+        ).toBe(true);
+        for (const field of [
+          "capabilityHash",
+          "policyDigest",
+          "outputSchemaDigest",
+        ] as const) {
+          const changed = structuredClone(
+            storedExecution.assignmentManifestJson,
+          ) as { pairPlan: Record<string, unknown> };
+          changed.pairPlan[field] = "0".repeat(64);
+          expect(
+            validateFindingPairFrozenCapability(
+              storedAuth,
+              storedRelease,
+              {
+                ...storedExecution,
+                assignmentManifestJson:
+                  changed as unknown as typeof storedExecution.assignmentManifestJson,
+              },
+              storedSlots,
+            ),
+          ).toBe(false);
+        }
+        expect(
+          validateFindingPairFrozenCapability(
+            storedAuth,
+            { ...storedRelease, findingPairProfile: null },
+            storedExecution,
+            storedSlots,
+          ),
+        ).toBe(false);
+        const v7Snapshot = parseReviewRunRuntimeSnapshotV7(
+          storedAuth.runtimeSnapshotCanonicalJson!,
+        );
+        const v6Snapshot = parseReviewRunRuntimeSnapshotV6(
+          v7Snapshot.baseSnapshotCanonicalJson,
+        );
+        const frozenBase = parseReviewRunRuntimeSnapshot(
+          v6Snapshot.baseSnapshotCanonicalJson,
+        );
+        if (
+          !frozenBase ||
+          frozenBase.snapshotVersion !== 4 ||
+          !v6Snapshot.pairCapability
+        )
+          throw new Error("missing_v7_capability");
+        const smallerCapability = { ...v6Snapshot.pairCapability, maxPairs: 1 };
+        const smallerV6 = canonicalJson(
+          createReviewRunRuntimeSnapshotV6(frozenBase, smallerCapability),
+        );
+        const smallerV7 = canonicalJson(
+          createReviewRunRuntimeSnapshotV7(
+            smallerV6,
+            storedRelease.findingPairProfile,
+          ),
+        );
+        const changed = structuredClone(
+          storedExecution.assignmentManifestJson,
+        ) as { pairPlan: Record<string, unknown> };
+        changed.pairPlan.capabilityHash = digest(
+          canonicalJson(smallerCapability),
+        );
+        expect(
+          validateFindingPairFrozenCapability(
+            { ...storedAuth, runtimeSnapshotCanonicalJson: smallerV7 },
+            storedRelease,
+            {
+              ...storedExecution,
+              assignmentManifestJson:
+                changed as unknown as typeof storedExecution.assignmentManifestJson,
+            },
+            storedSlots,
+          ),
+        ).toBe(false);
+      });
+      await expect(
+        fixture.prisma.$transaction(async (tx) => {
+          await tx.reviewInvocationLeaseV2.update({
+            where: { leaseId: lifecycleLease.leaseId },
+            data: { preparedManifestKey: "f".repeat(64) },
+          });
+          await expect(
+            assertStagedV7LifecyclePlanWithinTransaction(tx, {
+              authorizationId: authority.authorizationId,
+              executionId: commitment.executionId,
+              workSlotId: lifecycleLease.workSlotId,
+              leaseId: lifecycleLease.leaseId,
+            }),
+          ).rejects.toThrow("lifecycle_v7_plan_denied");
+          throw new Error("rollback_test_manifest_key");
+        }),
+      ).rejects.toThrow("rollback_test_manifest_key");
+      await expect(
+        fixture.prisma.$transaction(async (tx) => {
+          await tx.reviewInvocationLeaseV2.update({
+            where: { leaseId: lifecycleLease.leaseId },
+            data: { providerInvocationKey: "f".repeat(64) },
+          });
+          await expect(
+            assertStagedV7LifecyclePlanWithinTransaction(tx, {
+              authorizationId: authority.authorizationId,
+              executionId: commitment.executionId,
+              workSlotId: lifecycleLease.workSlotId,
+              leaseId: lifecycleLease.leaseId,
+            }),
+          ).rejects.toThrow("lifecycle_v7_plan_denied");
+          throw new Error("rollback_test_invocation_key");
+        }),
+      ).rejects.toThrow("rollback_test_invocation_key");
+      for (const changed of [
+        { workspaceId: `${prefix}-foreign` },
+        { repositoryConnectionId: `${prefix}-foreign` },
+        { scmRepositoryIdentityId: `${prefix}-foreign` },
+        { pullRequestNumber: 999 },
+        { headSha: "0".repeat(40) },
+        { reviewRevisionHash: "0".repeat(64) },
+        { mutationEpoch: 2n },
+      ]) {
+        await expect(
+          fixture.prisma.$transaction(async (tx) => {
+            // Isolated superuser test only: exercise the application gate even
+            // for impossible scope corruption normally stopped by DB FKs.
+            await tx.$executeRaw`SET LOCAL session_replication_role = replica`;
+            await tx.reviewExecutionV2.update({
+              where: { executionId: commitment.executionId },
+              data: changed,
+            });
+            await expect(
+              assertStagedV7LifecyclePlanWithinTransaction(tx, {
+                authorizationId: authority.authorizationId,
+                executionId: commitment.executionId,
+                workSlotId: lifecycleLease.workSlotId,
+                leaseId: lifecycleLease.leaseId,
+              }),
+            ).rejects.toThrow("lifecycle_v7_plan_denied");
+            throw new Error("rollback_test_execution_binding");
+          }),
+        ).rejects.toThrow("rollback_test_execution_binding");
+      }
+      await expect(gate("missing-lease")).rejects.toThrow(
+        "lifecycle_v7_plan_denied",
+      );
+      await fixture.prisma.reviewInvocationLeaseV2.update({
+        where: { leaseId: lifecycleLease.leaseId },
+        data: { state: "released" },
+      });
+      await expect(gate(lifecycleLease.leaseId)).rejects.toThrow(
+        "lifecycle_v7_plan_denied",
+      );
     },
   );
   it.skipIf(v7)("serializes commits and rejects stale authority", async () => {
