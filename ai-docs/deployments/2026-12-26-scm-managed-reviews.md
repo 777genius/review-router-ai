@@ -2659,6 +2659,14 @@ tests, API typecheck, and a PostgreSQL 17 GitHub checkout/suspension race with
 synthetic SCM and Gateway. The GitLab unit path used a mocked transaction;
 this refactor neither authorizes V6 nor proves a live GitLab checkout.
 
+The model settings reader can now prepare a request-local, immutable native V2
+catalog observation tied to the captured snapshot, account, profile, source,
+epoch and model. Its synchronous recheck performs no network I/O and requires
+the caller to supply fresh database/application time and locked selection facts.
+The qualified path rejects static fallback; it is not connected to V6 checkout.
+Focused model-settings tests (63), API typecheck and architecture checks passed;
+bearer/lease authorization, budget, relay and live E2E remain open.
+
 ### R06 revocation recovery UI follow-up
 
 On a separate self-managed GitLab CE snapshot and isolated database clone,

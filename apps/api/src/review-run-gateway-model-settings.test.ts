@@ -17,6 +17,7 @@ import type { NativeGatewayRelayPolicyObservation } from "./native-gateway-relay
 import {
   codexOAuthModelSettingsProfile,
   createReviewRunGatewayModelSettingsReader,
+  createQualifiedGatewayCatalogReader,
   gatewayModelSettingsRuntimeEnvKey,
   serializeSelectedGatewayModelSettings,
   type SelectedGatewayModelSettings,
@@ -278,7 +279,7 @@ function fixture(
       maxInFlight: 2,
     },
   };
-  const readSettings = createReviewRunGatewayModelSettingsReader({
+  const readerInput = {
     ...options,
     accounts: { findBinding: vi.fn(async () => structuredClone(row)) },
     control: { get, readAccountModels, readAccountModelsV2 },
@@ -309,7 +310,9 @@ function fixture(
         authKinds: [source === "codex" ? "oauth" : "api_key"],
       },
     ],
-  });
+  } satisfies Parameters<typeof createReviewRunGatewayModelSettingsReader>[0];
+  const readSettings = createReviewRunGatewayModelSettingsReader(readerInput);
+  const qualified = createQualifiedGatewayCatalogReader(readerInput);
   let live = true;
   let attachment: ReviewRunGatewayExecutionBinding | null = null;
   const issuer = vi.fn(async () => ({
@@ -353,6 +356,60 @@ function fixture(
       nativeObservation = value;
     },
     configuration,
+    qualified,
+    snapshotHash: () =>
+      createHash("sha256")
+        .update(authorization.runtimeSnapshotCanonicalJson!)
+        .digest("hex"),
+    mutateAuthorizationInPlace: () => {
+      Object.assign(authorization, {
+        authorizationId: "changed-authorization",
+        runtimeSnapshotCanonicalJson: "{}",
+        workspaceId: "changed-workspace",
+      });
+      authorization.maxExpiresAt.setTime(0);
+    },
+    qualify: () =>
+      qualified.observe({
+        authorization,
+        reviewerId: "reviewer-1",
+        signal: new AbortController().signal,
+      }),
+    useV4: () => {
+      const { gateway, agent, agentProfileDigest, ...rest } = snapshot;
+      const { providerIndex, ...allocation } = gateway;
+      authorization = {
+        ...authorization,
+        runtimeSnapshotCanonicalJson: canonicalJson({
+          ...rest,
+          snapshotVersion: 4,
+          primaryReviewerId: "reviewer-1",
+          maxParallelReviewers: 1,
+          inlineMinAgreement: 1,
+          reviewers: [
+            {
+              reviewerId: "reviewer-1",
+              providerIndex,
+              providerVoteIdentityHash: "e".repeat(64),
+              required: true,
+              transport: {
+                kind: "account_gateway",
+                allocationId: "allocation-1",
+              },
+              requestedModel: model,
+              ...(reasoningEffort ? { reasoningEffort } : {}),
+              agenticContext: true,
+              fastMode: false,
+              agentProfile: agent,
+              agentProfileDigest,
+              concurrencyGroupId: "allocation-1",
+              investigationGrant: null,
+            },
+          ],
+          allocations: [{ allocationId: "allocation-1", ...allocation }],
+        }),
+      };
+    },
     read: (epoch?: number) =>
       readSettings({
         authorization,
@@ -922,4 +979,105 @@ it("retains native selected-model account fences and rejects qualification expir
   } finally {
     clock.mockRestore();
   }
+});
+
+it("captures request-local catalog evidence and checks bound facts without network", async () => {
+  const f = fixture("gpt-prefix/dynamic", undefined, { native: true });
+  f.useV4();
+  const observation = await f.qualify();
+  const { expiresAt, ...expected } = observation;
+  const calls = [
+    f.get.mock.calls.length,
+    f.readAccountModelsV2.mock.calls.length,
+  ];
+  expect(f.qualified.matches(observation, expected, expiresAt - 1)).toBe(true);
+  expect(f.qualified.matches(observation, expected, expiresAt)).toBe(false);
+  for (const key of [
+    "authorizationId",
+    "snapshotHash",
+    "reviewerId",
+    "accountRef",
+    "profileRef",
+    "sourceId",
+    "model",
+  ] as const)
+    expect(
+      f.qualified.matches(
+        observation,
+        { ...expected, [key]: "other" },
+        expiresAt - 1,
+      ),
+    ).toBe(false);
+  expect(
+    f.qualified.matches(
+      observation,
+      { ...expected, authorizationEpoch: expected.authorizationEpoch + 1 },
+      expiresAt - 1,
+    ),
+  ).toBe(false);
+  expect(f.qualified.matches({ ...observation }, expected, expiresAt - 1)).toBe(
+    false,
+  );
+  expect([
+    f.get.mock.calls.length,
+    f.readAccountModelsV2.mock.calls.length,
+  ]).toEqual(calls);
+});
+
+it("rejects missing or expired native catalog qualification", async () => {
+  const f = fixture("gpt-prefix/dynamic", undefined, { native: true });
+  f.useV4();
+  f.catalog({ status: "unavailable" });
+  await expect(f.qualify()).rejects.toThrow(
+    "gateway_model_settings_unavailable",
+  );
+  const expired = fixture("gpt-prefix/dynamic", undefined, { native: true });
+  expired.useV4();
+  const catalog = expired.nativeSnapshot();
+  expired.nativeCatalog({ ...catalog, expiresAt: Date.now() });
+  await expect(expired.qualify()).rejects.toThrow(
+    "gateway_model_settings_unavailable",
+  );
+});
+
+it("rejects catalog scope changes and expiration before qualification", async () => {
+  const changed = fixture("gpt-prefix/dynamic", undefined, { native: true });
+  changed.useV4();
+  changed.during(changed.changeEpoch);
+  await expect(changed.qualify()).rejects.toThrow(
+    "gateway_model_settings_unavailable",
+  );
+
+  const mismatch = fixture("gpt-prefix/dynamic", undefined, { native: true });
+  mismatch.useV4();
+  const original = mismatch.readAccountModelsV2.getMockImplementation()!;
+  mismatch.readAccountModelsV2.mockImplementation(async (...args) => {
+    const result = await original(...args);
+    return result.status === "snapshot"
+      ? { ...result, sourceId: "other-source" }
+      : result;
+  });
+  await expect(mismatch.qualify()).rejects.toThrow(
+    "gateway_model_settings_unavailable",
+  );
+
+  const expired = fixture("gpt-prefix/dynamic", undefined, { native: true });
+  expired.useV4();
+  const catalog = expired.snapshot();
+  catalog.fetchedAt = new Date(Date.now() - 60_000).toISOString();
+  catalog.expiresAt = new Date(Date.now() - 1_000).toISOString();
+  expired.catalog(catalog);
+  await expect(expired.qualify()).rejects.toThrow(
+    "gateway_model_settings_unavailable",
+  );
+});
+
+it("captures authorization fields before awaiting network", async () => {
+  const f = fixture("gpt-prefix/dynamic", undefined, { native: true });
+  f.useV4();
+  const expectedHash = f.snapshotHash();
+  f.during(f.mutateAuthorizationInPlace);
+  const observation = await f.qualify();
+  expect(observation.authorizationId).toBe("authorization-1");
+  expect(observation.snapshotHash).toBe(expectedHash);
 });
