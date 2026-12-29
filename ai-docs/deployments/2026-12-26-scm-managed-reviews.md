@@ -2643,6 +2643,15 @@ hashes, actual Gateway binding and budget, enforce the response size and safe
 environment allowlist, and retain the engine's safe-env gate. Hosted/direct
 routes are not qualified by this account-gateway contract.
 
+A closed staged builder now derives one-reviewer/one-allocation checkout data
+from locked database records and rejects inconsistent bindings, hashes,
+unsupported PR-description settings and known secret-shaped values. Its PG17
+fixture covers the positive path and negative cases; the multi-reviewer case
+remains rejected. This builder is not wired to issuance and does not establish
+bearer or lease authority, current selection, a trusted model catalog, budget,
+or relay safety. Its value checks cannot guarantee that arbitrary values are
+secret-free. These remain release and E2E prerequisites.
+
 ### R06 revocation recovery UI follow-up
 
 On a separate self-managed GitLab CE snapshot and isolated database clone,
