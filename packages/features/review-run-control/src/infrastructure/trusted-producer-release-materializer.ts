@@ -131,6 +131,7 @@ export function createTrustedProducerReleaseMaterializer(input: {
                   lifecycleVerificationProfile:
                     release.lifecycleVerificationProfile,
                 }),
+            ...(release.findingPairProfile == null ? {} : { findingPairProfile: release.findingPairProfile }),
             ...(release.modelDispatchProfile == null
               ? {}
               : { modelDispatchProfile: release.modelDispatchProfile }),

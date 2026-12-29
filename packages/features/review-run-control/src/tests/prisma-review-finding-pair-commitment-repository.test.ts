@@ -235,6 +235,7 @@ function fixture() {
   const repository = new PrismaReviewFindingPairCommitmentRepository(prisma, {
     lockSelection: async () => true,
     validateFrozenPlan: () => true,
+    validateFrozenCapability: () => true,
   });
   const authority = {
     authorizationId: auth.authorizationId,

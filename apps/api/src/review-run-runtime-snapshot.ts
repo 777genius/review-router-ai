@@ -79,6 +79,7 @@ import {
 } from "@reviewrouter/features-review-run-control";
 
 import { reviewRunGatewayMaxResponseBytes } from "./account-gateway-run-access";
+import { findingPairSnapshotMatchesProfile } from "./review-finding-pair-capability";
 import {
   captureOriginalHostedReviewBinding,
   confirmOriginalHostedReviewBindingForCompletion,
@@ -1521,6 +1522,33 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
       producer.runtimeCommitSha !== original.producer.runtimeCommitSha
     )
       return false;
+    // Capability-bearing V6 is staged only. Its policy must nevertheless be
+    // attested by the locked producer before any future admission can use it.
+    // This extra query is V6-only. Deployment still requires migration 000215
+    // before the new Prisma client: other producer reads use default selects.
+    const rawSnapshot: unknown = JSON.parse(
+      candidate.runtimeSnapshotCanonicalJson!,
+    );
+    if (
+      rawSnapshot &&
+      typeof rawSnapshot === "object" &&
+      Reflect.get(rawSnapshot, "snapshotVersion") === 6 &&
+      Object.hasOwn(rawSnapshot, "pairCapability")
+    ) {
+      const profiles = await transaction.$queryRaw<
+        readonly { findingPairProfile: unknown }[]
+      >`
+        SELECT "findingPairProfile" FROM "ProducerRelease"
+        WHERE "producerReleaseId" = ${candidate.producerReleaseId} FOR SHARE`;
+      if (
+        profiles.length !== 1 ||
+        !findingPairSnapshotMatchesProfile(
+          candidate.runtimeSnapshotCanonicalJson!,
+          profiles[0]!.findingPairProfile,
+        )
+      )
+        return false;
+    }
     const workspaceId = candidate.workspaceId;
     const targetKey = `repo:${candidate.repositoryConnectionId}`;
     const owned = await transaction.$queryRaw<readonly { id: string }[]>`

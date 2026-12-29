@@ -2609,3 +2609,14 @@ Web and GitLab integration typechecks. A separate PostgreSQL 17.11 test applied
 all pending migrations through `000217` and passed the namespace suite (three
 tests). The Accounts copy and component suites passed (55 tests). These results
 are local evidence, not a browser E2E or a production deployment.
+
+### Staged finding-pair capability
+
+Migrations `000215` and `000216` and their application changes are staged for
+the finding-pair work; runtime authorization and Gateway delivery remain disabled.
+Apply the additive migrations before deploying a Prisma client generated from
+the new schema: even legacy producer reads may select the new profile column.
+Qualify the upgrade and legacy paths before release. The profile and admission
+tests exercised PostgreSQL 17 with real locks and an immutable profile; the
+attestation roundtrip used an in-memory store. Neither result proves a real
+Gateway session binding, relay fence, model execution, or R01 acceptance.

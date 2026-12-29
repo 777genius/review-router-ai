@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { findingPairPlanDescriptorDigest } from "@reviewrouter/shared";
+import {
+  findingPairPlanDescriptorDigest,
+  findingPairPlanContract,
+} from "@reviewrouter/shared";
 import {
   canonicalReviewAssignmentManifestHashPreimage,
   canonicalReviewAssignmentManifestJson,
@@ -12,6 +15,9 @@ import { validateFindingPairFrozenPlan } from "./review-finding-pair-frozen-plan
 import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
 import {
   findingPairCanonicalJson,
+  canonicalJson,
+  createReviewRunRuntimeSnapshotV6,
+  parseReviewRunRuntimeSnapshot,
   type FindingPairCommitmentV1,
 } from "@reviewrouter/features-review-run-control";
 import {
@@ -20,6 +26,10 @@ import {
   PrismaReviewFindingPairCommitmentRepository,
 } from "@reviewrouter/features-review-run-control/composition";
 import { createReviewDispatchDatabaseFixture } from "./test-support/review-dispatch-database-fixture";
+import {
+  findingPairRequestedRouteHash,
+  validateFindingPairFrozenCapability,
+} from "./review-finding-pair-capability";
 
 const url = process.env.REVIEW_ROUTER_TEST_DATABASE_URL;
 const db = url ? describe : describe.skip;
@@ -35,9 +45,131 @@ db("pair commitment repository on PostgreSQL", () => {
   let commitment: FindingPairCommitmentV1;
   let secondPair: unknown;
   const observationId = `${prefix}-observation`;
+  let capabilityHash: string;
   beforeAll(async () => {
+    const deadline = new Date(Math.floor((Date.now() + 600_000) / 1000) * 1000);
+    const agentProfile = {
+      profileRef: "codex-approved",
+      agentKind: "codex",
+      binarySha256: "a".repeat(64),
+      packageVersion: "1.2.3",
+      modelTransports: ["account_gateway"],
+      contextGateway: true,
+      cancellation: true,
+    };
+    const allocation = {
+      allocationId: "allocation",
+      bindingId: "binding",
+      connectionId: "connection",
+      bindingRevision: 1,
+      policySubject: "binding",
+      policyRevision: 1,
+      permittedAccountRef: "account",
+      profileRef: "profile",
+      invocationId: "invocation",
+      attemptId: "attempt",
+      operationId: "operation",
+      limits: {
+        requests: 8,
+        concurrency: 1,
+        requestBytes: 16384,
+        outputBytes: 16384,
+        tokens: 1024,
+      },
+    };
+    const vote = digest(`${prefix}-vote`);
+    const baseJson = canonicalJson({
+      snapshotVersion: 4,
+      configurationSource: "workspace",
+      configurationVersion: 1,
+      workspaceConfigurationVersion: 1,
+      repositoryConfigurationVersion: null,
+      effectivePolicyDigest: `sha256:${digest("policy")}`,
+      producer: {
+        producerReleaseId: `${prefix}-release`,
+        actionCommitSha: "a".repeat(40),
+        runtimeCommitSha: "b".repeat(40),
+      },
+      configurationCanonicalJson: canonicalJson({
+        schemaVersion: 3,
+        providers: [
+          {
+            authMode: "codex_account_gateway",
+            gatewayBindingId: "binding",
+            gatewayProfileRef: "profile",
+            model: "model",
+            reasoningEffort: "high",
+            agenticContext: true,
+            fastMode: false,
+          },
+        ],
+      }),
+      deadline: deadline.toISOString(),
+      primaryReviewerId: "reviewer",
+      maxParallelReviewers: 1,
+      inlineMinAgreement: 1,
+      reviewers: [
+        {
+          reviewerId: "reviewer",
+          providerIndex: 0,
+          providerVoteIdentityHash: vote,
+          required: true,
+          transport: {
+            kind: "account_gateway",
+            allocationId: allocation.allocationId,
+          },
+          requestedModel: "model",
+          reasoningEffort: "high",
+          agenticContext: true,
+          fastMode: false,
+          agentProfile,
+          agentProfileDigest: digest("agent"),
+          concurrencyGroupId: allocation.allocationId,
+          investigationGrant: null,
+        },
+      ],
+      allocations: [allocation],
+    });
+    const base = parseReviewRunRuntimeSnapshot(baseJson);
+    if (!base || base.snapshotVersion !== 4)
+      throw new Error("fixture_v4_invalid");
+    const capability = {
+      extensionId: findingPairPlanContract.extensionId,
+      version: 1 as const,
+      descriptorDigest: findingPairPlanDescriptorDigest,
+      executor: findingPairPlanContract.executor,
+      providerIndex: 0,
+      providerKind: "codex",
+      providerVoteIdentityHash: vote,
+      model: "model",
+      modelTransport: "account_gateway" as const,
+      protocol: "openai-responses" as const,
+      routeIdentityHash: findingPairRequestedRouteHash(baseJson),
+      maxDispatches: 1 as const,
+      attemptBudget: 1 as const,
+      maxPairs: 2,
+      maxPromptBytes: 8192,
+      maxResponseBytes: 8192,
+      maxOutputTokens: 1024,
+      deadlineMs: 10000,
+      promptVersion: findingPairPlanContract.promptVersion,
+      policyDigest: digest("pair-policy"),
+      outputSchemaDigest: digest("pair-output"),
+    };
+    capabilityHash = digest(canonicalJson(capability));
     fixture = await createReviewDispatchDatabaseFixture(url!, prefix, {
       skipInitialLease: true,
+      deadlineAt: deadline,
+      authorizationDeadlineAt: deadline,
+      runtimeSnapshotCanonicalJson: canonicalJson(
+        createReviewRunRuntimeSnapshotV6(base, capability),
+      ),
+      findingPairProfile: {
+        extensionId: findingPairPlanContract.extensionId,
+        descriptorDigest: findingPairPlanDescriptorDigest,
+        policyDigest: capability.policyDigest,
+        outputSchemaDigest: capability.outputSchemaDigest,
+      },
     });
     const { prisma, scope, executionId } = fixture;
     await prisma.reviewExecutionWorkSlotV2.update({
@@ -175,7 +307,7 @@ db("pair commitment repository on PostgreSQL", () => {
         },
         pairPlan: {
           version: 1,
-          capabilityHash: digest("pair-capability"),
+          capabilityHash,
           descriptorDigest: findingPairPlanDescriptorDigest,
           policyDigest: digest("pair-policy"),
           outputSchemaDigest: digest("pair-output"),
@@ -336,6 +468,7 @@ db("pair commitment repository on PostgreSQL", () => {
     repository = new PrismaReviewFindingPairCommitmentRepository(prisma, {
       lockSelection: async () => true,
       validateFrozenPlan: validateFindingPairFrozenPlan,
+      validateFrozenCapability: validateFindingPairFrozenCapability,
     });
     secondPair = pair(target2);
   });
@@ -350,6 +483,73 @@ db("pair commitment repository on PostgreSQL", () => {
     await fixture.dispose();
   });
   it("serializes duplicate commits, rejects conflict, stale fence, and revocation", async () => {
+    const auth = await fixture.prisma.reviewRunAuthorization.findUniqueOrThrow({
+      where: { authorizationId: authority.authorizationId },
+    });
+    const release = await fixture.prisma.producerRelease.findUniqueOrThrow({
+      where: { producerReleaseId: auth.producerReleaseId },
+    });
+    const frozenExecution =
+      await fixture.prisma.reviewExecutionV2.findUniqueOrThrow({
+        where: { executionId: fixture.executionId },
+      });
+    const frozenSlots = await fixture.prisma.reviewExecutionWorkSlotV2.findMany(
+      {
+        where: { executionId: fixture.executionId },
+        orderBy: { planOrdinal: "asc" },
+      },
+    );
+    expect(
+      validateFindingPairFrozenCapability(
+        auth,
+        release,
+        frozenExecution,
+        frozenSlots,
+      ),
+    ).toBe(true);
+    expect(
+      validateFindingPairFrozenCapability(
+        auth,
+        { ...release, findingPairProfile: null },
+        frozenExecution,
+        frozenSlots,
+      ),
+    ).toBe(false);
+    expect(
+      validateFindingPairFrozenCapability(
+        auth,
+        {
+          ...release,
+          findingPairProfile: {
+            ...(release.findingPairProfile as object),
+            policyDigest: "f".repeat(64),
+          },
+        },
+        frozenExecution,
+        frozenSlots,
+      ),
+    ).toBe(false);
+    await expect(
+      fixture.prisma.producerRelease.update({
+        where: { producerReleaseId: release.producerReleaseId },
+        data: {
+          findingPairProfile: {
+            ...(release.findingPairProfile as object),
+            policyDigest: "f".repeat(64),
+          },
+        },
+      }),
+    ).rejects.toThrow();
+    // Disable the immutability trigger only inside a transaction that rolls back
+    // to exercise the separate database type constraint on malformed JSON.
+    await expect(
+      fixture.prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(
+          'ALTER TABLE "ProducerRelease" DISABLE TRIGGER "ProducerRelease_finding_pair_profile_immutable"',
+        );
+        await tx.$executeRaw`UPDATE "ProducerRelease" SET "findingPairProfile" = jsonb_set("findingPairProfile", '{policyDigest}', to_jsonb(1111111111111111111111111111111111111111111111111111111111111111::numeric)) WHERE "producerReleaseId" = ${release.producerReleaseId}`;
+      }),
+    ).rejects.toThrow();
     // An otherwise valid frozen plan with a Codex discovery observation must
     // not be accepted by the OCR-only source binding contract.
     const originalExecution =
@@ -730,6 +930,7 @@ db("pair commitment repository on PostgreSQL", () => {
       fixture.prisma,
       {
         validateFrozenPlan: validateFindingPairFrozenPlan,
+        validateFrozenCapability: validateFindingPairFrozenCapability,
         lockSelection: async () => {
           reachedCommit();
           await gate;

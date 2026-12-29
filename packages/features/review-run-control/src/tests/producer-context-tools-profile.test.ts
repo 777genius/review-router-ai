@@ -19,6 +19,8 @@ import { producerReleaseToDomain } from "../infrastructure/prisma/prisma-review-
 import { createReviewRunControlTestKit } from "../testing/review-run-control-test-kit";
 import { hashB, hashC, releaseCandidate } from "./fixtures";
 import {
+  findingPairPlanContract,
+  findingPairPlanDescriptorDigest,
   reviewerPlanDescriptorDigest,
   reviewerPlanV1DescriptorDigest,
 } from "@reviewrouter/shared";
@@ -42,6 +44,71 @@ const attestation = () => ({
 });
 
 describe("producer context tools extension identity", () => {
+  it("round-trips pair capability approval through trusted attestation and rejects drift", async () => {
+    const findingPairProfile = {
+      extensionId: findingPairPlanContract.extensionId,
+      descriptorDigest: findingPairPlanDescriptorDigest,
+      policyDigest: "a".repeat(64),
+      outputSchemaDigest: "b".repeat(64),
+    } as const;
+    const kit = createReviewRunControlTestKit();
+    const registry = new ConfiguredProducerReleaseAttestationRegistry(
+      readConfiguredProducerReleaseAttestations({
+        [reviewRunProducerReleaseAttestationsEnv]: JSON.stringify([
+          { ...attestation(), findingPairProfile },
+        ]),
+      }),
+      kit.store,
+    );
+    const attested = await registry.attest(attestInput);
+    expect(attested).toMatchObject({
+      status: ProducerReleaseAttestationStatus.Attested,
+      release: { findingPairProfile },
+    });
+    if (attested.status !== ProducerReleaseAttestationStatus.Attested)
+      throw new Error("attestation failed");
+    const materializer = createTrustedProducerReleaseMaterializer({
+      digest: kit.digest,
+      producerReleases: kit.control.producerReleases,
+      releaseQueries: kit.store,
+      protocolLimitsQueries: kit.store,
+      operationalSloQueries: kit.store,
+    });
+    await materializer.ensureRegistered(attested.release);
+    expect(
+      (
+        await kit.store.findProducerReleaseById(
+          releaseCandidate.producerReleaseId,
+        )
+      )?.findingPairProfile,
+    ).toEqual(findingPairProfile);
+    await expect(registry.attest(attestInput)).resolves.toMatchObject({
+      status: ProducerReleaseAttestationStatus.Attested,
+      release: { findingPairProfile },
+    });
+    await expect(
+      materializer.ensureRegistered({
+        ...attested.release,
+        findingPairProfile: {
+          ...findingPairProfile,
+          policyDigest: "c".repeat(64),
+        },
+      }),
+    ).rejects.toThrow("trusted_producer_release_conflict");
+    expect(() =>
+      readConfiguredProducerReleaseAttestations({
+        [reviewRunProducerReleaseAttestationsEnv]: JSON.stringify([
+          {
+            ...attestation(),
+            findingPairProfile: {
+              ...findingPairProfile,
+              outputSchemaDigest: 42,
+            },
+          },
+        ]),
+      }),
+    ).toThrow("producer_finding_pair_profile_invalid");
+  });
   it("pins reviewer-plan support at the immutable producer level without changing historical agent profiles", async () => {
     const reviewerPlanProfile = {
       planVersion: 1 as const,
@@ -200,6 +267,7 @@ describe("producer context tools extension identity", () => {
       prDescriptionProfile: null,
       lifecycleVerificationProfile: null,
       modelDispatchProfile: null,
+      findingPairProfile: null,
     };
     expect(producerReleaseToDomain(row)).not.toHaveProperty(
       "contextToolsProfile",

@@ -214,6 +214,7 @@ export class PrismaProducerReleaseRepository
         reviewerPlanProfile,
         prDescriptionProfile,
         lifecycleVerificationProfile,
+        findingPairProfile,
         modelDispatchProfile,
         ...releaseRecord
       } = release;
@@ -230,6 +231,7 @@ export class PrismaProducerReleaseRepository
             lifecycleVerificationProfile == null
               ? Prisma.DbNull
               : { ...lifecycleVerificationProfile },
+          findingPairProfile: findingPairProfile == null ? Prisma.DbNull : { ...findingPairProfile },
           prDescriptionProfile:
             prDescriptionProfile == null
               ? Prisma.DbNull
@@ -334,6 +336,7 @@ function producerReleaseTupleWhere(release: ProducerRelease) {
           ? Prisma.DbNull
           : { ...release.lifecycleVerificationProfile },
     },
+    findingPairProfile: { equals: release.findingPairProfile == null ? Prisma.DbNull : { ...release.findingPairProfile } },
     prDescriptionProfile: {
       equals:
         release.prDescriptionProfile == null

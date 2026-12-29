@@ -1478,6 +1478,7 @@ model ProducerRelease {
   contextToolsProfile                    Json?
   prDescriptionProfile                   Json?
   lifecycleVerificationProfile           Json?
+  findingPairProfile                      Json?
   modelDispatchProfile                   Json?
   agentProfilesJson                      String?
   producerReleaseId                      String                     @id

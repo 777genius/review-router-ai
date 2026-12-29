@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import {
+  findingPairPlanContract,
+  findingPairPlanDescriptorDigest,
+} from "@reviewrouter/shared";
 import { canonicalJson } from "../domain/review-run-control-types";
 import {
   createReviewRunRuntimeSnapshotV6,
@@ -98,6 +102,63 @@ function fixture(count = 2) {
 }
 
 describe("private runtime snapshot v4", () => {
+  it("binds a V6 capability to the primary reviewer and allocation bounds", () => {
+    const base = parseReviewRunRuntimeSnapshot(canonicalJson(fixture()));
+    if (!base || base.snapshotVersion !== 4) throw new Error("v4 required");
+    const capability = {
+      extensionId: findingPairPlanContract.extensionId,
+      version: 1,
+      descriptorDigest: findingPairPlanDescriptorDigest,
+      executor: findingPairPlanContract.executor,
+      providerIndex: 0,
+      providerKind: "codex",
+      providerVoteIdentityHash: "0".repeat(64),
+      model: "model-0",
+      modelTransport: "account_gateway",
+      protocol: "openai-responses",
+      routeIdentityHash: "a".repeat(64),
+      maxDispatches: 1,
+      attemptBudget: 1,
+      maxPairs: 2,
+      maxPromptBytes: 8192,
+      maxResponseBytes: 8192,
+      maxOutputTokens: 500,
+      deadlineMs: 10000,
+      promptVersion: findingPairPlanContract.promptVersion,
+      policyDigest: "b".repeat(64),
+      outputSchemaDigest: "c".repeat(64),
+    };
+    const snapshot = createReviewRunRuntimeSnapshotV6(base, capability);
+    expect(parseReviewRunAdmissionSnapshot(canonicalJson(snapshot))).toEqual(
+      base,
+    );
+    const { nonPairMaxRequests, ...legacy } = snapshot;
+    expect(() =>
+      parseReviewRunAdmissionSnapshot(
+        canonicalJson({
+          ...legacy,
+          discoveryMaxRequests: nonPairMaxRequests,
+        }),
+      ),
+    ).toThrow();
+    for (const changed of [
+      { ...capability, providerIndex: 1 },
+      { ...capability, providerVoteIdentityHash: "f".repeat(64) },
+      { ...capability, model: "other" },
+      { ...capability, maxPromptBytes: 16385 },
+      { ...capability, maxResponseBytes: 16385 },
+      { ...capability, maxOutputTokens: 501 },
+    ])
+      expect(() => createReviewRunRuntimeSnapshotV6(base, changed)).toThrow();
+    expect(() =>
+      parseReviewRunAdmissionSnapshot(
+        canonicalJson({
+          ...snapshot,
+          pairCapability: { ...capability, policyDigest: 42 },
+        }),
+      ),
+    ).toThrow();
+  });
   it("admits a strictly bounded V6 envelope only through the admission parser", () => {
     const base = parseReviewRunRuntimeSnapshot(canonicalJson(fixture()));
     if (!base || base.snapshotVersion !== 4) throw new Error("v4 required");

@@ -20,6 +20,7 @@ import {
   parseProducerReviewerPlanProfile,
   parseProducerPrDescriptionProfile,
   parseProducerLifecycleVerificationProfile,
+  parseProducerFindingPairProfile,
   reviewInvestigationCapabilityV1,
 } from "../../domain/producer-release";
 import { parseReviewAgentProfiles } from "../../domain/review-agent-profile";
@@ -80,6 +81,7 @@ export function producerReleaseToDomain(
     reviewerPlanProfile,
     prDescriptionProfile,
     lifecycleVerificationProfile,
+    findingPairProfile,
     modelDispatchProfile,
     ...release
   } = row;
@@ -117,6 +119,7 @@ export function producerReleaseToDomain(
               lifecycleVerificationProfile,
             ),
         }),
+    ...(findingPairProfile == null ? {} : { findingPairProfile: parseProducerFindingPairProfile(findingPairProfile) }),
     agentProfiles:
       agentProfilesJson === null
         ? null

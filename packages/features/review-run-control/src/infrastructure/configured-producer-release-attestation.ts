@@ -23,6 +23,7 @@ import {
   parseProducerReviewerPlanProfile,
   parseProducerPrDescriptionProfile,
   parseProducerLifecycleVerificationProfile,
+  parseProducerFindingPairProfile,
   producerReleaseImmutableKey,
   parseProducerContextToolsProfile,
   reviewInvestigationCapabilityV1,
@@ -123,6 +124,13 @@ export class ConfiguredProducerReleaseAttestationRegistry implements ProducerRel
                     attestation.lifecycleVerificationProfile,
                   ),
               }),
+          ...(attestation.findingPairProfile == null
+            ? {}
+            : {
+                findingPairProfile: parseProducerFindingPairProfile(
+                  attestation.findingPairProfile,
+                ),
+              }),
         }),
       );
     }
@@ -186,6 +194,9 @@ export class ConfiguredProducerReleaseAttestationRegistry implements ProducerRel
                   lifecycleVerificationProfile:
                     configured.lifecycleVerificationProfile,
                 }),
+            ...(configured.findingPairProfile == null
+              ? {}
+              : { findingPairProfile: configured.findingPairProfile }),
             schemaDigest: configured.schemaDigest,
             capabilityProfile: configured.capabilityProfile,
             protocolLimitsProfileId: configured.protocolLimitsProfileId,
@@ -261,6 +272,7 @@ function parseAttestation(value: unknown): TrustedProducerReleaseAttestation {
     .filter((key) => key !== "reviewerPlanProfile")
     .filter((key) => key !== "prDescriptionProfile")
     .filter((key) => key !== "lifecycleVerificationProfile")
+    .filter((key) => key !== "findingPairProfile")
     .filter((key) => key !== "modelDispatchProfile")
     .sort();
   const currentKeys = [...investigationKeys, "agentProfiles"].sort();
@@ -312,6 +324,13 @@ function parseAttestation(value: unknown): TrustedProducerReleaseAttestation {
             parseProducerLifecycleVerificationProfile(
               value.lifecycleVerificationProfile,
             ),
+        }),
+    ...(value.findingPairProfile == null
+      ? {}
+      : {
+          findingPairProfile: parseProducerFindingPairProfile(
+            value.findingPairProfile,
+          ),
         }),
     producerReleaseId: requiredString(value.producerReleaseId),
     ...("reviewerPlanProfile" in value
@@ -370,6 +389,8 @@ function parseAttestation(value: unknown): TrustedProducerReleaseAttestation {
 }
 
 function assertAttestation(value: TrustedProducerReleaseAttestation): void {
+  if (value.findingPairProfile != null)
+    parseProducerFindingPairProfile(value.findingPairProfile);
   if (value.modelDispatchProfile != null)
     parseReviewModelDispatchProfile(value.modelDispatchProfile);
   if (value.reviewerPlanProfile !== undefined)
@@ -435,6 +456,13 @@ function configuredReleaseKey(
   configured: TrustedProducerReleaseAttestation,
 ): string {
   return canonicalJson({
+    ...(configured.findingPairProfile == null
+      ? {}
+      : {
+          findingPairProfile: parseProducerFindingPairProfile(
+            configured.findingPairProfile,
+          ),
+        }),
     ...(configured.reviewerPlanProfile !== undefined
       ? {
           reviewerPlanProfile: parseProducerReviewerPlanProfile(

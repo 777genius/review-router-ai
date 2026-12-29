@@ -1,5 +1,10 @@
 import { canonicalJson } from "./review-run-control-types";
 import {
+  parseFindingPairCapabilityV1,
+  type FindingPairCapabilityV1,
+} from "@reviewrouter/shared";
+import { reviewAgentExecutionProviderKind } from "./review-agent-profile";
+import {
   getPrimaryReviewRunReviewer,
   getReviewRunGatewayAllocation,
   parseReviewRunRuntimeSnapshot,
@@ -15,6 +20,7 @@ export type ReviewRunRuntimeSnapshotV6 = Readonly<{
   totalRequests: number;
   nonPairMaxRequests: number;
   pairMaxRequests: 1;
+  pairCapability?: FindingPairCapabilityV1;
 }>;
 
 /** Staged admissions cannot issue a runtime bearer until V6 relay fencing exists. */
@@ -36,6 +42,7 @@ export function isStagedReviewRunSnapshot(
 
 export function createReviewRunRuntimeSnapshotV6(
   base: ReviewRunRuntimeSnapshotV4,
+  rawCapability?: unknown,
 ): ReviewRunRuntimeSnapshotV6 {
   const canonical = canonicalJson(base);
   const verified = parseReviewRunRuntimeSnapshot(canonical);
@@ -45,6 +52,7 @@ export function createReviewRunRuntimeSnapshotV6(
     verified,
     getPrimaryReviewRunReviewer(verified).transport.allocationId,
   );
+  const reviewer = getPrimaryReviewRunReviewer(verified);
   if (
     allocation.limits.requests < 2 ||
     allocation.limits.requests > 10000 ||
@@ -55,6 +63,25 @@ export function createReviewRunRuntimeSnapshotV6(
     allocation.limits.tokens > 10000000
   )
     throw new Error("gateway_v6_snapshot_unavailable");
+  const pairCapability =
+    rawCapability === undefined
+      ? undefined
+      : parseFindingPairCapabilityV1(rawCapability);
+  if (
+    pairCapability &&
+    (pairCapability.providerIndex !== reviewer.providerIndex ||
+      pairCapability.providerKind !==
+        reviewAgentExecutionProviderKind(reviewer.agentProfile) ||
+      pairCapability.providerVoteIdentityHash !==
+        reviewer.providerVoteIdentityHash ||
+      pairCapability.model !== reviewer.requestedModel ||
+      pairCapability.modelTransport !== "account_gateway" ||
+      pairCapability.protocol !== "openai-responses" ||
+      pairCapability.maxPromptBytes > allocation.limits.requestBytes ||
+      pairCapability.maxResponseBytes > allocation.limits.outputBytes ||
+      pairCapability.maxOutputTokens > allocation.limits.tokens)
+  )
+    throw new Error("gateway_v6_snapshot_invalid");
   return {
     snapshotVersion: 6,
     baseSnapshotCanonicalJson: canonical,
@@ -62,6 +89,7 @@ export function createReviewRunRuntimeSnapshotV6(
     totalRequests: allocation.limits.requests,
     nonPairMaxRequests: allocation.limits.requests - 1,
     pairMaxRequests: 1,
+    ...(pairCapability ? { pairCapability } : {}),
   };
 }
 
@@ -87,13 +115,38 @@ export function parseReviewRunAdmissionSnapshot(
   const base = parseReviewRunRuntimeSnapshot(original);
   if (!base || base.snapshotVersion !== 4)
     throw new Error("gateway_v6_snapshot_invalid");
-  const expected = createReviewRunRuntimeSnapshotV6(base);
+  const expected = createReviewRunRuntimeSnapshotV6(
+    base,
+    Reflect.get(raw, "pairCapability"),
+  );
   if (canonicalJson(expected) !== value) {
     // Read-only compatibility for previously persisted staged rows. They are
     // still denied runtime tokens; no capability may rely on the old name.
+    if (expected.pairCapability) throw new Error("gateway_v6_snapshot_invalid");
     const { nonPairMaxRequests, ...other } = expected;
-    if (canonicalJson({ ...other, discoveryMaxRequests: nonPairMaxRequests }) !== value)
+    if (
+      canonicalJson({ ...other, discoveryMaxRequests: nonPairMaxRequests }) !==
+      value
+    )
       throw new Error("gateway_v6_snapshot_invalid");
   }
   return base;
+}
+
+/** Validates the entire canonical V6 envelope before returning private facts. */
+export function parseReviewRunRuntimeSnapshotV6(
+  value: string,
+): ReviewRunRuntimeSnapshotV6 {
+  const raw: unknown = JSON.parse(value);
+  if (
+    !raw ||
+    typeof raw !== "object" ||
+    Array.isArray(raw) ||
+    Reflect.get(raw, "snapshotVersion") !== 6
+  )
+    throw new Error("gateway_v6_snapshot_invalid");
+  parseReviewRunAdmissionSnapshot(value);
+  if (!Object.hasOwn(raw, "nonPairMaxRequests"))
+    throw new Error("gateway_v6_snapshot_legacy");
+  return raw as ReviewRunRuntimeSnapshotV6;
 }

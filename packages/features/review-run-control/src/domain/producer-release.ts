@@ -1,5 +1,7 @@
 import {
   parseReviewModelDispatchProfile,
+  findingPairPlanContract,
+  findingPairPlanDescriptorDigest,
   type ReviewModelDispatchProfile,
 } from "@reviewrouter/shared";
 import { assertReviewModelDispatchDefaultAgents } from "@reviewrouter/shared/review-model-dispatch-default-agents";
@@ -109,6 +111,42 @@ export function parseProducerPrDescriptionProfile(
 }
 
 export const lifecycleVerificationExtensionIdV1 = "lifecycle-verification.v1";
+
+/** An attested producer explicitly approves these exact pair semantics. */
+export type ProducerFindingPairProfile = Readonly<{
+  extensionId: typeof findingPairPlanContract.extensionId;
+  descriptorDigest: typeof findingPairPlanDescriptorDigest;
+  policyDigest: string;
+  outputSchemaDigest: string;
+}>;
+export function parseProducerFindingPairProfile(
+  value: unknown,
+): ProducerFindingPairProfile {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.keys(value).sort().join(",") !==
+      "descriptorDigest,extensionId,outputSchemaDigest,policyDigest"
+  )
+    invalid("producer_finding_pair_profile_invalid");
+  const profile = value as Record<string, unknown>;
+  if (
+    profile.extensionId !== findingPairPlanContract.extensionId ||
+    profile.descriptorDigest !== findingPairPlanDescriptorDigest ||
+    typeof profile.policyDigest !== "string" ||
+    !/^[a-f0-9]{64}$/.test(profile.policyDigest) ||
+    typeof profile.outputSchemaDigest !== "string" ||
+    !/^[a-f0-9]{64}$/.test(profile.outputSchemaDigest)
+  )
+    invalid("producer_finding_pair_profile_invalid");
+  return Object.freeze({
+    extensionId: findingPairPlanContract.extensionId,
+    descriptorDigest: findingPairPlanDescriptorDigest,
+    policyDigest: profile.policyDigest,
+    outputSchemaDigest: profile.outputSchemaDigest,
+  });
+}
 
 export type ProducerLifecycleVerificationProfile = Readonly<{
   extensionId: typeof lifecycleVerificationExtensionIdV1;
@@ -231,6 +269,7 @@ export type ProducerRelease = {
   readonly agentProfiles: readonly ReviewAgentProfile[] | null;
   readonly prDescriptionProfile?: ProducerPrDescriptionProfile | null;
   readonly lifecycleVerificationProfile?: ProducerLifecycleVerificationProfile | null;
+  readonly findingPairProfile?: ProducerFindingPairProfile | null;
   readonly modelDispatchProfile?: ReviewModelDispatchProfile | null;
   readonly schemaDigest: string;
   readonly capabilityProfile: ReviewCapabilityProfile;
@@ -443,6 +482,13 @@ export function createProducerRelease(
     );
   return {
     ...(modelDispatchProfile ? { modelDispatchProfile } : {}),
+    ...(candidate.findingPairProfile == null
+      ? {}
+      : {
+          findingPairProfile: parseProducerFindingPairProfile(
+            candidate.findingPairProfile,
+          ),
+        }),
     ...(candidate.prDescriptionProfile == null
       ? {}
       : {
@@ -515,6 +561,13 @@ export function producerReleaseImmutableKey(
   release: ProducerRelease | ProducerReleaseCandidate,
 ): string {
   return canonicalJson({
+    ...(release.findingPairProfile == null
+      ? {}
+      : {
+          findingPairProfile: parseProducerFindingPairProfile(
+            release.findingPairProfile,
+          ),
+        }),
     ...(release.modelDispatchProfile == null
       ? {}
       : {
@@ -578,6 +631,13 @@ export function cloneProducerRelease(
 ): ProducerRelease {
   return {
     ...release,
+    ...(release.findingPairProfile == null
+      ? {}
+      : {
+          findingPairProfile: parseProducerFindingPairProfile(
+            release.findingPairProfile,
+          ),
+        }),
     ...(release.reviewerPlanProfile !== undefined
       ? {
           reviewerPlanProfile: parseProducerReviewerPlanProfile(

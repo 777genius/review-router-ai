@@ -6,6 +6,7 @@ import type {
   ProducerContextToolsProfile,
   ProducerPrDescriptionProfile,
   ProducerLifecycleVerificationProfile,
+  ProducerFindingPairProfile,
   ProducerReviewInvestigationProfile,
 } from "../../domain/producer-release";
 import type {
@@ -25,6 +26,7 @@ export type TrustedProducerReleaseAttestation = {
   readonly contextGatewayPolicyVersion: string | null;
   readonly contextGatewayEntrypointDigest: string | null;
   readonly lifecycleVerificationProfile?: ProducerLifecycleVerificationProfile | null;
+  readonly findingPairProfile?: ProducerFindingPairProfile | null;
   readonly modelDispatchProfile?: ReviewModelDispatchProfile | null;
   readonly prDescriptionProfile?: ProducerPrDescriptionProfile | null;
   readonly agentProfiles?: readonly ReviewAgentProfile[] | null;

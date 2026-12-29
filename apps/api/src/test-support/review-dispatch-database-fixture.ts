@@ -6,6 +6,7 @@ import {
   type ReviewOperationalSloThresholds,
   type ReviewProtocolLimits,
   type ReviewRunCompanionDispatchClaim,
+  type ProducerFindingPairProfile,
 } from "@reviewrouter/features-review-run-control";
 import { PrismaReviewRunCompanionDispatchRepository } from "@reviewrouter/features-review-run-control/composition";
 import { ReviewInvocationLeasePurpose } from "@reviewrouter/features-review-executions";
@@ -48,6 +49,9 @@ export async function createReviewDispatchDatabaseFixture(
   options: {
     runtimeSnapshotCanonicalJson?: string;
     modelDispatchProfile?: ReviewModelDispatchProfile;
+    findingPairProfile?: ProducerFindingPairProfile;
+    agentProfilesJson?: string;
+    reviewerPlanProfile?: { planVersion: 1 | 2; descriptorDigest: string };
     skipInitialLease?: boolean;
     deadlineAt?: Date;
     authorizationDeadlineAt?: Date;
@@ -124,6 +128,15 @@ export async function createReviewDispatchDatabaseFixture(
               canonicalJson(options.modelDispatchProfile),
             ),
           }
+        : {}),
+      ...(options.findingPairProfile
+        ? { findingPairProfile: { ...options.findingPairProfile } }
+        : {}),
+      ...(options.agentProfilesJson
+        ? { agentProfilesJson: options.agentProfilesJson }
+        : {}),
+      ...(options.reviewerPlanProfile
+        ? { reviewerPlanProfile: options.reviewerPlanProfile }
         : {}),
       distributionKind: "public_reusable",
       actionCommitSha: "a".repeat(40),

@@ -39,6 +39,14 @@ type Dependencies = Readonly<{
       Record<string, never>
     >[],
   ): boolean;
+  /** Mandatory separate comparison to the original attested release and
+   * frozen capability. This runs while the transaction holds its fences. */
+  validateFrozenCapability(
+    auth: Prisma.ReviewRunAuthorizationGetPayload<Record<string, never>>,
+    release: Prisma.ProducerReleaseGetPayload<Record<string, never>>,
+    execution: Prisma.ReviewExecutionV2GetPayload<Record<string, never>>,
+    slots: readonly Prisma.ReviewExecutionWorkSlotV2GetPayload<Record<string, never>>[],
+  ): boolean;
 }>;
 function fail(): never {
   throw new Error("finding_pair_commitment_denied");
@@ -195,7 +203,8 @@ export class PrismaReviewFindingPairCommitmentRepository {
         where: { executionId: execution.executionId },
         orderBy: { planOrdinal: "asc" },
       });
-      if (!this.dependencies.validateFrozenPlan(execution, allSlots)) fail();
+      if (!this.dependencies.validateFrozenPlan(execution, allSlots) ||
+          !this.dependencies.validateFrozenCapability(auth, release, execution, allSlots)) fail();
       const manifest = execution.assignmentManifestJson;
       if (
         !row(manifest) ||
