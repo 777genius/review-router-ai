@@ -86,6 +86,27 @@ describe("locked CURRENT review run principal", () => {
     expect(() => locked.assert(Date.now())).toThrow("not_current");
   });
 
+  it("offers a read-only row-locked checkout view without an advisory lock or mutation principal", async () => {
+    const f = await fixture();
+    const locked = await f.reader.lockForCheckoutRead(
+      f.transaction,
+      f.principal,
+    );
+    expect(f.transaction.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(f.transaction.$queryRaw).mock.calls[0]?.[0]).toMatchObject(
+      {
+        strings: expect.arrayContaining([expect.stringContaining("FOR SHARE")]),
+      },
+    );
+    expect(locked).not.toHaveProperty("principal");
+    expect(() => locked.assert(Date.now())).not.toThrow();
+    locked.close();
+    expect(() => locked.assert(Date.now())).toThrow("not_current");
+    await expect(
+      f.reader.lockForCheckoutRead(f.transaction, { ...f.principal }),
+    ).rejects.toThrow("not_current");
+  });
+
   it("rejects copied metadata/transport approvals, foreign-reader handles and root clients", async () => {
     const f = await fixture();
     for (const input of [

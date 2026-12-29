@@ -2667,6 +2667,16 @@ The qualified path rejects static fallback; it is not connected to V6 checkout.
 Focused model-settings tests (63), API typecheck and architecture checks passed;
 bearer/lease authorization, budget, relay and live E2E remain open.
 
+A separate, unused checkout-read principal view now validates signed claims
+under a held authorization row lock without taking the existing write-path
+advisory lock. PG17 exercised a real concurrent revoke and confirmed that it
+waits for this row lock, then that the old bearer is rejected. A separate
+synthetic SQL reproduction showed a possible deadlock with the proposed
+opposite advisory/selection order; it is not an application-level stale-create
+test. The read view relies on trusted callers and is not a read-only database
+transaction; callers must also check `maxExpiresAt` and fresh DB/app time.
+It is not connected to V6 checkout or evidence of complete authorization.
+
 ### R06 revocation recovery UI follow-up
 
 On a separate self-managed GitLab CE snapshot and isolated database clone,

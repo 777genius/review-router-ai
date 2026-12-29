@@ -98,6 +98,36 @@ export class PrismaLockedReviewRunPrincipalReader {
     transaction: ReviewRunControlTransaction,
     principal: VerifiedCurrentReviewRunPrincipal,
   ): Promise<LockedCurrentReviewRunPrincipal> {
+    return this.lockCurrent(transaction, principal, true);
+  }
+
+  /** Read-only checkout evidence, never a command or mutation capability.
+   * Caller holds its scope/SCM/selection guards and must not write using this
+   * handle. The row SHARE lock fences normal renew/revoke writers. This relies
+   * on the trusted-runtime contract: no arbitrary SQL deleting/recreating auth.
+   * All facts are reread and all signed claims verified under the same lock.
+   * Before returning, the caller samples DB time after all waits, passes
+   * max(DB time, application time) to assert, and checks maxExpiresAtMs.
+   */
+  async lockForCheckoutRead(
+    transaction: ReviewRunControlTransaction,
+    principal: VerifiedCurrentReviewRunPrincipal,
+  ): Promise<
+    Pick<LockedCurrentReviewRunPrincipal, "authorization" | "assert" | "close">
+  > {
+    const locked = await this.lockCurrent(transaction, principal, false);
+    return Object.freeze({
+      authorization: locked.authorization,
+      assert: locked.assert,
+      close: locked.close,
+    });
+  }
+
+  private async lockCurrent(
+    transaction: ReviewRunControlTransaction,
+    principal: VerifiedCurrentReviewRunPrincipal,
+    advisory: boolean,
+  ): Promise<LockedCurrentReviewRunPrincipal> {
     if (!this.#verified.has(principal)) fail();
     // TransactionClient is structurally assignable from PrismaClient in TS.
     // Prisma 7.8 supports nested $transaction on interactive clients too.
@@ -114,11 +144,12 @@ export class PrismaLockedReviewRunPrincipalReader {
     )
       fail();
     const token = principal.token;
-    await lockReviewRunControlKeys(transaction, "review-authorization", [
-      `id:${token.authorizationId}`,
-    ]);
-    // Same production id key/derivation/order as renew and terminate. SHARE also
-    // conflicts with sweep/update/delete paths that do not take advisory locks.
+    if (advisory)
+      await lockReviewRunControlKeys(transaction, "review-authorization", [
+        `id:${token.authorizationId}`,
+      ]);
+    // Command mode uses the same advisory key as renew and terminate. Both
+    // modes hold SHARE against sweep/update/delete until transaction end.
     const rows = await transaction.$queryRaw<
       readonly { authorizationId: string }[]
     >(

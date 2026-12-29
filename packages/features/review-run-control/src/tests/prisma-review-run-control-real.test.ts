@@ -4,6 +4,8 @@ import {
   createPrismaClient,
   type PrismaClient,
 } from "@reviewrouter/platform-db";
+import { PrismaLockedReviewRunPrincipalReader } from "../infrastructure/prisma/prisma-locked-review-run-principal-reader";
+import { createReviewRunControlTestKit } from "../testing/review-run-control-test-kit";
 import { createPrismaReviewRunControlRepositories } from "../composition/prisma-review-run-control";
 import { canonicalJson } from "../domain/review-run-control-types";
 import { parseReviewRunRuntimeSnapshot } from "../domain/review-run-runtime-snapshot";
@@ -231,6 +233,88 @@ describeWithDatabase("review-run-control Prisma adapters", () => {
         }),
       ).toBe(1);
     } finally {
+      await seeded.restoreGlobalEmergencyControl();
+      await cleanup();
+    }
+  });
+
+  it("holds checkout row evidence against the actual revocation writer", async () => {
+    const seeded = await seedAtomicAdmissionContext(`${prefix}-checkout-read`);
+    const revokeUrl = new URL(databaseUrl!);
+    const revokeApplication = `rr-revoke-${randomUUID()}`;
+    revokeUrl.searchParams.set("application_name", revokeApplication);
+    const revokePrisma = createPrismaClient({ databaseUrl: revokeUrl.toString(), poolMax: 1 });
+    const revokeRepository = createPrismaReviewRunControlRepositories(revokePrisma).authorizations;
+    try {
+      const created =
+        await repositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(
+          seeded,
+        );
+      if (!("authorization" in created)) throw new Error("test_auth_missing");
+      const kit = createReviewRunControlTestKit({ now: new Date() });
+      const reader = new PrismaLockedReviewRunPrincipalReader(kit.tokens);
+      const bearer = (await kit.tokens.issue(created.authorization)).token;
+      const principal = await reader.preflight(bearer);
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let lockedReady!: () => void;
+      const ready = new Promise<void>((resolve) => {
+        lockedReady = resolve;
+      });
+      let checkoutPid = 0;
+      const checkout = prisma.$transaction(
+        async (tx) => {
+          const [backend] = await tx.$queryRaw<readonly { pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+          checkoutPid = backend!.pid;
+          const locked = await reader.lockForCheckoutRead(tx, principal);
+          locked.assert(Date.now());
+          lockedReady();
+          try {
+            await released;
+            locked.assert(Date.now());
+          } finally {
+            locked.close();
+          }
+        },
+        { timeout: 15000 },
+      );
+      await ready;
+      const revoke =
+        revokeRepository.terminateReviewRunAuthorization({
+          authorizationId: seeded.candidate.authorizationId,
+          expectedVersion: 1,
+          state: ReviewRunAuthorizationState.Revoked,
+          at: new Date(),
+        });
+      let blocked = false;
+      try {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const rows = await prisma.$queryRaw<
+            readonly { blocked: boolean }[]
+          >`SELECT EXISTS (
+            SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+              AND application_name = ${revokeApplication} AND wait_event_type = 'Lock'
+              AND query LIKE '%UPDATE%ReviewRunAuthorization%' AND ${checkoutPid} = ANY(pg_blocking_pids(pid))
+          ) AS blocked`;
+          if (rows[0]?.blocked) {
+            blocked = true;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+      } finally {
+        release();
+      }
+      await checkout;
+      expect(blocked).toBe(true);
+      expect((await revoke).status).toBe("terminated");
+      await expect(
+        prisma.$transaction((tx) => reader.lockForCheckoutRead(tx, principal)),
+      ).rejects.toThrow("not_current");
+    } finally {
+      await revokePrisma.$disconnect();
       await seeded.restoreGlobalEmergencyControl();
       await cleanup();
     }
