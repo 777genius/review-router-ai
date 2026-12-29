@@ -5,6 +5,8 @@ import {
   parseProducerFindingPairProfile,
   parseReviewRunAdmissionSnapshot,
   parseReviewRunRuntimeSnapshotV6,
+  parseReviewRunRuntimeSnapshotV7,
+  createReviewRunRuntimeSnapshotV7,
   getPrimaryReviewRunReviewer,
 } from "@reviewrouter/features-review-run-control";
 import { validateReviewAssignmentManifest } from "@reviewrouter/features-review-executions";
@@ -72,13 +74,28 @@ export function validateFindingPairFrozenCapability(
       execution.producerReleaseId !== release.producerReleaseId
     )
       return false;
-    const snapshot = parseReviewRunRuntimeSnapshotV6(
-      auth.runtimeSnapshotCanonicalJson,
-    );
+    const raw: unknown = JSON.parse(auth.runtimeSnapshotCanonicalJson);
+    let snapshotJson = auth.runtimeSnapshotCanonicalJson;
+    if (
+      raw &&
+      typeof raw === "object" &&
+      Reflect.get(raw, "snapshotVersion") === 7
+    ) {
+      const v7 = parseReviewRunRuntimeSnapshotV7(snapshotJson);
+      if (
+        canonicalJson(
+          createReviewRunRuntimeSnapshotV7(
+            v7.baseSnapshotCanonicalJson,
+            release.findingPairProfile,
+          ),
+        ) !== snapshotJson
+      )
+        return false;
+      snapshotJson = v7.baseSnapshotCanonicalJson;
+    }
+    const snapshot = parseReviewRunRuntimeSnapshotV6(snapshotJson);
     if (!snapshot.pairCapability) return false;
-    const base = parseReviewRunAdmissionSnapshot(
-      auth.runtimeSnapshotCanonicalJson,
-    );
+    const base = parseReviewRunAdmissionSnapshot(snapshotJson);
     if (
       !base ||
       base.snapshotVersion !== 4 ||
@@ -92,13 +109,7 @@ export function validateFindingPairFrozenCapability(
       Reflect.get(release, "findingPairProfile"),
     );
     const capability = snapshot.pairCapability;
-    if (
-      !findingPairSnapshotMatchesProfile(
-        auth.runtimeSnapshotCanonicalJson,
-        profile,
-      )
-    )
-      return false;
+    if (!findingPairSnapshotMatchesProfile(snapshotJson, profile)) return false;
     const manifest = validateReviewAssignmentManifest(
       execution.assignmentManifestJson,
       slots.map((slot) => slot.workSlotId),

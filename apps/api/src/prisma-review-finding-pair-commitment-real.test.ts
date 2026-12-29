@@ -3,6 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   findingPairPlanDescriptorDigest,
   findingPairPlanContract,
+  findingPairRequestPolicyDigestV1,
+  findingPairResponseSchemaDigestV1,
+  findingPairRoutePolicyDigestV1,
+  extractReviewLifecycleClaimV1,
+  lifecycleVerificationContract,
 } from "@reviewrouter/shared";
 import {
   canonicalReviewAssignmentManifestHashPreimage,
@@ -11,12 +16,15 @@ import {
   validateReviewAssignmentManifest,
   type ReviewWorkSlotPlan,
 } from "@reviewrouter/features-review-executions";
+import { prepareFindingPairRequest } from "./review-finding-pair-prepare-request";
+import { readVerifiedFindingPairLiveSource } from "./review-finding-pair-live-source";
 import { validateFindingPairFrozenPlan } from "./review-finding-pair-frozen-plan";
 import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
 import {
   findingPairCanonicalJson,
   canonicalJson,
   createReviewRunRuntimeSnapshotV6,
+  createReviewRunRuntimeSnapshotV7,
   parseReviewRunRuntimeSnapshot,
   type FindingPairCommitmentV1,
 } from "@reviewrouter/features-review-run-control";
@@ -35,7 +43,7 @@ const url = process.env.REVIEW_ROUTER_TEST_DATABASE_URL;
 const db = url ? describe : describe.skip;
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
-db("pair commitment repository on PostgreSQL", () => {
+db.each([false, true])("pair V7=%s", (v7) => {
   const prefix = `pair-commitment-test-${randomUUID()}`;
   let fixture: Awaited<ReturnType<typeof createReviewDispatchDatabaseFixture>>;
   let legacyClaim: Awaited<
@@ -143,7 +151,8 @@ db("pair commitment repository on PostgreSQL", () => {
     const capability = {
       extensionId: findingPairPlanContract.extensionId,
       version: 1 as const,
-      descriptorDigest: findingPairPlanDescriptorDigest,
+      descriptorDigest:
+        findingPairPlanDescriptorDigest as typeof findingPairPlanDescriptorDigest,
       executor: findingPairPlanContract.executor,
       providerIndex: 0,
       providerKind: "codex",
@@ -160,23 +169,39 @@ db("pair commitment repository on PostgreSQL", () => {
       maxOutputTokens: 1024,
       deadlineMs: 10000,
       promptVersion: findingPairPlanContract.promptVersion,
-      policyDigest: digest("pair-policy"),
-      outputSchemaDigest: digest("pair-output"),
+      policyDigest: v7
+        ? findingPairRequestPolicyDigestV1
+        : digest("pair-policy"),
+      outputSchemaDigest: v7
+        ? findingPairResponseSchemaDigestV1
+        : digest("pair-output"),
     };
     capabilityHash = digest(canonicalJson(capability));
+    const profile = {
+      extensionId: findingPairPlanContract.extensionId,
+      descriptorDigest:
+        findingPairPlanDescriptorDigest as typeof findingPairPlanDescriptorDigest,
+      policyDigest: capability.policyDigest,
+      outputSchemaDigest: capability.outputSchemaDigest,
+      ...(v7
+        ? {
+            routePolicyVersion: 1 as const,
+            routePolicyDigest:
+              findingPairRoutePolicyDigestV1 as typeof findingPairRoutePolicyDigestV1,
+          }
+        : {}),
+    };
+    const v6 = canonicalJson(
+      createReviewRunRuntimeSnapshotV6(base, capability),
+    );
     fixture = await createReviewDispatchDatabaseFixture(url!, prefix, {
       skipInitialLease: true,
       deadlineAt: deadline,
       authorizationDeadlineAt: deadline,
-      runtimeSnapshotCanonicalJson: canonicalJson(
-        createReviewRunRuntimeSnapshotV6(base, capability),
-      ),
-      findingPairProfile: {
-        extensionId: findingPairPlanContract.extensionId,
-        descriptorDigest: findingPairPlanDescriptorDigest,
-        policyDigest: capability.policyDigest,
-        outputSchemaDigest: capability.outputSchemaDigest,
-      },
+      runtimeSnapshotCanonicalJson: v7
+        ? canonicalJson(createReviewRunRuntimeSnapshotV7(v6, profile))
+        : v6,
+      findingPairProfile: profile,
     });
     const { prisma, scope, executionId } = fixture;
     await prisma.reviewExecutionWorkSlotV2.update({
@@ -202,19 +227,29 @@ db("pair commitment repository on PostgreSQL", () => {
       parentId: `${prefix}-parent-${number}`,
       parentCreatedAt: "2026-10-20T00:00:00.000Z",
       parentUpdatedAt: "2026-10-20T00:00:00.000Z",
-      parentBodyHash: digest(`body-${number}`),
-      claimHash: digest(`claim-${number}`),
+      parentBodyHash: digest(
+        v7
+          ? "**Major - Broken handling**\n\nThe error is ignored."
+          : `body-${number}`,
+      ),
+      claimHash: v7
+        ? digest(
+            `${lifecycleVerificationContract.executor}:claim\0${canonicalJson(extractReviewLifecycleClaimV1("**Major - Broken handling**\n\nThe error is ignored.", null))}`,
+          )
+        : digest(`claim-${number}`),
       commentStateHash: digest(`comment-${number}`),
       ledgerWatermark: "0",
       originalPath: "src/a.ts",
-      currentPath: null,
+      currentPath: v7 ? "src/a.ts" : null,
       originalLine: 1,
       currentLine: null,
       severity: "major" as const,
       resolutionHistory: {
         historyCut: "2026-10-19T00:00:00.000Z",
-        guardVersion: "0",
-        state: "before_cut_unobserved" as const,
+        guardVersion: v7 ? "1" : "0",
+        state: v7
+          ? ("no_prior_since_creation" as const)
+          : ("before_cut_unobserved" as const),
       },
     });
     const target1 = target(1);
@@ -317,8 +352,8 @@ db("pair commitment repository on PostgreSQL", () => {
           version: 1,
           capabilityHash,
           descriptorDigest: findingPairPlanDescriptorDigest,
-          policyDigest: digest("pair-policy"),
-          outputSchemaDigest: digest("pair-output"),
+          policyDigest: capability.policyDigest,
+          outputSchemaDigest: capability.outputSchemaDigest,
           inventoryHash,
           liveLifecycleStateHash: digest("live-state"),
           targets,
@@ -479,6 +514,23 @@ db("pair commitment repository on PostgreSQL", () => {
       validateFrozenCapability: validateFindingPairFrozenCapability,
     });
     secondPair = pair(target2);
+    if (v7) {
+      const binding = canonicalJson({
+        bindingVersion: 1,
+        operationId: allocation.operationId,
+        executionRef: "test-execution",
+        accountRef: allocation.permittedAccountRef,
+        authorizationEpoch: 1,
+        deadline: deadline.toISOString(),
+      });
+      await prisma.reviewRunGatewayAllocationExecution.create({
+        data: {
+          authorizationId: authority.authorizationId,
+          allocationId: allocation.allocationId,
+          gatewayExecutionCanonicalJson: binding,
+        },
+      });
+    }
   });
   afterAll(async () => {
     if (!fixture) return;
@@ -488,9 +540,107 @@ db("pair commitment repository on PostgreSQL", () => {
     await fixture.prisma.reviewEvidenceObservation.deleteMany({
       where: { observationId },
     });
+    if (v7)
+      await fixture.prisma.reviewRunGatewayAllocationExecution.updateMany({
+        where: { authorizationId: authority.authorizationId },
+        data: { cleanupCompletedAt: new Date() },
+      });
     await fixture.dispose();
   });
-  it("serializes duplicate commits, rejects conflict, stale fence, and revocation", async () => {
+  it.skipIf(!v7)(
+    "prepares a V7 request from persisted evidence and rejects revoked lease",
+    async () => {
+      await repository.commit(authority, commitment);
+      const capture = await repository.readForRequestV7(authority, commitment);
+      const witness = capture.pairs[0]!.target;
+      const body = "**Major - Broken handling**\n\nThe error is ignored.";
+      const target = {
+        targetId: witness.targetId,
+        threadId: witness.threadId,
+        markerFingerprint: witness.fingerprint,
+        threadStateHash: witness.commentStateHash,
+        isResolved: false,
+        parentOwnedByIntegration: true,
+        hasRelevantInteractionAfterParent: false,
+        parentCreatedAt: new Date(String(witness.parentCreatedAt)),
+        parentCommentId: witness.parentId,
+        parentBodyHash: witness.parentBodyHash,
+        lastRelevantChangeAt: new Date(String(witness.parentCreatedAt)),
+      };
+      const observation = {
+        targetId: witness.targetId,
+        body,
+        diffHunk: null,
+        parentUpdatedAt: witness.parentUpdatedAt,
+        parentPath: "src/a.ts",
+        parentLine: null,
+        parentOriginalLine: 1,
+        threadPath: "src/a.ts",
+        threadLine: null,
+        threadOriginalLine: 1,
+      };
+      const source = {
+        provider: "github",
+        resolveForReview: async () => ({
+          status: "available",
+          reviewedHeadSha: commitment.headSha,
+          commandLedgerWatermark: 0n,
+          targets: [target],
+          observations: [observation],
+        }),
+      };
+      const history = {
+        read: async () => [
+          {
+            threadId: witness.threadId,
+            version: 1,
+            historyCut: {
+              activatedAt: "2026-10-19T00:00:00.000Z",
+              activationVersion: 1,
+              writerDigest: "c".repeat(64),
+            },
+            confirmed: null,
+            pending: [],
+          },
+        ],
+      };
+      const input = {
+        repository,
+        authority,
+        commitment,
+        source: source as never,
+        history: history as never,
+      };
+      expect(
+        await readVerifiedFindingPairLiveSource({
+          source: source as never,
+          history: history as never,
+          scope: capture.route.scope,
+          expectedHead: commitment.headSha,
+          witness: witness as never,
+          maxPromptBytes: capture.route.maxPromptBytes,
+        }),
+      ).not.toBeNull();
+      const result = await prepareFindingPairRequest(input);
+      expect(result).not.toBeNull();
+      expect(result!.engineWireHash).toBe(
+        digest(Buffer.from(result!.engineWireBytes).toString("utf8")),
+      );
+      expect(result!.upstreamWireHash).toBe(
+        digest(Buffer.from(result!.upstreamWireBytes).toString("utf8")),
+      );
+      expect(capture.route.normalization).toBe("gateway-responses-v1");
+      observation.body += " human edit";
+      expect(await prepareFindingPairRequest(input)).toBeNull();
+      observation.body = body;
+      await fixture.prisma.reviewInvocationLeaseV2.update({
+        where: { leaseId: authority.leaseId },
+        data: { state: "released" },
+      });
+      expect(await prepareFindingPairRequest(input)).toBeNull();
+    },
+  );
+  it.skipIf(v7)("serializes commits and rejects stale authority", async () => {
     await expect(fixture.repository.claim(legacyClaim)).rejects.toMatchObject({
       code: "gateway_v6_dispatch_unavailable",
     });
@@ -660,7 +810,9 @@ db("pair commitment repository on PostgreSQL", () => {
     try {
       await fixture.prisma.reviewEvidenceObservation.update({
         where: { observationId },
-        data: { providerVoteIdentityHash: digest("wrong-observation-vote") },
+        data: {
+          providerVoteIdentityHash: digest("wrong-observation-vote"),
+        },
       });
       await rejected();
       await fixture.prisma.reviewEvidenceObservation.update({
@@ -683,7 +835,9 @@ db("pair commitment repository on PostgreSQL", () => {
       });
       await fixture.prisma.reviewExecutionObservationRefV2.update({
         where: { observationRefId: originalRef.observationRefId },
-        data: { providerInvocationKey: digest("wrong-reference-invocation") },
+        data: {
+          providerInvocationKey: digest("wrong-reference-invocation"),
+        },
       });
       await rejected();
       await fixture.prisma.reviewExecutionObservationRefV2.update({
@@ -700,7 +854,9 @@ db("pair commitment repository on PostgreSQL", () => {
           reason: "finding_pair_commitment_denied",
         },
         {
-          data: { sourceFencingToken: originalRef.sourceFencingToken! + 1n },
+          data: {
+            sourceFencingToken: originalRef.sourceFencingToken! + 1n,
+          },
           reason: "finding_pair_commitment_invalid",
         },
         {
@@ -1129,7 +1285,9 @@ db("pair commitment repository on PostgreSQL", () => {
     } finally {
       allowCommit();
     }
-    await expect(inFlightCommit).resolves.toMatchObject({ status: "restored" });
+    await expect(inFlightCommit).resolves.toMatchObject({
+      status: "restored",
+    });
     await revoke;
     await expect(repository.commit(authority, commitment)).rejects.toThrow(
       "finding_pair_commitment_denied",

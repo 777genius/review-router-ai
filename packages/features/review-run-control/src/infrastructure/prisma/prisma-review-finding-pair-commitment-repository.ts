@@ -12,6 +12,29 @@ import {
 } from "../finding-pair-digest";
 import type { ReviewRunAuthorization } from "../../domain/review-run-authorization";
 import { reviewRunAuthorizationToDomain } from "./prisma-review-run-control-mappers";
+import { parseReviewRunRuntimeSnapshotV7 } from "../../domain/review-run-runtime-snapshot-v7";
+import { parseReviewRunRuntimeSnapshotV6 } from "../../domain/review-run-runtime-snapshot-v6";
+import {
+  getPrimaryReviewRunReviewer,
+  getReviewRunGatewayAllocation,
+  parseReviewRunRuntimeSnapshot,
+  reviewRunGatewayEpochMatches,
+} from "../../domain/review-run-runtime-snapshot";
+import { parseReviewRunGatewayExecutionBinding } from "../../application/ports/review-run-gateway-execution-binding-port";
+
+type CapturedRoute = Readonly<{
+  scope: Readonly<{
+    workspaceId: string;
+    repositoryConnectionId: string;
+    scmRepositoryIdentityId: string;
+    pullRequestNumber: number;
+  }>;
+  snapshotCanonicalJson: string;
+  normalization: "gateway-responses-v1";
+  model: string;
+  maxPromptBytes: number;
+  maxOutputTokens: number;
+}>;
 
 /** These authority values must come from verified tokens, never a request body. */
 export type FindingPairCommitmentAuthority = Readonly<{
@@ -77,11 +100,11 @@ export class PrismaReviewFindingPairCommitmentRepository {
     authority: FindingPairCommitmentAuthority,
     raw: unknown,
   ): Promise<Saved & { status: "created" | "restored" }> {
-    const { pairs: _pairs, ...saved } = await this.verifyAndCapture(
-      authority,
-      raw,
-      false,
-    );
+    const {
+      pairs: _pairs,
+      route: _route,
+      ...saved
+    } = await this.verifyAndCapture(authority, raw, false);
     return saved;
   }
 
@@ -101,21 +124,39 @@ export class PrismaReviewFindingPairCommitmentRepository {
       }>[];
     }
   > {
-    const { status: _status, ...captured } = await this.verifyAndCapture(
-      authority,
-      raw,
-      true,
-    );
+    const {
+      status: _status,
+      route: _route,
+      ...captured
+    } = await this.verifyAndCapture(authority, raw, true);
     return captured;
+  }
+
+  /** Internal staging only. Call with already verified bearer and lease facts.
+   * Returned data is transient and must be rechecked after SCM I/O and again
+   * at any future effect boundary. It is never a dispatch authorization. */
+  async readForRequestV7(
+    authority: FindingPairCommitmentAuthority,
+    raw: unknown,
+  ) {
+    const {
+      status: _status,
+      route,
+      ...capture
+    } = await this.verifyAndCapture(authority, raw, true, true);
+    if (!route) return fail();
+    return Object.freeze({ ...capture, route });
   }
 
   private async verifyAndCapture(
     rawAuthority: FindingPairCommitmentAuthority,
     raw: unknown,
     requireExisting: boolean,
+    requireRoute = false,
   ): Promise<
     Saved & {
       status: "created" | "restored";
+      route: CapturedRoute | null;
       pairs: readonly Readonly<{
         target: Readonly<Record<string, unknown>>;
         finding: Readonly<Record<string, unknown>>;
@@ -301,6 +342,78 @@ export class PrismaReviewFindingPairCommitmentRepository {
         )
       )
         fail();
+      let route: CapturedRoute | null = null;
+      if (requireRoute) {
+        try {
+          if (!auth.runtimeSnapshotCanonicalJson) return fail();
+          const v7 = parseReviewRunRuntimeSnapshotV7(
+            auth.runtimeSnapshotCanonicalJson,
+          );
+          const v6 = parseReviewRunRuntimeSnapshotV6(
+            v7.baseSnapshotCanonicalJson,
+          );
+          const base = parseReviewRunRuntimeSnapshot(
+            v6.baseSnapshotCanonicalJson,
+          );
+          if (!base || base.snapshotVersion !== 4 || !v6.pairCapability)
+            return fail();
+          const reviewer = getPrimaryReviewRunReviewer(base);
+          const allocation = getReviewRunGatewayAllocation(
+            base,
+            v6.allocationId,
+          );
+          const selected = v7.reviewerRoutes.find(
+            (item) => item.reviewerId === reviewer.reviewerId,
+          );
+          if (
+            !selected ||
+            selected.allocationId !== allocation.allocationId ||
+            selected.normalization !== "gateway-responses-v1"
+          )
+            return fail();
+          await tx.$queryRaw`SELECT "authorizationId" FROM "ReviewRunGatewayAllocationExecution" WHERE "authorizationId" = ${auth.authorizationId} AND "allocationId" = ${allocation.allocationId} FOR SHARE`;
+          const saved = await tx.reviewRunGatewayAllocationExecution.findUnique(
+            {
+              where: {
+                authorizationId_allocationId: {
+                  authorizationId: auth.authorizationId,
+                  allocationId: allocation.allocationId,
+                },
+              },
+            },
+          );
+          if (!saved || saved.cleanupCompletedAt !== null) return fail();
+          const gateway = parseReviewRunGatewayExecutionBinding(
+            saved.gatewayExecutionCanonicalJson,
+          );
+          if (
+            gateway.operationId !== allocation.operationId ||
+            gateway.accountRef !== allocation.permittedAccountRef ||
+            !reviewRunGatewayEpochMatches(
+              base,
+              gateway.authorizationEpoch,
+              allocation.allocationId,
+            ) ||
+            gateway.deadline !== base.deadline
+          )
+            return fail();
+          route = Object.freeze({
+            scope: Object.freeze({
+              workspaceId: auth.workspaceId,
+              repositoryConnectionId: auth.repositoryConnectionId,
+              scmRepositoryIdentityId: auth.scmRepositoryIdentityId,
+              pullRequestNumber: auth.pullRequestNumber,
+            }),
+            snapshotCanonicalJson: auth.runtimeSnapshotCanonicalJson,
+            normalization: selected.normalization,
+            model: selected.model,
+            maxPromptBytes: v6.pairCapability.maxPromptBytes,
+            maxOutputTokens: v6.pairCapability.maxOutputTokens,
+          });
+        } catch {
+          return fail();
+        }
+      }
       const manifest = execution.assignmentManifestJson;
       if (
         !row(manifest) ||
@@ -442,6 +555,7 @@ export class PrismaReviewFindingPairCommitmentRepository {
           commitment,
           commitmentHash,
           pairs: Object.freeze(pairs),
+          route,
         };
       }
       if (requireExisting) return fail();
@@ -463,6 +577,7 @@ export class PrismaReviewFindingPairCommitmentRepository {
         commitment,
         commitmentHash,
         pairs: Object.freeze(pairs),
+        route,
       };
     });
   }

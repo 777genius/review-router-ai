@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { canonicalJson } from "@reviewrouter/features-review-run-control";
 import {
   extractReviewLifecycleClaimV1,
@@ -7,6 +7,7 @@ import {
   type ReviewLifecycleTargetWitness,
 } from "@reviewrouter/shared";
 import { readVerifiedFindingPairLiveSource } from "./review-finding-pair-live-source";
+import { prepareFindingPairRequest } from "./review-finding-pair-prepare-request";
 
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const head = "a".repeat(40),
@@ -126,6 +127,89 @@ function fixture(provider: "github" | "gitlab") {
 describe.each(["github", "gitlab"] as const)(
   "$0 live pair provenance",
   (provider) => {
+    it("prepares transient wire bytes only after a matching second capture", async () => {
+      const f = fixture(provider);
+      const commitment = {
+        version: 1,
+        executionId: "execution",
+        workSlotId: "slot",
+        headSha: head,
+        reviewRevisionHash: "1".repeat(64),
+        staticPlanHash: "2".repeat(64),
+        inventoryHash: "3".repeat(64),
+        pairs: [
+          {
+            observationId: "observation",
+            payloadHash: "4".repeat(64),
+            findingIndex: 0,
+            findingHash: "5".repeat(64),
+            targetId: "target",
+            fingerprint: f.witness.fingerprint,
+            targetStateHash: "6".repeat(64),
+          },
+        ],
+      };
+      const finding = {
+        category: "correctness",
+        normalizedFailureModeHash: "a".repeat(64),
+        severity: "major",
+        title: "Unhandled error",
+        message: "The error is ignored.",
+        evidence: [],
+        path: "src/a.ts",
+        startLine: 1,
+        endLine: 1,
+        placementConfidence: 0.75,
+        suggestion: null,
+      };
+      const captured = {
+        commitment,
+        commitmentHash: "7".repeat(64),
+        pairs: [{ target: f.witness, finding }],
+        route: {
+          scope,
+          snapshotCanonicalJson: "private",
+          normalization: "gateway-responses-v1",
+          model: "model",
+          maxPromptBytes: 98304,
+          maxOutputTokens: 512,
+        },
+      };
+      const readForRequestV7 = vi.fn().mockResolvedValue(captured);
+      const input = {
+        repository: { readForRequestV7 } as never,
+        authority: {
+          authorizationId: "auth",
+          workspaceId: "w",
+          repositoryConnectionId: "r",
+          leaseId: "lease",
+          leaseCapabilityId: "cap",
+          ownerIdHash: "a".repeat(64),
+          fencingToken: 1n,
+        },
+        commitment,
+        source: { provider, resolveForReview: async () => f.live } as never,
+        history: { read: async () => [f.history] },
+      };
+      const prepared = await prepareFindingPairRequest(input);
+      expect(prepared).not.toBeNull();
+      expect(prepared!.engineWireHash).toBe(
+        createHash("sha256").update(prepared!.engineWireBytes).digest("hex"),
+      );
+      expect(prepared!.upstreamWireHash).toBe(
+        createHash("sha256").update(prepared!.upstreamWireBytes).digest("hex"),
+      );
+      expect(readForRequestV7).toHaveBeenCalledTimes(2);
+      readForRequestV7
+        .mockReset()
+        .mockResolvedValueOnce(captured)
+        .mockResolvedValueOnce({ ...captured, commitmentHash: "8".repeat(64) });
+      expect(await prepareFindingPairRequest(input)).toBeNull();
+      readForRequestV7.mockReset().mockResolvedValue(captured);
+      f.observation.body += " edited";
+      expect(await prepareFindingPairRequest(input)).toBeNull();
+      expect(readForRequestV7).toHaveBeenCalledTimes(1);
+    });
     it("requires matching live source, complete witness and retained history", async () => {
       const f = fixture(provider);
       expect(await f.run()).toEqual(f.claim);

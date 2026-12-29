@@ -2710,6 +2710,15 @@ normalization identity, V3 does not bind both wire hashes, and the combined
 SCM/ledger/relay checks and budget remain open. Fresh fences and byte/hash
 checks are still necessary immediately before any effect.
 
+The closed preparation path now joins a V7 route, persisted commitment,
+evidence, and a live-source observation, then repeats the database capture
+and computes both wire hashes. A PG17 test covers the positive preparation,
+changed SCM body, and released lease. Its SCM/history and selection lock are
+synthetic, and it does not verify signed bearer, GitLab, real Gateway or a
+model effect. Buffers and SCM/history remain mutable after preparation; recheck
+them and the authoritative lease/budget at the effect boundary. Public V7 and
+dispatch remain disabled.
+
 A private V7 snapshot and V4 wire contract now stage server-derived gateway
 normalization and separate engine/upstream hashes without changing V3. The
 binding rechecks the locked producer identity, commits and attested profile.
