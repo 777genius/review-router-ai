@@ -2761,3 +2761,11 @@ an automation issue. No attach was attempted, no active binding or model call
 was created, and the temporary services stopped. Existing certificates were
 used without new issuance. The compatible/incompatible account transitions,
 current HEAD, hosted GitLab and GitHub U07 remain unverified.
+
+A later attempt attached the test account but its UI cleanup did not complete.
+Readback found one active test binding at revision 1 and no revoke operation.
+The follow-up test GitLab reconfiguration failed before login; its temporary
+VMs and Gateway are stopped. No live owner session or applicable operator
+revoke was available. The binding must be revoked through an authenticated
+test-owner session and its Gateway fence confirmed before this fixture is
+considered cleaned up. Do not repeat attach or bypass the product ledger.
