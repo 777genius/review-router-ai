@@ -5,6 +5,7 @@ import {
 
 export type ReviewStatus = {
   status: "active" | "pending" | "paused" | "needs_attention" | "unavailable";
+  repositoryId?: string;
   lastReviewUrl?: string;
   presentation: Pick<
     GitLabReviewPresentation,
@@ -69,6 +70,13 @@ export function parseReviewStatus(value: unknown): ReviewStatus | null {
   return {
     status,
     presentation,
+    ...("repositoryId" in value &&
+    typeof value.repositoryId === "string" &&
+    value.repositoryId.length > 0 &&
+    value.repositoryId.length <= 256 &&
+    !/[\u0000-\u001f\u007f]/u.test(value.repositoryId)
+      ? { repositoryId: value.repositoryId }
+      : {}),
     ...(success &&
     typeof success === "object" &&
     "url" in success &&

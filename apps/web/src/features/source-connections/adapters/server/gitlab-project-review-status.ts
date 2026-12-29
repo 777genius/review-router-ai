@@ -114,6 +114,7 @@ export async function readGitLabProjectReviewStatus(
   return {
     mode: "review_status" as const,
     status,
+    ...(repository ? { repositoryId: repository.id } : {}),
     presentation: presentGitLabReview({
       setupStatus: status,
       configurationReady,

@@ -162,6 +162,19 @@ export function GitLabAccountSetup({
   const [reviewStatus, setReviewStatus] = useState<
     (ReviewStatus & { projectId: string }) | null
   >(null);
+  const exactRepositoryId =
+    reviewStatus?.projectId === projectId ? reviewStatus.repositoryId : undefined;
+  const projectSettingsHref =
+    project.kind === "ready" && project.projectId === projectId && target
+      ? `/dashboard?${new URLSearchParams({
+          workspace: target.workspaceSlug,
+          section: "repositories",
+          repository: project.fullName,
+          ...(exactRepositoryId
+            ? { repository_id: exactRepositoryId }
+            : {}),
+        })}`
+      : null;
   const [statusAttempt, setStatusAttempt] = useState(0);
   useEffect(() => {
     if (currentOutcome?.mode !== "protected_setup_ready") return;
@@ -508,38 +521,39 @@ export function GitLabAccountSetup({
         <div className="flex flex-col items-start gap-3">
           {reviewStatus?.projectId === projectId &&
           reviewStatus.presentation.reason === "configuration_required" ? (
-            target?.canManage ? (
+            projectSettingsHref ? (
               <>
-                <p>Reviews need an AI provider in this workspace.</p>
-                <LinkButton
-                  href={`/dashboard?workspace=${target.workspaceSlug}&section=providers`}
-                >
-                  Set up an AI provider
+                <p>
+                  Open this project in Repositories to check access and choose
+                  a review model. You can connect an account while choosing a
+                  provider.
+                </p>
+                {!exactRepositoryId ? (
+                  <p>If projects share a name, check their GitLab instance.</p>
+                ) : null}
+                <LinkButton href={projectSettingsHref}>
+                  Review project settings
                 </LinkButton>
               </>
             ) : (
-              <p>
-                Reviews need an AI provider in this workspace. Ask a workspace
-                admin to add one.
-              </p>
+              <p>Open Repositories to check the project settings.</p>
             )
           ) : null}
           {reviewStatus?.projectId === projectId &&
-          target &&
+          target && projectSettingsHref &&
           [
             "provider_incompatible",
             "account_unavailable",
             "configuration_resave_required",
           ].includes(reviewStatus.presentation.reason) ? (
-            target.canManage ? (
-              <LinkButton
-                href={`/dashboard?workspace=${target.workspaceSlug}&section=repositories`}
-              >
+            <>
+              {!exactRepositoryId ? (
+                <p>If projects share a name, check their GitLab instance.</p>
+              ) : null}
+              <LinkButton href={projectSettingsHref}>
                 Review project settings
               </LinkButton>
-            ) : (
-              <p>Ask a workspace admin to check the project settings.</p>
-            )
+            </>
           ) : null}
           {reviewStatus?.projectId === projectId ? (
             <p role="status">
