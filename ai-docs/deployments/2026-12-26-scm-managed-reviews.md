@@ -2626,6 +2626,15 @@ The legacy companion ledger now rejects a V6 snapshot explicitly instead of
 falling back to V1. PostgreSQL tests covered that refusal and the existing V1
 path. A unified V6 ledger and authenticated, single-forward relay remain open.
 
+Migration `000218` stages a transaction-local one-shot forward marker. PG17
+tests cover concurrent updates, rollback and the actual isolated ACL block;
+the marker is not authorization, budget enforcement or an SDK dispatch guard.
+Runtime SQL can delete its parent and cascade the marker during retention, and
+an old canonical ACL script can regrant direct deletion. New-table default
+privileges also permit deletion until the current ACL is applied. Activation
+therefore requires a verified retention/fencing boundary, current ACL on every
+writer and a mixed-version rollout check, in addition to Gateway integration.
+
 ### R06 revocation recovery UI follow-up
 
 On a separate self-managed GitLab CE snapshot and isolated database clone,

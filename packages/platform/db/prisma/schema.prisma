@@ -1584,6 +1584,7 @@ model ReviewSafetyEmergencyControl {
 }
 
 model ReviewRunAuthorization {
+  gatewayV3ForwardFences                                  ReviewGatewayV3ForwardFence[]
   findingPairHold                                         ReviewFindingPairHoldV1?
   gatewayAllocationExecutions                             ReviewRunGatewayAllocationExecution[]
   authorizationId                                         String                                @id
@@ -2067,6 +2068,7 @@ model ReviewProgressInstallationBudgetV1 {
 }
 
 model ReviewExecutionWorkSlotV2 {
+  gatewayV3ForwardFences   ReviewGatewayV3ForwardFence[]
   findingPairCommitment    ReviewFindingPairCommitmentV1?
   executionId              String
   workSlotId               String
@@ -2844,6 +2846,25 @@ model ReviewFindingPairCommitmentV1 {
   @@id([executionId, workSlotId])
   @@index([authorizationId, executionId])
   @@index([retainUntil])
+}
+
+// Internal transactional CAS only; it grants no admission or model dispatch.
+model ReviewGatewayV3ForwardFence {
+  authorizationId    String
+  executionId        String
+  workSlotId         String
+  attemptOrdinal     Int
+  requestOrdinal     Int
+  dispatchId         String
+  claimCanonicalJson String                 @db.Text
+  state              String                 @default("reserved")
+  createdAt          DateTime               @default(now())
+  forwardStartedAt   DateTime?
+  authorization      ReviewRunAuthorization @relation(fields: [authorizationId], references: [authorizationId], onDelete: Cascade, onUpdate: NoAction)
+  workSlot           ReviewExecutionWorkSlotV2 @relation(fields: [executionId, workSlotId], references: [executionId, workSlotId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([executionId, workSlotId, attemptOrdinal, requestOrdinal])
+  @@unique([authorizationId, dispatchId])
 }
 
 model ReviewInvestigation {

@@ -5532,6 +5532,16 @@ BEGIN
   END IF;
 END
 $finding_pair_commitment_acl$;
+-- V3 forward markers may only be advanced by the API; runtime cannot delete
+-- them directly. Parent-slot retention still removes them by FK cascade.
+DO $gateway_v3_forward_fence_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."ReviewGatewayV3ForwardFence"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public."ReviewGatewayV3ForwardFence" FROM ${username};
+    ${role === "api" ? `GRANT SELECT, INSERT, UPDATE ON TABLE public."ReviewGatewayV3ForwardFence" TO ${username};` : ""}
+  END IF;
+END
+$gateway_v3_forward_fence_acl$;
 -- Every ledger writer may read holds for the database fence; only the API
 -- may create them. Deletion is reserved for authorization retention.
 DO $finding_pair_hold_acl$
