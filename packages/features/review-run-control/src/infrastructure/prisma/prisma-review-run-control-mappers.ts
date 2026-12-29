@@ -119,7 +119,12 @@ export function producerReleaseToDomain(
               lifecycleVerificationProfile,
             ),
         }),
-    ...(findingPairProfile == null ? {} : { findingPairProfile: parseProducerFindingPairProfile(findingPairProfile) }),
+    ...(findingPairProfile == null
+      ? {}
+      : {
+          findingPairProfile:
+            parseProducerFindingPairProfile(findingPairProfile),
+        }),
     agentProfiles:
       agentProfilesJson === null
         ? null
@@ -514,6 +519,8 @@ function reviewTaskKindToDomain(value: string): ReviewTaskKind {
       return ReviewTaskKind.CodeReview;
     case "finding_revalidation":
       return ReviewTaskKind.FindingRevalidation;
+    case "finding_pair_verification":
+      return ReviewTaskKind.FindingPairVerification;
     case "conflict_review":
       return ReviewTaskKind.ConflictReview;
     case "pr_description":
@@ -539,6 +546,9 @@ function reviewTaskKindToPersistence(
       return "conflict_review";
     case ReviewTaskKind.PrDescription:
       return "pr_description";
+    case ReviewTaskKind.FindingPairVerification:
+      // Readers must roll out before any pair selector is persisted.
+      throw new Error("review_pair_safety_selector_write_disabled");
   }
 }
 

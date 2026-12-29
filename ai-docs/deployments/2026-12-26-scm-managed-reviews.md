@@ -2737,6 +2737,13 @@ This validator does not create a lease or establish signed admission; a
 commitment is deliberately created only after a real lease exists. The
 production scheduler, paid claim, budget and relay remain unimplemented.
 
+An opt-in V3 execution mapper and explicit pair safety selector are staged;
+default legacy mapping rejects V3 even without a loaded pair slot. V2 contract
+values remain fixed. Pair selector writes remain blocked until all readers are
+updated; enabling it later must add the selector without replacing existing
+tasks. Unit, type and a focused PG17 mapper check passed. Signed lease and the
+production scheduler remain open, so this does not enable pair execution.
+
 A private V7 snapshot and V4 wire contract now stage server-derived gateway
 normalization and separate engine/upstream hashes without changing V3. The
 binding rechecks the locked producer identity, commits and attested profile.

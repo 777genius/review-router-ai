@@ -21,7 +21,13 @@ export const reviewExecutionsContractDescriptor = Object.freeze({
   contractVersion: 1,
   fencingTokenWireType: "unsigned_decimal_string",
   providerKinds: Object.freeze(Object.values(ReviewExecutionProviderKind)),
-  taskKinds: Object.freeze(Object.values(ReviewTaskKind)),
+  // Public V2 is frozen; pair is available only to a separately negotiated
+  // staged V3 path and must not alter the legacy descriptor bytes.
+  taskKinds: Object.freeze([
+    ReviewTaskKind.FindingDiscovery,
+    ReviewTaskKind.LifecycleRevalidation,
+    ReviewTaskKind.PrDescription,
+  ]),
   executionStates: Object.freeze(Object.values(ReviewExecutionState)),
   workSlotStates: Object.freeze(Object.values(ReviewWorkSlotState)),
   leasePurposes: Object.freeze(Object.values(ReviewInvocationLeasePurpose)),

@@ -8,6 +8,7 @@ import type {
   ReviewSafetyCapability,
   ReviewSafetyRolloutMode,
 } from "../../domain/review-run-control-types";
+import { ReviewTaskKind } from "../../domain/review-run-control-types";
 import type { ClockPort, IdentifierFactoryPort } from "../ports/platform-ports";
 import type {
   ReviewSafetyControlInspectionPort,
@@ -36,6 +37,13 @@ export class ManageReviewSafetyControls {
       | undefined;
     readonly updatedBy: string;
   }) {
+    if (
+      input.providerTaskSelectors?.some(
+        (selector) =>
+          selector.taskKind === ReviewTaskKind.FindingPairVerification,
+      )
+    )
+      throw new Error("review_pair_safety_selector_write_disabled");
     const existing = await this.dependencies.inspections.findReviewSafetyPolicy(
       {
         scope: input.scope,

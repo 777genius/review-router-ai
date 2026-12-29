@@ -44,6 +44,10 @@ import { readVerifiedFindingPairLiveSource } from "./review-finding-pair-live-so
 import { validateFindingPairFrozenPlan } from "./review-finding-pair-frozen-plan";
 import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
 import {
+  executionToDomain,
+  stagedPairExecutionV3ToDomain,
+} from "../../../packages/features/review-executions/src/infrastructure/prisma/prisma-review-execution-mappers";
+import {
   findingPairCanonicalJson,
   canonicalJson,
   createReviewRunRuntimeSnapshotV6,
@@ -631,6 +635,53 @@ db.each([false, true])("pair V7=%s", (v7) => {
           where: { executionId: commitment.executionId },
           orderBy: { planOrdinal: "asc" },
         });
+      expect(() =>
+        executionToDomain(storedExecutionForLease, storedSlotsForLease),
+      ).toThrow("review_execution_pair_v3_not_enabled");
+      expect(() =>
+        executionToDomain(
+          storedExecutionForLease,
+          storedSlotsForLease.filter(
+            (slot) => slot.taskKind !== "finding_pair_verification",
+          ),
+        ),
+      ).toThrow("review_execution_pair_v3_not_enabled");
+      const mapped = stagedPairExecutionV3ToDomain(
+        storedExecutionForLease,
+        storedSlotsForLease,
+      );
+      expect(mapped.assignmentManifestVersion).toBe(3);
+      expect(
+        mapped.workSlots.find(
+          (entry) => entry.workSlotId === commitment.workSlotId,
+        )?.taskKind,
+      ).toBe("finding_pair_verification");
+      expect(() =>
+        stagedPairExecutionV3ToDomain(
+          { ...storedExecutionForLease, assignmentManifestVersion: 2 },
+          storedSlotsForLease,
+        ),
+      ).toThrow("review_execution_pair_v3_required");
+      expect(() =>
+        stagedPairExecutionV3ToDomain(
+          storedExecutionForLease,
+          storedSlotsForLease.map((slot) =>
+            slot.workSlotId === commitment.workSlotId
+              ? { ...slot, required: true }
+              : slot,
+          ),
+        ),
+      ).toThrow("review_execution_pair_v3_invalid");
+      expect(() =>
+        stagedPairExecutionV3ToDomain(
+          storedExecutionForLease,
+          storedSlotsForLease.map((slot) =>
+            slot.workSlotId === "discovery"
+              ? { ...slot, taskKind: "code_review" as const }
+              : slot,
+          ),
+        ),
+      ).toThrow("review_execution_task_kind_not_supported");
       const v7ForLease = parseReviewRunRuntimeSnapshotV7(
         storedAuthForLease.runtimeSnapshotCanonicalJson!,
       );

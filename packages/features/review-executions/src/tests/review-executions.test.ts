@@ -131,6 +131,20 @@ describe("review execution domain", () => {
     ).toThrowError("review_execution_attempt_budget_out_of_bounds");
   });
 
+  it("keeps pair work slots closed in legacy preparation", () => {
+    expect(() =>
+      prepareWorkSlots(
+        [
+          {
+            ...slotFixture("pair", false, 1),
+            taskKind: ReviewTaskKind.FindingPairVerification,
+          },
+        ],
+        limits,
+      ),
+    ).toThrow("review_pair_verification_not_enabled");
+  });
+
   it("validates canonical assignment manifests against known work slots", () => {
     const manifest = validateReviewAssignmentManifest(
       {

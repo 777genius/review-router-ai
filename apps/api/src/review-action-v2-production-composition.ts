@@ -3055,10 +3055,12 @@ function safetyTarget(
   };
 }
 
-function executionProviderTask(
+export function executionProviderTask(
   provider: ReviewExecutionProviderKind,
   task: ExecutionTaskKind,
 ) {
+  if (task === ExecutionTaskKind.FindingPairVerification)
+    throw new Error("review_pair_safety_policy_not_enabled");
   return {
     providerKind: provider as unknown as ReviewProviderKind,
     taskKind:
@@ -3121,6 +3123,8 @@ function executionEvidenceTask(task: ExecutionTaskKind): EvidenceTaskKind {
       return EvidenceTaskKind.LifecycleRevalidation;
     case ExecutionTaskKind.PrDescription:
       return EvidenceTaskKind.PrDescription;
+    case ExecutionTaskKind.FindingPairVerification:
+      throw new Error("review_pair_evidence_not_enabled");
   }
 }
 

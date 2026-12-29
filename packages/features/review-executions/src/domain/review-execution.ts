@@ -25,6 +25,8 @@ export enum ReviewTaskKind {
   FindingDiscovery = "finding_discovery",
   LifecycleRevalidation = "lifecycle_revalidation",
   PrDescription = "pr_description",
+  /** Staged V3 only; legacy preparation remains closed to this task. */
+  FindingPairVerification = "finding_pair_verification",
 }
 
 export enum ReviewExecutionState {
@@ -165,7 +167,7 @@ export type ReviewExecution = ReviewExecutionScope & {
   readonly state: ReviewExecutionState;
   readonly compatibilityKey: string;
   readonly planHash: string;
-  readonly assignmentManifestVersion?: 1 | 2 | null;
+  readonly assignmentManifestVersion?: 1 | 2 | 3 | null;
   readonly assignmentManifestHash?: string | null;
   readonly assignmentManifestCanonicalJson?: string | null;
   readonly protocolLimitsProfileId: string;
@@ -308,6 +310,9 @@ export function prepareWorkSlots(
   return plans.map((plan) => {
     assertIdentifier(plan.workSlotId, "work_slot_id");
     assertEnumValue(ReviewTaskKind, plan.taskKind, "task_kind");
+    if (plan.taskKind === ReviewTaskKind.FindingPairVerification) {
+      throw new Error("review_pair_verification_not_enabled");
+    }
     assertEnumValue(
       ReviewExecutionProviderKind,
       plan.providerKind,
