@@ -429,6 +429,16 @@ try {
         REVIEW_ROUTER_WEB_URL: appUrl,
         REVIEW_ROUTER_PUBLIC_WEB_URL: appUrl,
         REVIEW_ROUTER_ENABLE_DASHBOARD_MUTATIONS: "1",
+        ...(scenario === "followthrough"
+          ? {
+              REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED: "1",
+              REVIEW_ROUTER_GITLAB_INSTANCES_ALLOWED_USERS: "all",
+              REVIEW_ROUTER_GITLAB_INSTANCES_DENIED_CIDRS:
+                "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1/128",
+              REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY:
+                "synthetic-statistics-fixture-key-only",
+            }
+          : {}),
         GITHUB_APP_CLIENT_ID: "statistics-synthetic-client",
         GITHUB_APP_CLIENT_SECRET: "statistics-synthetic-secret",
         REVIEW_ROUTER_DB_POOL_MAX: "3",
