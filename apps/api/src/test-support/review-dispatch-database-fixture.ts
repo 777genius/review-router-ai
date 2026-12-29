@@ -58,6 +58,7 @@ export async function createReviewDispatchDatabaseFixture(
     sourceRunId?: string;
     reviewRevisionHash?: string;
     githubRepositoryId?: bigint;
+    gitlabProjectId?: string;
     findingPairHoldsEnabled?: true;
   } = {},
 ) {
@@ -89,6 +90,11 @@ export async function createReviewDispatchDatabaseFixture(
   });
   const now = new Date();
   const deadline = options.deadlineAt ?? new Date(now.getTime() + 600_000);
+  const sourceProvider = options.gitlabProjectId ? "gitlab" : "github";
+  const sourceBaseUrl =
+    sourceProvider === "gitlab" ? "https://gitlab.com" : "https://github.com";
+  const externalRepositoryId =
+    options.gitlabProjectId ?? options.githubRepositoryId?.toString() ?? prefix;
   const workspaceId = `${prefix}-workspace`;
   const repositoryConnectionId = `${prefix}-repository`;
   const scmRepositoryIdentityId = `${prefix}-scm`;
@@ -153,9 +159,9 @@ export async function createReviewDispatchDatabaseFixture(
     await tx.scmRepositoryIdentity.create({
       data: {
         scmRepositoryIdentityId,
-        provider: "github",
-        normalizedSourceBaseUrl: "https://github.com",
-        externalRepositoryId: options.githubRepositoryId?.toString() ?? prefix,
+        provider: sourceProvider,
+        normalizedSourceBaseUrl: sourceBaseUrl,
+        externalRepositoryId,
         currentWorkspaceId: workspaceId,
         currentRepositoryConnectionId: repositoryConnectionId,
         createdAt: now,
@@ -166,9 +172,9 @@ export async function createReviewDispatchDatabaseFixture(
       data: {
         id: repositoryConnectionId,
         workspaceId,
-        provider: "github",
-        sourceBaseUrl: "https://github.com",
-        externalRepositoryId: options.githubRepositoryId?.toString() ?? prefix,
+        provider: sourceProvider,
+        sourceBaseUrl,
+        externalRepositoryId,
         ...(options.githubRepositoryId === undefined
           ? {}
           : { githubRepositoryId: options.githubRepositoryId }),

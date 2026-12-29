@@ -2681,9 +2681,12 @@ A closed V6 checkout boundary now combines a current-principal preflight,
 request-local catalog observation, and a second locked SCM/safety, principal,
 selection, configuration and time recheck. A PG17 fixture with a signed test
 bearer exercised a GitHub positive path and several revocation/safety negatives.
-Its catalog was mocked and native policy source absent; GitLab, policy/binding
-changes while waiting, TTL and network failures remain unverified. A revoke
-between preflight and catalog I/O can still allow the read-only catalog request,
+Follow-up PG17 tests exercised the GitHub and GitLab branches, the native policy
+source with a synthetic loader, mocked catalog failures and recovery, and
+selection-lock waits with controlled clock expiry and test SQL changes to
+binding or safety. They do not establish a live Gateway/SCM result or a
+production-writer race. A revoke between preflight and catalog I/O can still
+allow the read-only catalog request,
 but the final check denies checkout. This boundary is not publicly wired and
 does not establish V6 budget, relay or live E2E correctness.
 
