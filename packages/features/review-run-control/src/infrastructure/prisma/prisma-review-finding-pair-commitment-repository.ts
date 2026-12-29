@@ -4,6 +4,7 @@ import {
   findingPairCanonicalJson,
   parseFindingPairCommitment,
   type FindingPairCommitmentV1,
+  type PairBindingFactsV1,
 } from "../../domain/review-finding-pair-commitment";
 import {
   assertFindingPairSourceBindings,
@@ -45,7 +46,9 @@ type Dependencies = Readonly<{
     auth: Prisma.ReviewRunAuthorizationGetPayload<Record<string, never>>,
     release: Prisma.ProducerReleaseGetPayload<Record<string, never>>,
     execution: Prisma.ReviewExecutionV2GetPayload<Record<string, never>>,
-    slots: readonly Prisma.ReviewExecutionWorkSlotV2GetPayload<Record<string, never>>[],
+    slots: readonly Prisma.ReviewExecutionWorkSlotV2GetPayload<
+      Record<string, never>
+    >[],
   ): boolean;
 }>;
 function fail(): never {
@@ -53,6 +56,14 @@ function fail(): never {
 }
 function row(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function freezeJson<T>(value: T): T {
+  if (value !== null && typeof value === "object") {
+    for (const child of Object.values(value)) freezeJson(child);
+    Object.freeze(value);
+  }
+  return value;
 }
 
 /** Internal only: this adapter does not authenticate requests or grant dispatch. */
@@ -66,6 +77,83 @@ export class PrismaReviewFindingPairCommitmentRepository {
     authority: FindingPairCommitmentAuthority,
     raw: unknown,
   ): Promise<Saved & { status: "created" | "restored" }> {
+    const { pairs: _pairs, ...saved } = await this.verifyAndCapture(
+      authority,
+      raw,
+      false,
+    );
+    return saved;
+  }
+
+  /** Revalidates a previously persisted commitment, and reads its exact
+   * accepted source findings and frozen target witnesses while fences are held.
+   * Returned inputs are not permission to dispatch or proof of current SCM.
+   * The transaction releases its fences before return; revalidate authorization,
+   * lease, hashes, target and SCM at any later effect boundary. */
+  async readForRequest(
+    authority: FindingPairCommitmentAuthority,
+    raw: unknown,
+  ): Promise<
+    Saved & {
+      pairs: readonly Readonly<{
+        target: Readonly<Record<string, unknown>>;
+        finding: Readonly<Record<string, unknown>>;
+      }>[];
+    }
+  > {
+    const { status: _status, ...captured } = await this.verifyAndCapture(
+      authority,
+      raw,
+      true,
+    );
+    return captured;
+  }
+
+  private async verifyAndCapture(
+    rawAuthority: FindingPairCommitmentAuthority,
+    raw: unknown,
+    requireExisting: boolean,
+  ): Promise<
+    Saved & {
+      status: "created" | "restored";
+      pairs: readonly Readonly<{
+        target: Readonly<Record<string, unknown>>;
+        finding: Readonly<Record<string, unknown>>;
+      }>[];
+    }
+  > {
+    // Capture primitives before the first await; no mutable caller reference
+    // can change the scope after its guard has been acquired.
+    const authority = Object.freeze({
+      authorizationId: rawAuthority.authorizationId,
+      workspaceId: rawAuthority.workspaceId,
+      repositoryConnectionId: rawAuthority.repositoryConnectionId,
+      leaseId: rawAuthority.leaseId,
+      leaseCapabilityId: rawAuthority.leaseCapabilityId,
+      ownerIdHash: rawAuthority.ownerIdHash,
+      fencingToken: rawAuthority.fencingToken,
+    });
+    if (
+      [
+        authority.authorizationId,
+        authority.workspaceId,
+        authority.repositoryConnectionId,
+        authority.leaseId,
+        authority.leaseCapabilityId,
+      ].some(
+        (value) =>
+          typeof value !== "string" ||
+          value.length < 1 ||
+          value.length > 4096 ||
+          value.includes("\0"),
+      ) ||
+      typeof authority.ownerIdHash !== "string" ||
+      !/^[a-f0-9]{64}$/.test(authority.ownerIdHash) ||
+      typeof authority.fencingToken !== "bigint" ||
+      authority.fencingToken < 1n ||
+      authority.fencingToken > 9223372036854775807n
+    )
+      return fail();
     const commitment = parseFindingPairCommitment(raw);
     const commitmentHash = findingPairCommitmentHash(commitment);
     const canonical = findingPairCanonicalJson(commitment);
@@ -203,8 +291,16 @@ export class PrismaReviewFindingPairCommitmentRepository {
         where: { executionId: execution.executionId },
         orderBy: { planOrdinal: "asc" },
       });
-      if (!this.dependencies.validateFrozenPlan(execution, allSlots) ||
-          !this.dependencies.validateFrozenCapability(auth, release, execution, allSlots)) fail();
+      if (
+        !this.dependencies.validateFrozenPlan(execution, allSlots) ||
+        !this.dependencies.validateFrozenCapability(
+          auth,
+          release,
+          execution,
+          allSlots,
+        )
+      )
+        fail();
       const manifest = execution.assignmentManifestJson;
       if (
         !row(manifest) ||
@@ -242,7 +338,7 @@ export class PrismaReviewFindingPairCommitmentRepository {
       const observations = await tx.reviewEvidenceObservation.findMany({
         where: { observationId: { in: ids } },
       });
-      const sources = [];
+      const sources: PairBindingFactsV1["sources"][number][] = [];
       for (const ref of [...refs].sort((a, b) => {
         const left = a.sourceLeaseId ?? "";
         const right = b.sourceLeaseId ?? "";
@@ -278,6 +374,37 @@ export class PrismaReviewFindingPairCommitmentRepository {
         sources,
         targets,
       });
+      const pairs = commitment.pairs.map((pair) => {
+        const source = sources.find(
+          (item) => item.observation.observationId === pair.observationId,
+        );
+        const target = targets.find((item) => item.targetId === pair.targetId);
+        const payload = source?.observation.payloadJson;
+        if (
+          !source ||
+          !target ||
+          !row(payload) ||
+          !Array.isArray(payload.normalizedFindings)
+        )
+          return fail();
+        const finding = payload.normalizedFindings[pair.findingIndex];
+        if (!row(finding)) return fail();
+        // Clone from canonical JSON while still under the transaction fence.
+        return Object.freeze({
+          target: freezeJson(
+            JSON.parse(findingPairCanonicalJson(target)) as Record<
+              string,
+              unknown
+            >,
+          ),
+          finding: freezeJson(
+            JSON.parse(findingPairCanonicalJson(finding)) as Record<
+              string,
+              unknown
+            >,
+          ),
+        });
+      });
       const key = {
         executionId_workSlotId: {
           executionId: execution.executionId,
@@ -287,6 +414,19 @@ export class PrismaReviewFindingPairCommitmentRepository {
       const existing = await tx.reviewFindingPairCommitmentV1.findUnique({
         where: key,
       });
+      const assertFinalTime = async () => {
+        const [sample] = await tx.$queryRaw<
+          readonly { now: Date }[]
+        >`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS "now"`;
+        if (
+          !sample ||
+          auth.expiresAt <= sample.now ||
+          auth.maxExpiresAt <= sample.now ||
+          execution.executionDeadlineAt <= sample.now ||
+          lease.expiresAt <= sample.now
+        )
+          return fail();
+      };
       if (existing) {
         if (
           existing.authorizationId !== auth.authorizationId ||
@@ -296,8 +436,15 @@ export class PrismaReviewFindingPairCommitmentRepository {
           existing.commitmentCanonicalJson !== canonical
         )
           fail();
-        return { status: "restored" as const, commitment, commitmentHash };
+        await assertFinalTime();
+        return {
+          status: "restored" as const,
+          commitment,
+          commitmentHash,
+          pairs: Object.freeze(pairs),
+        };
       }
+      if (requireExisting) return fail();
       await tx.reviewFindingPairCommitmentV1.create({
         data: {
           executionId: execution.executionId,
@@ -310,7 +457,13 @@ export class PrismaReviewFindingPairCommitmentRepository {
           retainUntil: execution.retainUntil,
         },
       });
-      return { status: "created" as const, commitment, commitmentHash };
+      await assertFinalTime();
+      return {
+        status: "created" as const,
+        commitment,
+        commitmentHash,
+        pairs: Object.freeze(pairs),
+      };
     });
   }
 

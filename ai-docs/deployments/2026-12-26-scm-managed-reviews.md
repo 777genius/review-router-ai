@@ -2701,6 +2701,15 @@ can change between reads. Before an effect, recheck both and the local fences;
 bound the complete SCM response/inventory and final model envelope separately
 from the existing per-target limits. No model call or R01 live pass is implied.
 
+The closed pair request builder pins policy/schema bytes and produces separate
+engine-to-relay and relay-to-upstream bytes for the two supported normalization
+shapes. A guarded commitment read returns detached, deeply frozen source data;
+PG17 tests exercised source-lock expiry, expected denial and rollback. These
+pieces are not yet a server-authoritative request path: V6 lacks an attested
+normalization identity, V3 does not bind both wire hashes, and the combined
+SCM/ledger/relay checks and budget remain open. Fresh fences and byte/hash
+checks are still necessary immediately before any effect.
+
 ### R06 revocation recovery UI follow-up
 
 On a separate self-managed GitLab CE snapshot and isolated database clone,

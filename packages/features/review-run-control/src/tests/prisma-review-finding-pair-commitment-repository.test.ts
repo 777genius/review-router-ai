@@ -11,8 +11,9 @@ import { PrismaReviewFindingPairCommitmentRepository } from "../infrastructure/p
 vi.mock("../infrastructure/prisma/prisma-review-run-control-mappers", () => ({
   reviewRunAuthorizationToDomain: (value: unknown) => value,
 }));
+const guard = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => undefined));
 vi.mock("@reviewrouter/platform-db", () => ({
-  acquireCurrentScopeGuards: async () => undefined,
+  acquireCurrentScopeGuards: guard,
 }));
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 function fixture() {
@@ -261,6 +262,31 @@ function fixture() {
 }
 
 describe("pair commitment repository gates (transaction adapter)", () => {
+  it("snapshots authority before guard await and uses the same scope throughout", async () => {
+    const f = fixture();
+    let lockedScope: unknown;
+    guard.mockImplementationOnce(async (_tx, scopes) => {
+      lockedScope = scopes;
+      Object.assign(f.authority, {
+        workspaceId: "other-workspace",
+        repositoryConnectionId: "other-repository",
+        authorizationId: "other-auth",
+        leaseId: "other-lease",
+      });
+    });
+    expect((await f.repository.commit(f.authority, f.commitment)).status).toBe(
+      "created",
+    );
+    expect(lockedScope).toEqual([
+      {
+        scope: "repository",
+        mode: "shared",
+        workspaceId: "workspace:1",
+        repositoryId: "connection:1",
+      },
+    ]);
+  });
+
   it("creates once, restores the same binding, and refuses changed content", async () => {
     const { repository, authority, commitment } = fixture();
     const first = await repository.commit(authority, commitment);

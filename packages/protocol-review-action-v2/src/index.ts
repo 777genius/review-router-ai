@@ -12,6 +12,7 @@ export {
 export * from "./generated/usage-v1.js";
 export * from "./generated/review-reviewer-plan.js";
 export * from "./generated/review-finding-pair-plan-contract.js";
+export * from "./generated/review-finding-pair-request-v1.js";
 export * from "./generated/review-gateway-dispatch-v3.js";
 export * from "./generated/review-gateway-checkout-v2.js";
 export * from "./generated/review-lifecycle-assignment-plan.js";

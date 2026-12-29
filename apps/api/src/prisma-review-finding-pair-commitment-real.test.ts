@@ -874,6 +874,91 @@ db("pair commitment repository on PostgreSQL", () => {
         data: { sourcePlanHash: originalObservation.sourcePlanHash },
       });
     }
+    await expect(
+      repository.readForRequest(authority, commitment),
+    ).rejects.toThrow("finding_pair_commitment_denied");
+    // The initial clock sample occurs before the source-lease lock wait.
+    async function expectExpiryAfterSourceWait(
+      operation: () => Promise<unknown>,
+    ) {
+      const pairLease =
+        await fixture.prisma.reviewInvocationLeaseV2.findUniqueOrThrow({
+          where: { leaseId: authority.leaseId },
+        });
+      const shortExpiry = new Date(Date.now() + 1500);
+      await fixture.prisma.reviewInvocationLeaseV2.update({
+        where: { leaseId: authority.leaseId },
+        data: { expiresAt: shortExpiry },
+      });
+      let unlockSource!: () => void;
+      let sourceLocked!: (pid: number) => void;
+      const heldSource = new Promise<void>((resolve) => {
+        unlockSource = resolve;
+      });
+      const sourceReady = new Promise<number>((resolve) => {
+        sourceLocked = resolve;
+      });
+      const holder = fixture.prisma.$transaction(
+        async (tx) => {
+          const [backend] = await tx.$queryRaw<
+            readonly { pid: number }[]
+          >`SELECT pg_backend_pid() AS pid`;
+          await tx.$queryRaw`SELECT "leaseId" FROM "ReviewInvocationLeaseV2" WHERE "leaseId" = ${originalRef.sourceLeaseId} FOR UPDATE`;
+          sourceLocked(backend!.pid);
+          await heldSource;
+        },
+        { timeout: 10000 },
+      );
+      const holderPid = await sourceReady;
+      const pendingCapture = operation().then(
+        () => null,
+        (error: unknown) => error,
+      );
+      let blockedSource = false;
+      try {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const [row] = await fixture.prisma.$queryRaw<
+            readonly { blocked: boolean }[]
+          >`SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND ${holderPid} = ANY(pg_blocking_pids(pid))
+            AND query LIKE '%ReviewInvocationLeaseV2%FOR SHARE%'
+        ) AS blocked`;
+          if (row?.blocked) {
+            blockedSource = true;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        if (Date.now() <= shortExpiry.getTime())
+          await new Promise((resolve) =>
+            setTimeout(resolve, shortExpiry.getTime() - Date.now() + 50),
+          );
+      } finally {
+        unlockSource();
+      }
+      await holder;
+      try {
+        expect(blockedSource).toBe(true);
+        const failure = await pendingCapture;
+        expect(failure).toBeInstanceOf(Error);
+        expect((failure as Error).message).toContain(
+          "finding_pair_commitment_denied",
+        );
+      } finally {
+        await fixture.prisma.reviewInvocationLeaseV2.update({
+          where: { leaseId: authority.leaseId },
+          data: { expiresAt: pairLease.expiresAt },
+        });
+      }
+    }
+    await expectExpiryAfterSourceWait(() =>
+      repository.commit(authority, commitment),
+    );
+    expect(
+      await fixture.prisma.reviewFindingPairCommitmentV1.count({
+        where: { executionId: fixture.executionId },
+      }),
+    ).toBe(0);
     const versions = await Promise.all([
       repository.commit(authority, commitment),
       repository.commit(authority, commitment),
@@ -891,6 +976,58 @@ db("pair commitment repository on PostgreSQL", () => {
       }),
     ).toBe(1);
     const first = versions[0]!;
+    const captured = await repository.readForRequest(authority, commitment);
+    expect(captured.commitmentHash).toBe(first.commitmentHash);
+    expect(captured.pairs).toHaveLength(commitment.pairs.length);
+    expect(captured.pairs[0]!.finding).toMatchObject({
+      category: "security",
+      title: "Access",
+      message: "Check the authorization role",
+    });
+    expect(
+      Object.isFrozen(Reflect.get(captured.pairs[0]!.finding, "evidence")),
+    ).toBe(true);
+    expect(
+      Object.isFrozen(
+        Reflect.get(captured.pairs[0]!.target, "resolutionHistory"),
+      ),
+    ).toBe(true);
+    expect(() =>
+      (Reflect.get(captured.pairs[0]!.finding, "evidence") as unknown[]).push(
+        "tampered",
+      ),
+    ).toThrow();
+    expect(() => {
+      Reflect.set(
+        Reflect.get(captured.pairs[0]!.target, "resolutionHistory") as object,
+        "state",
+        "tampered",
+      );
+    }).not.toThrow();
+    expect(
+      Reflect.get(
+        Reflect.get(captured.pairs[0]!.target, "resolutionHistory") as object,
+        "state",
+      ),
+    ).not.toBe("tampered");
+    expect(captured.pairs[0]!.target).toMatchObject({
+      targetId: commitment.pairs[0]!.targetId,
+      fingerprint: commitment.pairs[0]!.fingerprint,
+    });
+    await fixture.prisma.reviewEvidenceObservation.update({
+      where: { observationId },
+      data: { sourcePlanHash: digest("capture-tampered") },
+    });
+    try {
+      await expect(
+        repository.readForRequest(authority, commitment),
+      ).rejects.toThrow("finding_pair_commitment_invalid");
+    } finally {
+      await fixture.prisma.reviewEvidenceObservation.update({
+        where: { observationId },
+        data: { sourcePlanHash: originalObservation.sourcePlanHash },
+      });
+    }
     const manifestHash = originalExecution.assignmentManifestHash!;
     await fixture.prisma.reviewExecutionV2.update({
       where: { executionId: fixture.executionId },
@@ -925,6 +1062,10 @@ db("pair commitment repository on PostgreSQL", () => {
         commitment,
       ),
     ).rejects.toThrow("finding_pair_commitment_denied");
+    await expectExpiryAfterSourceWait(() =>
+      repository.readForRequest(authority, commitment),
+    );
+
     let allowCommit!: () => void;
     let reachedCommit!: () => void;
     let startedRevoke!: () => void;
