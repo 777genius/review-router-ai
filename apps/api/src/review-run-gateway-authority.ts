@@ -1,9 +1,19 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { createHash } from "node:crypto";
 import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
-import { PrismaReviewSafetyQueryRepository } from "@reviewrouter/features-review-run-control/composition";
+import {
+  PrismaReviewSafetyQueryRepository,
+  PrismaReviewRunAuthorizationRepository,
+  type PrismaLockedReviewRunPrincipalReader,
+} from "@reviewrouter/features-review-run-control/composition";
 import {
   canonicalJson,
   parseReviewRunRuntimeSnapshot,
+  parseReviewRunAdmissionSnapshot,
+  parseReviewRunRuntimeSnapshotV6,
+  parseReviewRunGatewayExecutionBinding,
+  getPrimaryReviewRunReviewer,
+  getReviewRunGatewayAllocation,
   reviewRunGatewayOwnedIdentity,
   ReviewMutationLaneKind,
   ReviewMutationMode,
@@ -19,6 +29,8 @@ import {
   type ReviewSafetyResolutionTarget,
   type ReviewProviderKind,
 } from "@reviewrouter/features-review-run-control";
+import { buildStagedGatewayV6RuntimeConfig } from "./review-gateway-v6-staged-projection";
+import type { createQualifiedGatewayCatalogReader } from "./review-run-gateway-model-settings";
 import { readGitLabRuntimeTarget } from "./gitlab/gitlab-runtime-config-target.js";
 import type {
   GitLabRuntimeConfigTarget,
@@ -38,9 +50,14 @@ export function createReviewRunGatewayAuthority(
     digest: Sha256DigestPort;
     runtimeSnapshots: Pick<
       ProductionReviewRunRuntimeSnapshot,
-      "lockGatewaySelection" | "isLive"
+      "lockGatewaySelection" | "isLive" | "matchesStagedCheckout"
     >;
     env: Readonly<Record<string, string | undefined>>;
+    /** Internal test/staging only. Never compose into a public route. */
+    staged?: Readonly<{
+      principalReader: PrismaLockedReviewRunPrincipalReader;
+      catalog: ReturnType<typeof createQualifiedGatewayCatalogReader>;
+    }>;
     safetyTarget(
       authorization: ReviewRunAuthorization,
       providerTasks: readonly {
@@ -107,10 +124,14 @@ export function createReviewRunGatewayAuthority(
   };
   async function confirmWithinTransaction(
     tx: Prisma.TransactionClient,
-    verified: VerifiedReviewRunAuthorizationToken,
+    verified: Pick<
+      VerifiedReviewRunAuthorizationToken,
+      "authorizationId" | "expiresAt"
+    >,
     authorization: ReviewRunAuthorization,
     checkoutTarget?: ReviewRunGatewayCheckoutTarget,
     gitlabTarget?: GitLabRuntimeConfigTarget,
+    staged = false,
   ): Promise<boolean> {
     await acquireCurrentScopeGuards(tx, [
       {
@@ -122,7 +143,9 @@ export function createReviewRunGatewayAuthority(
     ]);
     const checkoutSnapshot =
       checkoutTarget || gitlabTarget
-        ? parseReviewRunRuntimeSnapshot(
+        ? (staged
+            ? parseReviewRunAdmissionSnapshot
+            : parseReviewRunRuntimeSnapshot)(
             authorization.runtimeSnapshotCanonicalJson,
           )
         : null;
@@ -140,6 +163,13 @@ export function createReviewRunGatewayAuthority(
             SELECT id FROM public.rr_review_run_checkout_repository_lock(
               ${authorization.workspaceId}, ${authorization.repositoryConnectionId})`;
       if (lockedRepository.length !== 1) return false;
+      if (staged && checkoutSnapshot.snapshotVersion === 4) {
+        await runtimeSnapshots.lockGatewaySelection(
+          tx,
+          authorization.workspaceId,
+          checkoutSnapshot,
+        );
+      }
       if (original) {
         await tx.$queryRaw`SELECT "id" FROM "ProviderAccountConnection"
               WHERE "id" = ${original.connectionId} FOR SHARE`;
@@ -277,7 +307,185 @@ export function createReviewRunGatewayAuthority(
       { isolationLevel: "ReadCommitted" },
     );
   }
+  /** Internal staged read: no issuance, token creation, relay, or model call. */
+  async function readStagedGatewayV6(bearer: string, signal: AbortSignal) {
+    if (!input.staged) return null;
+    try {
+      const { principalReader, catalog } = input.staged;
+      const principal = await principalReader.preflight(bearer);
+      const authorization = await new PrismaReviewRunAuthorizationRepository(
+        prisma,
+      ).findReviewRunAuthorizationById(principal.token.authorizationId);
+      if (!authorization?.runtimeSnapshotCanonicalJson) return null;
+      // This pre-network transaction is only an abuse guard: the authoritative
+      // validation repeats after selection/SCM locks in the checkout transaction.
+      const preflightCurrent = await prisma.$transaction(
+        async (tx) => {
+          await acquireCurrentScopeGuards(tx, [
+            {
+              scope: "repository",
+              mode: "shared",
+              workspaceId: authorization.workspaceId,
+              repositoryId: authorization.repositoryConnectionId,
+            },
+          ]);
+          const locked = await principalReader.lockForCheckoutRead(
+            tx,
+            principal,
+          );
+          try {
+            const [time] = await tx.$queryRaw<
+              readonly { now: Date }[]
+            >`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS "now"`;
+            if (!time) return false;
+            const now = Math.max(time.now.getTime(), clock.now().getTime());
+            locked.assert(now);
+            return (
+              now < locked.authorization.maxExpiresAtMs &&
+              locked.authorization.version === authorization.version &&
+              locked.authorization.runtimeSnapshotCanonicalJson ===
+                authorization.runtimeSnapshotCanonicalJson &&
+              Object.entries(
+                reviewRunGatewayOwnedIdentity(authorization),
+              ).every(
+                ([key, value]) =>
+                  Reflect.get(locked.authorization, key) === value,
+              )
+            );
+          } finally {
+            locked.close();
+          }
+        },
+        { isolationLevel: "ReadCommitted" },
+      );
+      if (!preflightCurrent || signal.aborted) return null;
+      const stagedSnapshot = parseReviewRunRuntimeSnapshotV6(
+        authorization.runtimeSnapshotCanonicalJson,
+      );
+      const base = parseReviewRunAdmissionSnapshot(
+        authorization.runtimeSnapshotCanonicalJson,
+      );
+      if (
+        !base ||
+        base.snapshotVersion !== 4 ||
+        !stagedSnapshot.pairCapability ||
+        base.reviewers.length !== 1 ||
+        base.allocations.length !== 1
+      )
+        return null;
+      const reviewer = getPrimaryReviewRunReviewer(base);
+      const allocation = getReviewRunGatewayAllocation(
+        base,
+        reviewer.transport.allocationId,
+      );
+      const evidence = await catalog.observe({
+        authorization,
+        reviewerId: reviewer.reviewerId,
+        signal,
+      });
+      // Target is provisional until the same target is re-read under locks.
+      const identity = await prisma.scmRepositoryIdentity.findUnique({
+        where: {
+          scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
+        },
+      });
+      const github =
+        identity?.provider === "github"
+          ? await readCheckoutTarget(prisma, authorization)
+          : null;
+      const gitlab =
+        identity?.provider === "gitlab"
+          ? await readGitLabRuntimeTarget(prisma, authorization, input.env)
+          : null;
+      if ((!github && !gitlab) || signal.aborted) return null;
+      return await prisma.$transaction(
+        async (tx) => {
+          if (
+            !(await confirmWithinTransaction(
+              tx,
+              {
+                authorizationId: principal.token.authorizationId,
+                expiresAt: new Date(principal.token.expiresAtMs),
+              },
+              authorization,
+              github ?? undefined,
+              gitlab ?? undefined,
+              true,
+            ))
+          )
+            return null;
+          const locked = await principalReader.lockForCheckoutRead(
+            tx,
+            principal,
+          );
+          try {
+            if (
+              !(await runtimeSnapshots.matchesStagedCheckout(tx, {
+                snapshot: base,
+                identity: authorization,
+                now: clock.now(),
+              }))
+            )
+              return null;
+            const binding =
+              await tx.reviewRunGatewayAllocationExecution.findUnique({
+                where: {
+                  authorizationId_allocationId: {
+                    authorizationId: authorization.authorizationId,
+                    allocationId: allocation.allocationId,
+                  },
+                },
+              });
+            if (!binding?.gatewayExecutionCanonicalJson) return null;
+            const execution = parseReviewRunGatewayExecutionBinding(
+              binding.gatewayExecutionCanonicalJson,
+            );
+            const output = await buildStagedGatewayV6RuntimeConfig(
+              tx,
+              authorization.authorizationId,
+            );
+            if (!output || signal.aborted) return null;
+            const [time] = await tx.$queryRaw<
+              readonly { now: Date }[]
+            >`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS "now"`;
+            if (!time) return null;
+            const now = Math.max(time.now.getTime(), clock.now().getTime());
+            locked.assert(now);
+            if (
+              now >= locked.authorization.maxExpiresAtMs ||
+              now >= Date.parse(base.deadline) ||
+              now >= Date.parse(execution.deadline) ||
+              !catalog.matches(
+                evidence,
+                {
+                  authorizationId: authorization.authorizationId,
+                  snapshotHash: createHash("sha256")
+                    .update(authorization.runtimeSnapshotCanonicalJson!)
+                    .digest("hex"),
+                  reviewerId: reviewer.reviewerId,
+                  accountRef: allocation.permittedAccountRef,
+                  profileRef: allocation.profileRef,
+                  sourceId: evidence.sourceId,
+                  authorizationEpoch: execution.authorizationEpoch,
+                  model: reviewer.requestedModel,
+                },
+                now,
+              )
+            )
+              return null;
+            return output;
+          } finally {
+            locked.close();
+          }
+        },
+        { isolationLevel: "ReadCommitted" },
+      );
+    } catch {
+      return null;
+    }
+  }
   return Object.freeze({
+    readStagedGatewayV6,
     readCheckoutTarget,
     confirmAccountGatewayAuthority,
   });

@@ -164,7 +164,11 @@ function fixture() {
     },
     clock: { now: () => now },
     digest: { digestUtf8: async () => "f".repeat(64) },
-    runtimeSnapshots: { lockGatewaySelection, isLive },
+    runtimeSnapshots: {
+      lockGatewaySelection,
+      isLive,
+      matchesStagedCheckout: vi.fn(async () => false),
+    },
     env: {},
     safetyTarget: (auth, providerTasks) => ({
       workspaceId: auth.workspaceId,

@@ -1381,6 +1381,53 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
     }
   }
 
+  /** Staged checkout only: caller holds current-scope and allocation selection
+   * locks. Request-local native catalog qualification is checked separately.
+   * No remote calls and no replica-local admission cache are used here. */
+  async matchesStagedCheckout(
+    transaction: Prisma.TransactionClient,
+    input: {
+      snapshot: ReviewRunRuntimeSnapshot;
+      identity: VerifiedScmRunIdentity;
+      now: Date;
+    },
+  ): Promise<boolean> {
+    const original = input.snapshot;
+    if (original.snapshotVersion !== 4) return false;
+    try {
+      const current = await this.repositories.findRuntimeReviewConfiguration(
+        {
+          workspaceId: input.identity.workspaceId,
+          repositoryId: input.identity.repositoryConnectionId,
+        },
+        transaction,
+      );
+      if (
+        !current ||
+        current.version !== original.configurationVersion ||
+        current.workspaceVersion !== original.workspaceConfigurationVersion ||
+        current.repositoryVersion !== original.repositoryConfigurationVersion ||
+        current.source !== original.configurationSource ||
+        current.effectivePolicyDigest !== original.effectivePolicyDigest ||
+        canonicalJson(parseReviewConfigurationStrict(current.config)) !==
+          original.configurationCanonicalJson ||
+        !(await this.isLive(input, transaction))
+      )
+        return false;
+      for (const allocation of original.allocations)
+        if (
+          !(await this.isAllocationLive(
+            { ...input, allocationId: allocation.allocationId },
+            transaction,
+          ))
+        )
+          return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** Admission and saved-execution reads use the same lock order and private gate. */
   async lockGatewaySelection(
     transaction: Prisma.TransactionClient,

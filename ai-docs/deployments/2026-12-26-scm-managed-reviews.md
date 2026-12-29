@@ -2677,6 +2677,16 @@ test. The read view relies on trusted callers and is not a read-only database
 transaction; callers must also check `maxExpiresAt` and fresh DB/app time.
 It is not connected to V6 checkout or evidence of complete authorization.
 
+A closed V6 checkout boundary now combines a current-principal preflight,
+request-local catalog observation, and a second locked SCM/safety, principal,
+selection, configuration and time recheck. A PG17 fixture with a signed test
+bearer exercised a GitHub positive path and several revocation/safety negatives.
+Its catalog was mocked and native policy source absent; GitLab, policy/binding
+changes while waiting, TTL and network failures remain unverified. A revoke
+between preflight and catalog I/O can still allow the read-only catalog request,
+but the final check denies checkout. This boundary is not publicly wired and
+does not establish V6 budget, relay or live E2E correctness.
+
 ### R06 revocation recovery UI follow-up
 
 On a separate self-managed GitLab CE snapshot and isolated database clone,
