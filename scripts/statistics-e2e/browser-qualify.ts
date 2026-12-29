@@ -1558,7 +1558,8 @@ async function seed() {
     }
     for (const [index, row] of repositories.entries()) {
       const githubRepositoryId = (
-        BigInt(actor.externalId) * 100n + BigInt(index + 1)
+        BigInt(actor.externalId) * 100n +
+        BigInt(index + 1)
       ).toString();
       // Binding has a compound FK on the fully migrated schema. Create it
       // unbound, insert the repository, then establish its current binding.
