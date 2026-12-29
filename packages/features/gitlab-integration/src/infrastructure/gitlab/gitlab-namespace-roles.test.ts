@@ -52,6 +52,36 @@ async function provesOwnership(responses: Readonly<Record<string, unknown>>) {
 }
 
 describe("GitLab namespace owner proof", () => {
+  it("reads the root avatar, never the subgroup avatar", async () => {
+    const namespace = await gatewayFor({
+      "/projects/42": {
+        ...subgroupProject,
+        namespace: {
+          ...subgroupProject.namespace,
+          avatar_url: "https://gitlab.com/subgroup.png",
+        },
+      },
+      "/groups/team?with_projects=false": {
+        ...rootGroup,
+        avatar_url: "https://gitlab.com/team.png",
+      },
+    }).resolveProjectRootNamespace({ projectId: "42" });
+    expect(namespace.avatarUrl).toBe("https://gitlab.com/team.png");
+  });
+
+  it.each([null, "javascript:alert(1)", "https://user:pass@example.com/a", 42])(
+    "treats an invalid or removed avatar as absent without failing connection",
+    async (avatarUrl) => {
+      const namespace = await gatewayFor({
+        "/projects/42": {
+          ...personalProject,
+          namespace: { ...personalProject.namespace, avatar_url: avatarUrl },
+        },
+      }).resolveProjectRootNamespace({ projectId: "42" });
+      expect(namespace.avatarUrl).toBeNull();
+    },
+  );
+
   it("accepts only the owner of a personal namespace", async () => {
     await expect(
       provesOwnership({ "/projects/42": personalProject }),

@@ -4,6 +4,7 @@ export type DashboardWorkspace = {
   readonly id: string;
   readonly name: string;
   readonly slug: string;
+  readonly gitLabNamespaceAvatarUrl?: string | null | undefined;
   readonly installations: readonly {
     readonly id?: string;
     readonly accountLogin: string;

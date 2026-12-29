@@ -36,6 +36,10 @@ function workspaceAvatarUrl(
     null;
   if (installationAvatar) return installationAvatar;
 
+  if (isGitLabOnlyWorkspace(workspace)) {
+    return workspace.gitLabNamespaceAvatarUrl ?? null;
+  }
+
   const personalInstallation = workspace.installations.find(
     (installation) =>
       installation.accountType === "User" &&

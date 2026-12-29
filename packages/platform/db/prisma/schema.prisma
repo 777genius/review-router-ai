@@ -48,6 +48,7 @@ model Workspace {
   id                          String                       @id @default(cuid())
   slug                        String                       @unique
   name                        String
+  gitLabNamespaceAvatarUrl    String?
   reviewDraftPullRequests     Boolean                      @default(true)
   reviewSchedulingPauses      ReviewSchedulingPause[]
   // Access rights: only owners and admins manage provider profiles and selections.

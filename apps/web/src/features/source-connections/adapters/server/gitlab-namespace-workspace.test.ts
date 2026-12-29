@@ -13,7 +13,11 @@ const lease = {
   accessToken: "synthetic",
 } as unknown as Parameters<typeof ensureGitLabNamespaceWorkspace>[2]["lease"];
 
-function harness(options: { exists: boolean; owner: boolean }) {
+function harness(options: {
+  exists: boolean;
+  owner: boolean;
+  avatarUrl?: string | null;
+}) {
   const tx = {
     $queryRaw: vi.fn(async () => [{ id: "row" }]),
     workspace: {
@@ -36,6 +40,7 @@ function harness(options: { exists: boolean; owner: boolean }) {
       name: "team",
       kind: "group" as const,
       ownerUserId: null,
+      avatarUrl: options.avatarUrl,
     })),
     isRootNamespaceOwner: vi.fn(async () => options.owner),
   };
@@ -98,5 +103,27 @@ describe("GitLab namespace workspace", () => {
     const { run, tx } = harness({ exists: true, owner: true });
     await expect(run()).resolves.toEqual({ workspaceId: "w" });
     expect(tx.workspaceMember.upsert).not.toHaveBeenCalled();
+  });
+  it("refreshes the namespace avatar when GitLab reports one or removes it", async () => {
+    for (const avatarUrl of ["https://gitlab.com/team.png", null]) {
+      const { run, tx } = harness({ exists: true, owner: false, avatarUrl });
+      await run();
+      expect(tx.workspace.update).toHaveBeenCalledWith({
+        where: { id: "w" },
+        data: { gitLabNamespaceAvatarUrl: avatarUrl },
+      });
+    }
+  });
+  it("keeps the existing avatar when GitLab omits its optional field", async () => {
+    const { run, tx } = harness({ exists: true, owner: false });
+    await run();
+    expect(tx.workspace.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          gitLabNamespaceAvatarUrl: expect.anything(),
+        }),
+      }),
+    );
+    expect(tx.workspace.update).toHaveBeenCalledTimes(1);
   });
 });

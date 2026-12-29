@@ -67,6 +67,7 @@ const groupSchema = z.object({
   name: z.string().min(1).max(255),
   full_path: z.string().min(1).max(1024),
   parent_id: z.number().int().positive().nullable(),
+  avatar_url: z.unknown().optional(),
 });
 // Only the connection flow needs these; other readers of a project ignore them.
 const projectNamespaceSchema = z.object({
@@ -77,6 +78,7 @@ const projectNamespaceSchema = z.object({
     name: z.string().min(1).max(255),
     full_path: z.string().min(1).max(1024),
     parent_id: z.number().int().positive().nullable(),
+    avatar_url: z.unknown().optional(),
   }),
   owner: z
     .object({ id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) })
@@ -89,7 +91,26 @@ export type GitLabRootNamespace = Readonly<{
   kind: "user" | "group";
   /** Only for personal namespaces. */
   ownerUserId: string | null;
+  /** Undefined means the GitLab response omitted this optional field. */
+  avatarUrl?: string | null | undefined;
 }>;
+
+function namespaceAvatarUrl(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    if (
+      (url.protocol !== "https:" && url.protocol !== "http:") ||
+      url.username ||
+      url.password
+    )
+      return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
 
 type GitLabTokenAuthMode = "private-token" | "bearer";
 
@@ -450,6 +471,7 @@ export class GitLabInstallationGateway
         name: namespace.name,
         kind: "user",
         ownerUserId: owner ? String(owner.id) : null,
+        avatarUrl: namespaceAvatarUrl(namespace.avatar_url),
       };
     }
     if (namespace.parent_id === null && namespace.full_path === rootPath)
@@ -458,6 +480,7 @@ export class GitLabInstallationGateway
         name: namespace.name,
         kind: "group",
         ownerUserId: null,
+        avatarUrl: namespaceAvatarUrl(namespace.avatar_url),
       };
     const response = await this.request({
       method: "GET",
@@ -478,6 +501,7 @@ export class GitLabInstallationGateway
       name: group.data.name,
       kind: "group",
       ownerUserId: null,
+      avatarUrl: namespaceAvatarUrl(group.data.avatar_url),
     };
   }
 

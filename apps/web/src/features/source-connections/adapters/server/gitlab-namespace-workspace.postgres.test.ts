@@ -87,12 +87,15 @@ describe.skipIf(!databaseUrl)(
         const owner = await connectingOwner(offset);
         const maintainer = await connectingOwner(offset + 1);
         const rootId = siblingNamespaceId(offset);
+        let avatarUrl: string | null | undefined =
+          "https://gitlab.com/root.png";
         const gateway = {
           resolveProjectRootNamespace: async () => ({
             id: rootId,
             name: "Test namespace",
             kind,
             ownerUserId: kind === "user" ? owner.externalUserId : null,
+            avatarUrl,
           }),
           isRootNamespaceOwner: async (input: { externalUserId: string }) =>
             input.externalUserId === owner.externalUserId,
@@ -112,18 +115,31 @@ describe.skipIf(!databaseUrl)(
         ).toBeNull();
 
         const created = await connect(owner, "1");
+        avatarUrl = undefined;
         await expect(connect(maintainer, "2")).resolves.toEqual(created);
         const workspace = await prisma.workspace.findUnique({
           where: { slug: rootSlug },
           select: {
             id: true,
+            gitLabNamespaceAvatarUrl: true,
             members: { select: { userId: true, role: true } },
           },
         });
         expect(workspace).toEqual({
           id: created.workspaceId,
+          gitLabNamespaceAvatarUrl: "https://gitlab.com/root.png",
           members: [{ userId: owner.userId, role: "owner" }],
         });
+        avatarUrl = null;
+        await connect(maintainer, "2");
+        expect(
+          (
+            await prisma.workspace.findUniqueOrThrow({
+              where: { slug: rootSlug },
+              select: { gitLabNamespaceAvatarUrl: true },
+            })
+          ).gitLabNamespaceAvatarUrl,
+        ).toBeNull();
       },
     );
 

@@ -224,6 +224,14 @@ async function recordNamespaceWorkspace(
         });
       }
       await assertGitLabWorkspaceActive(tx, workspaceId);
+      // An omitted field means the GitLab response did not report an avatar;
+      // keep the previous value. An explicit null clears a removed avatar.
+      if (namespace.avatarUrl !== undefined) {
+        await tx.workspace.update({
+          where: { id: workspaceId },
+          data: { gitLabNamespaceAvatarUrl: namespace.avatarUrl },
+        });
+      }
       return { workspaceId };
     },
     { isolationLevel: "ReadCommitted" },

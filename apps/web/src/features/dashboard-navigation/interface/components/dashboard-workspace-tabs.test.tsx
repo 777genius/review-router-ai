@@ -157,6 +157,53 @@ it("shows the GitLab logo for a namespace before its first installation", () => 
   );
 });
 
+it("shows a GitLab namespace avatar and falls back to its logo if loading fails", () => {
+  render(
+    <WorkspaceSwitcher
+      part="tabs"
+      selectedWorkspaceId="namespace"
+      selectedSection="setup"
+      appInstallUrl={null}
+      pendingOrganizationInstallRequest={null}
+      fallbackUser={{ githubLogin: null, githubAvatarUrl: null }}
+      workspaces={[
+        {
+          workspace: {
+            id: "one",
+            name: "One",
+            slug: "one",
+            installations: [],
+            gitLabInstallations: [],
+            auditEvents: [],
+          },
+          repositoryCount: 0,
+          hasWorkspaceWideAccess: true,
+        },
+        {
+          workspace: {
+            id: "namespace",
+            name: "Team",
+            slug: "gl-9",
+            gitLabNamespaceAvatarUrl: "https://gitlab.com/team.png",
+            installations: [],
+            gitLabInstallations: [],
+            auditEvents: [],
+          },
+          repositoryCount: 0,
+          hasWorkspaceWideAccess: true,
+        },
+      ]}
+    />,
+  );
+  const tab = screen.getByRole("tab", { name: /Team.*0 repos/ });
+  const avatar = tab.querySelector("img")!;
+  expect(avatar.getAttribute("src")).toBe("https://gitlab.com/team.png");
+  fireEvent.error(avatar);
+  expect(tab.querySelector("img")?.getAttribute("src")).toBe(
+    "/service-icons/gitlab.svg",
+  );
+});
+
 describe("WorkspaceSwitcher pending organization links", () => {
   it.each([
     [

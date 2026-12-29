@@ -272,6 +272,11 @@ function WorkspaceIcon({
       login={item.label}
       size="sm"
       className={workspaceAvatarMotionClass}
+      fallback={
+        "gitLabOnly" in item && item.gitLabOnly ? (
+          <SourceProviderLogo provider="gitlab" className="h-4 w-4" />
+        ) : undefined
+      }
     />
   );
 }

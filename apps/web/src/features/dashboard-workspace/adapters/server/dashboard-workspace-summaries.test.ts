@@ -56,6 +56,27 @@ function harness(workspaces: readonly unknown[] = [mainWorkspace]) {
 }
 
 describe("dashboard workspace read model visibility", () => {
+  it("passes the stored namespace avatar through the authorized workspace projection", async () => {
+    const h = harness([
+      {
+        ...mainWorkspace,
+        gitLabNamespaceAvatarUrl: "https://gitlab.com/team.png",
+      },
+    ]);
+    const result = await h.load(
+      { kind: "all", reason: "local_admin_override" },
+      baseAccess,
+    );
+    expect(h.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({ gitLabNamespaceAvatarUrl: true }),
+      }),
+    );
+    expect(result[0]?.workspace.gitLabNamespaceAvatarUrl).toBe(
+      "https://gitlab.com/team.png",
+    );
+  });
+
   it("skips DB queries when no workspace or repository has been authorized", async () => {
     const h = harness();
     expect(
