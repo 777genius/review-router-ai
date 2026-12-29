@@ -550,8 +550,22 @@ db.each([false, true])("pair V7=%s", (v7) => {
   it.skipIf(!v7)(
     "prepares a V7 request from persisted evidence and rejects revoked lease",
     async () => {
+      await expect(fixture.repository.claim(legacyClaim)).rejects.toMatchObject({
+        code: "gateway_v6_dispatch_unavailable",
+      });
       await repository.commit(authority, commitment);
       const capture = await repository.readForRequestV7(authority, commitment);
+      const sameTransactionCapture = await fixture.prisma.$transaction((tx) =>
+        repository.readForRequestV7WithinTransaction(tx, authority, commitment),
+      );
+      expect(sameTransactionCapture).toEqual(capture);
+      await expect(
+        repository.readForRequestV7WithinTransaction(
+          fixture.prisma as never,
+          authority,
+          commitment,
+        ),
+      ).rejects.toThrow("finding_pair_commitment_denied");
       const witness = capture.pairs[0]!.target;
       const body = "**Major - Broken handling**\n\nThe error is ignored.";
       const target = {

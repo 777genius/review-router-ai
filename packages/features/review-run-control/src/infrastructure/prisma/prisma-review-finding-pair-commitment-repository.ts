@@ -148,11 +148,39 @@ export class PrismaReviewFindingPairCommitmentRepository {
     return Object.freeze({ ...capture, route });
   }
 
+  /** Read inside the caller's already authenticated transaction. The caller
+   * must acquire scope/selection then the authorization row FOR UPDATE before
+   * taking any principal SHARE lock, to avoid concurrent lock upgrades. Verify
+   * bearer and lease and retain the locks through a durable claim. This method
+   * performs no network I/O and grants no permission to forward. */
+  async readForRequestV7WithinTransaction(
+    transaction: Prisma.TransactionClient,
+    authority: FindingPairCommitmentAuthority,
+    raw: unknown,
+  ) {
+    if (
+      !transaction ||
+      typeof transaction !== "object" ||
+      Reflect.get(transaction, "$connect") !== undefined ||
+      Reflect.get(transaction, "$disconnect") !== undefined ||
+      typeof transaction.$queryRaw !== "function"
+    )
+      return fail();
+    const {
+      status: _status,
+      route,
+      ...capture
+    } = await this.verifyAndCapture(authority, raw, true, true, transaction);
+    if (!route) return fail();
+    return Object.freeze({ ...capture, route });
+  }
+
   private async verifyAndCapture(
     rawAuthority: FindingPairCommitmentAuthority,
     raw: unknown,
     requireExisting: boolean,
     requireRoute = false,
+    transaction?: Prisma.TransactionClient,
   ): Promise<
     Saved & {
       status: "created" | "restored";
@@ -198,7 +226,7 @@ export class PrismaReviewFindingPairCommitmentRepository {
     const commitment = parseFindingPairCommitment(raw);
     const commitmentHash = findingPairCommitmentHash(commitment);
     const canonical = findingPairCanonicalJson(commitment);
-    return this.prisma.$transaction(async (tx) => {
+    const execute = async (tx: Prisma.TransactionClient) => {
       await acquireCurrentScopeGuards(tx, [
         {
           scope: "repository",
@@ -579,7 +607,10 @@ export class PrismaReviewFindingPairCommitmentRepository {
         pairs: Object.freeze(pairs),
         route,
       };
-    });
+    };
+    return transaction
+      ? execute(transaction)
+      : this.prisma.$transaction(execute);
   }
 
   /** The caller MUST first verify authorization; no expired dispatch is retried. */

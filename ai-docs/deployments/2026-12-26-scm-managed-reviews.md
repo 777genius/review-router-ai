@@ -2634,6 +2634,10 @@ an old canonical ACL script can regrant direct deletion. New-table default
 privileges also permit deletion until the current ACL is applied. Activation
 therefore requires a verified retention/fencing boundary, current ACL on every
 writer and a mixed-version rollout check, in addition to Gateway integration.
+The marker can also store V4's two wire hashes; transaction-bound V7 capture
+and explicit legacy V7 refusal have focused PG17 coverage. The capture test
+uses a synthetic selection gate. Neither marker nor capture establishes signed
+claim authority, allocation budget, settlement or an actual relay call.
 
 An account-gateway-specific checkout V2 shape now has a shared generated
 contract and multi-reviewer/allocation fixtures. V1 checkout and runtime

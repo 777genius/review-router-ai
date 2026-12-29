@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   markReviewGatewayV3ForwardStarted,
   reserveReviewGatewayV3ForwardFence,
+  markReviewGatewayV4ForwardStarted,
+  reserveReviewGatewayV4ForwardFence,
+  readReviewGatewayV4ForwardFence,
 } from "../../../packages/features/review-run-control/src/infrastructure/prisma/review-gateway-v3-forward-fence";
 import { createReviewDispatchDatabaseFixture } from "./test-support/review-dispatch-database-fixture";
 import { createPrismaClient } from "@reviewrouter/platform-db";
@@ -136,99 +139,141 @@ describe.skipIf(!databaseUrl)("V3 internal forward fence on PostgreSQL", () => {
       }
     },
   );
-  it("restores the exact reservation and permits only one committed forward marker", async () => {
-    const prefix = `v3-fence-${randomUUID()}`;
-    const fixture = await createReviewDispatchDatabaseFixture(
-      databaseUrl!,
-      prefix,
-    );
-    const { prisma } = fixture;
-    const lease = fixture.claims[0]!;
-    const claim = {
-      version: 3,
-      authorizationId: lease.authorizationId,
-      producerReleaseId: `${prefix}-release`,
-      executionId: lease.executionId,
-      workSlotId: lease.workSlotId,
-      leaseId: lease.leaseId,
-      fencingToken: String(lease.fencingToken),
-      attemptOrdinal: 1,
-      requestOrdinal: 1,
-      reviewerId: "reviewer",
-      allocationId: "allocation",
-      snapshotHash: digest("snapshot"),
-      staticPlanHash: digest("plan"),
-      headSha: "a".repeat(40),
-      reviewRevisionHash: digest("revision"),
-      routeIdentityHash: digest("route"),
-      preparedManifestKey: lease.preparedManifestKey,
-      providerRequestEnvelopeHash: digest("request"),
-      requestBytes: 123,
-      maxOutputTokens: 64,
-      pairCommitmentHash: null,
-    };
-    try {
-      const reserve = () =>
-        prisma.$transaction((tx) =>
-          reserveReviewGatewayV3ForwardFence(tx, claim),
-        );
-      expect((await Promise.all([reserve(), reserve()])).sort()).toEqual([
-        "created",
-        "restored",
-      ]);
-      await expect(
-        prisma.$transaction((tx) =>
-          reserveReviewGatewayV3ForwardFence(tx, {
-            ...claim,
-            providerRequestEnvelopeHash: digest("changed"),
+  it.each([3, 4])(
+    "restores V%s and permits one committed forward marker",
+    async (version) => {
+      const prefix = `v3-fence-${randomUUID()}`;
+      const fixture = await createReviewDispatchDatabaseFixture(
+        databaseUrl!,
+        prefix,
+      );
+      const { prisma } = fixture;
+      const lease = fixture.claims[0]!;
+      const claim = {
+        version,
+        authorizationId: lease.authorizationId,
+        producerReleaseId: `${prefix}-release`,
+        executionId: lease.executionId,
+        workSlotId: lease.workSlotId,
+        leaseId: lease.leaseId,
+        fencingToken: String(lease.fencingToken),
+        attemptOrdinal: 1,
+        requestOrdinal: 1,
+        reviewerId: "reviewer",
+        allocationId: "allocation",
+        snapshotHash: digest("snapshot"),
+        staticPlanHash: digest("plan"),
+        headSha: "a".repeat(40),
+        reviewRevisionHash: digest("revision"),
+        routeIdentityHash: digest("route"),
+        preparedManifestKey: lease.preparedManifestKey,
+        providerRequestEnvelopeHash: digest("request"),
+        requestBytes: 123,
+        maxOutputTokens: 64,
+        pairCommitmentHash: null,
+        ...(version === 4
+          ? {
+              normalization: "codex-subscription-v1",
+              upstreamRequestEnvelopeHash: digest("upstream"),
+              upstreamRequestBytes: 124,
+            }
+          : {}),
+      };
+      try {
+        const reserveFence =
+          version === 4
+            ? reserveReviewGatewayV4ForwardFence
+            : reserveReviewGatewayV3ForwardFence;
+        const markForward =
+          version === 4
+            ? markReviewGatewayV4ForwardStarted
+            : markReviewGatewayV3ForwardStarted;
+        if (version === 4)
+          expect(
+            await prisma.$transaction((tx) =>
+              readReviewGatewayV4ForwardFence(tx, claim),
+            ),
+          ).toBe("absent");
+        const reserve = () =>
+          prisma.$transaction((tx) => reserveFence(tx, claim));
+        expect((await Promise.all([reserve(), reserve()])).sort()).toEqual([
+          "created",
+          "restored",
+        ]);
+        if (version === 4)
+          expect(
+            await prisma.$transaction((tx) =>
+              readReviewGatewayV4ForwardFence(tx, claim),
+            ),
+          ).toBe("reserved");
+        await expect(
+          prisma.$transaction((tx) =>
+            reserveFence(tx, {
+              ...claim,
+              providerRequestEnvelopeHash: digest("changed"),
+            }),
+          ),
+        ).rejects.toThrow("gateway_v3_fence_conflict");
+        if (version === 4) {
+          await expect(
+            prisma.$transaction((tx) =>
+              reserveFence(tx, {
+                ...claim,
+                upstreamRequestEnvelopeHash: digest("other-upstream"),
+              }),
+            ),
+          ).rejects.toThrow("gateway_v3_fence_conflict");
+        }
+        await expect(
+          prisma.$transaction(async (tx) => {
+            expect(await markForward(tx, claim)).toBe(true);
+            throw new Error("simulate transaction rollback");
           }),
-        ),
-      ).rejects.toThrow("gateway_v3_fence_conflict");
-      await expect(
-        prisma.$transaction(async (tx) => {
-          expect(await markReviewGatewayV3ForwardStarted(tx, claim)).toBe(true);
-          throw new Error("simulate transaction rollback");
-        }),
-      ).rejects.toThrow("simulate transaction rollback");
-      const forward = () =>
-        prisma.$transaction((tx) =>
-          markReviewGatewayV3ForwardStarted(tx, claim),
-        );
-      expect((await Promise.all([forward(), forward()])).sort()).toEqual([
-        false,
-        true,
-      ]);
-      expect(await forward()).toBe(false); // Restore/crash after commit remains unknown.
-      expect(
-        await prisma.$transaction((tx) =>
-          markReviewGatewayV3ForwardStarted(tx, {
-            ...claim,
-            routeIdentityHash: digest("other"),
-          }),
-        ),
-      ).toBe(false);
-      expect(await reserve()).toBe("restored");
-      await expect(
-        prisma.$executeRaw`UPDATE "ReviewGatewayV3ForwardFence" SET "state" = 'reserved', "forwardStartedAt" = NULL WHERE "executionId" = ${claim.executionId} AND "workSlotId" = ${claim.workSlotId}`,
-      ).rejects.toThrow();
-      await fixture.releaseClaim(lease);
-      await prisma.reviewInvocationLeaseV2.delete({
-        where: { leaseId: lease.leaseId },
-      });
-      await prisma.reviewExecutionWorkSlotV2.delete({
-        where: {
-          executionId_workSlotId: {
-            executionId: claim.executionId,
-            workSlotId: claim.workSlotId,
+        ).rejects.toThrow("simulate transaction rollback");
+        const forward = () =>
+          prisma.$transaction((tx) => markForward(tx, claim));
+        expect((await Promise.all([forward(), forward()])).sort()).toEqual([
+          false,
+          true,
+        ]);
+        expect(await forward()).toBe(false); // Restore/crash after commit remains unknown.
+        if (version === 4)
+          expect(
+            await prisma.$transaction((tx) =>
+              readReviewGatewayV4ForwardFence(tx, claim),
+            ),
+          ).toBe("effect_unknown");
+        expect(
+          await prisma.$transaction((tx) =>
+            markForward(tx, {
+              ...claim,
+              routeIdentityHash: digest("other"),
+            }),
+          ),
+        ).toBe(false);
+        expect(await reserve()).toBe("restored");
+        await expect(
+          prisma.$executeRaw`UPDATE "ReviewGatewayV3ForwardFence" SET "state" = 'reserved', "forwardStartedAt" = NULL WHERE "executionId" = ${claim.executionId} AND "workSlotId" = ${claim.workSlotId}`,
+        ).rejects.toThrow();
+        await fixture.releaseClaim(lease);
+        await prisma.reviewInvocationLeaseV2.delete({
+          where: { leaseId: lease.leaseId },
+        });
+        await prisma.reviewExecutionWorkSlotV2.delete({
+          where: {
+            executionId_workSlotId: {
+              executionId: claim.executionId,
+              workSlotId: claim.workSlotId,
+            },
           },
-        },
-      });
-      const rows = await prisma.$queryRaw<
-        readonly { count: bigint }[]
-      >`SELECT count(*) FROM "ReviewGatewayV3ForwardFence" WHERE "executionId" = ${claim.executionId}`;
-      expect(rows[0]?.count).toBe(0n);
-    } finally {
-      await fixture.dispose();
-    }
-  });
+        });
+        const rows = await prisma.$queryRaw<
+          readonly { count: bigint }[]
+        >`SELECT count(*) FROM "ReviewGatewayV3ForwardFence" WHERE "executionId" = ${claim.executionId}`;
+        expect(rows[0]?.count).toBe(0n);
+      } finally {
+        await fixture.dispose();
+      }
+    },
+  );
 });
