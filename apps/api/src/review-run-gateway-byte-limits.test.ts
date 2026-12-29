@@ -2546,7 +2546,7 @@ it.each([403, 503])(
           effect: "not_dispatched",
           diagnosticCode: "forbidden",
           httpStatus,
-          requestRef: f.requestRefs[0],
+          requestRefSha256: createHash("sha256").update(f.requestRefs[0]!).digest("hex"),
         },
       ]);
       expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
@@ -2596,11 +2596,12 @@ it.each([403, 503])(
             effect: "not_dispatched",
             diagnosticCode: "forbidden",
             httpStatus,
-            requestRef: "stored-companion-native-ref",
+            requestRefSha256: createHash("sha256").update("stored-companion-native-ref").digest("hex"),
           },
         ],
       ]);
       expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
+      expect(JSON.stringify(log.mock.calls)).not.toContain("stored-companion-native-ref");
       expect(f.requestRefs).toEqual(["stored-companion-native-ref"]);
       expect(state.rows.size).toBe(1);
       expect(state.rows.get(companionContext.dispatchId)?.state).toBe(
@@ -2698,7 +2699,7 @@ it("companion distinguishes local authority refusal before the SDK POST", async 
       {
         event: "review_run_companion_gateway_request_failed",
         stage: "local_authority",
-        requestRef: "stored-companion-native-ref",
+        requestRefSha256: createHash("sha256").update("stored-companion-native-ref").digest("hex"),
         relayCode: "authorization_denied",
       },
     ]);

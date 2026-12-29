@@ -230,7 +230,9 @@ function emitRequestFailureDiagnostic(
             ? "review_run_companion_gateway_request_failed"
             : "review_run_gateway_request_failed",
         stage,
-        ...(requestRef === undefined ? {} : { requestRef }),
+        ...(requestRef === undefined
+          ? {}
+          : { requestRefSha256: createHash("sha256").update(requestRef).digest("hex") }),
         ...(relayCode === undefined ? {} : { relayCode }),
         ...(sdkCode === undefined ? {} : { sdkCode }),
         ...(effect.success ? { effect: effect.data } : {}),
