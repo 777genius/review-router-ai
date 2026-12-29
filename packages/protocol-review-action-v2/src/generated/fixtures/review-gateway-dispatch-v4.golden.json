@@ -1,0 +1,62 @@
+[
+  {
+    "claim": {
+      "version": 4,
+      "authorizationId": "auth-1",
+      "producerReleaseId": "release-1",
+      "executionId": "exec-1",
+      "workSlotId": "slot-1",
+      "leaseId": "lease-1",
+      "fencingToken": "7",
+      "attemptOrdinal": 1,
+      "requestOrdinal": 2,
+      "reviewerId": "reviewer-1",
+      "allocationId": "allocation-1",
+      "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "staticPlanHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "reviewRevisionHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "routeIdentityHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "preparedManifestKey": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "providerRequestEnvelopeHash": "20f0ce6d3822bdf9be2b3e6a0be8b6667d29b077c3ffb75cdb09b2d2a35f3342",
+      "requestBytes": 1678,
+      "maxOutputTokens": 512,
+      "pairCommitmentHash": null,
+      "normalization": "gateway-responses-v1",
+      "upstreamRequestEnvelopeHash": "20f0ce6d3822bdf9be2b3e6a0be8b6667d29b077c3ffb75cdb09b2d2a35f3342",
+      "upstreamRequestBytes": 1678
+    },
+    "preimage": "rr.gateway-dispatch.v4\u0000{\"allocationId\":\"allocation-1\",\"attemptOrdinal\":1,\"authorizationId\":\"auth-1\",\"executionId\":\"exec-1\",\"fencingToken\":\"7\",\"headSha\":\"cccccccccccccccccccccccccccccccccccccccc\",\"leaseId\":\"lease-1\",\"maxOutputTokens\":512,\"normalization\":\"gateway-responses-v1\",\"pairCommitmentHash\":null,\"preparedManifestKey\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"producerReleaseId\":\"release-1\",\"providerRequestEnvelopeHash\":\"20f0ce6d3822bdf9be2b3e6a0be8b6667d29b077c3ffb75cdb09b2d2a35f3342\",\"requestBytes\":1678,\"requestOrdinal\":2,\"reviewRevisionHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"reviewerId\":\"reviewer-1\",\"routeIdentityHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"snapshotHash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"staticPlanHash\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"upstreamRequestBytes\":1678,\"upstreamRequestEnvelopeHash\":\"20f0ce6d3822bdf9be2b3e6a0be8b6667d29b077c3ffb75cdb09b2d2a35f3342\",\"version\":4,\"workSlotId\":\"slot-1\"}",
+    "sha256": "e25f13d17d42a24840959854d0596b03e611c58c8f5317f5ee62301d3c14fbe0"
+  },
+  {
+    "claim": {
+      "version": 4,
+      "authorizationId": "auth-1",
+      "producerReleaseId": "release-1",
+      "executionId": "exec-1",
+      "workSlotId": "slot-1",
+      "leaseId": "lease-1",
+      "fencingToken": "7",
+      "attemptOrdinal": 1,
+      "requestOrdinal": 2,
+      "reviewerId": "reviewer-1",
+      "allocationId": "allocation-1",
+      "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "staticPlanHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "reviewRevisionHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "routeIdentityHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "preparedManifestKey": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "providerRequestEnvelopeHash": "9d607297b8eda5c1c208deaec1e093d1a59897cbe7b0e9bc772af4fb38526122",
+      "requestBytes": 1654,
+      "maxOutputTokens": 512,
+      "pairCommitmentHash": null,
+      "normalization": "codex-subscription-v1",
+      "upstreamRequestEnvelopeHash": "e7646553fcce118774a7d69b9315c6e104e4b99a8f1084f6e2fc11b5094c0707",
+      "upstreamRequestBytes": 1678
+    },
+    "preimage": "rr.gateway-dispatch.v4\u0000{\"allocationId\":\"allocation-1\",\"attemptOrdinal\":1,\"authorizationId\":\"auth-1\",\"executionId\":\"exec-1\",\"fencingToken\":\"7\",\"headSha\":\"cccccccccccccccccccccccccccccccccccccccc\",\"leaseId\":\"lease-1\",\"maxOutputTokens\":512,\"normalization\":\"codex-subscription-v1\",\"pairCommitmentHash\":null,\"preparedManifestKey\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"producerReleaseId\":\"release-1\",\"providerRequestEnvelopeHash\":\"9d607297b8eda5c1c208deaec1e093d1a59897cbe7b0e9bc772af4fb38526122\",\"requestBytes\":1654,\"requestOrdinal\":2,\"reviewRevisionHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"reviewerId\":\"reviewer-1\",\"routeIdentityHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"snapshotHash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"staticPlanHash\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"upstreamRequestBytes\":1678,\"upstreamRequestEnvelopeHash\":\"e7646553fcce118774a7d69b9315c6e104e4b99a8f1084f6e2fc11b5094c0707\",\"version\":4,\"workSlotId\":\"slot-1\"}",
+    "sha256": "b1cfe6d3b6548150d4407661b2c78765af8dbddd6c0010a383e0f73631a26565"
+  }
+]

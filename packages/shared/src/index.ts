@@ -9,6 +9,7 @@ export * from "./time/index";
 export * from "./validation/index";
 export * from "./review-model-dispatch-contract";
 export * from "./review-gateway-dispatch-v3";
+export * from "./review-gateway-dispatch-v4";
 export { reviewRouterApiUrlsMatch } from "./reviewrouter-service-origin";
 export {
   providerApiCheckoutCompanionContract,
@@ -38,6 +39,7 @@ export * from "./review-lifecycle-verification-v2";
 export * from "./review-model-route-policy";
 export * from "./review-finding-pair-plan-contract";
 export * from "./review-finding-pair-request-v1";
+export * from "./review-finding-pair-route-policy-v1";
 export * from "./review-gateway-checkout-v2";
 export * from "./review-lifecycle-assignment-plan";
 export * from "./review-lifecycle-claim-v1";

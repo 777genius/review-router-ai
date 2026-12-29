@@ -2,6 +2,7 @@ import {
   parseReviewModelDispatchProfile,
   findingPairPlanContract,
   findingPairPlanDescriptorDigest,
+  findingPairRoutePolicyDigestV1,
   type ReviewModelDispatchProfile,
 } from "@reviewrouter/shared";
 import { assertReviewModelDispatchDefaultAgents } from "@reviewrouter/shared/review-model-dispatch-default-agents";
@@ -112,12 +113,16 @@ export function parseProducerPrDescriptionProfile(
 
 export const lifecycleVerificationExtensionIdV1 = "lifecycle-verification.v1";
 
-/** An attested producer explicitly approves these exact pair semantics. */
+/** An attested producer explicitly approves these exact pair semantics.
+ * Apply the DB migration first and update every reader before storing the
+ * route-attested shape: older readers reject its additional keys. */
 export type ProducerFindingPairProfile = Readonly<{
   extensionId: typeof findingPairPlanContract.extensionId;
   descriptorDigest: typeof findingPairPlanDescriptorDigest;
   policyDigest: string;
   outputSchemaDigest: string;
+  routePolicyVersion?: 1;
+  routePolicyDigest?: typeof findingPairRoutePolicyDigestV1;
 }>;
 export function parseProducerFindingPairProfile(
   value: unknown,
@@ -126,8 +131,10 @@ export function parseProducerFindingPairProfile(
     !value ||
     typeof value !== "object" ||
     Array.isArray(value) ||
-    Object.keys(value).sort().join(",") !==
-      "descriptorDigest,extensionId,outputSchemaDigest,policyDigest"
+    ![
+      "descriptorDigest,extensionId,outputSchemaDigest,policyDigest",
+      "descriptorDigest,extensionId,outputSchemaDigest,policyDigest,routePolicyDigest,routePolicyVersion",
+    ].includes(Object.keys(value).sort().join(","))
   )
     invalid("producer_finding_pair_profile_invalid");
   const profile = value as Record<string, unknown>;
@@ -137,7 +144,10 @@ export function parseProducerFindingPairProfile(
     typeof profile.policyDigest !== "string" ||
     !/^[a-f0-9]{64}$/.test(profile.policyDigest) ||
     typeof profile.outputSchemaDigest !== "string" ||
-    !/^[a-f0-9]{64}$/.test(profile.outputSchemaDigest)
+    !/^[a-f0-9]{64}$/.test(profile.outputSchemaDigest) ||
+    (Object.hasOwn(profile, "routePolicyVersion") &&
+      (profile.routePolicyVersion !== 1 ||
+        profile.routePolicyDigest !== findingPairRoutePolicyDigestV1))
   )
     invalid("producer_finding_pair_profile_invalid");
   return Object.freeze({
@@ -145,6 +155,12 @@ export function parseProducerFindingPairProfile(
     descriptorDigest: findingPairPlanDescriptorDigest,
     policyDigest: profile.policyDigest,
     outputSchemaDigest: profile.outputSchemaDigest,
+    ...(Object.hasOwn(profile, "routePolicyVersion")
+      ? {
+          routePolicyVersion: 1 as const,
+          routePolicyDigest: findingPairRoutePolicyDigestV1,
+        }
+      : {}),
   });
 }
 

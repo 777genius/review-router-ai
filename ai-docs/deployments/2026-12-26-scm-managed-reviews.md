@@ -2710,6 +2710,16 @@ normalization identity, V3 does not bind both wire hashes, and the combined
 SCM/ledger/relay checks and budget remain open. Fresh fences and byte/hash
 checks are still necessary immediately before any effect.
 
+A private V7 snapshot and V4 wire contract now stage server-derived gateway
+normalization and separate engine/upstream hashes without changing V3. The
+binding rechecks the locked producer identity, commits and attested profile.
+PG17 applied migrations through `000221` and passed eight binding tests,
+including a mismatched-producer denial; unit and protocol checks also passed.
+The test binding is explicitly enabled only in its fixture. Rollout requires
+migrations first, then every reading replica updated before any V2 profile or
+V7 snapshot is written. This is still not connected to commitment-to-request,
+shared budget, relay or public issuance and does not qualify R01.
+
 ### R06 revocation recovery UI follow-up
 
 On a separate self-managed GitLab CE snapshot and isolated database clone,

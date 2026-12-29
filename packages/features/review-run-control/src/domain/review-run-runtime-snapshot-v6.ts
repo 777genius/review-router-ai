@@ -33,7 +33,7 @@ export function isStagedReviewRunSnapshot(
     return (
       !!raw &&
       typeof raw === "object" &&
-      Reflect.get(raw, "snapshotVersion") === 6
+      [6, 7].includes(Reflect.get(raw, "snapshotVersion"))
     );
   } catch {
     return true;

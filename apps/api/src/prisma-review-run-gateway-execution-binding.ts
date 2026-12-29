@@ -4,6 +4,8 @@ import {
   parseReviewRunGatewayExecutionBinding,
   parseReviewRunRuntimeSnapshot,
   parseReviewRunAdmissionSnapshot,
+  parseReviewRunRuntimeSnapshotV7,
+  createReviewRunRuntimeSnapshotV7,
   reviewRunGatewayEpochMatches,
   reviewRunGatewayOwnedIdentity,
   type ReviewRunGatewayExecutionAttachment,
@@ -13,6 +15,7 @@ import {
   type ReviewRunGatewayExecutionRead,
   type ReviewRunRuntimeSnapshot,
 } from "@reviewrouter/features-review-run-control";
+import { findingPairSnapshotMatchesProfile } from "./review-finding-pair-capability";
 import type { ProductionReviewRunRuntimeSnapshot } from "./review-run-runtime-snapshot";
 
 /** Private SQL121 attachment on the existing authority row. No public mapper,
@@ -21,11 +24,31 @@ export class PrismaReviewRunGatewayExecutionBinding implements ReviewRunGatewayE
   constructor(
     private readonly prisma: PrismaClient,
     private readonly snapshots: ProductionReviewRunRuntimeSnapshot,
-    private readonly options: Readonly<{ allowStagedV6Binding?: true }> = {},
+    private readonly options: Readonly<{
+      allowStagedV6Binding?: true;
+      allowStagedV7Binding?: true;
+    }> = {},
   ) {}
 
-  /** Admission-only V6 projection for binding; never grants checkout or dispatch. */
+  /** Admission-only staged projection; never grants checkout or dispatch. */
   private parseSnapshot(value: string) {
+    if (this.options.allowStagedV7Binding) {
+      try {
+        const raw: unknown = JSON.parse(value);
+        if (
+          raw &&
+          typeof raw === "object" &&
+          Reflect.get(raw, "snapshotVersion") === 7
+        ) {
+          const staged = parseReviewRunRuntimeSnapshotV7(value);
+          return parseReviewRunAdmissionSnapshot(
+            staged.baseSnapshotCanonicalJson,
+          );
+        }
+      } catch {
+        return null;
+      }
+    }
     return this.options.allowStagedV6Binding
       ? parseReviewRunAdmissionSnapshot(value)
       : parseReviewRunRuntimeSnapshot(value);
@@ -246,6 +269,44 @@ export class PrismaReviewRunGatewayExecutionBinding implements ReviewRunGatewayE
       )
     )
       return null;
+    if (this.options.allowStagedV7Binding) {
+      try {
+        const raw: unknown = JSON.parse(owner.runtimeSnapshotCanonicalJson);
+        if (
+          raw &&
+          typeof raw === "object" &&
+          Reflect.get(raw, "snapshotVersion") === 7
+        ) {
+          const staged = parseReviewRunRuntimeSnapshotV7(
+            owner.runtimeSnapshotCanonicalJson,
+          );
+          await tx.$queryRaw`SELECT "producerReleaseId" FROM "ProducerRelease" WHERE "producerReleaseId" = ${row.producerReleaseId} FOR SHARE`;
+          const release = await tx.producerRelease.findUnique({
+            where: { producerReleaseId: row.producerReleaseId },
+          });
+          if (
+            !release ||
+            release.state !== "registered" ||
+            snapshot.producer.producerReleaseId !== release.producerReleaseId ||
+            snapshot.producer.actionCommitSha !== release.actionCommitSha ||
+            snapshot.producer.runtimeCommitSha !== release.runtimeCommitSha ||
+            !findingPairSnapshotMatchesProfile(
+              staged.baseSnapshotCanonicalJson,
+              release.findingPairProfile,
+            ) ||
+            canonicalJson(
+              createReviewRunRuntimeSnapshotV7(
+                staged.baseSnapshotCanonicalJson,
+                release.findingPairProfile,
+              ),
+            ) !== owner.runtimeSnapshotCanonicalJson
+          )
+            return null;
+        }
+      } catch {
+        return null;
+      }
+    }
     if (
       !(await this.snapshots.isLive(
         { snapshot, identity: owner.identity, now: new Date() },
