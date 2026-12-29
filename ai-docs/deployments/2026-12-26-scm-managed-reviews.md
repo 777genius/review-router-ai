@@ -2652,6 +2652,13 @@ bearer or lease authority, current selection, a trusted model catalog, budget,
 or relay safety. Its value checks cannot guarantee that arbitrary values are
 secret-free. These remain release and E2E prerequisites.
 
+The existing GitHub/GitLab SCM and safety confirmation used by checkout and
+relay was extracted into a shared internal component, preserving its lock
+order and existing token-verification boundary. Local checks included 24 unit
+tests, API typecheck, and a PostgreSQL 17 GitHub checkout/suspension race with
+synthetic SCM and Gateway. The GitLab unit path used a mocked transaction;
+this refactor neither authorizes V6 nor proves a live GitLab checkout.
+
 ### R06 revocation recovery UI follow-up
 
 On a separate self-managed GitLab CE snapshot and isolated database clone,
