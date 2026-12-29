@@ -11,6 +11,7 @@ describe("GitLab setup and dashboard presentation", () => {
     url: "https://gitlab.example/a/b/-/merge_requests/4",
     confirmedAt: new Date(0),
     currentConfiguration: true,
+    currentGeneration: true,
   };
   it.each([
     [undefined, true, "configuration_status_unavailable"],
@@ -55,6 +56,34 @@ describe("GitLab setup and dashboard presentation", () => {
         latestSuccess: { ...latestSuccess, currentConfiguration: false },
       }).reason,
     ).toBe("current_configuration_unverified");
+  });
+  it("keeps a superseded success visible without claiming the newer review is verified", () => {
+    const historical = { ...latestSuccess, currentGeneration: false };
+    expect(
+      presentGitLabReview({
+        setupStatus: "active",
+        configurationReady: true,
+        latestSuccess: historical,
+        latestRun: {
+          execution: "running",
+          completion: null,
+          updatedAt: new Date(1),
+        },
+      }),
+    ).toMatchObject({
+      status: "ready",
+      reason: "latest_generation_unverified",
+      latestSuccess: historical,
+      latestRun: { execution: "running" },
+    });
+  });
+  it("does not mark a success verified without generation proof", () => {
+    const { currentGeneration: _omitted, ...withoutProof } = latestSuccess;
+    expect(presentGitLabReview({
+      setupStatus: "active",
+      configurationReady: true,
+      latestSuccess: withoutProof as typeof latestSuccess,
+    }).status).not.toBe("verified");
   });
   it("gives runner recovery steps without claiming an active job is blocked", () => {
     const presentation = presentGitLabReview({

@@ -196,6 +196,7 @@ describe("GitLab repository readiness", () => {
                     url: "https://gitlab.example/team/project/-/merge_requests/1",
                     confirmedAt: new Date(0),
                     currentConfiguration: true,
+                    currentGeneration: true,
                   }
                 : null,
             }),

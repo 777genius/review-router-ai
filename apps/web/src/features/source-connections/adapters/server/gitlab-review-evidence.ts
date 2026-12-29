@@ -23,6 +23,7 @@ type Evidence = Readonly<{
   workspace_configuration_version: number | null;
   repository_configuration_version: number | null;
   effective_policy_digest: string | null;
+  success_is_current_generation: boolean | null;
   latest_execution_state: string | null;
   latest_completion_state: string | null;
   latest_run_at: Date | null;
@@ -56,7 +57,7 @@ export async function readGitLabReviewEvidence(
   );
   if (repositories.length === 0) return new Map();
   const rows = await input.prisma.$queryRaw<Evidence[]>`
-    SELECT * FROM public.rr_gitlab_review_evidence(${input.workspaceId}, ${repositories.map((repository) => repository.id)}::text[])
+    SELECT * FROM public.rr_gitlab_review_evidence_v2(${input.workspaceId}, ${repositories.map((repository) => repository.id)}::text[])
   `;
   const byId = new Map(
     repositories.map((repository) => [repository.id, repository]),
@@ -76,6 +77,7 @@ export async function readGitLabReviewEvidence(
           ? {
               url,
               confirmedAt: row.confirmed_at,
+              currentGeneration: row.success_is_current_generation === true,
               currentConfiguration:
                 configuration?.status === "ready" &&
                 row.configuration_source === configuration.source &&

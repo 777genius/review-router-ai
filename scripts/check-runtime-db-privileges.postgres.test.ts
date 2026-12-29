@@ -363,6 +363,10 @@ describe.skipIf(!enabled)(
         LANGUAGE sql AS 'SELECT 1';
       REVOKE ALL ON FUNCTION public.rr_gitlab_review_evidence(text,text[]) FROM PUBLIC;
       GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence(text,text[]) TO reviewrouter_web;
+      CREATE FUNCTION public.rr_gitlab_review_evidence_v2(text,text[]) RETURNS integer
+        LANGUAGE sql AS 'SELECT 1';
+      REVOKE ALL ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[]) FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[]) TO reviewrouter_web;
       CREATE TABLE public."GitHubInstallation" (
         id text PRIMARY KEY, "workspaceId" text NOT NULL, "inventoryGeneration" bigint NOT NULL DEFAULT 0,
         "githubInstallationId" bigint NOT NULL DEFAULT 0,

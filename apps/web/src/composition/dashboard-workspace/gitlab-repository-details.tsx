@@ -79,6 +79,10 @@ export function GitLabRepositoryDetails({
             .currentConfiguration
             ? " · Current configuration is unverified."
             : ""}
+          {repository.gitLabReviewPresentation.latestSuccess
+            .currentGeneration !== true
+            ? " · The latest review has not been verified."
+            : ""}
         </p>
       ) : null}
       {repository.gitLabReviewPresentation?.latestRun ? (

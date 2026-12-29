@@ -24,6 +24,11 @@ const gitlabReviewEvidence = {
     name: "public.rr_gitlab_review_evidence(text,text[])",
     privilege: "EXECUTE",
 };
+const gitlabReviewEvidenceV2 = {
+    kind: "function",
+    name: "public.rr_gitlab_review_evidence_v2(text,text[])",
+    privilege: "EXECUTE",
+};
 const scmIdentityReads = {
     kind: "table",
     name: 'public."ScmRepositoryIdentity"',
@@ -173,6 +178,7 @@ export const requiredPrivileges = Object.freeze({
             tableLevel: true,
         })),
         gitlabReviewEvidence,
+        gitlabReviewEvidenceV2,
         gitlabInventory,
         ...helperOwnerPrivileges,
         ...["INSERT", "UPDATE", "DELETE"].map((privilege) => ({
@@ -188,6 +194,7 @@ export const requiredPrivileges = Object.freeze({
         repositoryBindingReads,
         scmIdentityReads,
         { ...gitlabReviewEvidence, forbidden: true },
+        { ...gitlabReviewEvidenceV2, forbidden: true },
         ...["INSERT", "UPDATE", "DELETE"].map((privilege) => ({
             kind: "table",
             name: 'public."RepositoryConnection"',
@@ -216,6 +223,7 @@ export const requiredPrivileges = Object.freeze({
     reviewrouter_api: [
         schema,
         { ...gitlabReviewEvidence, forbidden: true },
+        { ...gitlabReviewEvidenceV2, forbidden: true },
         ...repositoryWebhookReads,
         ...helperOwnerPrivileges,
         { ...gitlabInventory, forbidden: true },

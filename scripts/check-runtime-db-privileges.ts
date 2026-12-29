@@ -81,6 +81,11 @@ const gitlabReviewEvidence: Capability = {
   name: "public.rr_gitlab_review_evidence(text,text[])",
   privilege: "EXECUTE",
 };
+const gitlabReviewEvidenceV2: Capability = {
+  kind: "function",
+  name: "public.rr_gitlab_review_evidence_v2(text,text[])",
+  privilege: "EXECUTE",
+};
 const scmIdentityReads: Capability = {
   kind: "table",
   name: 'public."ScmRepositoryIdentity"',
@@ -240,6 +245,7 @@ export const requiredPrivileges: Readonly<
       }),
     ),
     gitlabReviewEvidence,
+    gitlabReviewEvidenceV2,
     gitlabInventory,
     ...helperOwnerPrivileges,
     ...(["INSERT", "UPDATE", "DELETE"] as const).map<Capability>(
@@ -257,6 +263,7 @@ export const requiredPrivileges: Readonly<
     repositoryBindingReads,
     scmIdentityReads,
     { ...gitlabReviewEvidence, forbidden: true },
+    { ...gitlabReviewEvidenceV2, forbidden: true },
     ...(["INSERT", "UPDATE", "DELETE"] as const).map<Capability>(
       (privilege) => ({
         kind: "table",
@@ -287,6 +294,7 @@ export const requiredPrivileges: Readonly<
   reviewrouter_api: [
     schema,
     { ...gitlabReviewEvidence, forbidden: true },
+    { ...gitlabReviewEvidenceV2, forbidden: true },
     ...repositoryWebhookReads,
     ...helperOwnerPrivileges,
     { ...gitlabInventory, forbidden: true },

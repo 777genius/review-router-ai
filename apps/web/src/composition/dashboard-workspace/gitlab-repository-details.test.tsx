@@ -88,6 +88,7 @@ describe("GitLab repository details", () => {
               url: "https://gitlab.com/team/project/-/merge_requests/7",
               confirmedAt: new Date("2026-12-26T10:00:00Z"),
               currentConfiguration: false,
+              currentGeneration: true,
             },
           },
         }}
@@ -116,6 +117,7 @@ describe("GitLab repository details", () => {
               url: "https://gitlab.com/team/project/-/merge_requests/7",
               confirmedAt: new Date(0),
               currentConfiguration: true,
+              currentGeneration: true,
             },
           }),
         }}
@@ -125,6 +127,39 @@ describe("GitLab repository details", () => {
     );
     expect(screen.getByRole("status").textContent).toContain("Review verified");
     expect(screen.getByText(/If the review job stays pending/)).toBeTruthy();
+  });
+  it("shows a historical success and the newer review separately", () => {
+    render(
+      <GitLabRepositoryDetails
+        repository={{
+          ...repository,
+          gitLabReviewPresentation: presentGitLabReview({
+            setupStatus: "active",
+            configurationReady: true,
+            latestSuccess: {
+              url: "https://gitlab.com/team/project/-/merge_requests/7",
+              confirmedAt: new Date(0),
+              currentConfiguration: true,
+              currentGeneration: false,
+            },
+            latestRun: {
+              execution: "running",
+              completion: null,
+              updatedAt: new Date(1),
+            },
+          }),
+        }}
+        workspaceId="w"
+        mutationsEnabled
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Last known successful review" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain(
+      "The latest review has not been verified",
+    );
+    expect(screen.getByText(/Latest review: running/)).toBeTruthy();
   });
   it("identifies a pending setup merge request", () => {
     expect(

@@ -32,6 +32,8 @@ export type GitLabReviewSuccess = Readonly<{
   confirmedAt: Date;
   /** Only true when the complete current policy has been independently matched. */
   currentConfiguration: boolean;
+  /** False when a later execution has superseded this publication. */
+  currentGeneration: boolean;
 }>;
 
 export type GitLabReviewPresentation = Readonly<{
@@ -181,7 +183,11 @@ export function presentGitLabReview(
       label: "Review configuration required",
       detail: "Select an available model and account before starting a review.",
     };
-  if (input.latestSuccess?.currentConfiguration && !input.evidenceUnavailable)
+  if (
+    input.latestSuccess?.currentConfiguration &&
+    input.latestSuccess.currentGeneration === true &&
+    !input.evidenceUnavailable
+  )
     return {
       ...known,
       status: "verified",
@@ -197,17 +203,21 @@ export function presentGitLabReview(
     status: "ready",
     reason: input.evidenceUnavailable
       ? "publication_evidence_unavailable"
-      : input.latestSuccess
-        ? "current_configuration_unverified"
-        : "awaiting_first_review",
+      : input.latestSuccess && input.latestSuccess.currentGeneration !== true
+        ? "latest_generation_unverified"
+        : input.latestSuccess
+          ? "current_configuration_unverified"
+          : "awaiting_first_review",
     action: "open_merge_request",
     runnerHelp,
     label: "Ready for a review",
     detail: input.evidenceUnavailable
       ? "Setup is ready. Publication evidence is temporarily unavailable."
-      : input.latestSuccess
-        ? "A previous review succeeded. The current configuration has not been verified."
-        : "Open a merge request to verify the runner, model and publication.",
+      : input.latestSuccess && input.latestSuccess.currentGeneration !== true
+        ? "A previous review succeeded. The latest review has not been verified."
+        : input.latestSuccess
+          ? "A previous review succeeded. The current configuration has not been verified."
+          : "Open a merge request to verify the runner, model and publication.",
   };
 }
 
