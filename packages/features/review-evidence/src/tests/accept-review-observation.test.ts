@@ -69,6 +69,27 @@ describe("AcceptReviewObservation", () => {
     expect(first.observation?.evidenceWriteSafetyDecisionHash).toBe(hash("f"));
   });
 
+  it("rejects unnegotiated target hints before persistence", async () => {
+    const fixture = setup();
+    fixture.attempts.put(attemptFacts());
+    const original = payload();
+    await expect(
+      fixture.useCase.execute(
+        command({
+          payload: payload({
+            normalizedFindings: [
+              {
+                ...original.normalizedFindings[0]!,
+                relatedTargetId: "rrt_0123456789abcdef",
+              },
+            ],
+          }),
+        }),
+      ),
+    ).rejects.toThrow("finding_related_target_id_not_enabled");
+    expect(fixture.store.all()).toHaveLength(0);
+  });
+
   it.each([
     ReviewObservationQualityFlag.ReviewMainIncomplete,
     ReviewObservationQualityFlag.ReviewRoundIncomplete,

@@ -86,9 +86,18 @@ export function parsePayload(value: string): ReviewObservationPayload {
     "payload_invalid",
   );
   try {
-    return prepareReviewObservationPayload(
+    const payload = prepareReviewObservationPayload(
       parsed as unknown as ReviewObservationPayload,
     ).payload;
+    // No producer capability is enabled for this hint yet. Do not accept it
+    // until all readers/writers and the context-bound verification are ready.
+    if (
+      payload.normalizedFindings.some((finding) =>
+        Object.hasOwn(finding, "relatedTargetId"),
+      )
+    )
+      throw new Error("finding_related_target_id_not_enabled");
+    return payload;
   } catch {
     throw failure(
       422,

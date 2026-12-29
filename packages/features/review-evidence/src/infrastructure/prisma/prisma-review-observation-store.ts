@@ -304,6 +304,9 @@ function toPrismaPayload(
       endLine: finding.endLine,
       placementConfidence: finding.placementConfidence,
       suggestion: finding.suggestion,
+      ...(finding.relatedTargetId === undefined
+        ? {}
+        : { relatedTargetId: finding.relatedTargetId }),
     })),
     normalizedLifecycleRevalidations:
       payload.normalizedLifecycleRevalidations.map((revalidation) => ({
@@ -370,6 +373,9 @@ function decodeFinding(value: Prisma.JsonValue): NormalizedReviewFinding {
     endLine: nullableNumber(record.endLine),
     placementConfidence: nullableNumber(record.placementConfidence),
     suggestion: nullableString(record.suggestion),
+    ...(Object.hasOwn(record, "relatedTargetId")
+      ? { relatedTargetId: requireString(record.relatedTargetId) }
+      : {}),
   };
 }
 

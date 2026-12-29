@@ -14,6 +14,7 @@ import {
   investigationShadowEvidenceMaxPruneLimit,
   investigationShadowEvidenceRetentionMs,
   investigationShadowScopeCanonicalValue,
+  prepareInvestigationShadowTerminalPayload,
   stableJson,
   type InvestigationShadowEvidenceProjectionSource,
 } from "../index";
@@ -84,6 +85,18 @@ describe("investigation shadow evidence", () => {
       }),
     ).rejects.toThrow("investigation_shadow_certificate_hash_mismatch");
     expect(fixture.store.all()).toHaveLength(0);
+  });
+
+  it("rejects an unnegotiated target hint in a shadow terminal payload", () => {
+    const legacy = terminalPayload("finding");
+    expect(
+      prepareInvestigationShadowTerminalPayload(legacy).canonicalJson,
+    ).toBe(legacy);
+    const parsed = JSON.parse(legacy);
+    parsed.normalizedFindings[0].relatedTargetId = "rrt_0123456789abcdef";
+    expect(() =>
+      prepareInvestigationShadowTerminalPayload(stableJson(parsed)),
+    ).toThrow("investigation_shadow_terminal_payload_invalid");
   });
 
   it("fails closed when one investigation identity is rebound to different content", async () => {

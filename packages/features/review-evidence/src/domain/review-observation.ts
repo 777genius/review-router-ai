@@ -54,6 +54,8 @@ export type NormalizedReviewFinding = Readonly<{
   endLine: number | null;
   placementConfidence: number | null;
   suggestion: string | null;
+  /** Untrusted discovery hint; never sufficient to establish issue identity. */
+  relatedTargetId?: string;
 }>;
 
 export type NormalizedLifecycleEvidence = Readonly<{
@@ -442,6 +444,13 @@ function validateInvestigationCertificateReference(
 function normalizeFinding(
   candidate: NormalizedReviewFinding,
 ): NormalizedReviewFinding {
+  if (
+    Object.hasOwn(candidate, "relatedTargetId") &&
+    (typeof candidate.relatedTargetId !== "string" ||
+      !/^rrt_[a-f0-9]{16}$/u.test(candidate.relatedTargetId))
+  ) {
+    throw new Error("finding_related_target_id_invalid");
+  }
   assertBoundedString(
     candidate.category,
     "finding_category",
@@ -610,6 +619,9 @@ function payloadToCanonicalJson(
       startLine: finding.startLine,
       suggestion: finding.suggestion,
       title: finding.title,
+      ...(finding.relatedTargetId === undefined
+        ? {}
+        : { relatedTargetId: finding.relatedTargetId }),
     })),
     normalizedLifecycleRevalidations:
       payload.normalizedLifecycleRevalidations.map((revalidation) => ({

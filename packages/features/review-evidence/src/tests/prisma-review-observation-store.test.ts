@@ -6,7 +6,7 @@ import {
   ReviewProviderKind,
 } from "../domain/review-evidence-primitives";
 import { PrismaReviewObservationStore } from "../infrastructure/prisma/prisma-review-observation-store";
-import { observation } from "./fixtures";
+import { observation, payload } from "./fixtures";
 
 describe("Prisma review observation store", () => {
   it("returns a successful insert with every supported quality flag", async () => {
@@ -91,6 +91,45 @@ describe("Prisma review observation store", () => {
       );
     },
   );
+
+  it("round-trips the optional target hint and leaves historical JSON untouched", async () => {
+    let row: Record<string, unknown> | null = null;
+    const store = new PrismaReviewObservationStore({
+      reviewEvidenceObservation: {
+        create: async ({ data }: { data: Record<string, unknown> }) => {
+          row = data;
+          return data;
+        },
+        findUnique: async () => row,
+      },
+    } as unknown as PrismaClient);
+    const original = payload();
+    const withHint = observation({
+      payload: payload({
+        normalizedFindings: [
+          {
+            ...original.normalizedFindings[0]!,
+            relatedTargetId: "rrt_0123456789abcdef",
+          },
+        ],
+      }),
+    });
+    await store.acceptObservation(withHint);
+    expect(row).toMatchObject({
+      payloadJson: {
+        normalizedFindings: [{ relatedTargetId: "rrt_0123456789abcdef" }],
+      },
+    });
+    expect(
+      (await store.findById(withHint.observationId))?.payload
+        .normalizedFindings[0]?.relatedTargetId,
+    ).toBe("rrt_0123456789abcdef");
+    await store.acceptObservation(observation());
+    const old = await store.findById("observation-1");
+    expect(
+      Object.hasOwn(old!.payload.normalizedFindings[0]!, "relatedTargetId"),
+    ).toBe(false);
+  });
 
   it("round-trips ocr through ReviewProviderKindV2 without touching legacy rows", async () => {
     let row: Record<string, unknown> | null = null;

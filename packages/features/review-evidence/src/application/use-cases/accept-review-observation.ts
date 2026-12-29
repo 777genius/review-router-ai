@@ -188,6 +188,14 @@ export class AcceptReviewObservation {
       );
     }
     const preparedPayload = prepareReviewObservationPayload(command.payload);
+    // Server-owned negotiation is not yet available. No caller may persist
+    // this hint through the application use case before a guarded rollout.
+    if (
+      preparedPayload.payload.normalizedFindings.some((finding) =>
+        Object.hasOwn(finding, "relatedTargetId"),
+      )
+    )
+      throw new Error("finding_related_target_id_not_enabled");
     const payloadHash = await this.dependencies.digest.digest(
       preparedPayload.canonicalBytes,
     );
