@@ -1,0 +1,46 @@
+[
+  {
+    "provider": "github",
+    "body": "**🟡 Major - Previous Bug**\n\nOld issue body.\n\n<!-- review-router-finding:aaaaaaaaaaaaaaaaaaaaaaaa -->",
+    "diffHunk": "@@ -1 +1 @@\n-old\n+new",
+    "claim": {
+      "title": "Previous Bug",
+      "message": "**🟡 Major - Previous Bug**\n\nOld issue body.",
+      "diffHunk": "@@ -1 +1 @@\n-old\n+new"
+    },
+    "claimHash": "19d40dab19ce902eec5816282461b3dd992472a2a7f388a9402b946a01f0f325"
+  },
+  {
+    "provider": "gitlab",
+    "body": "**Major - Broken handling**\n\nThe error is ignored.\n\n<!-- review-router-finding:aaaaaaaaaaaaaaaaaaaaaaaa -->",
+    "diffHunk": null,
+    "claim": {
+      "title": "Broken handling",
+      "message": "**Major - Broken handling**\n\nThe error is ignored.",
+      "diffHunk": null
+    },
+    "claimHash": "8e2bed0ea1e40cffcd491950c454bd0b63ed541ee3c76158d0720ebe34a6f8d4"
+  },
+  {
+    "provider": "github",
+    "body": "<!-- review-router-finding:aaaaaaaaaaaaaaaaaaaaaaaa -->\n\n<sub><!-- review-router-skip-help -->A maintainer/admin can reply `/rr skip` if this finding is a false positive.</sub>\n<sub>Model: codex/gpt-5.5</sub>",
+    "diffHunk": null,
+    "claim": {
+      "title": "Previous ReviewRouter finding",
+      "message": "Previous ReviewRouter finding",
+      "diffHunk": null
+    },
+    "claimHash": "82f9391993d5745b08c2c12f4c8b265a67d85dce0e210ef53bee9d3699febb2e"
+  },
+  {
+    "provider": "gitlab",
+    "body": "**Minor - Escaped**\n\nBody\n<!-- review-router-finding:unterminated",
+    "diffHunk": null,
+    "claim": {
+      "title": "Escaped",
+      "message": "**Minor - Escaped**\n\nBody",
+      "diffHunk": null
+    },
+    "claimHash": "1d9e4efe452787b7589753fa3b2bd1fbe461cbf39c62b82aacbfacf19eef98e3"
+  }
+]

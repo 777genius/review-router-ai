@@ -104,9 +104,111 @@ describe("GitHubReviewPublicationLifecycleAdapter", () => {
       ],
     });
     expect(calls).toHaveLength(5);
+    expect(queries.every((query) => !query.includes("diffHunk"))).toBe(true);
     expect(
       queries.every((query) => query.includes("author { login __typename }")),
     ).toBe(true);
+  });
+
+  it("keeps multi-page legacy reads free of expanded source observations", async () => {
+    const queries: string[] = [];
+    const client: GitHubGraphqlClient = {
+      async graphql<T>(
+        query: string,
+        variables: Readonly<Record<string, unknown>>,
+      ) {
+        queries.push(query);
+        if (query.includes("ReviewRouterPublicationCommandLedger"))
+          return ledgerPage(null, false) as T;
+        const second = variables.threadsAfter === "threads-next";
+        return inventoryPage(
+          [
+            {
+              id: second ? "thread-2" : "thread-1",
+              isResolved: false,
+              comments: {
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: [
+                  comment(
+                    second ? "parent-2" : "parent-1",
+                    `${"x".repeat(65536)}\n<!-- review-router-finding:${fingerprint} -->`,
+                    "2026-07-23T10:00:00Z",
+                  ),
+                ],
+              },
+            },
+          ],
+          !second,
+        ) as T;
+      },
+    };
+    const result = await adapter(client).resolve(scope);
+    expect(result.status).toBe(LiveReviewPublicationLifecycleStatus.Available);
+    if (result.status !== LiveReviewPublicationLifecycleStatus.Available)
+      throw new Error("missing_inventory");
+    expect(result.targets).toHaveLength(2);
+    expect(result).not.toHaveProperty("observations");
+    expect(queries).toHaveLength(4);
+    expect(queries.every((query) => !query.includes("diffHunk"))).toBe(true);
+  });
+
+  it("exposes the trusted parent body and SCM coordinates only in review reads", async () => {
+    const body = `finding\n<!-- review-router-finding:${fingerprint} -->`;
+    const queries: string[] = [];
+    const client: GitHubGraphqlClient = {
+      async graphql<T>(query: string) {
+        queries.push(query);
+        if (query.includes("ReviewRouterPublicationCommandLedger"))
+          return ledgerPage(null, false) as T;
+        return inventoryPage(
+          [
+            {
+              id: "thread-1",
+              isResolved: false,
+              path: "src/a.ts",
+              line: 2,
+              originalLine: 1,
+              comments: {
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: [
+                  {
+                    ...comment("parent-1", body, "2026-07-23T10:00:00Z"),
+                    diffHunk: "@@ -1 +1 @@",
+                    path: "src/a.ts",
+                    line: 2,
+                    originalLine: 1,
+                  },
+                ],
+              },
+            },
+          ],
+          false,
+        ) as T;
+      },
+    };
+    const reader = adapter(client);
+    const review = await reader.resolveForReview(scope);
+    expect(review.status).toBe(LiveReviewPublicationLifecycleStatus.Available);
+    if (review.status !== LiveReviewPublicationLifecycleStatus.Available)
+      throw new Error("missing_review");
+    expect(review.observations).toEqual([
+      expect.objectContaining({
+        body,
+        diffHunk: "@@ -1 +1 @@",
+        parentPath: "src/a.ts",
+        parentLine: 2,
+        threadOriginalLine: 1,
+      }),
+    ]);
+    expect(queries).toHaveLength(3);
+    expect(
+      queries.filter((query) => !query.includes("CommandLedger"))[0],
+    ).toContain("diffHunk path line originalLine");
+    queries.length = 0;
+    const legacy = await reader.resolve(scope);
+    expect(legacy).not.toHaveProperty("observations");
+    expect(queries).toHaveLength(3);
+    expect(queries.every((query) => !query.includes("diffHunk"))).toBe(true);
   });
 
   it("excludes only exact trusted trailing fix acknowledgements from freshness witnesses", async () => {

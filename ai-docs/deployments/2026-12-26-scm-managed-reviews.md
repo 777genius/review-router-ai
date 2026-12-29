@@ -2690,6 +2690,17 @@ allow the read-only catalog request,
 but the final check denies checkout. This boundary is not publicly wired and
 does not establish V6 budget, relay or live E2E correctness.
 
+The pair-verification work now shares a generated lifecycle-claim normalizer
+between platform and engine and has a closed helper that rereads SCM and
+resolution history against a frozen witness. The normalizer was compared with
+legacy behavior; focused adapter and verifier tests passed. GitHub's existing
+publication read remains on its prior query and does not retain the extra
+review observations. This helper provides a transient observation only: it is
+not wired to the authenticated frozen plan or dispatch, and SCM and history
+can change between reads. Before an effect, recheck both and the local fences;
+bound the complete SCM response/inventory and final model envelope separately
+from the existing per-target limits. No model call or R01 live pass is implied.
+
 ### R06 revocation recovery UI follow-up
 
 On a separate self-managed GitLab CE snapshot and isolated database clone,

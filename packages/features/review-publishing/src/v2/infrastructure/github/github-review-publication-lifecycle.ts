@@ -53,6 +53,10 @@ type PageInfo = {
 type ReviewComment = {
   readonly id?: string | null;
   readonly body?: string | null;
+  readonly diffHunk?: string | null;
+  readonly path?: string | null;
+  readonly line?: number | null;
+  readonly originalLine?: number | null;
   readonly createdAt?: string | null;
   readonly publishedAt?: string | null;
   readonly updatedAt?: string | null;
@@ -76,6 +80,9 @@ type IssueComment = {
 type ReviewThread = {
   readonly id?: string | null;
   readonly isResolved?: boolean | null;
+  readonly path?: string | null;
+  readonly line?: number | null;
+  readonly originalLine?: number | null;
   readonly comments?: {
     readonly pageInfo?: PageInfo | null;
     readonly nodes?: readonly (ReviewComment | null)[] | null;
@@ -137,6 +144,19 @@ query ReviewRouterPublicationLifecycleComments(
   }
 }`;
 
+// Expanded source bytes are requested only for the staged review read; the
+// legacy publication gate retains its original bounded GraphQL selection.
+const inventoryReviewQuery = inventoryQuery
+  .replace("isResolved\n", "isResolved path line originalLine\n")
+  .replace(
+    "id body createdAt",
+    "id body diffHunk path line originalLine createdAt",
+  );
+const commentsReviewQuery = commentsQuery.replace(
+  "id body createdAt",
+  "id body diffHunk path line originalLine createdAt",
+);
+
 const commandLedgerQuery = `
 query ReviewRouterPublicationCommandLedger(
   $owner: String!
@@ -166,6 +186,25 @@ export class GitHubReviewPublicationLifecycleAdapter implements LiveReviewPublic
   async resolve(
     scope: ReviewPublicationScope,
   ): Promise<LiveReviewPublicationLifecycleDecision> {
+    const result = await this.resolveInternal(scope, false);
+    if (result.status !== LiveReviewPublicationLifecycleStatus.Available)
+      return result;
+    const { observations, ...decision } = result;
+    void observations;
+    return decision;
+  }
+
+  /** Same validated inventory, with source bytes for a later local hash check. */
+  async resolveForReview(
+    scope: ReviewPublicationScope,
+  ): Promise<GitHubLifecycleReviewDecision> {
+    return this.resolveInternal(scope, true);
+  }
+
+  private async resolveInternal(
+    scope: ReviewPublicationScope,
+    review: boolean,
+  ): Promise<GitHubLifecycleReviewDecision> {
     try {
       const repository = await this.repositories.resolve(scope);
       if (repository === null) {
@@ -178,6 +217,7 @@ export class GitHubReviewPublicationLifecycleAdapter implements LiveReviewPublic
         scope,
         this.commandLedgers,
         this.trustedCommandLedgerAuthors,
+        review,
       );
     } catch (error) {
       if (error instanceof GitHubPullRequestMissingError) {
@@ -209,13 +249,36 @@ export class OctokitGitHubInstallationGraphqlClientFactory implements GitHubInst
   }
 }
 
+type GitHubLifecycleObservation = Readonly<{
+  targetId: string;
+  body: string;
+  diffHunk: string | null | undefined;
+  parentUpdatedAt: string;
+  parentPath: string | null | undefined;
+  parentLine: number | null | undefined;
+  parentOriginalLine: number | null | undefined;
+  threadPath: string | null | undefined;
+  threadLine: number | null | undefined;
+  threadOriginalLine: number | null | undefined;
+}>;
+type GitHubLifecycleReviewDecision =
+  | Exclude<
+      LiveReviewPublicationLifecycleDecision,
+      { status: LiveReviewPublicationLifecycleStatus.Available }
+    >
+  | (Extract<
+      LiveReviewPublicationLifecycleDecision,
+      { status: LiveReviewPublicationLifecycleStatus.Available }
+    > & { readonly observations: readonly GitHubLifecycleObservation[] });
+
 async function loadInventory(
   client: GitHubGraphqlClient,
   repository: GitHubReviewLifecycleRepository,
   scope: ReviewPublicationScope,
   commandLedgers: ReviewCommandLedgerVerificationPort,
   trustedCommandLedgerAuthors: ReadonlySet<string>,
-): Promise<LiveReviewPublicationLifecycleDecision> {
+  review: boolean,
+): Promise<GitHubLifecycleReviewDecision> {
   const commandLedgerBefore = await loadCommandLedger(
     client,
     repository,
@@ -226,6 +289,7 @@ async function loadInventory(
   let cursor: string | null = null;
   const seenCursors = new Set<string>();
   const targets: LiveReviewPublicationLifecycleTargetIdentity[] = [];
+  const observations: GitHubLifecycleObservation[] = [];
   let reviewedHeadSha: string | null = null;
 
   for (let page = 0; page < maxThreadPages; page += 1) {
@@ -239,7 +303,7 @@ async function loadInventory(
           } | null;
         } | null;
       } | null;
-    }>(inventoryQuery, {
+    }>(review ? inventoryReviewQuery : inventoryQuery, {
       owner: repository.owner,
       repo: repository.repo,
       prNumber: scope.pullRequestNumber,
@@ -262,7 +326,7 @@ async function loadInventory(
     for (const candidate of connection.nodes) {
       if (candidate === null) throw new Error("github_thread_null");
       const thread = requiredThread(candidate);
-      const comments = await loadAllComments(client, thread);
+      const comments = await loadAllComments(client, thread, review);
       const parent = comments[0];
       const fingerprint = extractUniqueReviewFindingFingerprint(
         parent?.body ?? "",
@@ -333,6 +397,21 @@ async function loadInventory(
           }),
         );
       }
+      if (review)
+        observations.push(
+          Object.freeze({
+            targetId,
+            body: parent.body ?? "",
+            diffHunk: parent.diffHunk,
+            parentUpdatedAt: parent.updatedAt ?? parent.createdAt!,
+            parentPath: parent.path,
+            parentLine: parent.line,
+            parentOriginalLine: parent.originalLine,
+            threadPath: thread.path,
+            threadLine: thread.line,
+            threadOriginalLine: thread.originalLine,
+          }),
+        );
       targets.push({
         targetId,
         threadId: thread.id,
@@ -385,6 +464,11 @@ async function loadInventory(
         reviewedHeadSha,
         commandLedgerWatermark: commandLedgerAfter.commandLedgerWatermark,
         targets: Object.freeze(sortedTargets),
+        observations: review
+          ? Object.freeze(
+              observations.sort((a, b) => a.targetId.localeCompare(b.targetId)),
+            )
+          : Object.freeze([]),
       };
     }
     cursor = nextCursor(pageInfo, seenCursors, "github_thread_cursor");
@@ -580,6 +664,7 @@ function splitCommaSeparated(value: string | undefined): readonly string[] {
 async function loadAllComments(
   client: GitHubGraphqlClient,
   thread: ValidReviewThread,
+  review: boolean,
 ): Promise<readonly ValidReviewComment[]> {
   const initial = thread.comments;
   if (!initial || !Array.isArray(initial.nodes)) {
@@ -599,7 +684,10 @@ async function loadAllComments(
           readonly nodes?: readonly (ReviewComment | null)[] | null;
         } | null;
       } | null;
-    }>(commentsQuery, { threadId: thread.id, commentsAfter: cursor });
+    }>(review ? commentsReviewQuery : commentsQuery, {
+      threadId: thread.id,
+      commentsAfter: cursor,
+    });
     const connection = response.node?.comments;
     if (!connection || !Array.isArray(connection.nodes)) {
       throw new Error("github_thread_comments_missing");
