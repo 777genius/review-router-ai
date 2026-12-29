@@ -2620,3 +2620,20 @@ Qualify the upgrade and legacy paths before release. The profile and admission
 tests exercised PostgreSQL 17 with real locks and an immutable profile; the
 attestation roundtrip used an in-memory store. Neither result proves a real
 Gateway session binding, relay fence, model execution, or R01 acceptance.
+
+### R06 revocation recovery UI follow-up
+
+On a separate self-managed GitLab CE snapshot and isolated database clone,
+candidate `498b5b12d` completed protected setup before its disposable OAuth
+grant was revoked. The setup page then showed “Reconnect your GitLab account
+to check this project.”, linked to repository connections, and disabled setup,
+both before and after processing an MR webhook. The earlier collector looked
+for a different dashboard message and therefore missed this valid guidance.
+
+The webhook returned 202. After two worker cycles the grant was
+`reconnect-required`, with no intent for the new head, no change in the
+authorization, usage or execution counts, and no relay calls. This is bounded
+evidence of no admission, not a terminal execution refusal; the runner was
+also stopped. The VMs and Gateway were stopped and the temporary ingress was
+removed. This older candidate and self-managed result do not qualify the
+current tree, hosted GitLab, or other R06 failure modes.
