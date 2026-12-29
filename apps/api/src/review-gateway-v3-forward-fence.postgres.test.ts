@@ -96,18 +96,27 @@ describe.skipIf(!databaseUrl)("V3 internal forward fence on PostgreSQL", () => {
         // Parent DELETE is part of the trusted-runtime boundary: even with no
         // direct marker DELETE, the FK cascade removes it. Production pruning
         // is expected to delete slots only after the existing retention gates.
-        const fixture = await createReviewDispatchDatabaseFixture(databaseUrl!, `v3-role-${suffix}`);
+        const fixture = await createReviewDispatchDatabaseFixture(
+          databaseUrl!,
+          `v3-role-${suffix}`,
+        );
         try {
           const lease = fixture.claims[0]!;
           await prisma.$executeRaw`INSERT INTO "ReviewGatewayV3ForwardFence" ("authorizationId", "executionId", "workSlotId", "attemptOrdinal", "requestOrdinal", "dispatchId", "claimCanonicalJson") VALUES (${lease.authorizationId}, ${lease.executionId}, ${lease.workSlotId}, 1, 1, 'test-internal-only', '{}')`;
           await fixture.releaseClaim(lease);
-          await prisma.reviewInvocationLeaseV2.delete({ where: { leaseId: lease.leaseId } });
-          await prisma.$executeRawUnsafe(`GRANT SELECT, DELETE ON TABLE public."ReviewExecutionWorkSlotV2" TO "${api}"`);
+          await prisma.reviewInvocationLeaseV2.delete({
+            where: { leaseId: lease.leaseId },
+          });
+          await prisma.$executeRawUnsafe(
+            `GRANT SELECT, DELETE ON TABLE public."ReviewExecutionWorkSlotV2" TO "${api}"`,
+          );
           await prisma.$transaction(async (tx) => {
             await tx.$executeRawUnsafe(`SET LOCAL ROLE "${api}"`);
             await tx.$executeRaw`DELETE FROM "ReviewExecutionWorkSlotV2" WHERE "executionId" = ${lease.executionId} AND "workSlotId" = ${lease.workSlotId}`;
           });
-          const rows = await prisma.$queryRaw<readonly { count: bigint }[]>`SELECT count(*) FROM "ReviewGatewayV3ForwardFence" WHERE "executionId" = ${lease.executionId}`;
+          const rows = await prisma.$queryRaw<
+            readonly { count: bigint }[]
+          >`SELECT count(*) FROM "ReviewGatewayV3ForwardFence" WHERE "executionId" = ${lease.executionId}`;
           expect(rows[0]?.count).toBe(0n);
         } finally {
           await fixture.dispose();
