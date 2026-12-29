@@ -310,7 +310,7 @@ test.each([
     await waitFor(() =>
       expect(screen.queryByText("Loading connections...")).toBeNull(),
     );
-    expect(Boolean(screen.queryByText(/^No connections yet/))).toBe(empty);
+    expect(Boolean(screen.queryByText(/^No accounts yet/))).toBe(empty);
     expect(screen.queryByRole("row")).toBeNull();
   },
 );
@@ -332,7 +332,7 @@ test("an empty filtered page keeps the next page reachable", async () => {
   expect(
     await screen.findByText("No connections on the loaded pages."),
   ).toBeTruthy();
-  expect(screen.queryByText(/^No connections yet/)).toBeNull();
+  expect(screen.queryByText(/^No accounts yet/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Load more" }));
   expect(await screen.findByText("Canonical offpage")).toBeTruthy();
   expect(f.api.list).toHaveBeenNthCalledWith(2, {

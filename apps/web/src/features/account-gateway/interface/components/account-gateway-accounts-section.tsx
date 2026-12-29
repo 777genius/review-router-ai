@@ -28,7 +28,7 @@ function ConnectionsSection({
   return (
     <section
       className="space-y-5 border-b border-cyan-200/10 pb-6"
-      aria-label="Connections"
+      aria-label="Accounts"
     >
       <p className="text-sm text-slate-400">{description}</p>
       {children}
@@ -176,7 +176,7 @@ export async function AccountGatewayAccountsSection({
     />
   ) : (
     <p className="text-sm text-slate-400">
-      Connections are temporarily unavailable. Refresh the page.
+      Accounts are temporarily unavailable. Refresh the page.
     </p>
   );
   // One list needs the live role here and the viewer's own connections. If

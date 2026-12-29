@@ -323,7 +323,7 @@ test("a member sees why an own connection cannot be added here and keeps Access"
   });
   expect(
     await within(notAdded).findByText(
-      "Only workspace owners and admins can add connections here.",
+      "Only workspace owners and admins can add accounts here.",
     ),
   ).toBeTruthy();
   expect(
