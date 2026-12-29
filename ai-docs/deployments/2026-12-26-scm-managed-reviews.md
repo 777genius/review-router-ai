@@ -2609,6 +2609,8 @@ Web and GitLab integration typechecks. A separate PostgreSQL 17.11 test applied
 all pending migrations through `000217` and passed the namespace suite (three
 tests). The Accounts copy and component suites passed (55 tests). These results
 are local evidence, not a browser E2E or a production deployment.
+The account OAuth controls suite also passed locally (64 tests); this does not
+replace a live browser OAuth popup and recovery check.
 
 ### Staged finding-pair capability
 
