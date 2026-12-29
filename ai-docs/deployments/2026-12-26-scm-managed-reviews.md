@@ -2745,3 +2745,15 @@ evidence of no admission, not a terminal execution refusal; the runner was
 also stopped. The VMs and Gateway were stopped and the temporary ingress was
 removed. This older candidate and self-managed result do not qualify the
 current tree, hosted GitLab, or other R06 failure modes.
+
+### U07 missing configuration on self-managed GitLab
+
+On a disposable CE snapshot, candidate `498b5b12d` completed real OAuth and
+protected setup and showed one provider-setup link scoped to the new workspace
+when no model was configured. A subsequent attempt found the intended active
+test account and opened its actions menu, but the add-to-workspace item did not
+appear within ten seconds. The evidence does not distinguish a UI state from
+an automation issue. No attach was attempted, no active binding or model call
+was created, and the temporary services stopped. Existing certificates were
+used without new issuance. The compatible/incompatible account transitions,
+current HEAD, hosted GitLab and GitHub U07 remain unverified.
