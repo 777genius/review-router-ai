@@ -697,11 +697,49 @@ export class PrismaReviewExecutionStore
     throw new Error("review_execution_lease_acquire_retry_unreachable");
   }
 
+  /** Internal staged pair path. The caller must authenticate and lock the
+   * principal, selection, safety and frozen V3 plan before invoking this,
+   * including on replay, and recheck all expiry using fresh clocks before
+   * transaction commit. This does not grant authority or issue a token. */
+  async acquireStagedPairLeaseWithinTransaction(
+    transaction: Transaction,
+    raw: AcquireReviewInvocationLeaseCommand,
+  ): Promise<ReviewInvocationLeaseAcquireResult> {
+    if (
+      !transaction ||
+      typeof transaction !== "object" ||
+      Reflect.get(transaction, "$connect") !== undefined ||
+      Reflect.get(transaction, "$disconnect") !== undefined ||
+      typeof transaction.$queryRaw !== "function"
+    )
+      throw new Error("staged_pair_transaction_required");
+    // Existing input-admission adapters own their own lock ordering and do not
+    // yet advertise V3 pair semantics. Do not enter them under staged locks.
+    if (this.options.inputAdmission)
+      throw new Error("staged_pair_input_admission_unsupported");
+    const command = Object.freeze({
+      ...raw,
+      scope: Object.freeze({ ...raw.scope }),
+      limits: Object.freeze({ ...raw.limits }),
+      now: new Date(raw.now),
+      expiresAt: new Date(raw.expiresAt),
+      resultReportUntil: new Date(raw.resultReportUntil),
+      retainUntil: new Date(raw.retainUntil),
+      ...(raw.notAfter ? { notAfter: new Date(raw.notAfter) } : {}),
+    });
+    if (command.purpose !== ReviewInvocationLeasePurpose.ProviderExecution)
+      throw new Error("staged_pair_provider_execution_required");
+    return this.acquireLeaseWithinTransaction(transaction, command, {
+      stagedPairExecutionId: command.executionId,
+    });
+  }
+
   /** Runs the production acquisition on the caller's interactive transaction.
    * Transaction isolation, retries and error handling remain with acquireLease. */
   private async acquireLeaseWithinTransaction(
     transaction: Transaction,
     command: AcquireReviewInvocationLeaseCommand,
+    options?: Readonly<{ stagedPairExecutionId: string }>,
   ): Promise<ReviewInvocationLeaseAcquireResult> {
     await this.options.inputAdmission?.lock(transaction, command);
     await lockScopes(transaction, [command.scope]);
@@ -751,7 +789,11 @@ export class PrismaReviewExecutionStore
     await lockStream(transaction, command.scope);
     await lockExecution(transaction, command.executionId);
     await lockWorkSlot(transaction, command.executionId, command.workSlotId);
-    let snapshot = await loadSnapshot(transaction, command.executionId);
+    let snapshot = await loadSnapshot(
+      transaction,
+      command.executionId,
+      options,
+    );
     if (snapshot === null) {
       return { status: ReviewInvocationLeaseAcquireStatus.Missing };
     }
@@ -780,6 +822,7 @@ export class PrismaReviewExecutionStore
       decision,
       snapshot,
       command.executionId,
+      options,
     );
     if (early !== null) {
       if (early.snapshot) {
@@ -821,7 +864,11 @@ export class PrismaReviewExecutionStore
               where: { executionId: incumbent.executionId },
             });
           const incumbentExecution = incumbentExecutionRecord
-            ? await loadExecution(transaction, incumbentExecutionRecord)
+            ? await loadExecution(
+                transaction,
+                incumbentExecutionRecord,
+                options,
+              )
             : null;
           const expiry = decideLeaseExpiry({
             lease: incumbent,
@@ -836,7 +883,11 @@ export class PrismaReviewExecutionStore
             expiry.execution,
             (tx, execution) => this.captureProgress(tx, execution),
           );
-          snapshot = await loadSnapshot(transaction, command.executionId);
+          snapshot = await loadSnapshot(
+            transaction,
+            command.executionId,
+            options,
+          );
           if (snapshot === null) {
             return {
               status: ReviewInvocationLeaseAcquireStatus.Missing,
@@ -853,6 +904,7 @@ export class PrismaReviewExecutionStore
             decision,
             snapshot,
             command.executionId,
+            options,
           );
           if (recomputedEarly !== null) {
             if (recomputedEarly.snapshot) {
@@ -886,7 +938,7 @@ export class PrismaReviewExecutionStore
       status: ReviewInvocationLeaseAcquireStatus.Acquired,
       lease: decision.lease,
       snapshot: requiredSnapshot(
-        await loadSnapshot(transaction, command.executionId),
+        await loadSnapshot(transaction, command.executionId, options),
       ),
     };
   }
@@ -2200,6 +2252,7 @@ async function persistEarlyLeaseAcquireResult(
   decision: ReturnType<typeof decideLeaseAcquire>,
   snapshot: ReviewExecutionSnapshot,
   executionId: string,
+  options?: Readonly<{ stagedPairExecutionId: string }>,
 ): Promise<ReviewInvocationLeaseAcquireResult | null> {
   switch (decision.status) {
     case LeaseAcquireDecisionStatus.MissingSlot:
@@ -2220,7 +2273,7 @@ async function persistEarlyLeaseAcquireResult(
       return {
         status: ReviewInvocationLeaseAcquireStatus.AttemptBudgetExhausted,
         snapshot: requiredSnapshot(
-          await loadSnapshot(transaction, executionId),
+          await loadSnapshot(transaction, executionId, options),
         ),
       };
     case LeaseAcquireDecisionStatus.Acquired:
@@ -2254,6 +2307,14 @@ async function lockScope(
   await transaction.$executeRaw(
     Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
   );
+}
+
+/** Caller already holds authenticated scope and selection authority. */
+export async function lockReviewExecutionScopeForStaged(
+  transaction: Transaction,
+  scope: ReviewExecutionScope,
+): Promise<void> {
+  await lockScope(transaction, scope);
 }
 
 async function lockScopes(

@@ -94,6 +94,26 @@ export class PrismaLockedReviewRunPrincipalReader {
     return principal;
   }
 
+  /** Reserve the same id advisory key used by renew/terminate before selection
+   * locks. This is not authorization and takes no row lock. */
+  async lockCommandAdvisory(
+    transaction: ReviewRunControlTransaction,
+    principal: VerifiedCurrentReviewRunPrincipal,
+  ): Promise<void> {
+    if (
+      !this.#verified.has(principal) ||
+      !transaction ||
+      typeof transaction !== "object" ||
+      Reflect.get(transaction, "$connect") !== undefined ||
+      Reflect.get(transaction, "$disconnect") !== undefined ||
+      typeof transaction.$queryRaw !== "function"
+    )
+      fail();
+    await lockReviewRunControlKeys(transaction, "review-authorization", [
+      `id:${principal.token.authorizationId}`,
+    ]);
+  }
+
   async lock(
     transaction: ReviewRunControlTransaction,
     principal: VerifiedCurrentReviewRunPrincipal,

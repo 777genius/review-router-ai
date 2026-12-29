@@ -28,6 +28,7 @@ const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 export async function validateFindingPairLeaseManifestWithinTransaction(
   tx: Prisma.TransactionClient,
   input: unknown,
+  options?: Readonly<{ lockStreamForLease: true }>,
 ) {
   const fail = (): never => {
     throw new Error("finding_pair_lease_manifest_denied");
@@ -66,7 +67,11 @@ export async function validateFindingPairLeaseManifestWithinTransaction(
   )
     return fail();
   await tx.$queryRaw`SELECT "producerReleaseId" FROM "ProducerRelease" WHERE "producerReleaseId" = ${auth.producerReleaseId} FOR SHARE`;
-  await tx.$queryRaw`SELECT "activeExecutionId" FROM "ReviewExecutionStreamV2" WHERE "workspaceId" = ${auth.workspaceId} AND "repositoryConnectionId" = ${auth.repositoryConnectionId} AND "scmRepositoryIdentityId" = ${auth.scmRepositoryIdentityId} AND "pullRequestNumber" = ${auth.pullRequestNumber} FOR SHARE`;
+  if (options?.lockStreamForLease) {
+    await tx.$queryRaw`SELECT "activeExecutionId" FROM "ReviewExecutionStreamV2" WHERE "workspaceId" = ${auth.workspaceId} AND "repositoryConnectionId" = ${auth.repositoryConnectionId} AND "scmRepositoryIdentityId" = ${auth.scmRepositoryIdentityId} AND "pullRequestNumber" = ${auth.pullRequestNumber} FOR UPDATE`;
+  } else {
+    await tx.$queryRaw`SELECT "activeExecutionId" FROM "ReviewExecutionStreamV2" WHERE "workspaceId" = ${auth.workspaceId} AND "repositoryConnectionId" = ${auth.repositoryConnectionId} AND "scmRepositoryIdentityId" = ${auth.scmRepositoryIdentityId} AND "pullRequestNumber" = ${auth.pullRequestNumber} FOR SHARE`;
+  }
   await tx.$queryRaw`SELECT "executionId" FROM "ReviewExecutionV2" WHERE "executionId" = ${manifest.executionId} FOR UPDATE`;
   const release = await tx.producerRelease.findUnique({
     where: { producerReleaseId: auth.producerReleaseId },

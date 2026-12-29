@@ -2737,6 +2737,14 @@ This validator does not create a lease or establish signed admission; a
 commitment is deliberately created only after a real lease exists. The
 production scheduler, paid claim, budget and relay remain unimplemented.
 
+An unwired staged path can now issue a signed pair lease through the existing
+state machine after principal, SCM, selection, safety, plan and discovery checks.
+PG17 exercised concurrent acquisition/replay and negative cases using a GitHub
+fixture; accepted evidence was inserted by the fixture, not ingested. The path
+currently rejects optional/fallback discovery failures and legacy input
+admission. GitLab pair issuance, scheduler integration, paid claim, budget,
+relay and live E2E remain open. No public V7 route is enabled.
+
 The existing lease acquisition transaction was extracted into a private store
 method without enabling V3 or changing its SERIALIZABLE/retry behavior. Review
 compared the implementation with the previous body; 136 unit and 65 historical

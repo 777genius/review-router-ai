@@ -23,11 +23,19 @@ import {
   canonicalReviewRunReviewerVoteIdentity,
   parseReviewRunRuntimeSnapshot,
   ReviewRunAuthorizationState,
+  createReviewRunRuntimeSnapshotV6,
+  createReviewRunRuntimeSnapshotV7,
+  parseReviewRunRuntimeSnapshotV6,
 } from "@reviewrouter/features-review-run-control";
 import {
   findingPairPlanContract,
   findingPairPlanDescriptorDigest,
   reviewerPlanDescriptorDigest,
+  findingPairRequestPolicyDigestV1,
+  findingPairResponseSchemaDigestV1,
+  findingPairRoutePolicyDigestV1,
+  lifecycleVerificationContract,
+  lifecycleVerificationDescriptorDigest,
 } from "@reviewrouter/shared";
 import {
   systemPolicyWriteFixture,
@@ -36,6 +44,16 @@ import {
 import { capabilityBearingV6 } from "./test-support/capability-bearing-v6";
 import { createReviewDispatchDatabaseFixture } from "./test-support/review-dispatch-database-fixture";
 import { createReviewRunGatewayAuthority } from "./review-run-gateway-authority";
+import { createStagedFindingPairLease } from "./review-finding-pair-staged-lease";
+import {
+  stagePairPlanFixture,
+  stageAcceptedDiscoveryFixture,
+} from "./test-support/staged-pair-plan-fixture";
+import { ReviewActionV2ExecutionEvidenceCapabilityAdapter } from "./review-action-v2-execution-evidence-capabilities";
+import {
+  ConfiguredCapabilityKeyRing,
+  JoseRotatingCapabilityCodec,
+} from "@reviewrouter/platform-signed-capabilities";
 import { createQualifiedGatewayCatalogReader } from "./review-run-gateway-model-settings";
 import {
   ProductionReviewRunRuntimeSnapshot,
@@ -45,7 +63,7 @@ import {
 const url = process.env.REVIEW_ROUTER_TEST_DATABASE_URL;
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 describe.skipIf(!url)("staged authenticated gateway V6", () => {
-  it.each(["github", "gitlab", "binding"] as const)(
+  it.each(["github", "gitlab", "binding", "pair"] as const)(
     "checks %s signed principal and current SCM, policy and allocation under locks",
     async (providerKind) => {
       const prefix = `v6-auth-${randomUUID()}`;
@@ -75,6 +93,22 @@ describe.skipIf(!url)("staged authenticated gateway V6", () => {
         modelTransports: ["account_gateway"],
         contextGateway: true,
         cancellation: true,
+      };
+      const isPair = providerKind === "pair";
+      const lifecycleCapability = {
+        extensionId: lifecycleVerificationContract.extensionId,
+        descriptorDigest: lifecycleVerificationDescriptorDigest,
+        executor: lifecycleVerificationContract.executor,
+        modelTransport: "account_gateway" as const,
+        providerIndex: 0,
+        providerKind: "codex",
+        model: "model-0",
+        maxDispatches: 2,
+        maxPromptBytes: 8192,
+        maxResponseBytes: 8192,
+        maxOutputTokens: 1024,
+        deadlineMs: 10000,
+        attemptBudget: 1,
       };
       const agentDigest = hash(canonicalJson(agent));
       const provider = {
@@ -170,6 +204,9 @@ describe.skipIf(!url)("staged authenticated gateway V6", () => {
             runtimeCommitSha: "b".repeat(40),
           },
           configurationCanonicalJson: configJson,
+          ...(isPair
+            ? { lifecycleVerificationCapability: lifecycleCapability }
+            : {}),
           deadline: deadline.toISOString(),
           primaryReviewerId: reviewerId,
           maxParallelReviewers: 1,
@@ -180,6 +217,26 @@ describe.skipIf(!url)("staged authenticated gateway V6", () => {
       );
       if (!base || base.snapshotVersion !== 4)
         throw new Error("bad_test_snapshot");
+      const pairProfile = {
+        extensionId: findingPairPlanContract.extensionId,
+        descriptorDigest: findingPairPlanDescriptorDigest,
+        policyDigest: findingPairRequestPolicyDigestV1,
+        outputSchemaDigest: findingPairResponseSchemaDigestV1,
+        routePolicyVersion: 1 as const,
+        routePolicyDigest: findingPairRoutePolicyDigestV1,
+      } as const;
+      const initialV6 = parseReviewRunRuntimeSnapshotV6(
+        capabilityBearingV6(base),
+      );
+      const pairV6 = isPair
+        ? canonicalJson(
+            createReviewRunRuntimeSnapshotV6(base, {
+              ...initialV6.pairCapability!,
+              policyDigest: pairProfile.policyDigest,
+              outputSchemaDigest: pairProfile.outputSchemaDigest,
+            }),
+          )
+        : null;
       const fixture = await createReviewDispatchDatabaseFixture(url!, prefix, {
         skipInitialLease: true,
         deadlineAt: deadline,
@@ -187,13 +244,25 @@ describe.skipIf(!url)("staged authenticated gateway V6", () => {
         ...(providerKind !== "gitlab"
           ? { githubRepositoryId }
           : { gitlabProjectId: githubRepositoryId.toString() }),
-        runtimeSnapshotCanonicalJson: capabilityBearingV6(base),
-        findingPairProfile: {
-          extensionId: findingPairPlanContract.extensionId,
-          descriptorDigest: findingPairPlanDescriptorDigest,
-          policyDigest: "a".repeat(64),
-          outputSchemaDigest: "b".repeat(64),
-        },
+        runtimeSnapshotCanonicalJson: pairV6
+          ? canonicalJson(createReviewRunRuntimeSnapshotV7(pairV6, pairProfile))
+          : capabilityBearingV6(base),
+        ...(isPair
+          ? {
+              lifecycleVerificationProfile: {
+                extensionId: lifecycleVerificationContract.extensionId,
+                descriptorDigest: lifecycleVerificationDescriptorDigest,
+              },
+            }
+          : {}),
+        findingPairProfile: isPair
+          ? pairProfile
+          : {
+              extensionId: findingPairPlanContract.extensionId,
+              descriptorDigest: findingPairPlanDescriptorDigest,
+              policyDigest: "a".repeat(64),
+              outputSchemaDigest: "b".repeat(64),
+            },
         agentProfilesJson: JSON.stringify([agent]),
         reviewerPlanProfile: {
           planVersion: 2,
@@ -202,6 +271,9 @@ describe.skipIf(!url)("staged authenticated gateway V6", () => {
       });
       const prisma = fixture.prisma;
       const policyId = `${prefix}-safety`;
+      let stagedEvidence:
+        | { observationId: string; observationRefId: string }
+        | undefined;
       const emergency =
         await prisma.reviewSafetyEmergencyControl.findFirstOrThrow({
           where: { policyScope: "global" },
@@ -494,6 +566,229 @@ describe.skipIf(!url)("staged authenticated gateway V6", () => {
             providerTasks,
           }),
         });
+        if (isPair) {
+          const discoveryClaim = await fixture.acquireClaim(0);
+          await fixture.releaseClaim(discoveryClaim);
+          const pairManifest = await stagePairPlanFixture(
+            prisma,
+            authorization.authorizationId,
+            fixture.executionId,
+          );
+          const keyRing = new ConfiguredCapabilityKeyRing({
+            activeKeyId: "test-key",
+            keys: [
+              {
+                keyId: "test-key",
+                secret: new TextEncoder().encode(
+                  "0123456789abcdef0123456789abcdef",
+                ),
+                verifyUntil: null,
+              },
+            ],
+          });
+          const capabilities =
+            new ReviewActionV2ExecutionEvidenceCapabilityAdapter(
+              new JoseRotatingCapabilityCodec(keyRing, 0),
+              keyRing,
+              "reviewrouter-review-action-v2",
+              () => `cap-${randomUUID()}`,
+            );
+          const stage = createStagedFindingPairLease({
+            enabled: true,
+            prisma,
+            principalReader,
+            authority,
+            executionStore: fixture.executions,
+            capabilities,
+            clock: { now: () => new Date() },
+            digest: new NodeSha256Digest(),
+            env: {},
+          });
+          const request = {
+            bearer,
+            manifest: pairManifest,
+            requestId: "pair-attempt-1",
+            ownerIdHash: hash("owner"),
+          };
+          expect(
+            await prisma.reviewInvocationLeaseV2.count({
+              where: {
+                executionId: fixture.executionId,
+                workSlotId: "lifecycle-1",
+              },
+            }),
+          ).toBe(0);
+          await expect(stage(request)).rejects.toThrow(
+            "staged_pair_discovery_incomplete",
+          );
+          // The pair phase is closed until discovery has a persisted accepted
+          // ref. The fixture inserts evidence directly; it does not test ingestion.
+          stagedEvidence = await stageAcceptedDiscoveryFixture(
+            prisma,
+            discoveryClaim,
+          );
+          await expect(stage(request)).rejects.toThrow(
+            "staged_pair_lease_denied",
+          );
+          await prisma.reviewSafetyPolicySelector.createMany({
+            data: [
+              {
+                policyId,
+                selectorOrdinal: 0,
+                providerKind: "codex",
+                taskKind: "code_review",
+              },
+              {
+                policyId,
+                selectorOrdinal: 1,
+                providerKind: "codex",
+                taskKind: "finding_pair_verification",
+              },
+            ],
+          });
+          await prisma.reviewExecutionWorkSlotV2.update({
+            where: {
+              executionId_workSlotId: {
+                executionId: fixture.executionId,
+                workSlotId: "discovery",
+              },
+            },
+            data: { state: "pending" },
+          });
+          await expect(stage(request)).rejects.toThrow(
+            "staged_pair_discovery_incomplete",
+          );
+          await prisma.reviewExecutionWorkSlotV2.update({
+            where: {
+              executionId_workSlotId: {
+                executionId: fixture.executionId,
+                workSlotId: "discovery",
+              },
+            },
+            data: { state: "exhausted" },
+          });
+          await expect(stage(request)).rejects.toThrow(
+            "staged_pair_discovery_incomplete",
+          );
+          await prisma.reviewExecutionWorkSlotV2.update({
+            where: {
+              executionId_workSlotId: {
+                executionId: fixture.executionId,
+                workSlotId: "discovery",
+              },
+            },
+            data: {
+              state: "satisfied",
+              acceptedObservationRefId: "missing-ref",
+            },
+          });
+          await expect(stage(request)).rejects.toThrow(
+            "staged_pair_discovery_incomplete",
+          );
+          await prisma.reviewExecutionWorkSlotV2.update({
+            where: {
+              executionId_workSlotId: {
+                executionId: fixture.executionId,
+                workSlotId: "discovery",
+              },
+            },
+            data: {
+              acceptedObservationRefId: stagedEvidence!.observationRefId,
+            },
+          });
+          await prisma.reviewEvidenceObservation.update({
+            where: { observationId: stagedEvidence!.observationId },
+            data: { pullRequestNumber: 2 },
+          });
+          await expect(stage(request)).rejects.toThrow(
+            "staged_pair_discovery_incomplete",
+          );
+          await prisma.reviewEvidenceObservation.update({
+            where: { observationId: stagedEvidence!.observationId },
+            data: { pullRequestNumber: 1 },
+          });
+          const mismatchedBearer = (
+            await kit.tokens.issue({
+              ...authorization,
+              mutationEpoch: authorization.mutationEpoch + 1n,
+            })
+          ).token;
+          await expect(
+            stage({ ...request, bearer: mismatchedBearer }),
+          ).rejects.toThrow();
+          await expect(
+            stage({
+              ...request,
+              manifest: { ...pairManifest, snapshotHash: "0".repeat(64) },
+            }),
+          ).rejects.toThrow();
+          const [first, second] = await Promise.all([
+            stage(request),
+            stage(request),
+          ]);
+          expect([first.status, second.status].sort()).toEqual([
+            "acquired",
+            "restored",
+          ]);
+          expect(first.lease.leaseId).toBe(second.lease.leaseId);
+          expect(
+            await capabilities.verifyLease(first.leaseCapability, new Date()),
+          ).toMatchObject({
+            authorizationId: authorization.authorizationId,
+            leaseId: first.lease.leaseId,
+          });
+          expect(
+            await prisma.reviewInvocationLeaseV2.count({
+              where: {
+                executionId: fixture.executionId,
+                workSlotId: "lifecycle-1",
+              },
+            }),
+          ).toBe(1);
+          await expect(
+            stage({ ...request, ownerIdHash: hash("other") }),
+          ).rejects.toThrow("staged_pair_lease_denied");
+          await expect(
+            stage({ ...request, requestId: "another-attempt" }),
+          ).rejects.toThrow("staged_pair_lease_denied");
+          await prisma.reviewSafetyPolicySelector.deleteMany({
+            where: { policyId, taskKind: "finding_pair_verification" },
+          });
+          await expect(stage(request)).rejects.toThrow(
+            "staged_pair_lease_denied",
+          );
+          await prisma.reviewSafetyPolicySelector.create({
+            data: {
+              policyId,
+              selectorOrdinal: 1,
+              providerKind: "codex",
+              taskKind: "finding_pair_verification",
+            },
+          });
+          const old = new Date(Date.now() - 120000);
+          await prisma.reviewInvocationLeaseV2.update({
+            where: { leaseId: first.lease.leaseId },
+            data: {
+              acquiredAt: old,
+              renewedAt: old,
+              expiresAt: new Date(Date.now() - 60000),
+            },
+          });
+          await expect(stage(request)).rejects.toThrow(
+            "staged_pair_lease_denied",
+          );
+          await prisma.reviewInvocationLeaseV2.update({
+            where: { leaseId: first.lease.leaseId },
+            data: {
+              state: "released",
+              expiresAt: new Date(Date.now() + 30000),
+            },
+          });
+          await expect(stage(request)).rejects.toThrow(
+            "staged_pair_lease_denied",
+          );
+          return;
+        }
         const read = (token = bearer) =>
           authority.readStagedGatewayV6(token, new AbortController().signal);
         expect(await read()).toMatchObject({ protocolVersion: 2 });
@@ -679,6 +974,17 @@ describe.skipIf(!url)("staged authenticated gateway V6", () => {
         expect(get).not.toHaveBeenCalled();
         expect(readAccountModelsV2).not.toHaveBeenCalled();
       } finally {
+        if (stagedEvidence) {
+          await prisma.reviewExecutionObservationRefV2.deleteMany({
+            where: { observationRefId: stagedEvidence.observationRefId },
+          });
+          await prisma.reviewEvidenceObservation.deleteMany({
+            where: { observationId: stagedEvidence.observationId },
+          });
+        }
+        await prisma.reviewSafetyPolicySelector.deleteMany({
+          where: { policyId },
+        });
         await prisma.reviewSafetyPolicy.deleteMany({ where: { policyId } });
         await prisma.reviewSafetyEmergencyControl.update({
           where: { emergencyControlId: emergency.emergencyControlId },

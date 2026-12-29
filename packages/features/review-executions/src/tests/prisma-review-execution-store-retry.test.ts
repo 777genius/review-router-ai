@@ -835,3 +835,23 @@ function admissionCommand() {
     checkedAt: new Date(),
   };
 }
+
+describe("staged pair input admission", () => {
+  it("fails before any SQL when a legacy input admission adapter is configured", async () => {
+    const lock = vi.fn();
+    const admit = vi.fn();
+    const query = vi.fn();
+    const store = new PrismaReviewExecutionStore({} as never, {
+      inputAdmission: { lock, admit },
+    });
+    await expect(
+      store.acquireStagedPairLeaseWithinTransaction(
+        { $queryRaw: query } as never,
+        {} as never,
+      ),
+    ).rejects.toThrow("staged_pair_input_admission_unsupported");
+    expect(lock).not.toHaveBeenCalled();
+    expect(admit).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
+  });
+});

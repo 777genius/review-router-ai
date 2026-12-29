@@ -1,16 +1,20 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
+import { lockReviewExecutionScopeForStaged } from "@reviewrouter/features-review-executions/composition";
 import {
   PrismaReviewSafetyQueryRepository,
   PrismaReviewRunAuthorizationRepository,
   type PrismaLockedReviewRunPrincipalReader,
+  type VerifiedCurrentReviewRunPrincipal,
 } from "@reviewrouter/features-review-run-control/composition";
 import {
   canonicalJson,
   parseReviewRunRuntimeSnapshot,
   parseReviewRunAdmissionSnapshot,
   parseReviewRunRuntimeSnapshotV6,
+  parseReviewRunRuntimeSnapshotV7,
+  type ReviewRunRuntimeSnapshot,
   parseReviewRunGatewayExecutionBinding,
   getPrimaryReviewRunReviewer,
   getReviewRunGatewayAllocation,
@@ -132,6 +136,8 @@ export function createReviewRunGatewayAuthority(
     checkoutTarget?: ReviewRunGatewayCheckoutTarget,
     gitlabTarget?: GitLabRuntimeConfigTarget,
     staged = false,
+    stagedSnapshot?: ReviewRunRuntimeSnapshot,
+    commandLock = false,
   ): Promise<boolean> {
     await acquireCurrentScopeGuards(tx, [
       {
@@ -143,11 +149,12 @@ export function createReviewRunGatewayAuthority(
     ]);
     const checkoutSnapshot =
       checkoutTarget || gitlabTarget
-        ? (staged
+        ? (stagedSnapshot ??
+          (staged
             ? parseReviewRunAdmissionSnapshot
             : parseReviewRunRuntimeSnapshot)(
             authorization.runtimeSnapshotCanonicalJson,
-          )
+          ))
         : null;
     if (checkoutTarget) {
       const original =
@@ -189,10 +196,24 @@ export function createReviewRunGatewayAuthority(
         checkoutSnapshot,
       );
     }
-    // Row SHARE also protects against termination/sweep writers; acquire
-    // it only after scope guards, then reread on this connection.
-    await tx.$queryRaw`SELECT "authorizationId" FROM "ReviewRunAuthorization"
-        WHERE "authorizationId" = ${authorization.authorizationId} FOR SHARE`;
+    // Command acquisition takes execution scope before the auth row, matching
+    // terminal execution writers which may inspect authorization under scope.
+    if (commandLock) {
+      await lockReviewExecutionScopeForStaged(tx, {
+        workspaceId: authorization.workspaceId,
+        repositoryConnectionId: authorization.repositoryConnectionId,
+        scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
+        pullRequestNumber: authorization.pullRequestNumber,
+      });
+    }
+    // Checkout retains its existing SHARE lock; commands hold UPDATE.
+    if (commandLock) {
+      await tx.$queryRaw`SELECT "authorizationId" FROM "ReviewRunAuthorization"
+          WHERE "authorizationId" = ${authorization.authorizationId} FOR UPDATE`;
+    } else {
+      await tx.$queryRaw`SELECT "authorizationId" FROM "ReviewRunAuthorization"
+          WHERE "authorizationId" = ${authorization.authorizationId} FOR SHARE`;
+    }
     // Existing safety query adapter/resolver, with reads bound to this
     // connection. No root queries or SCM/HTTP while guards are held.
     const safetyQueries = new PrismaReviewSafetyQueryRepository({
@@ -284,6 +305,77 @@ export function createReviewRunGatewayAuthority(
       release?.state === ProducerReleaseState.Registered &&
       decision.effectAllowed
     );
+  }
+  /** Internal command gate only; caller must keep the returned principal open
+   * through transaction commit and recheck DB/app time after all waits. */
+  async function lockStagedV7CommandAuthority(
+    tx: Prisma.TransactionClient,
+    principal: VerifiedCurrentReviewRunPrincipal,
+    rawAuthorization: ReviewRunAuthorization,
+    targets: Readonly<{
+      github?: ReviewRunGatewayCheckoutTarget;
+      gitlab?: GitLabRuntimeConfigTarget;
+    }>,
+  ) {
+    if (!input.staged) return null;
+    const authorization = structuredClone(rawAuthorization);
+    const canonical = authorization.runtimeSnapshotCanonicalJson;
+    if (
+      !canonical ||
+      principal.token.authorizationId !== authorization.authorizationId ||
+      Boolean(targets.github) === Boolean(targets.gitlab)
+    )
+      return null;
+    const v7 = parseReviewRunRuntimeSnapshotV7(canonical);
+    const base = parseReviewRunAdmissionSnapshot(v7.baseSnapshotCanonicalJson);
+    if (!base || base.snapshotVersion !== 4) return null;
+    await acquireCurrentScopeGuards(tx, [
+      {
+        scope: "repository",
+        mode: "shared",
+        workspaceId: authorization.workspaceId,
+        repositoryId: authorization.repositoryConnectionId,
+      },
+    ]);
+    await input.staged.principalReader.lockCommandAdvisory(tx, principal);
+    if (
+      !(await confirmWithinTransaction(
+        tx,
+        {
+          authorizationId: principal.token.authorizationId,
+          expiresAt: new Date(principal.token.expiresAtMs),
+        },
+        authorization,
+        targets.github,
+        targets.gitlab,
+        true,
+        base,
+        true,
+      ))
+    )
+      return null;
+    const locked = await input.staged.principalReader.lock(tx, principal);
+    try {
+      if (
+        locked.authorization.version !== authorization.version ||
+        locked.authorization.runtimeSnapshotCanonicalJson !== canonical ||
+        !Object.entries(reviewRunGatewayOwnedIdentity(authorization)).every(
+          ([key, value]) => Reflect.get(locked.authorization, key) === value,
+        ) ||
+        !(await runtimeSnapshots.matchesStagedCheckout(tx, {
+          snapshot: base,
+          identity: authorization,
+          now: clock.now(),
+        }))
+      ) {
+        locked.close();
+        return null;
+      }
+      return locked;
+    } catch (error) {
+      locked.close();
+      throw error;
+    }
   }
   async function confirmAccountGatewayAuthority(
     token: string,
@@ -486,6 +578,7 @@ export function createReviewRunGatewayAuthority(
   }
   return Object.freeze({
     readStagedGatewayV6,
+    lockStagedV7CommandAuthority,
     readCheckoutTarget,
     confirmAccountGatewayAuthority,
   });
