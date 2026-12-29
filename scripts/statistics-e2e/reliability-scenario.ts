@@ -178,6 +178,13 @@ export async function qualifyReliabilityUi(input: {
   checks.push(
     "reliability: an existing unshared workspace returns the actual Next not-found boundary without another workspace's usage",
   );
+  // The preceding usage checks intentionally leave the actor as a member.
+  // Basic setup requires a workspace admin; elevate only after those checks.
+  const adminGrant = await admin.query(
+    'UPDATE "WorkspaceMember" SET role=\'admin\' WHERE "workspaceId"=$1 AND "userId"=$2',
+    [main.id, input.actorId],
+  );
+  assert.equal(adminGrant.rowCount, 1);
   await qualifyGitLabCredentialForm(input);
 }
 

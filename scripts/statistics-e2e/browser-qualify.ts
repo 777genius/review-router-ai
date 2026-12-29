@@ -1557,18 +1557,21 @@ async function seed() {
       await addMember(workspace.id);
     }
     for (const [index, row] of repositories.entries()) {
+      const githubRepositoryId = (
+        BigInt(actor.externalId) * 100n + BigInt(index + 1)
+      ).toString();
       // Binding has a compound FK on the fully migrated schema. Create it
       // unbound, insert the repository, then establish its current binding.
       await admin.query(
         'INSERT INTO "ScmRepositoryIdentity" ("scmRepositoryIdentityId","provider","normalizedSourceBaseUrl","externalRepositoryId","createdAt") VALUES ($1,\'github\',\'https://github.com\',$2,$3)',
-        [row.scm, `${prefix}-${index}`, epoch],
+        [row.scm, githubRepositoryId, epoch],
       );
       await admin.query(
-        'INSERT INTO "RepositoryConnection" ("id","workspaceId","provider","sourceBaseUrl","externalRepositoryId","scmRepositoryIdentityId","owner","name","fullName","defaultBranch","visibility","updatedAt") VALUES ($1,$2,\'github\',\'https://github.com\',$3,$4,\'observatory\',$5,$6,\'main\',\'private\',NOW())',
+        'INSERT INTO "RepositoryConnection" ("id","workspaceId","provider","sourceBaseUrl","externalRepositoryId","githubRepositoryId","scmRepositoryIdentityId","owner","name","fullName","defaultBranch","visibility","updatedAt") VALUES ($1,$2,\'github\',\'https://github.com\',$3::text,$3::bigint,$4,\'observatory\',$5,$6,\'main\',\'private\',NOW())',
         [
           row.id,
           row.workspaceId,
-          `${prefix}-${index}`,
+          githubRepositoryId,
           row.scm,
           row.name,
           row.fullName,
