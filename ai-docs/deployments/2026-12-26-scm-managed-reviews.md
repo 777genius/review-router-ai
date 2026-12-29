@@ -2593,3 +2593,19 @@ live transitions were not performed by this attempt.
 The upstream Action CI run 52301199831 completed successfully for exact
 head `1e178481d0c8aa28d8ed1beede5d12b0e5e825e7`. The PR remains draft:
 this build result does not qualify R01 or authorize a runtime release.
+
+### GitLab namespace avatar and account labels
+
+The SCM branch now stores the root namespace avatar reported by GitLab when a
+project is connected, and displays it in workspace navigation. Missing or
+unloadable images fall back to the GitLab logo. Previously connected workspaces
+without a stored avatar keep that fallback until a project is connected again;
+ordinary inventory refresh does not read root namespace metadata. No background
+backfill is implied. Migration `000217` must precede the Web version using the
+new column. The Accounts section uses consistent labels.
+
+Focused avatar component, namespace and summary tests passed (36 tests), as did
+Web and GitLab integration typechecks. A separate PostgreSQL 17.11 test applied
+all pending migrations through `000217` and passed the namespace suite (three
+tests). The Accounts copy and component suites passed (55 tests). These results
+are local evidence, not a browser E2E or a production deployment.
