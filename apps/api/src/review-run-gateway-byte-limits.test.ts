@@ -33,6 +33,7 @@ import {
 import { workspacePolicyFixture } from "../../../packages/features/review-config/src/tests/current-policy-fixture";
 import { parseReviewConfigurationStrict } from "@reviewrouter/features-review-config";
 import { createReviewRunGatewayPreparation } from "./review-run-gateway-preparation";
+import { capabilityBearingV6 } from "./test-support/capability-bearing-v6";
 import * as preparationModule from "./review-run-gateway-preparation";
 import type { NativeGatewayRelayPolicyObservation } from "./native-gateway-relay-policy";
 import {
@@ -320,20 +321,27 @@ it.each(["closeRun", "shutdown"] as const)(
   },
 );
 
-it("rejects staged V6 at the old relay before Gateway preparation", async () => {
-  const f = await fixture(MiB, 0, 2, 5000, undefined, undefined, 8, undefined, { models: ["gpt-5.6-sol"] });
-  try {
-    const base = parseReviewRunRuntimeSnapshot(f.authorization().runtimeSnapshotCanonicalJson);
-    if (!base || base.snapshotVersion !== 4) throw new Error("v4 fixture required");
-    f.overrides.set("authorization-1", { runtimeSnapshotCanonicalJson: canonicalJson(createReviewRunRuntimeSnapshotV6(base)) });
-    await expect(f.relay.responses("authorization-1", new TextEncoder().encode('{}'), new AbortController(), undefined, undefined, "reviewer-0")).rejects.toThrow();
-    expect(f.intents).toHaveLength(0);
-    expect(f.admissions).toHaveLength(0);
-    expect(f.requestRefs).toHaveLength(0);
-  } finally {
-    await f.relay.shutdown();
-  }
-});
+it.each([false, true])(
+  "rejects staged V6 (capability: %s) at the old relay before Gateway preparation",
+  async (withCapability) => {
+    const f = await fixture(MiB, 0, 2, 5000, undefined, undefined, 8, undefined, { models: ["gpt-5.6-sol"] });
+    try {
+      const base = parseReviewRunRuntimeSnapshot(f.authorization().runtimeSnapshotCanonicalJson);
+      if (!base || base.snapshotVersion !== 4) throw new Error("v4 fixture required");
+      f.overrides.set("authorization-1", {
+        runtimeSnapshotCanonicalJson: withCapability
+          ? capabilityBearingV6(base)
+          : canonicalJson(createReviewRunRuntimeSnapshotV6(base)),
+      });
+      await expect(f.relay.responses("authorization-1", new TextEncoder().encode('{}'), new AbortController(), undefined, undefined, "reviewer-0")).rejects.toThrow();
+      expect(f.intents).toHaveLength(0);
+      expect(f.admissions).toHaveLength(0);
+      expect(f.requestRefs).toHaveLength(0);
+    } finally {
+      await f.relay.shutdown();
+    }
+  },
+);
 
 it.each([
   { name: "original", enabled: true, invalidProof: undefined, accepted: true },

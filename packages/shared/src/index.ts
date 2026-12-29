@@ -37,6 +37,7 @@ export {
 export * from "./review-lifecycle-verification-v2";
 export * from "./review-model-route-policy";
 export * from "./review-finding-pair-plan-contract";
+export * from "./review-gateway-checkout-v2";
 export * from "./review-lifecycle-assignment-plan";
 
 export * from "./review-merge-risk";

@@ -2635,6 +2635,14 @@ privileges also permit deletion until the current ACL is applied. Activation
 therefore requires a verified retention/fencing boundary, current ACL on every
 writer and a mixed-version rollout check, in addition to Gateway integration.
 
+An account-gateway-specific checkout V2 shape now has a shared generated
+contract and multi-reviewer/allocation fixtures. V1 checkout and runtime
+parsers still reject V2, and no server emits it. Structure alone is not an
+authorization: before issuance, the server must derive and verify all lanes,
+hashes, actual Gateway binding and budget, enforce the response size and safe
+environment allowlist, and retain the engine's safe-env gate. Hosted/direct
+routes are not qualified by this account-gateway contract.
+
 ### R06 revocation recovery UI follow-up
 
 On a separate self-managed GitLab CE snapshot and isolated database clone,

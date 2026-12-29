@@ -23,6 +23,7 @@ import {
   registerReviewRunCheckoutRoute,
 } from "./review-run-gateway-checkout";
 import type { ReadSelectedGatewayModelSettings } from "./review-run-gateway-model-settings";
+import { capabilityBearingV6 } from "./test-support/capability-bearing-v6";
 
 function fixture(
   count = 2,
@@ -257,18 +258,21 @@ function fixture(
 }
 
 describe("multi-reviewer checkout projection", () => {
-  it("rejects staged V6 before issuing checkout capabilities", async () => {
-    const f = fixture();
-    Object.assign(f.authorization, {
-      runtimeSnapshotCanonicalJson: canonicalJson(
-        createReviewRunRuntimeSnapshotV6(f.snapshot),
-      ),
-    });
-    await expect(f.issue()).rejects.toThrow();
-    await expect(f.issueGitLab()).rejects.toThrow();
-    expect(f.issuer).not.toHaveBeenCalled();
-    expect(f.settings).not.toHaveBeenCalled();
-  });
+  it.each([false, true])(
+    "rejects staged V6 (capability: %s) before issuing checkout capabilities",
+    async (withCapability) => {
+      const f = fixture();
+      Object.assign(f.authorization, {
+        runtimeSnapshotCanonicalJson: withCapability
+          ? capabilityBearingV6(f.snapshot)
+          : canonicalJson(createReviewRunRuntimeSnapshotV6(f.snapshot)),
+      });
+      await expect(f.issue()).rejects.toThrow();
+      await expect(f.issueGitLab()).rejects.toThrow();
+      expect(f.issuer).not.toHaveBeenCalled();
+      expect(f.settings).not.toHaveBeenCalled();
+    },
+  );
   it("serves only the scoped GitLab runtime configuration with a bearer capability", async () => {
     const f = fixture();
     const app = Fastify();
