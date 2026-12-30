@@ -1,5 +1,6 @@
 export {
   AccountActionsMenu,
+  AccountIconActions,
   AccountMenuItem,
   accountMenuItemClass,
   useAccountMenuReturnFocus,

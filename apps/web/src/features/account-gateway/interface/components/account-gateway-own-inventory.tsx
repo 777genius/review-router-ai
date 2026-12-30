@@ -10,6 +10,8 @@ import { AccountLimitsLine } from "../../features/limits/ui";
 import type { accountLimitsScope } from "../../features/limits/public";
 import {
   ChooseForReviewsLink,
+  AccountIconActions,
+  AccountMenuItem,
   bindingWorkspaceUse,
   WorkspaceUseLine,
   accountMenuItemClass,
@@ -166,25 +168,31 @@ export function AccountGatewayOwnInventory({
               !account.binding.fencePending ? (
                 <ChooseForReviewsLink workspaceId={workspaceId} />
               ) : null}
-              {renderActions(account)}
-              {/* A host list (renderAccounts) owns removal from the
+              <AccountIconActions>
+                {renderActions(account)}
+                {/* A host list (renderAccounts) owns removal from the
                 workspace for its rows; only this own list offers it. */}
-              {!personal && account.binding?.state === "active" ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={accountMenuItemClass}
-                  disabled={disabled}
-                  title={
-                    disabled
-                      ? "Wait for the current refresh to finish."
-                      : undefined
-                  }
-                  onClick={() => detach(account)}
-                >
-                  {accountsCopy.detach}
-                </Button>
-              ) : null}
+                {!personal && account.binding?.state === "active" ? (
+                  <AccountMenuItem
+                    iconAction={{ kind: "remove", label: accountsCopy.detach }}
+                  >
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={accountMenuItemClass}
+                      disabled={disabled}
+                      title={
+                        disabled
+                          ? "Wait for the current refresh to finish."
+                          : undefined
+                      }
+                      onClick={() => detach(account)}
+                    >
+                      {accountsCopy.detach}
+                    </Button>
+                  </AccountMenuItem>
+                ) : null}
+              </AccountIconActions>
             </>
           }
         />

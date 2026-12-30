@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Button, Dialog } from "@reviewrouter/ui";
+import * as Tooltip from "@radix-ui/react-tooltip";
+import { FolderPlus, Users } from "lucide-react";
 import { GitHubAccountAvatar } from "../../../site-chrome/ui";
 import { ChooseForReviewsLink } from "../../features/lifecycle/ui";
 import { accountsCopy } from "../../application/accounts-copy";
@@ -166,12 +168,30 @@ export function WorkspaceAccess({
         }
       }}
     >
-      <Dialog.Trigger
-        render={<Button variant="outline" size="sm" disabled={disabled} />}
-        aria-label={`${addToWorkspace ? accountsCopy.addHere : accountsCopy.access}: ${source.label}`}
-      >
-        {addToWorkspace ? accountsCopy.addHere : accountsCopy.access}
-      </Dialog.Trigger>
+      <Tooltip.Provider delayDuration={180}>
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <Dialog.Trigger
+              render={<Button variant="ghost" size="sm" disabled={disabled} />}
+              aria-label={`${addToWorkspace ? accountsCopy.addHere : accountsCopy.access}: ${source.label}`}
+            >
+              {addToWorkspace ? (
+                <FolderPlus aria-hidden="true" className="size-4" />
+              ) : (
+                <Users aria-hidden="true" className="size-4" />
+              )}
+            </Dialog.Trigger>
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Content
+              sideOffset={8}
+              className="z-[80] rounded-lg border border-cyan-200/20 bg-[var(--rr-surface-menu)] px-3 py-2 text-xs text-slate-200 shadow-lg"
+            >
+              {addToWorkspace ? accountsCopy.addHere : accountsCopy.access}
+            </Tooltip.Content>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      </Tooltip.Provider>
       <Dialog.Portal>
         <Dialog.Backdrop />
         <Dialog.Popup initialFocus={closeRef} className="w-[min(92vw,44rem)]">

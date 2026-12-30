@@ -19,6 +19,7 @@ import {
 import { accountLimitsScope } from "../../features/limits/public";
 import {
   AccountActionsMenu,
+  AccountIconActions,
   AccountLifecycleControls,
   OwnConnectionIdsContext,
   ownConnectionWorkspaceUse,
@@ -502,19 +503,21 @@ export function PersonalAccountAccessView({
                         />
                       ) : null}
                       {account ? (
-                        <AccountActionsMenu label={label}>
+                        <AccountIconActions>
                           {managementActions?.(account)}
-                          {currentWorkspaceId ? (
-                            <AccountLifecycleControls
-                              account={account}
-                              context={bootstrap.scope}
-                              workspaceId={currentWorkspaceId}
-                              client={client}
-                              api={accountLifecycleApi}
-                              accessSummary={summaryBySource.get(id)}
-                            />
-                          ) : null}
-                        </AccountActionsMenu>
+                          <AccountActionsMenu label={label}>
+                            {currentWorkspaceId ? (
+                              <AccountLifecycleControls
+                                account={account}
+                                context={bootstrap.scope}
+                                workspaceId={currentWorkspaceId}
+                                client={client}
+                                api={accountLifecycleApi}
+                                accessSummary={summaryBySource.get(id)}
+                              />
+                            ) : null}
+                          </AccountActionsMenu>
+                        </AccountIconActions>
                       ) : null}
                     </>
                   }

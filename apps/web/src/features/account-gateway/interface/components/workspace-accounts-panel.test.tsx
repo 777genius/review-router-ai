@@ -236,10 +236,7 @@ test("an organization connection offers one confirmed removal and can be added b
   // The removal rereads the engine's management page in the shared client, so
   // the row's own menu offers adding it back without a page reload.
   await waitFor(() => expect(listGatewayAccounts).toHaveBeenCalled());
-  fireEvent.keyDown(screen.getByLabelText("Actions for Org MiMo"), {
-    key: "ArrowDown",
-  });
-  const add = await screen.findByRole("menuitem", {
+  const add = await screen.findByRole("button", {
     name: "Add to this workspace",
   });
   await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));

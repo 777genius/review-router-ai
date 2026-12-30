@@ -202,10 +202,11 @@ test("unions exact identities across independent pages and keeps sharing-only so
     afterSourceId: "source-page-2",
     limit: 25,
   });
-  fireEvent.keyDown(screen.getByLabelText("Actions for available"), {
-    key: "ArrowDown",
-  });
-  fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+  fireEvent.click(
+    within(screen.getByRole("row", { name: "available" })).getByRole("button", {
+      name: "Rename",
+    }),
+  );
   const rename = await screen.findByRole("dialog", {
     name: "Rename · available",
   });

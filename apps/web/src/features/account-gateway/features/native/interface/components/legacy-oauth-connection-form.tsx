@@ -293,7 +293,11 @@ export function OAuthForm({
         setOpen(next);
       }}
     >
-      <AccountMenuItem>
+      <AccountMenuItem
+        iconAction={
+          account ? { kind: "reconnect", label: reconnectText } : undefined
+        }
+      >
         <Button
           variant="ghost"
           size="sm"

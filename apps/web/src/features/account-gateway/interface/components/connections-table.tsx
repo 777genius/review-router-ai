@@ -44,7 +44,7 @@ export function ConnectionsTable({
   const insideViewport = useContext(SharedViewport);
   const showHeading = !insideViewport || !hideDuplicateHeading;
   const table = (
-    <table className="w-full min-w-[60rem] table-fixed text-left text-sm">
+    <table className="w-full min-w-[78rem] table-fixed text-left text-sm">
       <caption className="sr-only">{label}</caption>
       {/* Column widths stay aligned even when the preceding table supplies
           the visible headings for the common scroll area. */}
@@ -110,9 +110,7 @@ export function ConnectionTableRow({
         {access}
       </td>
       <td className="px-3 py-3">
-        <div className="flex flex-wrap items-start gap-1.5 [&_button]:max-w-full [&_button]:whitespace-normal">
-          {actions}
-        </div>
+        <div className="flex flex-wrap items-start gap-1.5">{actions}</div>
       </td>
     </tr>
   );
