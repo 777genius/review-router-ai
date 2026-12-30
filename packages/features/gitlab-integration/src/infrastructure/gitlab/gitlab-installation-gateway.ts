@@ -330,27 +330,26 @@ export class GitLabInstallationGateway
   /** A matching name is only a conflict, never proof that the branch is ours. */
   async assertNoUnclaimedManagedBranch(projectId: string): Promise<void> {
     this.assertProductOAuthProject(projectId);
-    for (let page = 1; page <= 11; page++) {
-      const rows: unknown = await this.requestJson({
-        method: "GET",
-        path: `/projects/${projectId}/repository/branches?per_page=100&page=${page}`,
-      });
+    const pattern = "^reviewrouter/managed-[a-f0-9]{32}$";
+    const query = new URLSearchParams({ regex: pattern, per_page: "1" });
+    const rows: unknown = await this.requestJson({
+      method: "GET",
+      path: `/projects/${projectId}/repository/branches?${query}`,
+    });
+    if (!Array.isArray(rows))
+      throw new Error("gitlab_project_setup_repair_required");
+    if (rows.length === 0) return;
+    const managedName = new RegExp(pattern, "u");
+    for (const row of rows) {
       if (
-        !Array.isArray(rows) ||
-        rows.length > 100 ||
-        (page === 11 && rows.length)
+        !row ||
+        typeof row !== "object" ||
+        typeof row.name !== "string" ||
+        !managedName.test(row.name)
       )
         throw new Error("gitlab_project_setup_repair_required");
-      for (const row of rows) {
-        if (!row || typeof row !== "object" || typeof row.name !== "string")
-          throw new Error("gitlab_project_setup_repair_required");
-        if (/^reviewrouter\/managed-[a-f0-9]{32}$/u.test(row.name))
-          throw new Error("gitlab_branch_conflict");
-      }
-      // A provider may return a short page before the end.
-      if (rows.length === 0) return;
     }
-    throw new Error("gitlab_project_setup_repair_required");
+    throw new Error("gitlab_branch_conflict");
   }
 
   /** Check the immutable base and the standalone managed CI before claiming

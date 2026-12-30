@@ -58,8 +58,8 @@ database receipt and credential custody. Do not adopt, reset or delete the
 branch based only on its name. Resume setup with the original receipt only
 after its identity and the external state have been verified; if the receipt
 cannot be recovered, reconcile the exact old resources with their owner before
-starting a new setup. An incomplete or excessively large branch listing also
-requires review rather than an assumed clean project.
+starting a new setup. ReviewRouter asks GitLab for matching branch names only.
+A malformed or unverifiable response also requires review.
 
 `create_pending` and `protect_pending` belong to first-time setup, not to the
 update. Run setup of the project again as the same person; it reconciles the
