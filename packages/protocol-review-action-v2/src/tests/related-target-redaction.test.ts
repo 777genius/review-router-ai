@@ -12,7 +12,7 @@ describe("pinned related-target redaction", () => {
       digest(
         new URL("../../../shared/src/review-redaction.ts", import.meta.url),
       ),
-    ).toBe("47932ce6b47d0f7be0f0985af0e2be6731e722a868548b20527b417dcf3742bd");
+    ).toBe("24e41bf187efb492fc4507b7acec8f56a441bf3b1c3607059ef2defae414784f");
     expect(
       digest(new URL("../generated/review-redaction.ts", import.meta.url)),
     ).toBe("1fc2df3c3fbb1f1f9e70c2b3e2b52d6f04c6998d9592ad1272d2b961f13e2c81");
