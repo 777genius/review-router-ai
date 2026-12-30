@@ -5,6 +5,8 @@ import { PrismaPersonalAccountOperations } from "@reviewrouter/features-provider
 import { describe, expect, it } from "vitest";
 import { createAccountsOverview } from "./accounts-overview";
 
+// Full isolated fixture: RR_ACCOUNTS_DISPOSABLE_CLUSTER=1 node --import tsx
+// scripts/check-accounts-web-role-pg17.mjs
 // Requires a disposable loopback PostgreSQL 17 database migrated from the
 // repository migrations, with the deployed runtimeGrantStatements ACL applied
 // to reviewrouter_web. The owner URL is used only for isolated fixture setup.

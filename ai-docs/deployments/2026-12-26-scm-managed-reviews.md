@@ -59,9 +59,10 @@ inventories without exposing another workspace's Codex account. The test also
 passed in a fresh disposable database after the migration handoff through
 `000224`; its restricted-role case is now in the web PostgreSQL suite. It did
 not reproduce Accounts unavailable or exercise the real login session, Gateway
-or browser. Preparing that disposable database and its runtime ACL still
-requires the steps in `scripts/self-hosted-e2e/disposable-release-role-fixture.mjs`
-and `runtimeGrantStatements`; no single bootstrap command is provided.
+or browser. On Linux with Docker, the reproducible isolated check uses
+`RR_ACCOUNTS_DISPOSABLE_CLUSTER=1 node --import tsx scripts/check-accounts-web-role-pg17.mjs`.
+It uses the existing migration handoff and runtime ACL fixtures; its synthetic
+schema-owner setup does not qualify the complete production role handoff.
 Temporary databases and containers were removed.
 
 Release qualification also has an open build-provenance gap: in a disposable
