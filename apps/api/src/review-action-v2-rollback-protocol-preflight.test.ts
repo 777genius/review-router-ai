@@ -1,4 +1,7 @@
-import { reviewActionV2SupportedContracts } from "@reviewrouter/protocol-review-action-v2";
+import {
+  reviewActionV2Pinned171Slot,
+  reviewActionV2SupportedContracts,
+} from "@reviewrouter/protocol-review-action-v2";
 import { describe, expect, it } from "vitest";
 import { ReviewProtocolVersion } from "@reviewrouter/features-review-run-control";
 import {
@@ -64,9 +67,17 @@ const baseline = {
 } as const;
 
 describe("assessRollbackProtocolCompatibility", () => {
-  it("preserves approved171 and both other compiled producer tuples in the real target inventory", () => {
+  it("preserves all five compiled producer tuples and requires each retained slot", () => {
     const contracts = reviewActionV2SupportedContracts();
-    expect(contracts).toHaveLength(3);
+    expect(contracts).toHaveLength(5);
+    expect(contracts).toContainEqual({
+      protocolVersion:
+        reviewActionV2Pinned171Slot.reviewActionV2PublishedProtocolVersion,
+      schemaDigest:
+        reviewActionV2Pinned171Slot.reviewActionV2PublishedSchemaDigest,
+      canonicalizerDigest:
+        reviewActionV2Pinned171Slot.reviewActionV2CanonicalizerDigest,
+    });
     const attestations = contracts.map((contract, index) => ({
       ...contract,
       producerReleaseId: `release-${index}`,
@@ -85,14 +96,16 @@ describe("assessRollbackProtocolCompatibility", () => {
     expect(assessRollbackProtocolCompatibility(input).status).toBe(
       "compatible",
     );
-    expect(
-      assessRollbackProtocolCompatibility({
-        ...input,
-        targetContracts: contracts.filter(
-          (contract) => !contract.canonicalizerDigest.startsWith("95a433"),
-        ),
-      }).status,
-    ).toBe("protocol_incompatible");
+    for (const missingContract of contracts) {
+      expect(
+        assessRollbackProtocolCompatibility({
+          ...input,
+          targetContracts: contracts.filter(
+            (contract) => contract !== missingContract,
+          ),
+        }).status,
+      ).toBe("protocol_incompatible");
+    }
   });
 
   it("proves a rollback when the target supports channel, runs and producers", () => {
