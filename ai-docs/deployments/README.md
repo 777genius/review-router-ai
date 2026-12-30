@@ -1,6 +1,6 @@
 # Deployment tasks
 
-[Automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md) — pending Web rollout and verification.
+[Automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md) — Web revision installed; automatic collection and browser verification pending.
 
 [SEO guides and GA4 landing measurement](2026-12-27-seo-ga4.md) — historical consent-based record; consent steps superseded by [automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md).
 
