@@ -89,6 +89,11 @@ export async function installProtectedGitLabAccountProject(
       ? { expectedInstallationId: reusable.installationId }
       : {}),
   });
+  if (!reusable) {
+    await dependencies.gateway.assertNoUnclaimedManagedBranch(
+      selected.projectId,
+    );
+  }
   const base = await dependencies.gateway.inspectManagedReviewBranchBase({
     projectId: selected.projectId,
     fullName: selected.fullName,

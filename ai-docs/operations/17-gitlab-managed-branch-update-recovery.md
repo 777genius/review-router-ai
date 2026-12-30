@@ -50,6 +50,17 @@ push to a merge request and confirm a published review.
 
 ## Other states
 
+If first-time setup reports an existing managed-name branch and no reusable
+receipt exists, stop. The name alone does not establish who created or owns the
+branch. Ask the project owner to inspect its history, protection, CI variables,
+webhooks and publisher credentials, and look for the original ReviewRouter
+database receipt and credential custody. Do not adopt, reset or delete the
+branch based only on its name. Resume setup with the original receipt only
+after its identity and the external state have been verified; if the receipt
+cannot be recovered, reconcile the exact old resources with their owner before
+starting a new setup. An incomplete or excessively large branch listing also
+requires review rather than an assumed clean project.
+
 `create_pending` and `protect_pending` belong to first-time setup, not to the
 update. Run setup of the project again as the same person; it reconciles the
 branch instead of creating it twice. `gitlab_managed_branch_repair_required`

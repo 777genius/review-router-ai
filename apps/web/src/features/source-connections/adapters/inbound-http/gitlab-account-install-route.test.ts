@@ -349,6 +349,7 @@ describe("GitLab installation HTTP boundary", () => {
     "gitlab_protected_ci_merge_conflict",
     "gitlab_protected_ci_changed",
     "gitlab_project_variable_conflict",
+    "gitlab_branch_conflict",
     "gitlab_repository_installation_conflict",
   ])("returns an actionable setup conflict (%s)", async (code) => {
     mocks.install.mockRejectedValueOnce(new Error(code));

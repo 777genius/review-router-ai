@@ -34,6 +34,7 @@ function fixture() {
   };
   const gateway = {
     resolveSelectedAccountProject: vi.fn().mockResolvedValue(project),
+    assertNoUnclaimedManagedBranch: vi.fn(),
     inspectManagedReviewBranchBase: vi
       .fn()
       .mockResolvedValue({ baseSha: "b".repeat(40), baseHasRootCi: true }),
@@ -155,6 +156,19 @@ function fixture() {
   };
 }
 describe("protected GitLab account installation", () => {
+  it("stops before setup mutations when an unclaimed managed-name branch exists", async () => {
+    const f = fixture();
+    f.gateway.assertNoUnclaimedManagedBranch.mockRejectedValueOnce(
+      new Error("gitlab_branch_conflict"),
+    );
+    await expect(f.run()).rejects.toThrow("gitlab_branch_conflict");
+    expect(f.gateway.inspectManagedReviewBranchBase).not.toHaveBeenCalled();
+    expect(f.journal.begin).not.toHaveBeenCalled();
+    expect(f.accounts.createAccount).not.toHaveBeenCalled();
+    expect(f.gateway.createProjectReviewVariable).not.toHaveBeenCalled();
+    expect(f.branch.create).not.toHaveBeenCalled();
+    expect(f.webhook.ensure).not.toHaveBeenCalled();
+  });
   it("repairs a failed webhook after installation without creating another bot", async () => {
     const f = fixture();
     f.webhook.ensure.mockRejectedValueOnce(
@@ -177,6 +191,7 @@ describe("protected GitLab account installation", () => {
     await expect(f.run()).resolves.toMatchObject({
       result: { mode: "protected_setup_ready" },
     });
+    expect(f.gateway.assertNoUnclaimedManagedBranch).toHaveBeenCalledTimes(1);
     expect(f.accounts.createAccount).toHaveBeenCalledOnce();
     expect(f.accounts.createToken).toHaveBeenCalledOnce();
     expect(f.webhook.ensure).toHaveBeenCalledTimes(2);

@@ -53,7 +53,6 @@ export function GitLabAccountSetup({
   instance,
 }: {
   readonly projectId: string;
-  /** A self-managed instance; GitLab.com when absent. */
   readonly instance?:
     | { readonly id: string; readonly baseUrl: string }
     | undefined;
@@ -359,6 +358,8 @@ export function GitLabAccountSetup({
             "The protected branch changed during setup. Retry to use its current CI configuration.",
           gitlab_managed_branch_repair_required:
             "The ReviewRouter review branch needs repair before setup can continue.",
+          gitlab_branch_conflict:
+            "A branch with a ReviewRouter-managed name already exists. Ask the project owner to review the existing setup before continuing.",
           gitlab_managed_branch_update_required:
             "ReviewRouter is updating this project's review branch to the current runtime. Try again in a few minutes.",
           gitlab_runner_tag_invalid:

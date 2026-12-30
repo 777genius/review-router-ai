@@ -140,6 +140,7 @@ export interface GitLabProtectedInstallationInventory {
 }
 
 export interface GitLabProtectedInstallationGateway {
+  assertNoUnclaimedManagedBranch(projectId: string): Promise<void>;
   resolveSelectedAccountProject(input: {
     readonly projectId: string;
     readonly externalUserId: string;

@@ -327,6 +327,32 @@ export class GitLabInstallationGateway
     };
   }
 
+  /** A matching name is only a conflict, never proof that the branch is ours. */
+  async assertNoUnclaimedManagedBranch(projectId: string): Promise<void> {
+    this.assertProductOAuthProject(projectId);
+    for (let page = 1; page <= 11; page++) {
+      const rows: unknown = await this.requestJson({
+        method: "GET",
+        path: `/projects/${projectId}/repository/branches?per_page=100&page=${page}`,
+      });
+      if (
+        !Array.isArray(rows) ||
+        rows.length > 100 ||
+        (page === 11 && rows.length)
+      )
+        throw new Error("gitlab_project_setup_repair_required");
+      for (const row of rows) {
+        if (!row || typeof row !== "object" || typeof row.name !== "string")
+          throw new Error("gitlab_project_setup_repair_required");
+        if (/^reviewrouter\/managed-[a-f0-9]{32}$/u.test(row.name))
+          throw new Error("gitlab_branch_conflict");
+      }
+      // A provider may return a short page before the end.
+      if (rows.length === 0) return;
+    }
+    throw new Error("gitlab_project_setup_repair_required");
+  }
+
   /** Check the immutable base and the standalone managed CI before claiming
    * a branch. The caller must journal the claim before any provider mutation. */
   async inspectManagedReviewBranchBase(input: {

@@ -425,6 +425,7 @@ async function installPost(
       "gitlab_protected_ci_merge_conflict",
       "gitlab_protected_ci_changed",
       "gitlab_managed_branch_repair_required",
+      "gitlab_branch_conflict",
       "gitlab_managed_branch_update_required",
       "gitlab_runner_tag_invalid",
       "gitlab_runner_tag_unchangeable",

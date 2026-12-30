@@ -92,6 +92,35 @@ const input = {
   runtimeImage: image,
 };
 describe("protected GitLab setup preflight", () => {
+  it("finds a managed-name branch on a later page without claiming ownership", async () => {
+    const f = fixture();
+    f.fetchImpl.mockImplementation(async (url) => {
+      const page = new URL(String(url)).searchParams.get("page");
+      return Response.json(
+        page === "1"
+          ? [{ name: "main" }]
+          : [{ name: `reviewrouter/managed-${"a".repeat(32)}` }],
+      );
+    });
+    await expect(
+      f.gateway.assertNoUnclaimedManagedBranch("42"),
+    ).rejects.toThrow("gitlab_branch_conflict");
+    expect(f.fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("requires an explicit empty page and fails closed on malformed data", async () => {
+    const f = fixture();
+    f.fetchImpl.mockResolvedValueOnce(Response.json([{ name: "main" }]));
+    f.fetchImpl.mockResolvedValueOnce(Response.json([]));
+    await expect(
+      f.gateway.assertNoUnclaimedManagedBranch("42"),
+    ).resolves.toBeUndefined();
+    const invalid = fixture();
+    invalid.fetchImpl.mockResolvedValueOnce(Response.json([{ name: null }]));
+    await expect(
+      invalid.gateway.assertNoUnclaimedManagedBranch("42"),
+    ).rejects.toThrow("gitlab_project_setup_repair_required");
+  });
   it("checks a standalone managed configuration without altering the project's existing jobs", async () => {
     const f = fixture({ content: "deploy:\n  script: echo deploy\n" });
     await expect(

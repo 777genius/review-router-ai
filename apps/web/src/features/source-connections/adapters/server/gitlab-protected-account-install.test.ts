@@ -35,6 +35,7 @@ function fixture() {
   };
   const gateway = {
     resolveSelectedAccountProject: vi.fn().mockResolvedValue(project),
+    assertNoUnclaimedManagedBranch: vi.fn(),
     inspectManagedReviewBranchBase: vi
       .fn()
       .mockResolvedValue({ baseSha: "b".repeat(40), baseHasRootCi: true }),
