@@ -554,31 +554,41 @@ describe("dashboard server loading boundaries", () => {
     },
   );
 
-  it("renders reconnect after an ambiguous refresh without offering token replay", async () => {
-    spies.repositories.mockResolvedValueOnce([]);
-    const data = await loadDashboardSectionData(workspace, "policy", access);
-    const html = renderToStaticMarkup(
-      <WorkspaceCard
-        data={data}
-        mutationsEnabled
-        selectedSection="policy"
-        params={{}}
-        workspaceKey="acme"
-        appInstallUrl={null}
-        modelOptions={[]}
-        repositoryAccess={{
-          ...access,
-          status: "token_refresh_failed",
-          errorCode: "github_user_token_refresh_reauthorization_required",
-        }}
-      />,
-    );
-    expect(html).toContain("Reconnect GitHub");
-    expect(html).not.toMatch(/Refresh (?:GitHub )?access/);
-    expect(html).not.toContain(
+  it.each([
+    ["token_missing", undefined, "Connect GitHub"],
+    [
+      "token_refresh_failed",
       "github_user_token_refresh_reauthorization_required",
-    );
-  });
+      "Reconnect GitHub",
+    ],
+  ] as const)(
+    "renders the consent action for %s without offering a refresh",
+    async (status, errorCode, label) => {
+      spies.repositories.mockResolvedValueOnce([]);
+      const data = await loadDashboardSectionData(workspace, "policy", access);
+      const html = renderToStaticMarkup(
+        <WorkspaceCard
+          data={data}
+          mutationsEnabled
+          selectedSection="policy"
+          params={{}}
+          workspaceKey="acme"
+          appInstallUrl={null}
+          modelOptions={[]}
+          repositoryAccess={{
+            ...access,
+            status,
+            ...(errorCode ? { errorCode } : {}),
+          }}
+        />,
+      );
+      expect(html).toMatch(
+        new RegExp(`<a[^>]*href="/account/repositories"[^>]*>${label}</a>`),
+      );
+      expect(html).not.toMatch(/Refresh (?:GitHub )?access/);
+      if (errorCode) expect(html).not.toContain(errorCode);
+    },
+  );
 
   it("gives the same support action in the empty dashboard without exposing the internal cause", async () => {
     identity.scope.mockResolvedValueOnce({

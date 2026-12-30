@@ -20,6 +20,7 @@ export function describeAccountSourceStatus(
   const consent = facts.provider === "github" ? githubConsent : null;
   if (
     facts.needingAttention > 0 ||
+    (facts.installations > 0 && consent === "missing") ||
     consent === "reconnect-required" ||
     consent === "conflict"
   )

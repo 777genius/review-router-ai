@@ -9,7 +9,10 @@ import {
   getGitHubAppInstallUrl,
   gitLabInstancesConfiguration,
 } from "../../../source-connections/server";
-import { describeAccountSourceStatus } from "../../application/account-source-status";
+import {
+  describeAccountSourceStatus,
+  type GitHubConsentState,
+} from "../../application/account-source-status";
 import { loadAccountSources } from "../../server";
 import { GitHubConsentControls } from "./github-consent-controls";
 import { GitLabAccountControls } from "./gitlab-account-controls";
@@ -50,8 +53,9 @@ const gitlabNotices: Readonly<Record<string, string>> = {
 };
 
 function githubConsentCopy(
-  state: string,
-  login: string | null | undefined,
+  state: GitHubConsentState,
+  login: string | null,
+  hasInstallation: boolean,
 ): string {
   if (state === "connected")
     return `Your own GitHub consent is active${login ? ` as ${login}` : ""}.`;
@@ -59,7 +63,11 @@ function githubConsentCopy(
     return "Reconnect GitHub to renew your consent.";
   if (state === "conflict")
     return "GitHub ownership needs review. Contact support before changing this connection.";
-  return "GitHub is not connected.";
+  const nextStep =
+    "Connect your GitHub account so ReviewRouter can check which repositories you can manage.";
+  return hasInstallation
+    ? `The GitHub App is installed. ${nextStep}`
+    : nextStep;
 }
 
 export async function AccountRepositoriesPage({
@@ -116,7 +124,7 @@ export async function AccountRepositoriesPage({
           entry,
           github ? githubConnection.state : null,
         );
-        const connected = entry.installations > 0;
+        const hasInstallation = entry.installations > 0;
         return (
           <section
             key={entry.provider}
@@ -133,7 +141,7 @@ export async function AccountRepositoriesPage({
                   {providerLabels[entry.provider]}
                 </h3>
                 <Badge size="xs" tone={state.tone}>
-                  {!github && gitlabConnection && !connected
+                  {!github && gitlabConnection && !hasInstallation
                     ? "No installed repositories"
                     : state.label}
                 </Badge>
@@ -146,9 +154,8 @@ export async function AccountRepositoriesPage({
                   {githubConsentCopy(
                     githubConnection.state,
                     githubConnection.login,
-                  )}{" "}
-                  App access, selected repositories and your permissions are
-                  checked separately on the dashboard.
+                    hasInstallation,
+                  )}
                 </p>
               ) : null}
             </div>

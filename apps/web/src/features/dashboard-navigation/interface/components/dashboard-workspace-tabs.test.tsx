@@ -113,7 +113,7 @@ describe("Compact workspace dropdown", () => {
   });
 });
 
-it("shows the GitLab logo for a namespace before its first installation", () => {
+it("shows the only workspace with its GitLab logo before its first installation", async () => {
   render(
     <WorkspaceSwitcher
       part="tabs"
@@ -122,18 +122,6 @@ it("shows the GitLab logo for a namespace before its first installation", () => 
       appInstallUrl={null}
       pendingOrganizationInstallRequest={null}
       workspaces={[
-        {
-          workspace: {
-            id: "personal",
-            name: "@rrtester",
-            slug: "personal",
-            installations: [],
-            gitLabInstallations: [],
-            auditEvents: [],
-          },
-          repositoryCount: 0,
-          hasWorkspaceWideAccess: true,
-        },
         {
           workspace: {
             id: "namespace",
@@ -151,10 +139,16 @@ it("shows the GitLab logo for a namespace before its first installation", () => 
     />,
   );
 
-  const tab = screen.getByRole("tab", { name: /r09.*0 repos/ });
+  const tab = screen.getByRole("tab", { name: /r09.*0 repos/, selected: true });
   expect(tab.querySelector("img")?.getAttribute("src")).toBe(
     "/service-icons/gitlab.svg",
   );
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Workspace" }));
+  expect(
+    await screen.findByRole("option", { name: /r09.*0 repos/, selected: true }),
+  ).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Add workspace" })).toBeTruthy();
 });
 
 it("shows a GitLab namespace avatar and falls back to its logo if loading fails", () => {

@@ -65,7 +65,11 @@ export async function runConnectionJourney(input: {
     .waitFor();
   assert.equal(await page.getByRole("status").count(), 0);
   await page.goto(input.origin + "/account/repositories");
-  await page.getByText("GitHub is not connected.", { exact: false }).waitFor();
+  const github = page.getByRole("region", { name: "GitHub", exact: true });
+  await github.getByText("Needs attention", { exact: true }).waitFor();
+  await github
+    .getByText("The GitHub App is installed.", { exact: false })
+    .waitFor();
   const connect = page.getByRole("button", {
     name: "Connect GitHub",
     exact: true,
