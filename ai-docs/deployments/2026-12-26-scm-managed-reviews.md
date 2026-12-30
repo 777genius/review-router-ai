@@ -49,6 +49,17 @@ found. The latter does not establish branch ownership or close races with an
 external writer. On exact commit `584a84945245dc2056526273e4c1c20417d99923`,
 web typecheck, targeted lint and 111 tests across six affected suites passed;
 no live retry was performed.
+Commit `be2678b18` replaces the initial 1,000-branch scan limit with GitLab's
+filtered branch API; 62 focused tests, package typecheck and lint passed. This
+was not tested against a live instance in this attempt.
+
+A follow-up PostgreSQL 17.10 test used the deployed web-role grants against
+a disposable schema snapshot: a GitLab workspace with no account binding
+returned empty workspace and personal inventories without exposing another
+workspace's Codex account. This did not reproduce Accounts unavailable and
+did not exercise the real login session, Gateway or browser. A clean migration
+fixture was not completed, so this one-off snapshot check is not part of the
+reproducible suite. The temporary database and containers were removed.
 
 Release qualification also has an open build-provenance gap: in a disposable
 Action fixture based on `a02d68ad7d7cc2ba57677bdd8034358192d5172c`, replacing
