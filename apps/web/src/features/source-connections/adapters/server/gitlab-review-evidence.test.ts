@@ -92,12 +92,17 @@ describe("GitLab publication evidence", () => {
   });
   it("keeps a success historical when equally timed latest executions are ambiguous", async () => {
     // The SQL projection fails closed when the maximum creation timestamp ties.
-    const $queryRaw = vi.fn().mockResolvedValue([{
-      ...row,
-      success_is_current_generation: false,
-      latest_execution_state: "completed",
-    }]);
-    const results = await readGitLabReviewEvidence({ ...scope, prisma: { $queryRaw } });
+    const $queryRaw = vi.fn().mockResolvedValue([
+      {
+        ...row,
+        success_is_current_generation: false,
+        latest_execution_state: "completed",
+      },
+    ]);
+    const results = await readGitLabReviewEvidence({
+      ...scope,
+      prisma: { $queryRaw },
+    });
     expect(results.get(repo.id)?.latestSuccess).toMatchObject({
       currentConfiguration: true,
       currentGeneration: false,
@@ -108,14 +113,19 @@ describe("GitLab publication evidence", () => {
     async (execution) => {
       // The SQL projection reports no current-generation proof when the last
       // successful execution differs from the latest repository execution.
-      const $queryRaw = vi.fn().mockResolvedValue([{
-        ...row,
-        merge_request_number: 9,
-        success_is_current_generation: false,
-        latest_execution_state: execution,
-        latest_completion_state: null,
-      }]);
-      const results = await readGitLabReviewEvidence({ ...scope, prisma: { $queryRaw } });
+      const $queryRaw = vi.fn().mockResolvedValue([
+        {
+          ...row,
+          merge_request_number: 9,
+          success_is_current_generation: false,
+          latest_execution_state: execution,
+          latest_completion_state: null,
+        },
+      ]);
+      const results = await readGitLabReviewEvidence({
+        ...scope,
+        prisma: { $queryRaw },
+      });
       expect(results.get(repo.id)).toMatchObject({
         latestSuccess: {
           url: "https://gitlab.example/team/subgroup/project/-/merge_requests/9",

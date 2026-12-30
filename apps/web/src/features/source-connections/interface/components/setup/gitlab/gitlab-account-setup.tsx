@@ -163,16 +163,16 @@ export function GitLabAccountSetup({
     (ReviewStatus & { projectId: string }) | null
   >(null);
   const exactRepositoryId =
-    reviewStatus?.projectId === projectId ? reviewStatus.repositoryId : undefined;
+    reviewStatus?.projectId === projectId
+      ? reviewStatus.repositoryId
+      : undefined;
   const projectSettingsHref =
     project.kind === "ready" && project.projectId === projectId && target
       ? `/dashboard?${new URLSearchParams({
           workspace: target.workspaceSlug,
           section: "repositories",
           repository: project.fullName,
-          ...(exactRepositoryId
-            ? { repository_id: exactRepositoryId }
-            : {}),
+          ...(exactRepositoryId ? { repository_id: exactRepositoryId } : {}),
         })}`
       : null;
   const [statusAttempt, setStatusAttempt] = useState(0);
@@ -524,8 +524,8 @@ export function GitLabAccountSetup({
             projectSettingsHref ? (
               <>
                 <p>
-                  Open this project in Repositories to check access and choose
-                  a review model. You can connect an account while choosing a
+                  Open this project in Repositories to check access and choose a
+                  review model. You can connect an account while choosing a
                   provider.
                 </p>
                 {!exactRepositoryId ? (
@@ -540,7 +540,8 @@ export function GitLabAccountSetup({
             )
           ) : null}
           {reviewStatus?.projectId === projectId &&
-          target && projectSettingsHref &&
+          target &&
+          projectSettingsHref &&
           [
             "provider_incompatible",
             "account_unavailable",

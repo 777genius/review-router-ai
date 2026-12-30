@@ -23,19 +23,13 @@
     "policyDigest": "823412d1eacb67956220e532959f0104603057c88704863ca38e7cd188fda812"
   },
   "capabilityHash": "775772eb21f5afea5b05c5c86be5634ff96b064c9fc3057e537dc40d65fb639f",
-  "knownWorkSlotIds": [
-    "slot-discovery",
-    "slot-lifecycle",
-    "slot-pair"
-  ],
+  "knownWorkSlotIds": ["slot-discovery", "slot-lifecycle", "slot-pair"],
   "manifest": {
     "manifestVersion": 3,
     "assignments": [
       {
         "workSlotId": "slot-discovery",
-        "paths": [
-          "src/a.ts"
-        ]
+        "paths": ["src/a.ts"]
       },
       {
         "workSlotId": "slot-lifecycle",
@@ -46,9 +40,7 @@
         "paths": []
       }
     ],
-    "eligiblePaths": [
-      "src/a.ts"
-    ],
+    "eligiblePaths": ["src/a.ts"],
     "uncoveredPaths": [],
     "excludedPaths": [],
     "lifecyclePlan": {
@@ -99,9 +91,7 @@
         {
           "workSlotId": "slot-lifecycle",
           "packetHash": "7426afc489d0eef99a0b438def226ad139f752350c25cf2c04900281afbb79e0",
-          "targetIds": [
-            "target-1"
-          ],
+          "targetIds": ["target-1"],
           "lifecycleTargetSetHash": "60cc985b72db678ef5854d33b16d22036e7407b3a6c5e9330f7dd20f21ee8d52",
           "liveLifecycleStateHash": "4ba69735ca53765ed6a709edb56c6ea236b7193a3b29a6b390c346f0f4340e4e"
         }
@@ -141,9 +131,7 @@
       ],
       "assignment": {
         "workSlotId": "slot-pair",
-        "targetIds": [
-          "target-1"
-        ]
+        "targetIds": ["target-1"]
       }
     }
   },

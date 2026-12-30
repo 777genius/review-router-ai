@@ -513,13 +513,31 @@ describe("application database release-authority isolation", () => {
 
 describe("canonical exclusive release migration caller", () => {
   it("restricts the v2 GitLab evidence projection to web", () => {
-    const grants = runtimeGrantSql(resolveReleaseMigrationConfiguration(environment()));
-    const blocks = grants.match(/DO \$gitlab_instance_registry_acl\$[\s\S]*?\$gitlab_instance_registry_acl\$;/gu);
+    const grants = runtimeGrantSql(
+      resolveReleaseMigrationConfiguration(environment()),
+    );
+    const blocks = grants.match(
+      /DO \$gitlab_instance_registry_acl\$[\s\S]*?\$gitlab_instance_registry_acl\$;/gu,
+    );
     expect(blocks).toHaveLength(3);
     for (const block of blocks ?? [])
-      expect(block).toContain("REVOKE ALL ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[])");
-    expect(blocks?.filter((block) => block.includes("GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[])")).length).toBe(1);
-    expect(blocks?.find((block) => block.includes("GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[])"))).toContain("reviewrouter_web");
+      expect(block).toContain(
+        "REVOKE ALL ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[])",
+      );
+    expect(
+      blocks?.filter((block) =>
+        block.includes(
+          "GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[])",
+        ),
+      ).length,
+    ).toBe(1);
+    expect(
+      blocks?.find((block) =>
+        block.includes(
+          "GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[])",
+        ),
+      ),
+    ).toContain("reviewrouter_web");
   });
   it("grants read-only hold access to runtime and insertion only to API", () => {
     const grants = runtimeGrantSql(

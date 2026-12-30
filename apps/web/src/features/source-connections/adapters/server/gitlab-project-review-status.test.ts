@@ -18,7 +18,9 @@ vi.mock("./gitlab-review-evidence", () => ({
   readGitLabReviewEvidence: vi.fn(async () => new Map()),
 }));
 vi.mock("@reviewrouter/features-review-config", () => ({
-  resolveEffectiveReviewConfigurations: vi.fn(async () => ({ repositories: new Map() })),
+  resolveEffectiveReviewConfigurations: vi.fn(async () => ({
+    repositories: new Map(),
+  })),
 }));
 vi.mock("@reviewrouter/features-review-config/composition", () => ({
   PrismaReviewPolicyHeadReader: class {},
@@ -36,21 +38,52 @@ describe("GitLab project review status identity", () => {
     authorizationId: "grant-1",
   };
   it("returns only the uniquely scoped repository identifier", async () => {
-    const findMany = vi.fn().mockResolvedValue([
-      { id: "repo-42", provider: "gitlab", sourceBaseUrl: scope.sourceBaseUrl, fullName: "team/project" },
-    ]);
-    const result = await readGitLabProjectReviewStatus({ repositoryConnection: { findMany } } as never, scope);
-    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { retiredAt: null, workspaceId: scope.workspaceId, provider: "gitlab", sourceBaseUrl: scope.sourceBaseUrl, externalRepositoryId: scope.projectId },
-    }));
+    const findMany = vi
+      .fn()
+      .mockResolvedValue([
+        {
+          id: "repo-42",
+          provider: "gitlab",
+          sourceBaseUrl: scope.sourceBaseUrl,
+          fullName: "team/project",
+        },
+      ]);
+    const result = await readGitLabProjectReviewStatus(
+      { repositoryConnection: { findMany } } as never,
+      scope,
+    );
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          retiredAt: null,
+          workspaceId: scope.workspaceId,
+          provider: "gitlab",
+          sourceBaseUrl: scope.sourceBaseUrl,
+          externalRepositoryId: scope.projectId,
+        },
+      }),
+    );
     expect(result).toMatchObject({ repositoryId: "repo-42" });
   });
   it("does not select an identifier from an ambiguous scoped result", async () => {
     const findMany = vi.fn().mockResolvedValue([
-      { id: "a", provider: "gitlab", sourceBaseUrl: scope.sourceBaseUrl, fullName: "team/project" },
-      { id: "b", provider: "gitlab", sourceBaseUrl: scope.sourceBaseUrl, fullName: "team/project" },
+      {
+        id: "a",
+        provider: "gitlab",
+        sourceBaseUrl: scope.sourceBaseUrl,
+        fullName: "team/project",
+      },
+      {
+        id: "b",
+        provider: "gitlab",
+        sourceBaseUrl: scope.sourceBaseUrl,
+        fullName: "team/project",
+      },
     ]);
-    const result = await readGitLabProjectReviewStatus({ repositoryConnection: { findMany } } as never, scope);
+    const result = await readGitLabProjectReviewStatus(
+      { repositoryConnection: { findMany } } as never,
+      scope,
+    );
     expect(result).not.toHaveProperty("repositoryId");
   });
 });

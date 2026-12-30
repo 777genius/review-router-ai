@@ -17,10 +17,8 @@ export const accountsCopy = {
   usedHere: "Used in this workspace",
   notAddedHere: "Not added to this workspace",
   addHere: "Add to this workspace",
-  addHereAdminsOnly:
-    "Only workspace owners and admins can add accounts here.",
-  noConnections:
-    "No accounts yet. Connect an account to use it for reviews.",
+  addHereAdminsOnly: "Only workspace owners and admins can add accounts here.",
+  noConnections: "No accounts yet. Connect an account to use it for reviews.",
   access: "Access",
   add: "Add account",
   connect: "Connect account",

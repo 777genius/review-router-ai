@@ -218,24 +218,33 @@ describe("selected GitLab project setup", () => {
     ).toBeNull();
   });
   it("lets a project member reach settings while the editor checks permissions", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
-      projectId: "42",
-      fullName: "team/project",
-      target: { ...target, canManage: false },
-      reviewStatus: {
-        mode: "review_status",
-        status: "active",
-        repositoryId: "repo-42",
-        presentation: {
-          label: "Review configuration required",
-          detail: "Select an available model.",
-          reason: "configuration_required",
-        },
-      },
-    })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          projectId: "42",
+          fullName: "team/project",
+          target: { ...target, canManage: false },
+          reviewStatus: {
+            mode: "review_status",
+            status: "active",
+            repositoryId: "repo-42",
+            presentation: {
+              label: "Review configuration required",
+              detail: "Select an available model.",
+              reason: "configuration_required",
+            },
+          },
+        }),
+      ),
+    );
     render(<GitLabAccountSetup {...props} />);
     expect(await screen.findByText(/check access and choose/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Review project settings" }).getAttribute("href")).toContain("repository_id=repo-42");
+    expect(
+      screen
+        .getByRole("link", { name: "Review project settings" })
+        .getAttribute("href"),
+    ).toContain("repository_id=repo-42");
   });
   it.each([
     ["https://gitlab.com/team/project/-/merge_requests/9", true],
@@ -294,11 +303,7 @@ describe("selected GitLab project setup", () => {
       "Check the saved model in project settings.",
       true,
     ],
-    [
-      "configuration_required",
-      "Select a model for this project.",
-      true,
-    ],
+    ["configuration_required", "Select a model for this project.", true],
   ] as const)(
     "uses the server’s next step for %s without offering a second provider",
     async (reason, detail, repair) => {

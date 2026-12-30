@@ -25,9 +25,7 @@
               "severity": "major",
               "title": "Unhandled error",
               "message": "The error is ignored.",
-              "evidence": [
-                "return err"
-              ],
+              "evidence": ["return err"],
               "path": "src/a.ts",
               "startLine": 3,
               "endLine": 3,
@@ -66,9 +64,7 @@
               "severity": "major",
               "title": "Unhandled error",
               "message": "The error is ignored.",
-              "evidence": [
-                "return err"
-              ],
+              "evidence": ["return err"],
               "path": "src/a.ts",
               "startLine": 3,
               "endLine": 3,
