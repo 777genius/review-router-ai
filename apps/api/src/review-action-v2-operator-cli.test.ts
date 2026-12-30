@@ -133,6 +133,37 @@ describe("review action v2 operator CLI", () => {
     expect(JSON.stringify(result)).not.toContain(credential);
     const directory = mkdtempSync(join(tmpdir(), "producer-cli-"));
     try {
+      const keyPath = join(directory, "key.pem");
+      writeFileSync(keyPath, "private-file-marker");
+      delete environment.GITHUB_APP_PRIVATE_KEY;
+      environment.GITHUB_APP_PRIVATE_KEY_FILE = keyPath;
+      expect(inspectEnvironment(environment).missing).not.toContain(
+        "GITHUB_APP_PRIVATE_KEY",
+      );
+      expect(JSON.stringify(inspectEnvironment(environment))).not.toContain(
+        "private-file-marker",
+      );
+      environment.GITHUB_APP_PRIVATE_KEY_FILE = join(directory, "missing-key");
+      expect(inspectEnvironment(environment).invalid).toContain(
+        "GITHUB_APP_PRIVATE_KEY_FILE",
+      );
+      environment.GITHUB_APP_PRIVATE_KEY_FILE = directory;
+      expect(inspectEnvironment(environment).invalid).toContain(
+        "GITHUB_APP_PRIVATE_KEY_FILE",
+      );
+      expect(JSON.stringify(inspectEnvironment(environment))).not.toContain(
+        directory,
+      );
+      environment.GITHUB_APP_PRIVATE_KEY_B64 = "existing-b64";
+      expect(inspectEnvironment(environment).invalid).not.toContain(
+        "GITHUB_APP_PRIVATE_KEY_FILE",
+      );
+      delete environment.GITHUB_APP_PRIVATE_KEY_B64;
+      delete environment.GITHUB_APP_PRIVATE_KEY_FILE;
+      expect(inspectEnvironment(environment).missing).toContain(
+        "GITHUB_APP_PRIVATE_KEY",
+      );
+      environment.GITHUB_APP_PRIVATE_KEY = "private-key";
       const path = join(directory, "registry.json");
       writeFileSync(path, "[]");
       delete environment.REVIEW_ROUTER_REVIEW_V2_PRODUCER_RELEASE_ATTESTATIONS_JSON;

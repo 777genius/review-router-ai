@@ -1,3 +1,4 @@
+import { readGitHubAppPrivateKey } from "@reviewrouter/platform-config";
 import {
   parseProducerPrDescriptionProfile,
   parseProducerRelatedTargetProfile,
@@ -1218,8 +1219,12 @@ export function inspectEnvironment(
   env: Readonly<Record<string, string | undefined>>,
 ) {
   const missing = requiredRuntimeEnv.filter((name) => !env[name]?.trim());
-  if (!readPrivateKey(env)) missing.push("GITHUB_APP_PRIVATE_KEY");
   const invalid: string[] = [];
+  try {
+    if (!readPrivateKey(env)?.trim()) missing.push("GITHUB_APP_PRIVATE_KEY");
+  } catch {
+    invalid.push("GITHUB_APP_PRIVATE_KEY_FILE");
+  }
   const registry = env[reviewRunProducerReleaseAttestationsEnv];
   const registryFile = env[reviewRunProducerReleaseAttestationsFileEnv];
   if (!registry?.trim() && !registryFile?.trim()) {
@@ -1372,7 +1377,9 @@ function requiredEnv(
 
 function readPrivateKey(env: Readonly<Record<string, string | undefined>>) {
   return (
-    env.GITHUB_APP_PRIVATE_KEY?.trim() || env.GITHUB_APP_PRIVATE_KEY_B64?.trim()
+    env.GITHUB_APP_PRIVATE_KEY?.trim() ||
+    env.GITHUB_APP_PRIVATE_KEY_B64?.trim() ||
+    readGitHubAppPrivateKey(env)
   );
 }
 
