@@ -927,6 +927,29 @@ Use this order. Do not combine the steps into one blind configuration update:
 8. After persisted intents dispatch and bind to OIDC runs correctly, enable
    `REVIEW_ROUTER_REVIEW_V2_INTENT_ADMISSION_REQUIRED=1` for the cohort.
 
+A transport-only bootstrap probe can check part of the dispatch path without
+first creating an intent; it does **not** satisfy step 6. Use a disposable
+repository and its scoped GitHub App installation, not a user token or a
+production installation. First
+pin the generated workflow to the exact qualified Action commit and inspect
+that commit's reusable workflow: its identity-validation step must reject
+`pr_number: "0"` before runtime checkout, authorization, and model execution.
+With ingress still disabled, submit one `workflow_dispatch` with a unique
+synthetic request ID, `pr_number: "0"`, and a syntactically valid synthetic
+40-character head SHA. Record the dispatch response's run ID and the exact
+default-branch workflow SHA. Verify that this same run resolves the intended
+reusable workflow SHA and stops at the identity-validation step, with no
+authorization or model call. If submission outcome is unknown, reconcile that
+run before any retry. If the pinned workflow's guard or ordering differs, do
+not use this probe.
+
+This negative probe establishes only the scoped dispatch and workflow run
+identity; its synthetic head does not prove the exact head of a real review
+dispatch. Step 6 remains open until that required evidence is obtained. The
+probe also does not prove review authorization, inference, publication, or
+release attestation. Complete steps 3–5 independently. Never treat a skipped
+job, an unrelated failure, or a run on another SHA as a successful probe.
+
 Dispatch recovery is deliberately asymmetric:
 
 - Persist `reconciling_dispatch` before the single GitHub workflow dispatch POST.
