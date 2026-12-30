@@ -43,6 +43,22 @@ was uninstalled. Three test-only GHCR versions remain because deletion returned
 in `tmp/r01-e2e-evidence/status.md`; it does not close earlier independent
 binding or unknown-effect obligations recorded below. Production remains pending.
 
+Follow-up commits add redacted account-inventory failure-stage diagnostics and
+stop a first protected GitLab setup when an unclaimed managed-name branch is
+found. The latter does not establish branch ownership or close races with an
+external writer. On exact commit `584a84945245dc2056526273e4c1c20417d99923`,
+web typecheck, targeted lint and 111 tests across six affected suites passed;
+no live retry was performed.
+
+Release qualification also has an open build-provenance gap: in a disposable
+Action fixture based on `a02d68ad7d7cc2ba57677bdd8034358192d5172c`, replacing
+the committed bundle with an older one did not prevent the manifest generator
+and checker from accepting it. This does not establish that the actual `a02`
+bundle is stale. A trusted build proof bound to the exact source and bundle,
+enforced at registration and admission, remains required before promoting the
+R01 producer; a test image or an unverified caller-provided receipt is not that
+proof.
+
 ## Applicability and prerequisites
 
 Record the exact candidate SHA, trusted image digests and previous versions per environment. Verify active installations and producer bindings, available runner capacity, callback origins and dedicated test identities. Preserve the current trusted images used by existing branches. Keep the public Basic template and operator CLI until [consumer reconciliation](../operations/18-gitlab-basic-migration.md) is complete.
