@@ -38,16 +38,14 @@ describe("GitLab project review status identity", () => {
     authorizationId: "grant-1",
   };
   it("returns only the uniquely scoped repository identifier", async () => {
-    const findMany = vi
-      .fn()
-      .mockResolvedValue([
-        {
-          id: "repo-42",
-          provider: "gitlab",
-          sourceBaseUrl: scope.sourceBaseUrl,
-          fullName: "team/project",
-        },
-      ]);
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        id: "repo-42",
+        provider: "gitlab",
+        sourceBaseUrl: scope.sourceBaseUrl,
+        fullName: "team/project",
+      },
+    ]);
     const result = await readGitLabProjectReviewStatus(
       { repositoryConnection: { findMany } } as never,
       scope,
