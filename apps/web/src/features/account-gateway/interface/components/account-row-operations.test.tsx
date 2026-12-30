@@ -12,6 +12,7 @@ import { AccountRowOperations } from "./account-signin-recovery";
 import {
   AccountIconActions,
   AccountMenuItem,
+  ChooseForReviewsLink,
 } from "../../features/lifecycle/ui";
 import { Button } from "@reviewrouter/ui";
 
@@ -66,4 +67,14 @@ test("an icon action shows its tooltip on keyboard focus", async () => {
   const button = screen.getByRole("button", { name: "Rename" });
   fireEvent.focus(button);
   expect((await screen.findByRole("tooltip")).textContent).toContain("Rename");
+});
+
+test("the compact review link exposes its destination on focus", async () => {
+  render(<ChooseForReviewsLink compact workspaceId="workspace" />);
+  const link = screen.getByRole("link", { name: "Choose for reviews" });
+  expect(link.getAttribute("href")).toContain("providers");
+  fireEvent.focus(link);
+  expect((await screen.findByRole("tooltip")).textContent).toContain(
+    "Choose for reviews",
+  );
 });

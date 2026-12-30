@@ -468,7 +468,7 @@ function WorkspacePersonalRows({
                   row.readiness === "ready" &&
                   row.binding?.state === "active" &&
                   !row.binding.fencePending ? (
-                    <ChooseForReviewsLink workspaceId={workspaceId} />
+                    <ChooseForReviewsLink compact workspaceId={workspaceId} />
                   ) : null}
                   {!failed &&
                   (managementActions ||

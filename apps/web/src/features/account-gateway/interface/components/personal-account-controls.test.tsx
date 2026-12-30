@@ -9,7 +9,11 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { QueryClient, focusManager } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+} from "@tanstack/react-query";
 import type {
   PersonalAccountsApi,
   PersonalAccountsBootstrap,
@@ -18,6 +22,7 @@ import type {
 } from "../../application/personal-accounts";
 import { useContext } from "react";
 import { PersonalAccountControls } from "./personal-account-controls";
+import { WorkspaceAccess } from "./personal-account-workspace-access";
 import { refreshPersonalAccountViews } from "../state/personal-account-state";
 import { OwnConnectionIdsContext } from "../../features/lifecycle/ui";
 
@@ -35,6 +40,41 @@ const source = (id: string): PersonalSource => ({
   state: "active",
   metadataRevision: 7,
   sourceOperationPending: false,
+});
+test("disabled workspace access explains its state on keyboard focus", async () => {
+  const { api } = fixture();
+  const client = new QueryClient();
+  clients.add(client);
+  render(
+    <QueryClientProvider client={client}>
+      <WorkspaceAccess
+        scope="test"
+        source={source("one")}
+        api={api}
+        disabled
+        pendingWorkspaces={[]}
+        canAdd
+        share={vi.fn()}
+        revoke={vi.fn()}
+        currentWorkspace="workspace"
+        addToWorkspace={false}
+        message={undefined}
+        summary={undefined}
+      />
+    </QueryClientProvider>,
+  );
+  const help = screen.getByLabelText("Access: temporarily unavailable");
+  fireEvent.focus(help);
+  expect((await screen.findByRole("tooltip")).textContent).toContain(
+    "temporarily unavailable",
+  );
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Access: Personal one",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
 });
 function fixture() {
   const sources = Array.from({ length: 25 }, (_, index) =>

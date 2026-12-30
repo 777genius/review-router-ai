@@ -166,7 +166,7 @@ export function AccountGatewayOwnInventory({
               {!personal &&
               account.binding?.state === "active" &&
               !account.binding.fencePending ? (
-                <ChooseForReviewsLink workspaceId={workspaceId} />
+                <ChooseForReviewsLink compact workspaceId={workspaceId} />
               ) : null}
               <AccountIconActions>
                 {renderActions(account)}

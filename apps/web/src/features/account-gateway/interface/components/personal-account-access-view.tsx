@@ -474,6 +474,7 @@ export function PersonalAccountAccessView({
                       !usedRow.binding.fencePending &&
                       !lifecycleActivities.has(id) ? (
                         <ChooseForReviewsLink
+                          compact
                           workspaceId={currentWorkspaceId}
                         />
                       ) : null}

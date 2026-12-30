@@ -157,6 +157,28 @@ export function WorkspaceAccess({
             grant.remoteFenceDelivery === "remote_pending"),
       ),
   );
+  const accessLabel = addToWorkspace
+    ? accountsCopy.addHere
+    : accountsCopy.access;
+  const accessTrigger = (
+    <Dialog.Trigger
+      render={
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          className="size-10 min-h-10 rounded-lg p-0"
+        />
+      }
+      aria-label={`${accessLabel}: ${source.label}`}
+    >
+      {addToWorkspace ? (
+        <FolderPlus aria-hidden="true" className="size-4" />
+      ) : (
+        <Users aria-hidden="true" className="size-4" />
+      )}
+    </Dialog.Trigger>
+  );
   return (
     <Dialog.Root
       open={open}
@@ -171,23 +193,24 @@ export function WorkspaceAccess({
       <Tooltip.Provider delayDuration={180}>
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
-            <Dialog.Trigger
-              render={<Button variant="ghost" size="sm" disabled={disabled} />}
-              aria-label={`${addToWorkspace ? accountsCopy.addHere : accountsCopy.access}: ${source.label}`}
+            <span
+              className="inline-flex"
+              tabIndex={disabled ? 0 : undefined}
+              aria-label={
+                disabled ? `${accessLabel}: temporarily unavailable` : undefined
+              }
             >
-              {addToWorkspace ? (
-                <FolderPlus aria-hidden="true" className="size-4" />
-              ) : (
-                <Users aria-hidden="true" className="size-4" />
-              )}
-            </Dialog.Trigger>
+              {accessTrigger}
+            </span>
           </Tooltip.Trigger>
           <Tooltip.Portal>
             <Tooltip.Content
               sideOffset={8}
               className="z-[80] rounded-lg border border-cyan-200/20 bg-[var(--rr-surface-menu)] px-3 py-2 text-xs text-slate-200 shadow-lg"
             >
-              {addToWorkspace ? accountsCopy.addHere : accountsCopy.access}
+              {disabled
+                ? `${accessLabel}: temporarily unavailable`
+                : accessLabel}
             </Tooltip.Content>
           </Tooltip.Portal>
         </Tooltip.Root>
