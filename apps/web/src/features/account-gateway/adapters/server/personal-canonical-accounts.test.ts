@@ -1635,3 +1635,50 @@ it("keeps personal local inventory available when the first catalogue read consu
     vi.useRealTimers();
   }
 });
+
+it("logs a safe inventory stage without exception details", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const f = fixture();
+    f.delegate.list.mockRejectedValueOnce(
+      new Error("private-token secret-account"),
+    );
+    expect(await f.api.listGatewayAccounts("", null)).toEqual({
+      status: "unavailable",
+    });
+    expect(warn).toHaveBeenCalledWith(
+      "personal_account_inventory_unavailable",
+      { stage: "inventory" },
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(
+      /private-token|secret-account|user-u/,
+    );
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+it("distinguishes session failure from inventory failure without details", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const f = fixture();
+    const api = createPersonalCanonicalAccounts({
+      ...f.input,
+      authorizeUser: async () => {
+        throw new Error("private-session-token");
+      },
+    });
+    expect(await api.listGatewayAccounts("", null)).toEqual({
+      status: "unavailable",
+    });
+    expect(warn).toHaveBeenCalledWith(
+      "personal_account_inventory_unavailable",
+      { stage: "session" },
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(
+      "private-session-token",
+    );
+  } finally {
+    warn.mockRestore();
+  }
+});
