@@ -5,7 +5,7 @@
 - Targets — web, API, worker, PostgreSQL schema and runtime grants.
 - [Plan and acceptance matrix](../plans/2026-12-26-scm-onboarding-and-managed-reviews.md). Development baseline `d1ba2a609`. Implementation on local branch `feat/scm-managed-reviews`. No release selected.
 - Dependencies — [GitLab account connections](2026-12-13-gitlab-account-connections.md) and [repeat review verification](2026-12-26-webhook-lock-gitlab-rereview.md).
-- Last updated 2026-12-27.
+- Last updated 2026-12-30.
 
 ## Environment status
 
@@ -13,6 +13,35 @@
 | -------------------- | --------------------- | ---------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Temporary Hetzner    | Public exposure ended | Last Web `8b7ae2b0a`, API with role fix `3436db4b2`, worker from the R09 candidate | 2026-12-27 10:10    | Public tunnels expired. Web, API, worker and the isolated Gateway were stopped. Durable evidence retained. |
 | production           | `pending`             | Unknown                                                                            | Pending             | Await release qualification                                                                                |
+
+### Isolated E2E attempt, 2026-12-30
+
+The separate Hetzner Cloud test project used GitLab CE 19.7.0 and a dedicated
+runner. GitHub App installation and user consent completed for the selected
+test repository; its setup PR was merged and the dashboard reported Ready.
+The test pull request did not start a review: intent ingress was disabled,
+and its installed `workflow-v1` resolved to `6ba25b76361e430310b9783e803da926f69e2999`
+while the sole registered test producer was `a02d68ad7d7cc2ba57677bdd8034358192d5172c`.
+The documented dispatch readiness check and intent creation need a safe,
+reproducible bootstrap procedure before this is retried.
+
+Self-managed GitLab registration completed, the one-time registration PAT was
+revoked, and the test project reached `v2_active`. One merge request produced
+one intent and one protected pipeline, but no review ran: its workspace had no
+account binding or review configuration, and the Accounts view reported that
+management was unavailable. The precise failure was not established. The
+pending job and pipeline were canceled and verified before cleanup. The
+tested image digest `sha256:1959304f2627d604bc9a8376e24de9e74db2869f8f8a5949900da05fb8adb0b603`
+was an isolated test artifact without GitHub provenance, not a qualified
+production release. No live model call was established in this attempt.
+
+The three temporary Cloud servers and their six primary IPs were deleted;
+the test project subsequently reported zero resources. Temporary GitLab.com
+OAuth grants and applications were removed and the test GitHub App installation
+was uninstalled. Three test-only GHCR versions remain because deletion returned
+403 without `delete:packages`. Evidence for the self-managed attempt is retained
+in `tmp/r01-e2e-evidence/status.md`; it does not close earlier independent
+binding or unknown-effect obligations recorded below. Production remains pending.
 
 ## Applicability and prerequisites
 
