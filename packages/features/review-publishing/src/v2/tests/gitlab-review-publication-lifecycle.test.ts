@@ -100,6 +100,37 @@ describe("GitLab publication lifecycle inventory", () => {
       status: "unavailable",
     });
   });
+  it("bounds the combined streamed bytes across discussion pages", async () => {
+    const huge = "x".repeat(700_000);
+    const makeThread = (id: string, offset: number) => ({
+      id,
+      notes: [0, 1, 2].map((index) => ({
+        ...note,
+        id: offset + index,
+        body: huge,
+      })),
+    });
+    const readHead = vi.fn(async () => head);
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith("/user")) return Response.json({ id: 57 });
+      if (String(url).endsWith("&page=2"))
+        return Response.json([makeThread("d".repeat(40), 200)]);
+      return Response.json([makeThread("e".repeat(40), 100)], {
+        headers: { "x-next-page": "2" },
+      });
+    });
+    const adapter = new GitLabReviewPublicationLifecycleAdapter({
+      resolveTarget: async () => target,
+      resolveCurrentHead: readHead,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
+    });
+    await expect(adapter.resolve(scope)).resolves.toEqual({
+      status: "unavailable",
+    });
+    expect(readHead).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
   it("treats inaccessible custody as unavailable rather than a missing MR", async () => {
     const adapter = new GitLabReviewPublicationLifecycleAdapter({
       resolveTarget: async () => null,

@@ -7,6 +7,7 @@ import {
   type ReviewProtocolLimits,
   type ReviewRunCompanionDispatchClaim,
   type ProducerFindingPairProfile,
+  type ProducerRelatedTargetProfile,
 } from "@reviewrouter/features-review-run-control";
 import { PrismaReviewRunCompanionDispatchRepository } from "@reviewrouter/features-review-run-control/composition";
 import { ReviewInvocationLeasePurpose } from "@reviewrouter/features-review-executions";
@@ -48,8 +49,12 @@ export async function createReviewDispatchDatabaseFixture(
   prefix: string,
   options: {
     runtimeSnapshotCanonicalJson?: string;
+    schemaDigest?: string;
+    providerVoteIdentityHash?: string;
+    discoveryProviderKind?: "codex" | "ocr";
     modelDispatchProfile?: ReviewModelDispatchProfile;
     findingPairProfile?: ProducerFindingPairProfile;
+    relatedTargetProfile?: ProducerRelatedTargetProfile;
     lifecycleVerificationProfile?: {
       extensionId: string;
       descriptorDigest: string;
@@ -66,7 +71,8 @@ export async function createReviewDispatchDatabaseFixture(
     findingPairHoldsEnabled?: true;
   } = {},
 ) {
-  const providerVoteIdentityHash = digest(`${prefix}-vote`);
+  const providerVoteIdentityHash =
+    options.providerVoteIdentityHash ?? digest(`${prefix}-vote`);
   const sourceRunId = options.sourceRunId ?? `${prefix}-run`;
   const reviewRevisionHash = options.reviewRevisionHash ?? digest("revision");
 
@@ -142,6 +148,9 @@ export async function createReviewDispatchDatabaseFixture(
       ...(options.findingPairProfile
         ? { findingPairProfile: { ...options.findingPairProfile } }
         : {}),
+      ...(options.relatedTargetProfile
+        ? { relatedTargetProfile: { ...options.relatedTargetProfile } }
+        : {}),
       ...(options.lifecycleVerificationProfile
         ? {
             lifecycleVerificationProfile: {
@@ -159,7 +168,7 @@ export async function createReviewDispatchDatabaseFixture(
       actionCommitSha: "a".repeat(40),
       runtimeCommitSha: "b".repeat(40),
       runtimeEntrypointDigest: digest(prefix),
-      schemaDigest: digest(`${prefix}-schema`),
+      schemaDigest: options.schemaDigest ?? digest(`${prefix}-schema`),
       capabilityProfile: "exact_revision_v2",
       protocolLimitsProfileId: `${prefix}-limits`,
       operationalSloProfileId: `${prefix}-slo`,
@@ -231,13 +240,13 @@ export async function createReviewDispatchDatabaseFixture(
       trustDomain: "trusted_managed",
       producerReleaseId: `${prefix}-release`,
       selectedProtocolVersion: "review_action_v2",
-      schemaDigest: digest(`${prefix}-schema`),
+      schemaDigest: options.schemaDigest ?? digest(`${prefix}-schema`),
       protocolLimitsProfileId: `${prefix}-limits`,
       operationalSloProfileId: `${prefix}-slo`,
       mutationEpoch: 1n,
       providerVoteLanes: [
         {
-          providerKind: "codex",
+          providerKind: options.discoveryProviderKind ?? "codex",
           providerVoteIdentityHash,
         },
       ],
@@ -300,7 +309,7 @@ export async function createReviewDispatchDatabaseFixture(
       workSlotId: "discovery",
       planOrdinal: 0,
       taskKind: "finding_discovery",
-      providerKind: "codex",
+      providerKind: options.discoveryProviderKind ?? "codex",
       providerVoteIdentityHash,
       shardKey: "discovery",
       required: true,

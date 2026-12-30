@@ -9,6 +9,7 @@ import type {
   ReleaseReviewInvocationLeaseCommand,
   RenewReviewInvocationLeaseCommand,
   ReviewExecutionCommandPort,
+  ReviewExecutionAttachmentInternalContext,
   SupersedeReviewExecutionCommand,
   TerminalizeReviewWorkSlotCommand,
 } from "../ports/review-execution-ports";
@@ -32,8 +33,13 @@ export class ReviewInvocationLeaseService {
 export class ReviewObservationAttachmentService {
   constructor(private readonly commands: ReviewExecutionCommandPort) {}
 
-  attachFresh(command: AttachReviewObservationCommand) {
-    return this.commands.attachObservation(command);
+  attachFresh(
+    command: AttachReviewObservationCommand,
+    internal?: ReviewExecutionAttachmentInternalContext,
+  ) {
+    return internal
+      ? this.commands.attachObservation(command, internal)
+      : this.commands.attachObservation(command);
   }
 
   attachReusable(command: AttachReusableReviewObservationCommand) {

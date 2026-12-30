@@ -90,7 +90,7 @@ function primary(authorization: Authorization) {
     const route =
       snapshot.snapshotVersion === 3
         ? snapshot.modelDispatchCapability
-        : undefined;
+        : snapshot.modelDispatchCapabilities?.[snapshot.primaryReviewerId];
     requireFact(
       route &&
         capability.descriptorDigest ===
@@ -532,6 +532,7 @@ export function createReviewRunCompanionDispatchAdmission(
     lockSelection(
       transaction: Prisma.TransactionClient,
       authorization: ReviewRunAuthorization,
+      routeIdentityHash?: string,
     ): Promise<boolean>;
   }>,
 ) {
@@ -548,16 +549,41 @@ export function createReviewRunCompanionDispatchAdmission(
           const snapshot = parseReviewRunRuntimeSnapshot(
             authorization.runtimeSnapshotCanonicalJson,
           );
+          if (
+            snapshot?.snapshotVersion === 4 &&
+            snapshot.modelDispatchCapabilities &&
+            slot.taskKind === ReviewTaskKind.FindingDiscovery
+          )
+            requireFact(
+              (slot.providerKind === "ocr" && manifest.manifestVersion === 2) ||
+                (slot.providerKind === "codex" &&
+                  manifest.manifestVersion === 3),
+              "related_target_manifest_required",
+            );
+          const reviewer =
+            snapshot?.snapshotVersion === 4
+              ? snapshot.reviewers.find(
+                  (row) =>
+                    row.providerVoteIdentityHash ===
+                    slot.providerVoteIdentityHash,
+                )
+              : undefined;
           const route =
             snapshot?.snapshotVersion === 3
               ? snapshot.modelDispatchCapability
-              : undefined;
-          if (snapshot?.snapshotVersion === 3 && route) {
+              : reviewer && snapshot?.snapshotVersion === 4
+                ? snapshot.modelDispatchCapabilities?.[reviewer.reviewerId]
+                : undefined;
+          const agent =
+            snapshot?.snapshotVersion === 3
+              ? snapshot.agent
+              : reviewer?.agentProfile;
+          if (snapshot && route && agent) {
             requireFact(
               manifest.requestedModel === route.model &&
                 String(manifest.providerKind) === String(slot.providerKind) &&
                 String(slot.providerKind) ===
-                  String(reviewAgentExecutionProviderKind(snapshot!.agent)) &&
+                  String(reviewAgentExecutionProviderKind(agent)) &&
                 manifest.taskKindSet.length === 1 &&
                 String(manifest.taskKindSet[0]) === slot.taskKind,
               "model_dispatch_manifest_route_mismatch",

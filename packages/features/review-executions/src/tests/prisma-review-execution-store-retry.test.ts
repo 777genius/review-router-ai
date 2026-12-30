@@ -855,3 +855,62 @@ describe("staged pair input admission", () => {
     expect(query).not.toHaveBeenCalled();
   });
 });
+
+describe("staged per-invocation lease guards", () => {
+  it("isolates overlapping uses of the same raw command and clears each guard", async () => {
+    const tx = {} as never;
+    const prisma = {
+      $transaction: vi.fn(async (body: (tx: never) => Promise<unknown>) =>
+        body(tx),
+      ),
+    };
+    const store = new PrismaReviewExecutionStore(prisma as never);
+    const raw = {
+      scope: { ...scope },
+      limits: { profileId: "profile" },
+      purpose: ReviewInvocationLeasePurpose.ProviderExecution,
+      now: new Date("2026-01-01T00:00:00Z"),
+      expiresAt: new Date("2026-01-01T00:01:00Z"),
+      resultReportUntil: new Date("2026-01-01T00:02:00Z"),
+      retainUntil: new Date("2026-01-02T00:00:00Z"),
+    } as never;
+    const snapshots: any[] = [];
+    const seen: string[] = [];
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const body = vi
+      .spyOn(store as any, "acquireLeaseBodyWithinTransaction")
+      .mockImplementation(async (_tx, command: any) => {
+        snapshots.push(command);
+        await wait;
+        expect(command.scope.workspaceId).toBe("workspace-1");
+        expect(command.now.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+        return { status: ReviewInvocationLeaseAcquireStatus.Busy };
+      });
+    const makeGuard = (name: string) => ({
+      lock: vi.fn(async () => ({
+        validate: async () => {
+          seen.push(name);
+        },
+        close: () => {
+          seen.push(name + "-closed");
+        },
+      })),
+    });
+    const a = makeGuard("a"),
+      b = makeGuard("b");
+    const first = store.acquireLease(raw, { guard: a });
+    const second = store.acquireLease(raw, { guard: b });
+    release();
+    await Promise.all([first, second]);
+    expect(snapshots).toHaveLength(2);
+    expect(snapshots[0]).toBe(snapshots[1]);
+    expect(seen.sort()).toEqual(["a", "a-closed", "b", "b-closed"]);
+    await store.acquireLease(snapshots[0]);
+    expect(a.lock).toHaveBeenCalledTimes(1);
+    expect(b.lock).toHaveBeenCalledTimes(1);
+    body.mockRestore();
+  });
+});

@@ -7,6 +7,7 @@ import {
 import { ReviewObservationAcceptPersistenceStatus } from "../application/ports/review-observation-ports";
 import {
   normalizeQualityFlags,
+  ReviewProviderKind,
   ReviewObservationQualityFlag,
 } from "../domain/review-evidence-primitives";
 import { PrismaReviewObservationStore } from "../infrastructure/prisma/prisma-review-observation-store";
@@ -277,6 +278,94 @@ describeWithDatabase("Prisma review evidence observations", () => {
         }),
       );
     expect(await store.findSourceSlotCandidates(query)).toHaveLength(2);
+  });
+
+  it("keeps staged V2 observations invisible to legacy readers", async () => {
+    const staged = candidate(`v2-${suffix}`, {
+      attemptId: `v2-attempt-${suffix}`,
+      sourceExecutionId: `v2-execution-${suffix}`,
+      manifestVersion: 2,
+    });
+    await expect(store.acceptObservation(staged)).resolves.toMatchObject({
+      status: ReviewObservationAcceptPersistenceStatus.Accepted,
+    });
+    expect(
+      await prisma.reviewEvidenceObservation.findUnique({
+        where: { observationId: staged.observationId },
+      }),
+    ).not.toBeNull();
+    expect(await store.findById(staged.observationId)).toBeNull();
+    expect(
+      (
+        await store.findCandidates({
+          scope: staged.scope,
+          trustDomain: staged.trustDomain,
+          providerInvocationKey: staged.providerInvocationKey,
+          reusableAfterMs: staged.createdAtMs,
+          limit: 20,
+        })
+      ).map((item) => item.observationId),
+    ).not.toContain(staged.observationId);
+    expect(
+      await store.findSourceSlotCandidates({
+        scope: staged.scope,
+        trustDomain: staged.trustDomain,
+        sourceExecutionId: staged.sourceExecutionId,
+        sourceWorkSlotId: staged.sourceWorkSlotId,
+        providerVoteIdentityHash: staged.providerVoteIdentityHash,
+        reusableAfterMs: staged.createdAtMs,
+      }),
+    ).toEqual([]);
+  });
+
+  it("keeps Codex V3 private and rejects mismatched version/provider pairs", async () => {
+    const staged = candidate(`v3-${suffix}`, {
+      attemptId: `v3-attempt-${suffix}`,
+      sourceExecutionId: `v3-execution-${suffix}`,
+      manifestVersion: 3,
+      providerKind: ReviewProviderKind.Codex,
+    });
+    await store.acceptObservation(staged);
+    expect(await store.findById(staged.observationId)).toBeNull();
+    expect(await store.findV2ForVerification(staged.observationId)).toBeNull();
+    expect(
+      await store.findRelatedTargetForVerification(staged.observationId),
+    ).toMatchObject({
+      manifestVersion: 3,
+      providerKind: ReviewProviderKind.Codex,
+    });
+    expect(
+      await store.findSourceSlotCandidates({
+        scope: staged.scope,
+        trustDomain: staged.trustDomain,
+        sourceExecutionId: staged.sourceExecutionId,
+        sourceWorkSlotId: staged.sourceWorkSlotId,
+        providerVoteIdentityHash: staged.providerVoteIdentityHash,
+        reusableAfterMs: staged.createdAtMs,
+      }),
+    ).toEqual([]);
+    expect(
+      (
+        await store.findCandidates({
+          scope: staged.scope,
+          trustDomain: staged.trustDomain,
+          providerInvocationKey: staged.providerInvocationKey,
+          reusableAfterMs: staged.createdAtMs,
+          limit: 20,
+        })
+      ).map((item) => item.observationId),
+    ).not.toContain(staged.observationId);
+    const wrong = candidate(`v3-wrong-${suffix}`, {
+      attemptId: `v3-wrong-attempt-${suffix}`,
+      sourceExecutionId: `v3-wrong-execution-${suffix}`,
+      manifestVersion: 3,
+      providerKind: ReviewProviderKind.Ocr,
+    });
+    await store.acceptObservation(wrong);
+    expect(
+      await store.findRelatedTargetForVerification(wrong.observationId),
+    ).toBeNull();
+    expect(await store.findById(wrong.observationId)).toBeNull();
   });
 
   function candidate(

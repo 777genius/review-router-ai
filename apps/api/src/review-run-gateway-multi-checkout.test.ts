@@ -5,11 +5,14 @@ import { fetchGitLabReviewRuntimeConfig } from "../../../packages/features/revie
 import {
   parseReviewReviewerPlan,
   reviewerPlanContract,
+  lifecycleVerificationContract,
+  lifecycleVerificationDescriptorDigestV2,
 } from "@reviewrouter/shared";
 import {
   canonicalJson,
   createReviewRunRuntimeSnapshotV6,
   parseReviewRunRuntimeSnapshot,
+  reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey,
   ReviewRunAuthorizationTokenResolutionStatus,
   ReviewTrustDomain,
   type ReviewRunAuthorization,
@@ -24,6 +27,16 @@ import {
 } from "./review-run-gateway-checkout";
 import type { ReadSelectedGatewayModelSettings } from "./review-run-gateway-model-settings";
 import { capabilityBearingV6 } from "./test-support/capability-bearing-v6";
+import {
+  relatedTargetContextExtensionV1,
+  relatedTargetCodexContextExtensionV1,
+  reviewActionV2PublishedSchemaDigest,
+} from "@reviewrouter/protocol-review-action-v2";
+import {
+  relatedTargetCapabilityRuntimeEnvKey,
+  relatedTargetRequiredRuntimeEnvKey,
+  type createRelatedTargetCapabilityReader,
+} from "./review-related-target-capability";
 
 function fixture(
   count = 2,
@@ -33,6 +46,13 @@ function fixture(
     | readonly string[] = "openrouter-openai-responses-apikey-v1",
   repositoryFullName = "owner/repo",
   githubRepositoryId = "456",
+  readRelatedTargetCapability?: ReturnType<
+    typeof createRelatedTargetCapabilityReader
+  >,
+  relatedTargetContextRequired?: boolean,
+  includeDispatchMap = relatedTargetContextRequired === true,
+  includeLifecycle = relatedTargetContextRequired === true &&
+    includeDispatchMap,
 ) {
   const configuration = parseReviewConfigurationStrict({
     ...workspacePolicyFixture,
@@ -132,6 +152,53 @@ function fixture(
         },
       }),
     ),
+    ...(includeLifecycle
+      ? {
+          lifecycleVerificationCapability: {
+            extensionId: "lifecycle-verification.v2" as const,
+            version: 2 as const,
+            descriptorDigest: lifecycleVerificationDescriptorDigestV2,
+            executor: lifecycleVerificationContract.executor,
+            modelTransport: "account_gateway" as const,
+            providerIndex: 0,
+            providerKind: "codex" as const,
+            model: configuration.providers[0]!.model,
+            routeIdentityHash: "0".repeat(64),
+            protocol: "openai-responses" as const,
+            maxDispatches: 2,
+            maxPromptBytes: 16384,
+            maxResponseBytes: 16384,
+            maxOutputTokens: 1024,
+            deadlineMs: 60000,
+            attemptBudget: 1,
+          },
+        }
+      : {}),
+    ...(includeDispatchMap
+      ? {
+          modelDispatchCapabilities: Object.fromEntries(
+            configuration.providers.map((provider, providerIndex) => [
+              `reviewer-${providerIndex}`,
+              {
+                extensionId: "review-model-dispatch.v2",
+                version: 2,
+                routeIdentityHash: providerIndex.toString(16).padStart(64, "0"),
+                transport: "account_gateway",
+                wireProtocol: "openai-responses",
+                outputTokenLimit: "upstream_request",
+                providerIndex,
+                model: provider.model,
+                deadline,
+                maxRequests: 8,
+                maxConcurrentRequests: 1,
+                maxRequestBytes: 16384,
+                maxResponseBytes: 16384,
+                maxOutputTokens: 1024,
+              },
+            ]),
+          ),
+        }
+      : {}),
   };
   expect(parseReviewRunRuntimeSnapshot(canonicalJson(snapshot))).toEqual(
     snapshot,
@@ -230,6 +297,13 @@ function fixture(
     },
     confirmAuthority: async () => parentLive,
     resolveRepository: gitlabRepository,
+    ...(readRelatedTargetCapability ? { readRelatedTargetCapability } : {}),
+    ...(relatedTargetContextRequired !== undefined
+      ? {
+          readRelatedTargetRequirement: async () =>
+            relatedTargetContextRequired,
+        }
+      : {}),
     readSelectedModelSettings: settings,
     maxInFlight: 4,
     timeoutMs: 30_000,
@@ -330,6 +404,249 @@ describe("multi-reviewer checkout projection", () => {
     expect(JSON.stringify(result)).not.toContain("private-connection");
     expect(JSON.stringify(result)).not.toContain("verified-parent-token");
     expect(JSON.stringify(result)).not.toContain("t".repeat(100));
+  });
+
+  it("passes an attested related-target capability only through the GitLab configuration", async () => {
+    const capability = {
+      ...relatedTargetContextExtensionV1,
+      schemaDigest: reviewActionV2PublishedSchemaDigest,
+      producerReleaseId: "release-1",
+      binarySha256: "a".repeat(64),
+    };
+    const read = vi.fn(async () => capability);
+    const f = fixture(
+      1,
+      false,
+      "openrouter-openai-responses-apikey-v1",
+      "owner/repo",
+      "456",
+      read,
+      true,
+    );
+    const gitlab = await f.issueGitLab();
+    expect(
+      JSON.parse(gitlab.runtimeEnv[relatedTargetCapabilityRuntimeEnvKey]!),
+    ).toEqual(capability);
+    expect(read).toHaveBeenCalledOnce();
+    expect((await f.issue()).runtimeConfig.runtimeEnv).not.toHaveProperty(
+      relatedTargetCapabilityRuntimeEnvKey,
+    );
+    expect(gitlab.runtimeEnv[relatedTargetRequiredRuntimeEnvKey]).toBe("1");
+  });
+
+  it("requires an attested capability when recurrence protection is required", async () => {
+    const capability = {
+      ...relatedTargetContextExtensionV1,
+      schemaDigest: reviewActionV2PublishedSchemaDigest,
+      producerReleaseId: "release-1",
+      binarySha256: "a".repeat(64),
+    };
+    const make = (
+      reader?: ReturnType<typeof createRelatedTargetCapabilityReader>,
+    ) =>
+      fixture(
+        1,
+        false,
+        "openrouter-openai-responses-apikey-v1",
+        "owner/repo",
+        "456",
+        reader,
+        true,
+      );
+    const accepted = make(async () => capability);
+    const mismatchedRoute = {
+      ...accepted.snapshot,
+      lifecycleVerificationCapability: {
+        ...accepted.snapshot.lifecycleVerificationCapability!,
+        routeIdentityHash: "f".repeat(64),
+      },
+    };
+    expect(() =>
+      parseReviewRunRuntimeSnapshot(canonicalJson(mismatchedRoute)),
+    ).toThrow();
+    const gitlab = await accepted.issueGitLab();
+    expect(gitlab.runtimeEnv[relatedTargetRequiredRuntimeEnvKey]).toBe("1");
+    expect(
+      JSON.parse(gitlab.runtimeEnv[relatedTargetCapabilityRuntimeEnvKey]!),
+    ).toEqual(capability);
+    const fetched = await fetchGitLabReviewRuntimeConfig({
+      apiUrl: "https://reviewrouter.example",
+      authorizationToken: "verified-parent-token",
+      fetchImpl: async () => new Response(JSON.stringify(gitlab)),
+    });
+    expect(fetched.runtimeEnv[relatedTargetRequiredRuntimeEnvKey]).toBe("1");
+    expect(fetched.runtimeEnv[relatedTargetCapabilityRuntimeEnvKey]).toBe(
+      gitlab.runtimeEnv[relatedTargetCapabilityRuntimeEnvKey],
+    );
+    expect(
+      JSON.parse(
+        fetched.runtimeEnv[reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey]!,
+      ),
+    ).toEqual(accepted.snapshot.modelDispatchCapabilities);
+    expect(
+      (await accepted.issue()).runtimeConfig.runtimeEnv,
+    ).not.toHaveProperty(relatedTargetRequiredRuntimeEnvKey);
+    await expect(make().issueGitLab()).rejects.toThrow("checkout_unavailable");
+    await expect(make(async () => undefined).issueGitLab()).rejects.toThrow(
+      "checkout_unavailable",
+    );
+    const missingDispatchMap = fixture(
+      1,
+      false,
+      "openrouter-openai-responses-apikey-v1",
+      "owner/repo",
+      "456",
+      async () => capability,
+      true,
+      false,
+    );
+    await expect(missingDispatchMap.issueGitLab()).rejects.toThrow(
+      "checkout_unavailable",
+    );
+    const missingLifecycle = fixture(
+      1,
+      false,
+      "openrouter-openai-responses-apikey-v1",
+      "owner/repo",
+      "456",
+      async () => capability,
+      true,
+      true,
+      false,
+    );
+    await expect(missingLifecycle.issueGitLab()).rejects.toThrow(
+      "checkout_unavailable",
+    );
+    const capabilityWithoutRequirement = fixture(
+      1,
+      false,
+      "openrouter-openai-responses-apikey-v1",
+      "owner/repo",
+      "456",
+      async () => capability,
+    );
+    await expect(capabilityWithoutRequirement.issueGitLab()).rejects.toThrow(
+      "checkout_unavailable",
+    );
+    const inconsistentRelease = fixture(
+      1,
+      false,
+      "openrouter-openai-responses-apikey-v1",
+      "owner/repo",
+      "456",
+      async () => capability,
+      false,
+    );
+    await expect(inconsistentRelease.issueGitLab()).rejects.toThrow(
+      "checkout_unavailable",
+    );
+    const legacyRelease = fixture(
+      1,
+      false,
+      "openrouter-openai-responses-apikey-v1",
+      "owner/repo",
+      "456",
+      async () => undefined,
+      false,
+    );
+    expect((await legacyRelease.issueGitLab()).runtimeEnv).not.toHaveProperty(
+      relatedTargetRequiredRuntimeEnvKey,
+    );
+  });
+
+  it("returns every admitted dispatch lane for a required multi-reviewer run", async () => {
+    const capability = {
+      version: 2 as const,
+      lanes: [0, 1].map((index) => ({
+        providerVoteIdentityHash: String(index).padStart(64, "0"),
+        ...relatedTargetContextExtensionV1,
+        schemaDigest: reviewActionV2PublishedSchemaDigest,
+        producerReleaseId: "release-1",
+        binarySha256: "a".repeat(64),
+      })),
+    };
+    const f = fixture(
+      2,
+      false,
+      "openrouter-openai-responses-apikey-v1",
+      "owner/repo",
+      "456",
+      async () => capability,
+      true,
+    );
+    const issued = await f.issueGitLab();
+    const parsed = await fetchGitLabReviewRuntimeConfig({
+      apiUrl: "https://reviewrouter.example",
+      authorizationToken: "verified-parent-token",
+      fetchImpl: async () => new Response(JSON.stringify(issued)),
+    });
+    expect(
+      JSON.parse(
+        parsed.runtimeEnv[reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey]!,
+      ),
+    ).toEqual(f.snapshot.modelDispatchCapabilities);
+    expect(
+      JSON.parse(parsed.runtimeEnv[relatedTargetCapabilityRuntimeEnvKey]!),
+    ).toEqual(capability);
+  });
+
+  it("preserves the qualified mixed capability through GitLab runtime fetch", async () => {
+    const capability = {
+      version: 3 as const,
+      schemaDigest: reviewActionV2PublishedSchemaDigest,
+      producerReleaseId: "release-1",
+      lanes: [
+        {
+          providerVoteIdentityHash: "0".repeat(64),
+          agentKind: "ocr" as const,
+          profileRef: "ocr-qualified",
+          packageVersion: "1.13.1-rr.7",
+          binarySha256: "a".repeat(64),
+          capabilityContract: "ocr-related-target.v1" as const,
+          capabilityDigest: "b".repeat(64),
+          manifestVersion: 2 as const,
+          manifestExtensionId: relatedTargetContextExtensionV1.extensionId,
+          manifestCanonicalizerDigest:
+            relatedTargetContextExtensionV1.canonicalizerDigest,
+        },
+        {
+          providerVoteIdentityHash: "0".repeat(63) + "1",
+          agentKind: "codex" as const,
+          profileRef: "codex-default",
+          packageVersion: "0.147.0",
+          binarySha256: "c".repeat(64),
+          capabilityContract: "codex-related-target.v1" as const,
+          capabilityDigest: "d".repeat(64),
+          manifestVersion: 3 as const,
+          manifestExtensionId: relatedTargetCodexContextExtensionV1.extensionId,
+          manifestCanonicalizerDigest:
+            relatedTargetCodexContextExtensionV1.canonicalizerDigest,
+        },
+      ],
+    };
+    const f = fixture(
+      2,
+      false,
+      "openrouter-openai-responses-apikey-v1",
+      "owner/repo",
+      "456",
+      async () => capability,
+      true,
+    );
+    const issued = await f.issueGitLab();
+    const fetched = await fetchGitLabReviewRuntimeConfig({
+      apiUrl: "https://reviewrouter.example",
+      authorizationToken: "verified-parent-token",
+      fetchImpl: async () => new Response(JSON.stringify(issued)),
+    });
+    expect(
+      JSON.parse(fetched.runtimeEnv[relatedTargetCapabilityRuntimeEnvKey]!),
+    ).toEqual(capability);
+    expect(
+      JSON.parse(
+        fetched.runtimeEnv[reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey]!,
+      ),
+    ).toEqual(f.snapshot.modelDispatchCapabilities);
   });
 
   it("refuses GitLab configuration when repository identity changes during issuance", async () => {

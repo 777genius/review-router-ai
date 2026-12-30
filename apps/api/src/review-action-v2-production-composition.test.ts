@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
+import Fastify from "fastify";
+import {
+  registerReviewEvidenceV2Routes,
+  registerReviewExecutionV2Routes,
+} from "@reviewrouter/features-action-control-plane/v2";
 import * as executionComposition from "./review-action-v2-execution-evidence-composition.js";
+import * as companionComposition from "./review-lifecycle-verification.js";
+import { ProductionReviewRunRuntimeSnapshot } from "./review-run-runtime-snapshot.js";
 import { PrismaProducerReleaseRepository } from "@reviewrouter/features-review-run-control/composition";
 import {
   canonicalJson,
@@ -20,6 +27,7 @@ import {
   reviewActionV2ContractSlot,
   reviewActionV2CanonicalizerDigest,
   reviewActionV2PublishedSchemaDigest,
+  reviewActionV2GoldenFixtures,
 } from "@reviewrouter/protocol-review-action-v2";
 import { ProducerReleaseState } from "@reviewrouter/features-review-run-control";
 import { describe, expect, it, vi } from "vitest";
@@ -84,6 +92,211 @@ const runtime = {
 };
 
 describe("Review Action v2 production composition", () => {
+  it("locks the captured allocation for the selected V4 dispatch lane", async () => {
+    const agent = {
+      profileRef: "codex-approved",
+      agentKind: "codex",
+      binarySha256: "a".repeat(64),
+      packageVersion: "1.2.3",
+      modelTransports: ["account_gateway"],
+      contextGateway: true,
+      cancellation: true,
+    };
+    const reviewers = [0, 1].map((index) => ({
+      reviewerId: `reviewer-${index}`,
+      providerIndex: index,
+      providerVoteIdentityHash: index.toString(16).padStart(64, "0"),
+      required: true,
+      transport: {
+        kind: "account_gateway",
+        allocationId: `allocation-${index}`,
+      },
+      requestedModel: `model-${index}`,
+      reasoningEffort: "high",
+      agenticContext: true,
+      fastMode: false,
+      agentProfile: agent,
+      agentProfileDigest: "b".repeat(64),
+      concurrencyGroupId: `allocation-${index}`,
+      investigationGrant: null,
+    }));
+    const limits = {
+      requests: 8,
+      concurrency: 1,
+      requestBytes: 16384,
+      outputBytes: 16384,
+      tokens: 500,
+    };
+    const allocations = [0, 1].map((index) => ({
+      allocationId: `allocation-${index}`,
+      bindingId: `binding-${index}`,
+      connectionId: `connection-${index}`,
+      bindingRevision: 1,
+      policySubject: `binding-${index}`,
+      policyRevision: 1,
+      permittedAccountRef: `account-${index}`,
+      profileRef: "profile",
+      invocationId: `invocation-${index}`,
+      attemptId: `attempt-${index}`,
+      operationId: `operation-${index}`,
+      limits,
+    }));
+    const deadline = "2126-10-29T00:00:00.000Z";
+    const modelDispatchCapabilities = Object.fromEntries(
+      reviewers.map((reviewer) => [
+        reviewer.reviewerId,
+        {
+          extensionId: "review-model-dispatch.v2",
+          version: 2,
+          routeIdentityHash: (reviewer.providerIndex ? "f" : "e").repeat(64),
+          transport: "account_gateway",
+          wireProtocol: "openai-responses",
+          outputTokenLimit: "upstream_request",
+          providerIndex: reviewer.providerIndex,
+          model: reviewer.requestedModel,
+          deadline,
+          maxRequests: 8,
+          maxConcurrentRequests: 1,
+          maxRequestBytes: 16384,
+          maxResponseBytes: 16384,
+          maxOutputTokens: 500,
+        },
+      ]),
+    );
+    const snapshot = {
+      snapshotVersion: 4,
+      configurationSource: "workspace",
+      configurationVersion: 1,
+      workspaceConfigurationVersion: 1,
+      repositoryConfigurationVersion: null,
+      effectivePolicyDigest: `sha256:${"c".repeat(64)}`,
+      producer: {
+        producerReleaseId: "producer",
+        actionCommitSha: "d".repeat(40),
+        runtimeCommitSha: "e".repeat(40),
+      },
+      configurationCanonicalJson: canonicalJson({
+        schemaVersion: 3,
+        providers: reviewers.map((reviewer) => ({
+          authMode: "codex_account_gateway",
+          gatewayBindingId: `binding-${reviewer.providerIndex}`,
+          gatewayProfileRef: "profile",
+          model: reviewer.requestedModel,
+          reasoningEffort: "high",
+          agenticContext: true,
+          fastMode: false,
+        })),
+      }),
+      deadline,
+      primaryReviewerId: "reviewer-0",
+      maxParallelReviewers: 2,
+      inlineMinAgreement: 1,
+      reviewers,
+      allocations,
+      modelDispatchCapabilities,
+    };
+    const composition = vi.spyOn(
+      companionComposition,
+      "createReviewRunCompanionDispatchAdmission",
+    );
+    const lock = vi
+      .spyOn(
+        ProductionReviewRunRuntimeSnapshot.prototype,
+        "lockGatewaySelection",
+      )
+      .mockResolvedValue();
+    const live = vi
+      .spyOn(ProductionReviewRunRuntimeSnapshot.prototype, "isLive")
+      .mockResolvedValue(true);
+    const allocationLive = vi
+      .spyOn(ProductionReviewRunRuntimeSnapshot.prototype, "isAllocationLive")
+      .mockResolvedValue(true);
+    try {
+      composeReviewActionV2ProductionRoutes({
+        enabled: true,
+        runtime,
+        prisma: inertPrisma(),
+        env: productionEnv(),
+      });
+      const select = composition.mock.calls[0]?.[0].lockSelection;
+      if (!select) throw new Error("dispatch_selection_missing");
+      const transaction = {} as Parameters<typeof select>[0];
+      const authorization = {
+        workspaceId: "workspace-1",
+        runtimeSnapshotCanonicalJson: canonicalJson(snapshot),
+      } as unknown as ReviewRunAuthorization;
+      expect(await select(transaction, authorization, "f".repeat(64))).toBe(
+        true,
+      );
+      expect(lock).toHaveBeenLastCalledWith(
+        transaction,
+        "workspace-1",
+        expect.anything(),
+        "allocation-1",
+      );
+      expect(allocationLive).toHaveBeenLastCalledWith(
+        expect.objectContaining({ allocationId: "allocation-1" }),
+        transaction,
+      );
+      lock.mockClear();
+      expect(await select(transaction, authorization)).toBe(false);
+      expect(await select(transaction, authorization, "0".repeat(64))).toBe(
+        false,
+      );
+      expect(lock).not.toHaveBeenCalled();
+      const { modelDispatchCapabilities: _ignored, ...legacy } = snapshot;
+      void _ignored;
+      const legacyAuthorization = {
+        ...authorization,
+        runtimeSnapshotCanonicalJson: canonicalJson(legacy),
+      };
+      expect(await select(transaction, legacyAuthorization)).toBe(true);
+      expect(lock).toHaveBeenLastCalledWith(
+        transaction,
+        "workspace-1",
+        expect.anything(),
+        "allocation-0",
+      );
+    } finally {
+      composition.mockRestore();
+      lock.mockRestore();
+      live.mockRestore();
+      allocationLive.mockRestore();
+    }
+  });
+  it("does not expose related-target issuance or readback before production admission is ready", async () => {
+    const routes = composeReviewActionV2ProductionRoutes({
+      enabled: true,
+      runtime,
+      prisma: inertPrisma(),
+      env: productionEnv(),
+    });
+    const app = Fastify();
+    try {
+      await registerReviewExecutionV2Routes(app, routes.execution);
+      await registerReviewEvidenceV2Routes(app, routes.evidence);
+      for (const [url, payload] of [
+        [
+          "/api/action/v2/review-related-target-context/issue",
+          reviewActionV2GoldenFixtures.review_related_target_context_issue_v1
+            .request,
+        ],
+        [
+          "/api/action/v2/review-related-target-evidence/readback",
+          reviewActionV2GoldenFixtures
+            .review_related_target_evidence_readback_v1.request,
+        ],
+      ] as const) {
+        const response = await app.inject({ method: "POST", url, payload });
+        expect(response.statusCode).toBe(403);
+        expect(response.json().error.errorCode).toBe("capability_disabled");
+        expect(response.body).not.toContain(payload.authorizationToken);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
   it("reports maintenance failure through the production logger after every task settles", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const artifactQuery = vi.fn(async () => {

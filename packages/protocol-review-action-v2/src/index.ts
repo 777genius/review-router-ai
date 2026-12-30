@@ -3,6 +3,22 @@ export * from "./generated/review-action-v2-negotiation.js";
 export * from "./generated/review-action-v2.js";
 export * from "./generated/provider-invocation-manifest-v1.js";
 export {
+  normalizeProviderInvocationManifestV2,
+  canonicalizeProviderInvocationManifestV2,
+  serializeProviderInvocationManifestV2CanonicalWireJson,
+  providerInvocationManifestV2CanonicalizerDescriptor,
+  providerInvocationManifestV2GoldenFixture,
+  relatedTargetContextExtensionV1,
+} from "./generated/provider-invocation-manifest-v2.js";
+export {
+  normalizeProviderInvocationManifestV3,
+  canonicalizeProviderInvocationManifestV3,
+  serializeProviderInvocationManifestV3CanonicalWireJson,
+  providerInvocationManifestV3CanonicalizerDescriptor,
+  providerInvocationManifestV3GoldenFixture,
+  relatedTargetCodexContextExtensionV1,
+} from "./generated/provider-invocation-manifest-v3.js";
+export {
   normalizePrDescriptionInvocationManifestV1,
   canonicalizePrDescriptionInvocationManifestV1,
   serializePrDescriptionInvocationManifestV1CanonicalWireJson,
@@ -16,9 +32,15 @@ export * from "./generated/review-finding-pair-request-v1.js";
 export * from "./generated/review-finding-pair-route-policy-v1.js";
 export * from "./generated/review-gateway-dispatch-v3.js";
 export * from "./generated/review-gateway-dispatch-v4.js";
+export * from "./generated/review-gateway-dispatch-v5.js";
 export * from "./generated/review-finding-pair-lease-manifest-v1.js";
 export * from "./generated/review-gateway-checkout-v2.js";
 export * from "./generated/review-lifecycle-assignment-plan.js";
 export * from "./generated/review-lifecycle-claim-v1.js";
+export * from "./generated/review-gitlab-lifecycle-inventory.js";
+export * from "./generated/review-ocr-related-context-rule.js";
+export * from "./generated/review-codex-related-output-schema.js";
+export * from "./generated/review-related-target-capability-digests.js";
+export * from "./generated/review-redaction.js";
 export * as reviewActionV2LegacySlot from "./generated/review-action-v2-legacy.js";
 export * from "./schema-slots.js";

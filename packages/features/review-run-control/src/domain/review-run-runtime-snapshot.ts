@@ -222,6 +222,8 @@ export type ReviewRunReviewerV4 = Omit<
   Readonly<{
     transport: Readonly<{ kind: "account_gateway"; allocationId: string }>;
   }>;
+export const reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey =
+  "REVIEW_ROUTER_MODEL_DISPATCH_CAPABILITIES_JSON";
 export type ReviewRunRuntimeSnapshotV4 = Omit<
   ReviewRunRuntimeSnapshotV3,
   "snapshotVersion" | "agent" | "agentProfileDigest" | "gateway"
@@ -235,6 +237,10 @@ export type ReviewRunRuntimeSnapshotV4 = Omit<
     inlineMinAgreement: number;
     reviewers: readonly ReviewRunReviewerV4[];
     allocations: readonly ReviewRunGatewayAllocation[];
+    /** Captured route and finite dispatch allowance for each exact reviewer. */
+    modelDispatchCapabilities?: Readonly<
+      Record<string, ReviewModelDispatchCapability>
+    >;
   }>;
 export type ReviewRunRuntimeSnapshot =
   | ReviewRunRuntimeSnapshotV3
@@ -250,6 +256,24 @@ export function getReviewRunReviewer(
   );
   if (!reviewer) fail();
   return reviewer;
+}
+
+/** Route hashes are scoped to exactly one captured reviewer. */
+export function findReviewRunV4DispatchRoute(
+  snapshot: ReviewRunRuntimeSnapshotV4,
+  routeIdentityHash: string,
+): Readonly<{
+  reviewer: ReviewRunReviewerV4;
+  capability: ReviewModelDispatchCapability;
+}> | null {
+  const matches = snapshot.reviewers.flatMap((reviewer) => {
+    const capability =
+      snapshot.modelDispatchCapabilities?.[reviewer.reviewerId];
+    return capability?.routeIdentityHash === routeIdentityHash
+      ? [{ reviewer, capability }]
+      : [];
+  });
+  return matches.length === 1 ? matches[0]! : null;
 }
 export function getPrimaryReviewRunReviewer(
   snapshot: ReviewRunRuntimeSnapshotV4,
@@ -329,6 +353,7 @@ export function parseReviewRunRuntimeSnapshot(
         "lifecycleVerificationCapability",
         "prDescriptionCapability",
         "providerMode",
+        "modelDispatchCapabilities",
       ].filter((key) => Object.hasOwn(parsed, key)),
     ]) ||
     (Object.hasOwn(parsed, "providerMode") &&
@@ -348,6 +373,7 @@ export function parseReviewRunRuntimeSnapshot(
     maxParallelReviewers,
     inlineMinAgreement,
     providerMode,
+    modelDispatchCapabilities: rawModelDispatchCapabilities,
     snapshotVersion: _version,
     ...common
   } = parsed;
@@ -415,12 +441,26 @@ export function parseReviewRunRuntimeSnapshot(
     const legacy = parseReviewRunRuntimeSnapshotV3(
       canonicalJson({
         ...(primaryAllocation ? common : otherCommon),
+        // V4 keeps authority only in the lane map. Supply the primary lane to
+        // the historical V3 validator solely while validating lifecycle V2.
+        ...(primaryAllocation &&
+        record(common.lifecycleVerificationCapability) &&
+        common.lifecycleVerificationCapability.extensionId ===
+          "lifecycle-verification.v2" &&
+        record(rawModelDispatchCapabilities) &&
+        Object.hasOwn(rawModelDispatchCapabilities, primary.reviewerId)
+          ? {
+              modelDispatchCapability:
+                rawModelDispatchCapabilities[primary.reviewerId],
+            }
+          : {}),
         snapshotVersion: 3,
         agent: reviewer.agentProfile,
         agentProfileDigest: reviewer.agentProfileDigest,
         gateway: { ...selection, providerIndex: reviewer.providerIndex },
       }),
       131_072,
+      true,
     );
     if (!legacy?.gateway) fail();
     if (primaryAllocation) parsedCommon = legacy;
@@ -459,17 +499,57 @@ export function parseReviewRunRuntimeSnapshot(
     )
       fail();
   }
+  let modelDispatchCapabilities:
+    | Readonly<Record<string, ReviewModelDispatchCapability>>
+    | undefined;
+  if (rawModelDispatchCapabilities !== undefined) {
+    if (
+      !record(rawModelDispatchCapabilities) ||
+      Object.keys(rawModelDispatchCapabilities).length !== plan.reviewers.length
+    )
+      fail();
+    const entries = plan.reviewers.map((reviewer) => {
+      if (!Object.hasOwn(rawModelDispatchCapabilities, reviewer.reviewerId))
+        fail();
+      const cap = parseReviewModelDispatchCapability(
+        rawModelDispatchCapabilities[reviewer.reviewerId],
+      );
+      const allocation = selectedAllocations.find(
+        (row) => row.allocationId === reviewer.concurrencyGroupId,
+      )!;
+      if (
+        cap.transport !== "account_gateway" ||
+        cap.providerIndex !== reviewer.providerIndex ||
+        (cap.configuredModel ?? cap.model) !== reviewer.requestedModel ||
+        cap.maxRequests > allocation.limits.requests ||
+        cap.maxRequestBytes > allocation.limits.requestBytes ||
+        cap.maxResponseBytes > allocation.limits.outputBytes ||
+        cap.maxOutputTokens > allocation.limits.tokens ||
+        Date.parse(cap.deadline) > Date.parse(parsedCommon!.deadline)
+      )
+        fail();
+      return [reviewer.reviewerId, cap] as const;
+    });
+    if (
+      new Set(entries.map(([, cap]) => cap.routeIdentityHash)).size !==
+      entries.length
+    )
+      fail();
+    modelDispatchCapabilities = Object.freeze(Object.fromEntries(entries));
+  }
   const {
     agent: _agent,
     agentProfileDigest: _digest,
     gateway: _gateway,
     snapshotVersion: _legacyVersion,
+    modelDispatchCapability: _temporaryModelDispatchCapability,
     ...shared
   } = parsedCommon;
   void _agent;
   void _digest;
   void _gateway;
   void _legacyVersion;
+  void _temporaryModelDispatchCapability;
   return {
     ...shared,
     snapshotVersion: 4,
@@ -485,6 +565,7 @@ export function parseReviewRunRuntimeSnapshot(
       },
     })),
     allocations: selectedAllocations,
+    ...(modelDispatchCapabilities ? { modelDispatchCapabilities } : {}),
   };
 }
 
@@ -498,6 +579,7 @@ function reviewerPlanVersion(providerMode: "fallback" | undefined) {
 function parseReviewRunRuntimeSnapshotV3(
   value: string | null | undefined,
   maximumBytes = 32_768,
+  v4InternalValidation = false,
 ): ReviewRunRuntimeSnapshotV3 | null {
   if (value === null || value === undefined) return null;
   if (new TextEncoder().encode(value).byteLength > maximumBytes) fail();
@@ -721,7 +803,7 @@ function parseReviewRunRuntimeSnapshotV3(
     if (
       !record(provider) ||
       !Array.isArray(configuration.providers) ||
-      configuration.providers.length !== 1 ||
+      (!v4InternalValidation && configuration.providers.length !== 1) ||
       typeof provider.authMode !== "string" ||
       reviewModelTransportForAuthMode(provider.authMode) !== cap.transport ||
       provider.model !== (cap.configuredModel ?? cap.model) ||

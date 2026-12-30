@@ -62,12 +62,24 @@ export function parseWorkSlots(value: string): readonly ReviewWorkSlotPlan[] {
   });
 }
 
-export function parseManifest(value: string): ProviderInvocationManifest {
+export function parseManifest(
+  value: string,
+  allowRelatedTargetV2 = false,
+): ProviderInvocationManifest {
   const parsed = record(
     parseCanonicalJson(value, "manifest_invalid"),
     "manifest_invalid",
   );
   try {
+    // V2/V3 require a negotiated server-owned related-target context gate.
+    if (
+      parsed.manifestVersion !== 1 &&
+      !(
+        allowRelatedTargetV2 &&
+        (parsed.manifestVersion === 2 || parsed.manifestVersion === 3)
+      )
+    )
+      throw new Error("manifest_version_not_enabled");
     return normalizeProviderInvocationManifest(
       parsed as unknown as ProviderInvocationManifest,
     );
@@ -80,7 +92,84 @@ export function parseManifest(value: string): ProviderInvocationManifest {
   }
 }
 
-export function parsePayload(value: string): ReviewObservationPayload {
+/** Strict wire-to-payload equality. This is not an authorization check: callers
+ * must still validate the context against the persisted lease and fresh SCM. */
+export function assertRelatedTargetMatrixMatchesPayload(
+  payloadCanonicalJson: string,
+  contextHash: unknown,
+  matrix: unknown,
+): void {
+  if (contextHash === undefined && matrix === undefined) return;
+  const deny = () => {
+    throw failure(
+      422,
+      ReviewActionV2ProtocolErrorCode.InvariantViolation,
+      "related_target_matrix_mismatch",
+    );
+  };
+  if (
+    typeof contextHash !== "string" ||
+    !/^[a-f0-9]{64}$/.test(contextHash) ||
+    !Array.isArray(matrix)
+  )
+    return deny();
+  const payload = record(
+    parseCanonicalJson(payloadCanonicalJson, "payload_invalid"),
+    "payload_invalid",
+  );
+  if (!Array.isArray(payload.normalizedFindings)) return deny();
+  const actual: Array<{
+    findingIndex: number;
+    targetId: string;
+    verdict: unknown;
+  }> = [];
+  for (const [findingIndex, raw] of payload.normalizedFindings.entries()) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return deny();
+    const comparisons = (raw as Record<string, unknown>)
+      .relatedTargetComparisons;
+    if (comparisons === undefined) continue;
+    if (!Array.isArray(comparisons) || comparisons.length > 8) return deny();
+    let previous = "";
+    for (const item of comparisons) {
+      if (!item || typeof item !== "object" || Array.isArray(item))
+        return deny();
+      const row = item as Record<string, unknown>;
+      if (
+        Object.keys(row).sort().join(",") !== "targetId,verdict" ||
+        typeof row.targetId !== "string" ||
+        !/^rrt_[a-f0-9]{16}$/.test(row.targetId) ||
+        row.targetId <= previous ||
+        !["same", "different", "uncertain"].includes(String(row.verdict))
+      )
+        return deny();
+      previous = row.targetId;
+      actual.push({
+        findingIndex,
+        targetId: row.targetId,
+        verdict: row.verdict,
+      });
+    }
+  }
+  if (actual.length !== matrix.length) return deny();
+  for (const [index, row] of actual.entries()) {
+    const wire = matrix[index];
+    if (!wire || typeof wire !== "object" || Array.isArray(wire)) return deny();
+    const candidate = wire as Record<string, unknown>;
+    if (
+      Object.keys(candidate).sort().join(",") !==
+        "findingIndex,targetId,verdict" ||
+      candidate.findingIndex !== row.findingIndex ||
+      candidate.targetId !== row.targetId ||
+      candidate.verdict !== row.verdict
+    )
+      return deny();
+  }
+}
+
+export function parsePayload(
+  value: string,
+  allowRelatedTargetV2 = false,
+): ReviewObservationPayload {
   const parsed = record(
     parseCanonicalJson(value, "payload_invalid"),
     "payload_invalid",
@@ -92,8 +181,11 @@ export function parsePayload(value: string): ReviewObservationPayload {
     // No producer capability is enabled for this hint yet. Do not accept it
     // until all readers/writers and the context-bound verification are ready.
     if (
-      payload.normalizedFindings.some((finding) =>
-        Object.hasOwn(finding, "relatedTargetId"),
+      payload.normalizedFindings.some(
+        (finding) =>
+          Object.hasOwn(finding, "relatedTargetId") ||
+          (!allowRelatedTargetV2 &&
+            Object.hasOwn(finding, "relatedTargetComparisons")),
       )
     )
       throw new Error("finding_related_target_id_not_enabled");

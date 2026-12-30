@@ -47,6 +47,7 @@ export interface ReviewRunRuntimeSnapshotPort {
       | "lifecycleVerificationProfile"
       | "modelDispatchProfile"
       | "reviewerPlanProfile"
+      | "relatedTargetProfile"
     >;
   }): Promise<ReviewRunRuntimeSnapshot | ReviewRunRuntimeCaptureDenial | null>;
   /** Recheck original binding, never today's repository configuration. */

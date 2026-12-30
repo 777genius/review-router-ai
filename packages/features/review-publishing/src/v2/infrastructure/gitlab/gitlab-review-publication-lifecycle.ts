@@ -255,7 +255,7 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
 
   private async assertBot(target: GitLabLifecycleTarget) {
     const response = await this.request(target, "/user");
-    const user = object(await boundedJson(response));
+    const user = object((await boundedJson(response, 4_000_000)).value);
     if (String(user.id) !== (target.credentialUserId ?? target.botUserId))
       throw new Error();
   }
@@ -267,12 +267,15 @@ export class GitLabReviewPublicationLifecycleAdapter implements LiveReviewPublic
     const threads: GitLabThread[] = [];
     const ids = new Set<string>();
     let noteCount = 0;
+    let remainingBytes = 4_000_000;
     for (let page = 1; page <= 10; page++) {
       const response = await this.request(
         target,
         `/projects/${target.projectId}/merge_requests/${iid}/discussions?per_page=100&page=${page}`,
       );
-      const values = await boundedJson(response);
+      const pageBody = await boundedJson(response, remainingBytes);
+      remainingBytes -= pageBody.bytes;
+      const values = pageBody.value;
       if (!Array.isArray(values) || values.length > 100) throw new Error();
       for (const value of values) {
         const discussion = object(value);
@@ -420,7 +423,10 @@ function object(value: unknown): Record<string, unknown> {
     throw new Error();
   return value as Record<string, unknown>;
 }
-async function boundedJson(response: Response): Promise<unknown> {
+async function boundedJson(
+  response: Response,
+  limit: number,
+): Promise<{ value: unknown; bytes: number }> {
   if (!response.body) throw new Error();
   const reader = response.body.getReader(),
     decoder = new TextDecoder("utf-8", { fatal: true });
@@ -431,12 +437,12 @@ async function boundedJson(response: Response): Promise<unknown> {
       const part = await reader.read();
       if (part.done) break;
       size += part.value.byteLength;
-      if (size > 4_000_000) throw new Error();
+      if (size > limit) throw new Error();
       text += decoder.decode(part.value, { stream: true });
     }
     text += decoder.decode();
   } finally {
     await reader.cancel().catch(() => {});
   }
-  return JSON.parse(text) as unknown;
+  return { value: JSON.parse(text) as unknown, bytes: size };
 }

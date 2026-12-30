@@ -112,6 +112,66 @@ function fixture(count = 2) {
 }
 
 describe("private runtime snapshot v4", () => {
+  it("binds each optional dispatch capability to the exact reviewer and allocation", () => {
+    const base = fixture();
+    const capability = (providerIndex: number) => ({
+      extensionId: "review-model-dispatch.v2",
+      version: 2,
+      routeIdentityHash: providerIndex.toString(16).padStart(64, "0"),
+      transport: "account_gateway",
+      wireProtocol: "openai-responses",
+      outputTokenLimit: "upstream_request",
+      providerIndex,
+      model: `model-${providerIndex}`,
+      deadline: base.deadline,
+      maxRequests: 8,
+      maxConcurrentRequests: 1,
+      maxRequestBytes: 16384,
+      maxResponseBytes: 16384,
+      maxOutputTokens: 500,
+    });
+    const modelDispatchCapabilities = {
+      "reviewer-0": capability(0),
+      "reviewer-1": capability(1),
+    };
+    const valid = { ...base, modelDispatchCapabilities };
+    expect(parseReviewRunRuntimeSnapshot(canonicalJson(valid))).toMatchObject({
+      modelDispatchCapabilities,
+    });
+    expect(() =>
+      parseReviewRunRuntimeSnapshot(
+        canonicalJson({
+          ...base,
+          modelDispatchCapabilities: { "reviewer-0": capability(0) },
+        }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parseReviewRunRuntimeSnapshot(
+        canonicalJson({
+          ...base,
+          modelDispatchCapabilities: {
+            "reviewer-0": capability(1),
+            "reviewer-1": capability(0),
+          },
+        }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parseReviewRunRuntimeSnapshot(
+        canonicalJson({
+          ...base,
+          modelDispatchCapabilities: {
+            ...modelDispatchCapabilities,
+            "reviewer-1": { ...capability(1), maxRequests: 9 },
+          },
+        }),
+      ),
+    ).toThrow();
+    expect(
+      parseReviewRunRuntimeSnapshot(canonicalJson(base)),
+    ).not.toHaveProperty("modelDispatchCapabilities");
+  });
   it("attests a V7 per-reviewer route without changing or activating V6", () => {
     expect(
       createHash("sha256").update(findingPairRoutePolicyBytesV1).digest("hex"),
@@ -167,6 +227,8 @@ describe("private runtime snapshot v4", () => {
       routePolicyDigest: _d,
       ...oldProfile
     } = profile;
+    void _v;
+    void _d;
     // The previous deployed reader requires exactly these four keys. Deploy
     // all readers before writing a route-attested profile to shared storage.
     const acceptedByPreviousReader = (value: object) =>

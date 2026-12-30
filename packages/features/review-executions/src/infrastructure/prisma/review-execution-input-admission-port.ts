@@ -7,6 +7,10 @@ type Transaction = Prisma.TransactionClient;
  * Exact retries of an already granted lease restore their immutable input.
  */
 export type ReviewExecutionInputAdmissionPort = Readonly<{
+  /** Explicit contract: lock() only reacquires the already-held shared
+   * workspace/repository scope guards, and admit() uses the same guarded rows. */
+  stagedLockOrder?: "shared_current_scope_v1";
+
   lock(
     transaction: Transaction,
     command: AcquireReviewInvocationLeaseCommand,

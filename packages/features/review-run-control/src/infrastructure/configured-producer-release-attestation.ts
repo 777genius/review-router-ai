@@ -22,6 +22,7 @@ import {
   createProducerRelease,
   parseProducerReviewerPlanProfile,
   parseProducerPrDescriptionProfile,
+  parseProducerRelatedTargetProfile,
   parseProducerLifecycleVerificationProfile,
   parseProducerFindingPairProfile,
   producerReleaseImmutableKey,
@@ -116,6 +117,13 @@ export class ConfiguredProducerReleaseAttestationRegistry implements ProducerRel
                   attestation.prDescriptionProfile,
                 ),
               }),
+          ...(attestation.relatedTargetProfile == null
+            ? {}
+            : {
+                relatedTargetProfile: parseProducerRelatedTargetProfile(
+                  attestation.relatedTargetProfile,
+                ),
+              }),
           ...(attestation.lifecycleVerificationProfile == null
             ? {}
             : {
@@ -188,6 +196,9 @@ export class ConfiguredProducerReleaseAttestationRegistry implements ProducerRel
             ...(configured.prDescriptionProfile == null
               ? {}
               : { prDescriptionProfile: configured.prDescriptionProfile }),
+            ...(configured.relatedTargetProfile == null
+              ? {}
+              : { relatedTargetProfile: configured.relatedTargetProfile }),
             ...(configured.lifecycleVerificationProfile == null
               ? {}
               : {
@@ -271,6 +282,7 @@ function parseAttestation(value: unknown): TrustedProducerReleaseAttestation {
     .filter((key) => key !== "contextToolsProfile")
     .filter((key) => key !== "reviewerPlanProfile")
     .filter((key) => key !== "prDescriptionProfile")
+    .filter((key) => key !== "relatedTargetProfile")
     .filter((key) => key !== "lifecycleVerificationProfile")
     .filter((key) => key !== "findingPairProfile")
     .filter((key) => key !== "modelDispatchProfile")
@@ -315,6 +327,13 @@ function parseAttestation(value: unknown): TrustedProducerReleaseAttestation {
       : {
           prDescriptionProfile: parseProducerPrDescriptionProfile(
             value.prDescriptionProfile,
+          ),
+        }),
+    ...(value.relatedTargetProfile == null
+      ? {}
+      : {
+          relatedTargetProfile: parseProducerRelatedTargetProfile(
+            value.relatedTargetProfile,
           ),
         }),
     ...(value.lifecycleVerificationProfile == null
@@ -403,6 +422,8 @@ function assertAttestation(value: TrustedProducerReleaseAttestation): void {
     );
   if (value.prDescriptionProfile != null)
     parseProducerPrDescriptionProfile(value.prDescriptionProfile);
+  if (value.relatedTargetProfile != null)
+    parseProducerRelatedTargetProfile(value.relatedTargetProfile);
   assertIdentifier(value.producerReleaseId, "producer_release_id");
   assertCommitSha(value.actionCommitSha, "action_commit_sha");
   assertCommitSha(value.runtimeCommitSha, "runtime_commit_sha");
@@ -489,6 +510,13 @@ function configuredReleaseKey(
       : {
           prDescriptionProfile: parseProducerPrDescriptionProfile(
             configured.prDescriptionProfile,
+          ),
+        }),
+    ...(configured.relatedTargetProfile == null
+      ? {}
+      : {
+          relatedTargetProfile: parseProducerRelatedTargetProfile(
+            configured.relatedTargetProfile,
           ),
         }),
     ...(configured.lifecycleVerificationProfile == null

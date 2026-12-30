@@ -65,6 +65,8 @@ export class PrismaReviewObservationStore
   ): Promise<readonly ReviewObservation[]> {
     const records = await this.prisma.reviewEvidenceObservation.findMany({
       where: {
+        // Related-target evidence requires a dedicated verified read boundary.
+        manifestVersion: 1,
         workspaceId: input.scope.workspaceId,
         repositoryConnectionId: input.scope.repositoryConnectionId,
         scmRepositoryIdentityId: input.scope.scmRepositoryIdentityId,
@@ -90,6 +92,8 @@ export class PrismaReviewObservationStore
     }
     const records = await this.prisma.reviewEvidenceObservation.findMany({
       where: {
+        // Related-target evidence requires a dedicated verified read boundary.
+        manifestVersion: 1,
         workspaceId: input.scope.workspaceId,
         repositoryConnectionId: input.scope.repositoryConnectionId,
         scmRepositoryIdentityId: input.scope.scmRepositoryIdentityId,
@@ -109,7 +113,39 @@ export class PrismaReviewObservationStore
     const record = await this.prisma.reviewEvidenceObservation.findUnique({
       where: { observationId },
     });
-    return record === null ? null : toDomain(record);
+    // Legacy readers must not expose related-target or future versions.
+    return record === null || record.manifestVersion !== 1
+      ? null
+      : toDomain(record);
+  }
+
+  /** Internal only: caller must validate source lease, current scope and SCM
+   * before exposing or attaching the returned staged observation. */
+  async findV2ForVerification(
+    observationId: string,
+  ): Promise<ReviewObservation | null> {
+    const record = await this.prisma.reviewEvidenceObservation.findUnique({
+      where: { observationId },
+    });
+    return record?.manifestVersion === 2 ? toDomain(record) : null;
+  }
+
+  /** Internal verified boundary; never a generic reuse or disclosure path. */
+  async findRelatedTargetForVerification(
+    observationId: string,
+  ): Promise<ReviewObservation | null> {
+    const record = await this.prisma.reviewEvidenceObservation.findUnique({
+      where: { observationId },
+    });
+    if (
+      !record ||
+      !(
+        (record.manifestVersion === 2 && record.providerKind === "ocr") ||
+        (record.manifestVersion === 3 && record.providerKind === "codex")
+      )
+    )
+      return null;
+    return toDomain(record);
   }
 
   async pruneRetainedObservations(
@@ -307,6 +343,13 @@ function toPrismaPayload(
       ...(finding.relatedTargetId === undefined
         ? {}
         : { relatedTargetId: finding.relatedTargetId }),
+      ...(finding.relatedTargetComparisons === undefined
+        ? {}
+        : {
+            relatedTargetComparisons: finding.relatedTargetComparisons.map(
+              ({ targetId, verdict }) => ({ targetId, verdict }),
+            ),
+          }),
     })),
     normalizedLifecycleRevalidations:
       payload.normalizedLifecycleRevalidations.map((revalidation) => ({
@@ -356,6 +399,32 @@ function decodePayload(value: Prisma.JsonValue): ReviewObservationPayload {
   };
 }
 
+function decodeRelatedTargetComparisons(
+  value: Prisma.JsonValue | undefined,
+): NonNullable<NormalizedReviewFinding["relatedTargetComparisons"]> {
+  if (!Array.isArray(value) || value.length > 8)
+    throw new Error("review_observation_related_target_comparisons_invalid");
+  let previous = "";
+  return value.map((item) => {
+    const row = requireRecord(
+      item,
+      "review_observation_related_target_comparisons_invalid",
+    );
+    if (Object.keys(row).sort().join(",") !== "targetId,verdict")
+      throw new Error("review_observation_related_target_comparisons_invalid");
+    const targetId = requireString(row.targetId);
+    const verdict = requireString(row.verdict);
+    if (
+      !/^rrt_[a-f0-9]{16}$/.test(targetId) ||
+      targetId <= previous ||
+      !["same", "different", "uncertain"].includes(verdict)
+    )
+      throw new Error("review_observation_related_target_comparisons_invalid");
+    previous = targetId;
+    return { targetId, verdict: verdict as "same" | "different" | "uncertain" };
+  });
+}
+
 function decodeFinding(value: Prisma.JsonValue): NormalizedReviewFinding {
   const record = requireRecord(value, "review_observation_finding_invalid");
   if (!Array.isArray(record.evidence)) {
@@ -375,6 +444,13 @@ function decodeFinding(value: Prisma.JsonValue): NormalizedReviewFinding {
     suggestion: nullableString(record.suggestion),
     ...(Object.hasOwn(record, "relatedTargetId")
       ? { relatedTargetId: requireString(record.relatedTargetId) }
+      : {}),
+    ...(Object.hasOwn(record, "relatedTargetComparisons")
+      ? {
+          relatedTargetComparisons: decodeRelatedTargetComparisons(
+            record.relatedTargetComparisons,
+          ),
+        }
       : {}),
   };
 }

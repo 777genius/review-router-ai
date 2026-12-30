@@ -11,6 +11,7 @@ import {
 import {
   findingPairRequestedRouteHash,
   findingPairSnapshotMatchesProfile,
+  reviewGatewayReviewerRequestedRouteHashV2,
 } from "./review-finding-pair-capability";
 
 describe("finding pair admission profile", () => {
@@ -95,6 +96,58 @@ describe("finding pair admission profile", () => {
     };
     const base = parseReviewRunRuntimeSnapshot(canonicalJson(raw));
     if (!base || base.snapshotVersion !== 4) throw new Error("v4 required");
+    const singleCanonical = canonicalJson(base);
+    const singleV1 = findingPairRequestedRouteHash(singleCanonical);
+    const multi = structuredClone(raw);
+    multi.maxParallelReviewers = 2;
+    multi.reviewers.push({
+      ...multi.reviewers[0]!,
+      reviewerId: "reviewer-2",
+      providerIndex: 1,
+      providerVoteIdentityHash: "1".repeat(64),
+      requestedModel: "model-2",
+    });
+    const config = JSON.parse(multi.configurationCanonicalJson);
+    config.providers.push({ ...config.providers[0], model: "model-2" });
+    multi.configurationCanonicalJson = canonicalJson(config);
+    const shared = canonicalJson(multi);
+    const firstRoute = reviewGatewayReviewerRequestedRouteHashV2(
+      shared,
+      "reviewer",
+    );
+    const secondRoute = reviewGatewayReviewerRequestedRouteHashV2(
+      shared,
+      "reviewer-2",
+    );
+    expect(firstRoute).toMatch(/^[a-f0-9]{64}$/);
+    expect(secondRoute).not.toBe(firstRoute);
+    expect(reviewGatewayReviewerRequestedRouteHashV2(shared, "reviewer")).toBe(
+      firstRoute,
+    );
+    expect(() =>
+      reviewGatewayReviewerRequestedRouteHashV2(shared, "missing"),
+    ).toThrow();
+    expect(() =>
+      reviewGatewayReviewerRequestedRouteHashV2(` ${shared}`, "reviewer"),
+    ).toThrow();
+    expect(findingPairRequestedRouteHash(singleCanonical)).toBe(singleV1);
+    multi.allocations.push({
+      ...allocation,
+      allocationId: "allocation-2",
+      bindingId: "binding-2",
+      connectionId: "connection-2",
+      policySubject: "binding-2",
+    });
+    multi.reviewers[1]!.transport.allocationId = "allocation-2";
+    multi.reviewers[1]!.concurrencyGroupId = "allocation-2";
+    config.providers[1].gatewayBindingId = "binding-2";
+    multi.configurationCanonicalJson = canonicalJson(config);
+    expect(
+      reviewGatewayReviewerRequestedRouteHashV2(
+        canonicalJson(multi),
+        "reviewer-2",
+      ),
+    ).not.toBe(secondRoute);
     const profile = {
       extensionId: findingPairPlanContract.extensionId,
       descriptorDigest: findingPairPlanDescriptorDigest,

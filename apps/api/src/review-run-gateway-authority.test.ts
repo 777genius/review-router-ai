@@ -80,15 +80,16 @@ function fixture() {
     gitlabSelected: true,
   };
   const events: string[] = [];
-  const repositoryRead = vi.fn(async (_query: unknown) =>
-    state.selection
+  const repositoryRead = vi.fn(async (query: unknown) => {
+    void query;
+    return state.selection
       ? {
           fullName: "owner/repo",
           githubRepositoryId: 22n,
           installation: { githubInstallationId: 11n },
         }
-      : null,
-  );
+      : null;
+  });
   const identityRead = vi.fn(async () => ({
     provider: "github",
     normalizedSourceBaseUrl: "https://github.com",
@@ -167,6 +168,7 @@ function fixture() {
     runtimeSnapshots: {
       lockGatewaySelection,
       isLive,
+      isAllocationLive: vi.fn(async () => true),
       matchesStagedCheckout: vi.fn(async () => false),
     },
     env: {},

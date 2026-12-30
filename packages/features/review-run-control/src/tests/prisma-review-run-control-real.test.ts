@@ -9,7 +9,10 @@ import { createReviewRunControlTestKit } from "../testing/review-run-control-tes
 import { createPrismaReviewRunControlRepositories } from "../composition/prisma-review-run-control";
 import { canonicalJson } from "../domain/review-run-control-types";
 import { parseReviewRunRuntimeSnapshot } from "../domain/review-run-runtime-snapshot";
-import { createReviewRunRuntimeSnapshotV6, parseReviewRunAdmissionSnapshot } from "../domain/review-run-runtime-snapshot-v6";
+import {
+  createReviewRunRuntimeSnapshotV6,
+  parseReviewRunAdmissionSnapshot,
+} from "../domain/review-run-runtime-snapshot-v6";
 import { ResolveReviewSafetyPolicy } from "../application/use-cases/resolve-review-safety-policy";
 import { reviewRunAuthorizedEvent } from "../application/integration-events/review-run-authorized-event";
 import {
@@ -32,6 +35,8 @@ import {
 import { ReviewRunAuthorizationCreateStatus } from "../application/ports/review-run-authorization-ports";
 import { NodeSha256Digest } from "../infrastructure/node-sha256-digest";
 import { reviewRunControlRepositoryContract } from "./support/review-run-control-repository-contract";
+import { createProducerRelease } from "../domain/producer-release";
+import { releaseCandidate, limits, sloThresholds } from "./fixtures";
 
 const databaseUrl = process.env.REVIEW_ROUTER_TEST_DATABASE_URL;
 const describeWithDatabase = databaseUrl ? describe : describe.skip;
@@ -51,6 +56,164 @@ describeWithDatabase("review-run-control Prisma adapters", () => {
     if (!prisma) return;
     await cleanup();
     await prisma.$disconnect();
+  });
+
+  it("persists the related-target attestation and rejects immutable drift", async () => {
+    const relatedTargetProfile = {
+      extensionId: "related-target-context.v1",
+      canonicalizerDigest: "a".repeat(64),
+      binarySha256: "c".repeat(64),
+    } as const;
+    const limitsId = `${prefix}-related-limits`;
+    const sloId = `${prefix}-related-slo`;
+    const now = new Date();
+    await prisma.reviewProtocolLimitsV2.create({
+      data: {
+        ...limits,
+        protocolLimitsProfileId: limitsId,
+        limitsDigest: fixtureDigest(prefix, "related-limits"),
+        registeredAt: now,
+      },
+    });
+    await prisma.reviewOperationalSloProfileV2.create({
+      data: {
+        ...sloThresholds,
+        operationalSloProfileId: sloId,
+        sloDigest: fixtureDigest(prefix, "related-slo"),
+        ownerRefs: ["test-owner"],
+        runbookRefs: ["test-runbook"],
+        registeredAt: now,
+      },
+    });
+    const release = createProducerRelease(
+      {
+        ...releaseCandidate,
+        agentProfiles: [
+          {
+            profileRef: "ocr-related-test",
+            agentKind: "ocr",
+            binarySha256: "c".repeat(64),
+            packageVersion: "1.0.0",
+            modelTransports: ["account_gateway"],
+            contextGateway: false,
+            cancellation: true,
+          },
+        ],
+        protocolLimitsProfileId: limitsId,
+        operationalSloProfileId: sloId,
+        producerReleaseId: `${prefix}-related-profile`,
+        actionCommitSha: createHash("sha256")
+          .update(prefix)
+          .digest("hex")
+          .slice(0, 40),
+        relatedTargetProfile,
+      },
+      new Date(),
+    );
+    await expect(
+      repositories.producerReleases.registerProducerRelease(release),
+    ).resolves.toMatchObject({ status: "created" });
+    await expect(
+      repositories.producerReleases.findProducerReleaseById(
+        release.producerReleaseId,
+      ),
+    ).resolves.toMatchObject({ relatedTargetProfile });
+    await expect(
+      repositories.producerReleases.registerProducerRelease(release),
+    ).resolves.toMatchObject({ status: "restored" });
+    await expect(
+      repositories.producerReleases.registerProducerRelease({
+        ...release,
+        relatedTargetProfile: {
+          ...relatedTargetProfile,
+          canonicalizerDigest: "b".repeat(64),
+        },
+      }),
+    ).resolves.toMatchObject({ status: "conflict" });
+
+    const codex = {
+      profileRef: "codex-v2",
+      agentKind: "codex",
+      binarySha256: "d".repeat(64),
+      packageVersion: "0.147.0",
+      modelTransports: ["account_gateway"],
+      contextGateway: true,
+      cancellation: true,
+    } as const;
+    const ocr = {
+      profileRef: "ocr-v2",
+      agentKind: "ocr",
+      binarySha256: "e".repeat(64),
+      packageVersion: "1.13.1-rr.7",
+      modelTransports: ["account_gateway"],
+      contextGateway: false,
+      cancellation: true,
+    } as const;
+    const v2Profile = {
+      version: 2,
+      agents: [
+        {
+          agentKind: "codex",
+          profileRef: codex.profileRef,
+          binarySha256: codex.binarySha256,
+          packageVersion: codex.packageVersion,
+          capabilityContract: "codex-related-target.v1",
+          capabilityDigest: "f".repeat(64),
+          manifestVersion: 3,
+          manifestExtensionId: "related-target-codex-context.v1",
+          manifestCanonicalizerDigest: "a".repeat(64),
+        },
+        {
+          agentKind: "ocr",
+          profileRef: ocr.profileRef,
+          binarySha256: ocr.binarySha256,
+          packageVersion: ocr.packageVersion,
+          capabilityContract: "ocr-related-target.v1",
+          capabilityDigest: "9".repeat(64),
+          manifestVersion: 2,
+          manifestExtensionId: "related-target-context.v1",
+          manifestCanonicalizerDigest: "b".repeat(64),
+        },
+      ],
+    } as const;
+    const v2Release = createProducerRelease(
+      {
+        ...releaseCandidate,
+        agentProfiles: [codex, ocr],
+        protocolLimitsProfileId: limitsId,
+        operationalSloProfileId: sloId,
+        producerReleaseId: `${prefix}-related-profile-v2`,
+        actionCommitSha: createHash("sha256")
+          .update(`${prefix}-v2`)
+          .digest("hex")
+          .slice(0, 40),
+        relatedTargetProfile: v2Profile,
+      },
+      now,
+    );
+    await expect(
+      repositories.producerReleases.registerProducerRelease(v2Release),
+    ).resolves.toMatchObject({ status: "created" });
+    await expect(
+      repositories.producerReleases.findProducerReleaseById(
+        v2Release.producerReleaseId,
+      ),
+    ).resolves.toMatchObject({ relatedTargetProfile: v2Profile });
+    await expect(
+      repositories.producerReleases.registerProducerRelease(v2Release),
+    ).resolves.toMatchObject({ status: "restored" });
+    await expect(
+      repositories.producerReleases.registerProducerRelease({
+        ...v2Release,
+        relatedTargetProfile: {
+          ...v2Profile,
+          agents: [
+            v2Profile.agents[0],
+            { ...v2Profile.agents[1], capabilityDigest: "8".repeat(64) },
+          ],
+        },
+      }),
+    ).resolves.toMatchObject({ status: "conflict" });
   });
 
   it("rolls replay consumption, authorization, and outbox back as one transaction", async () => {
@@ -243,8 +406,12 @@ describeWithDatabase("review-run-control Prisma adapters", () => {
     const revokeUrl = new URL(databaseUrl!);
     const revokeApplication = `rr-revoke-${randomUUID()}`;
     revokeUrl.searchParams.set("application_name", revokeApplication);
-    const revokePrisma = createPrismaClient({ databaseUrl: revokeUrl.toString(), poolMax: 1 });
-    const revokeRepository = createPrismaReviewRunControlRepositories(revokePrisma).authorizations;
+    const revokePrisma = createPrismaClient({
+      databaseUrl: revokeUrl.toString(),
+      poolMax: 1,
+    });
+    const revokeRepository =
+      createPrismaReviewRunControlRepositories(revokePrisma).authorizations;
     try {
       const created =
         await repositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(
@@ -266,7 +433,9 @@ describeWithDatabase("review-run-control Prisma adapters", () => {
       let checkoutPid = 0;
       const checkout = prisma.$transaction(
         async (tx) => {
-          const [backend] = await tx.$queryRaw<readonly { pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+          const [backend] = await tx.$queryRaw<
+            readonly { pid: number }[]
+          >`SELECT pg_backend_pid() AS pid`;
           checkoutPid = backend!.pid;
           const locked = await reader.lockForCheckoutRead(tx, principal);
           locked.assert(Date.now());
@@ -281,13 +450,12 @@ describeWithDatabase("review-run-control Prisma adapters", () => {
         { timeout: 15000 },
       );
       await ready;
-      const revoke =
-        revokeRepository.terminateReviewRunAuthorization({
-          authorizationId: seeded.candidate.authorizationId,
-          expectedVersion: 1,
-          state: ReviewRunAuthorizationState.Revoked,
-          at: new Date(),
-        });
+      const revoke = revokeRepository.terminateReviewRunAuthorization({
+        authorizationId: seeded.candidate.authorizationId,
+        expectedVersion: 1,
+        state: ReviewRunAuthorizationState.Revoked,
+        at: new Date(),
+      });
       let blocked = false;
       try {
         for (let attempt = 0; attempt < 100; attempt++) {
@@ -374,21 +542,122 @@ describeWithDatabase("review-run-control Prisma adapters", () => {
     const seeded = await seedAtomicAdmissionContext(`${prefix}-v6-owner`);
     try {
       const c = seeded.candidate;
-      const allocation = { allocationId: "allocation", bindingId: "binding", connectionId: "connection", bindingRevision: 1, policySubject: "binding", policyRevision: 1, permittedAccountRef: "account", profileRef: "profile", invocationId: "invocation", attemptId: "attempt", operationId: "operation", limits: { requests: 4, concurrency: 1, requestBytes: 16384, outputBytes: 16384, tokens: 1024 } };
-      const agentProfile = { profileRef: "codex-approved", agentKind: "codex", binarySha256: "a".repeat(64), packageVersion: "1.2.3", modelTransports: ["account_gateway"], contextGateway: true, cancellation: true };
-      const base = parseReviewRunRuntimeSnapshot(canonicalJson({ snapshotVersion: 4, configurationSource: "workspace", configurationVersion: 1, workspaceConfigurationVersion: 1, repositoryConfigurationVersion: null, effectivePolicyDigest: `sha256:${"c".repeat(64)}`, producer: { producerReleaseId: c.producerReleaseId, actionCommitSha: "a".repeat(40), runtimeCommitSha: "b".repeat(40) }, configurationCanonicalJson: canonicalJson({ schemaVersion: 3, providers: [{ authMode: "codex_account_gateway", gatewayBindingId: "binding", gatewayProfileRef: "profile", model: "model", reasoningEffort: "high", agenticContext: true, fastMode: false }] }), deadline: c.maxExpiresAt.toISOString(), primaryReviewerId: "reviewer", maxParallelReviewers: 1, inlineMinAgreement: 1, reviewers: [{ reviewerId: "reviewer", providerIndex: 0, providerVoteIdentityHash: c.providerVoteLanes[0]!.providerVoteIdentityHash, required: true, transport: { kind: "account_gateway", allocationId: "allocation" }, requestedModel: "model", reasoningEffort: "high", agenticContext: true, fastMode: false, agentProfile, agentProfileDigest: "b".repeat(64), concurrencyGroupId: "allocation", investigationGrant: null }], allocations: [allocation] }));
-      if (!base || base.snapshotVersion !== 4) throw new Error("fixture_v4_invalid");
+      const allocation = {
+        allocationId: "allocation",
+        bindingId: "binding",
+        connectionId: "connection",
+        bindingRevision: 1,
+        policySubject: "binding",
+        policyRevision: 1,
+        permittedAccountRef: "account",
+        profileRef: "profile",
+        invocationId: "invocation",
+        attemptId: "attempt",
+        operationId: "operation",
+        limits: {
+          requests: 4,
+          concurrency: 1,
+          requestBytes: 16384,
+          outputBytes: 16384,
+          tokens: 1024,
+        },
+      };
+      const agentProfile = {
+        profileRef: "codex-approved",
+        agentKind: "codex",
+        binarySha256: "a".repeat(64),
+        packageVersion: "1.2.3",
+        modelTransports: ["account_gateway"],
+        contextGateway: true,
+        cancellation: true,
+      };
+      const base = parseReviewRunRuntimeSnapshot(
+        canonicalJson({
+          snapshotVersion: 4,
+          configurationSource: "workspace",
+          configurationVersion: 1,
+          workspaceConfigurationVersion: 1,
+          repositoryConfigurationVersion: null,
+          effectivePolicyDigest: `sha256:${"c".repeat(64)}`,
+          producer: {
+            producerReleaseId: c.producerReleaseId,
+            actionCommitSha: "a".repeat(40),
+            runtimeCommitSha: "b".repeat(40),
+          },
+          configurationCanonicalJson: canonicalJson({
+            schemaVersion: 3,
+            providers: [
+              {
+                authMode: "codex_account_gateway",
+                gatewayBindingId: "binding",
+                gatewayProfileRef: "profile",
+                model: "model",
+                reasoningEffort: "high",
+                agenticContext: true,
+                fastMode: false,
+              },
+            ],
+          }),
+          deadline: c.maxExpiresAt.toISOString(),
+          primaryReviewerId: "reviewer",
+          maxParallelReviewers: 1,
+          inlineMinAgreement: 1,
+          reviewers: [
+            {
+              reviewerId: "reviewer",
+              providerIndex: 0,
+              providerVoteIdentityHash:
+                c.providerVoteLanes[0]!.providerVoteIdentityHash,
+              required: true,
+              transport: {
+                kind: "account_gateway",
+                allocationId: "allocation",
+              },
+              requestedModel: "model",
+              reasoningEffort: "high",
+              agenticContext: true,
+              fastMode: false,
+              agentProfile,
+              agentProfileDigest: "b".repeat(64),
+              concurrencyGroupId: "allocation",
+              investigationGrant: null,
+            },
+          ],
+          allocations: [allocation],
+        }),
+      );
+      if (!base || base.snapshotVersion !== 4)
+        throw new Error("fixture_v4_invalid");
       const canonical = canonicalJson(createReviewRunRuntimeSnapshotV6(base));
-      const fixtureRepositories = createPrismaReviewRunControlRepositories(prisma, async (_tx, candidate) => !!parseReviewRunAdmissionSnapshot(candidate.runtimeSnapshotCanonicalJson));
-      const input = { ...seeded, candidate: { ...c, runtimeSnapshotCanonicalJson: canonical } };
-      const first = await fixtureRepositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(input);
+      const fixtureRepositories = createPrismaReviewRunControlRepositories(
+        prisma,
+        async (_tx, candidate) =>
+          !!parseReviewRunAdmissionSnapshot(
+            candidate.runtimeSnapshotCanonicalJson,
+          ),
+      );
+      const input = {
+        ...seeded,
+        candidate: { ...c, runtimeSnapshotCanonicalJson: canonical },
+      };
+      const first =
+        await fixtureRepositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(
+          input,
+        );
       expect(first.status).toBe(ReviewRunAuthorizationCreateStatus.Created);
-      const second = await fixtureRepositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(input);
+      const second =
+        await fixtureRepositories.authorizations.createOrRestoreReviewRunAuthorizationAtomically(
+          input,
+        );
       expect(second.status).toBe(ReviewRunAuthorizationCreateStatus.Restored);
-      const saved = await prisma.reviewRunAuthorization.findUniqueOrThrow({ where: { authorizationId: c.authorizationId } });
+      const saved = await prisma.reviewRunAuthorization.findUniqueOrThrow({
+        where: { authorizationId: c.authorizationId },
+      });
       expect(saved.runtimeSnapshotCanonicalJson).toBe(canonical);
       expect(() => parseReviewRunRuntimeSnapshot(canonical)).toThrow();
-      await expect(prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "runtimeSnapshotCanonicalJson" = NULL WHERE "authorizationId" = ${c.authorizationId}`).rejects.toThrow("review_run_runtime_snapshot_immutable");
+      await expect(
+        prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "runtimeSnapshotCanonicalJson" = NULL WHERE "authorizationId" = ${c.authorizationId}`,
+      ).rejects.toThrow("review_run_runtime_snapshot_immutable");
     } finally {
       await seeded.restoreGlobalEmergencyControl();
       await cleanup();

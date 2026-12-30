@@ -10,6 +10,12 @@ import {
   serializePrDescriptionInvocationManifestV1CanonicalWireJson,
   prDescriptionInvocationManifestV1CanonicalizerDescriptor,
   prDescriptionExtensionV1,
+  relatedTargetContextExtensionV1,
+  relatedTargetCodexContextExtensionV1,
+  canonicalizeProviderInvocationManifestV3,
+  normalizeProviderInvocationManifestV3,
+  providerInvocationManifestV3GoldenFixture,
+  providerInvocationManifestV3CanonicalizerDescriptor,
   parseReviewRunAuthorizeNegotiationRequest,
   parseReviewActionV2Request,
   providerInvocationIdentityPreimageV1,
@@ -57,6 +63,20 @@ import {
 } from "../../../../scripts/generate-review-action-v2-protocol.mjs";
 
 describe("generated Review Action v2 negotiation contract", () => {
+  it("matches the Codex V3 canonicalizer with the server domain", () => {
+    const sample = providerInvocationManifestV3GoldenFixture.input;
+    expect(normalizeProviderInvocationManifestV3(sample)).toEqual(
+      normalizeProviderInvocationManifest(sample),
+    );
+    expect(canonicalizeProviderInvocationManifestV3(sample)).toEqual(
+      canonicalizeProviderInvocationManifest(sample),
+    );
+    expect(relatedTargetCodexContextExtensionV1.canonicalizerDigest).toBe(
+      sha256(
+        canonicalJson(providerInvocationManifestV3CanonicalizerDescriptor),
+      ),
+    );
+  });
   it("preserves Skills alongside the isolated optional description handoff", async () => {
     const fixture = JSON.parse(
       await readFile(
@@ -93,7 +113,11 @@ describe("generated Review Action v2 negotiation contract", () => {
         "utf8",
       ),
     );
-    expect(manifest.auxiliaryExtensions).toEqual([prDescriptionExtensionV1]);
+    expect(manifest.auxiliaryExtensions).toEqual([
+      prDescriptionExtensionV1,
+      relatedTargetContextExtensionV1,
+      relatedTargetCodexContextExtensionV1,
+    ]);
     expect(prDescriptionContract.taskKind).toBe("pr_description");
 
     const emptySkills = {
@@ -325,9 +349,9 @@ describe("generated Review Action v2 negotiation contract", () => {
       ),
     ) as { readonly $defs: Readonly<Record<string, unknown>> };
 
-    expect(reviewActionV2Operations).toHaveLength(36);
-    expect(Object.keys(reviewActionV2GoldenFixtures)).toHaveLength(36);
-    expect(Object.keys(schema.$defs)).toHaveLength(58);
+    expect(reviewActionV2Operations).toHaveLength(38);
+    expect(Object.keys(reviewActionV2GoldenFixtures)).toHaveLength(38);
+    expect(Object.keys(schema.$defs)).toHaveLength(62);
     expect(Object.keys(extensionSchema.$defs)).toHaveLength(14);
     expect(sha256(canonicalJson(schema))).toBe(
       reviewActionV2PublishedSchemaDigest,
@@ -342,10 +366,10 @@ describe("generated Review Action v2 negotiation contract", () => {
       ),
     ).toBe(reviewInvestigationExtensionV1.schemaDigest);
     expect(reviewActionV2PublishedSchemaDigest).toBe(
-      "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+      "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
     );
     expect(reviewActionV2CanonicalizerDigest).toBe(
-      "bf61d04d42e158b26e4b651b62700b10212496487d7e20ac6e705272dc1d6a5f",
+      "43432cc1904f3783267863844d8f7a422a7d1966a0aeafc2040e4d69e35c9023",
     );
 
     for (const operation of reviewActionV2Operations) {

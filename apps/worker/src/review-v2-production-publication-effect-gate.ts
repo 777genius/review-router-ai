@@ -30,6 +30,7 @@ import {
   ReviewV2PublicationEffectGateDecision,
   type ReviewV2PublicationEffectGatePort,
 } from "@reviewrouter/features-review-publishing/v2";
+import type { createRelatedTargetPublicationVerifier } from "./review-related-target-publication-verifier";
 
 export type ProductionReviewInvestigationPublicationEffectGateDependencies =
   Readonly<{
@@ -41,11 +42,21 @@ export type ProductionReviewInvestigationPublicationEffectGateDependencies =
       "findReviewRunAuthorizationById"
     >;
     rollout: Pick<ResolveInvestigationRollout, "execute">;
+    /** Immutable producer profile decides whether legacy publication is forbidden. */
+    relatedTargetRequired?: (
+      permit: ReviewPublicationPermitIdentity,
+    ) => Promise<boolean>;
     resolutionWriters?: ResolutionWriterDrainQualificationPort;
     resolutionHistory?: Pick<
       ResolutionHistoryActivationStatePort,
       "readActivation"
     >;
+    /** Optional staged seam. Production leaves this unset until the complete
+     * evidence, ledger and SCM path has been independently verified. */
+    relatedTargets?: Readonly<{
+      readForVerification: ReviewObservationQueryPort["findById"];
+      verify: ReturnType<typeof createRelatedTargetPublicationVerifier>;
+    }>;
   }>;
 
 export function createProductionReviewInvestigationPublicationEffectGate(
@@ -88,10 +99,23 @@ class ProductionReviewInvestigationPublicationEffectGate implements ReviewV2Publ
         !snapshot ||
         !publicationExecutionMatchesPermit(snapshot, input.permit) ||
         !snapshot.artifact ||
+        // V2 requires an authoritative source/context recheck at this effect
+        // boundary; do not infer permission from an empty observation list.
+        snapshot.artifact.projectionEnvelopeVersion !== 1 ||
         snapshot.artifact.projectionHash !== input.permit.projectionHash
       ) {
         return ReviewV2PublicationEffectGateDecision.Unavailable;
       }
+      const relatedTargetRequired = this.dependencies.relatedTargetRequired
+        ? await this.dependencies.relatedTargetRequired(input.permit)
+        : undefined;
+      if (
+        relatedTargetRequired !== undefined &&
+        typeof relatedTargetRequired !== "boolean"
+      )
+        return ReviewV2PublicationEffectGateDecision.Unavailable;
+      if (relatedTargetRequired && !this.dependencies.relatedTargets)
+        return ReviewV2PublicationEffectGateDecision.Unavailable;
       const authority = reviewProjectionObservationAuthorityFromJson(
         snapshot.artifact.projectionEnvelopeJson,
       );
@@ -112,18 +136,64 @@ class ProductionReviewInvestigationPublicationEffectGate implements ReviewV2Publ
       const observationIds = inspectLegacyCleanAttachments
         ? [...attachedObservationIds]
         : authority.observationIds;
-      const observations = await Promise.all(
-        observationIds.map((observationId) =>
-          this.dependencies.observations.findById(observationId),
-        ),
+      // The legacy reader hides related-target versions. Only a verifier may
+      // read it, and the complete execution must be checked on every effect.
+      const attachedObservations = await Promise.all(
+        [...attachedObservationIds].map(async (observationId) => {
+          const legacy =
+            await this.dependencies.observations.findById(observationId);
+          if (legacy) return legacy;
+          const staged =
+            await this.dependencies.relatedTargets?.readForVerification(
+              observationId,
+            );
+          return (staged?.manifestVersion === 2 &&
+            staged.providerKind === "ocr") ||
+            (staged?.manifestVersion === 3 && staged.providerKind === "codex")
+            ? staged
+            : null;
+        }),
       );
-      if (observations.some((observation) => observation === null)) {
+      if (attachedObservations.some((observation) => observation === null)) {
         return ReviewV2PublicationEffectGateDecision.Unavailable;
       }
-      const availableObservations = observations.filter(
-        (observation): observation is NonNullable<typeof observation> =>
-          observation !== null,
+      const hasRelatedTargets = attachedObservations.some(
+        (observation) =>
+          observation?.manifestVersion === 2 ||
+          observation?.manifestVersion === 3,
       );
+      if (relatedTargetRequired === true && !hasRelatedTargets)
+        return ReviewV2PublicationEffectGateDecision.Unavailable;
+      if (relatedTargetRequired === false && hasRelatedTargets)
+        return ReviewV2PublicationEffectGateDecision.Unavailable;
+      if (hasRelatedTargets) {
+        const verifier = this.dependencies.relatedTargets?.verify;
+        if (
+          !verifier ||
+          !(await verifier({
+            provider: input.provider,
+            permit: input.permit,
+            snapshot,
+          }))
+        )
+          return ReviewV2PublicationEffectGateDecision.Unavailable;
+      }
+      const observationsById = new Map(
+        attachedObservations
+          .filter(
+            (observation): observation is NonNullable<typeof observation> =>
+              observation !== null,
+          )
+          .map((observation) => [observation.observationId, observation]),
+      );
+      const availableObservations = observationIds
+        .map((observationId) => observationsById.get(observationId))
+        .filter(
+          (observation): observation is NonNullable<typeof observation> =>
+            observation !== undefined,
+        );
+      if (availableObservations.length !== observationIds.length)
+        return ReviewV2PublicationEffectGateDecision.Unavailable;
       const investigationObservations: typeof availableObservations = [];
       for (const observation of availableObservations) {
         const hasCertificateId =

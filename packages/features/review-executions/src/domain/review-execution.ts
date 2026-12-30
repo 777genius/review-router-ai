@@ -1,7 +1,7 @@
 import {
   validateReviewLifecycleAssignmentPlan,
   type ReviewLifecycleAssignmentPlan,
-} from "./review-lifecycle-assignment-plan";
+} from "./review-lifecycle-assignment-plan.js";
 import {
   parseFindingPairPlanV1,
   type FindingPairPlanV1,

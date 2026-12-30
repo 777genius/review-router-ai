@@ -452,6 +452,36 @@
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-instance-connection.ts"
     },
+    "src/features/source-connections/adapters/outbound-http/gitlab-saved-observations-client.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/outbound-http/gitlab-saved-observations-client.ts"
+    },
+    "src/features/source-connections/adapters/inbound-http/gitlab-saved-observations-route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/inbound-http/gitlab-saved-observations-route.ts"
+    },
+    "src/features/source-connections/adapters/server/gitlab-saved-observation-projection.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/source-connections/adapters/server/gitlab-saved-observation-projection.ts"
+    },
+    "src/composition/dashboard-workspace/gitlab-saved-observations.tsx": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/dashboard-workspace/gitlab-saved-observations.tsx"
+    },
+    "app/api/dashboard/gitlab/saved-observations/route.ts": {
+      "feature": "source-connections",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/dashboard/gitlab/saved-observations/route.ts"
+    },
     "src/features/source-connections/adapters/server/gitlab-project-context.ts": {
       "feature": "source-connections",
       "sub": null,

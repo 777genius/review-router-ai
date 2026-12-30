@@ -213,6 +213,7 @@ export class PrismaProducerReleaseRepository
         contextToolsProfile,
         reviewerPlanProfile,
         prDescriptionProfile,
+        relatedTargetProfile,
         lifecycleVerificationProfile,
         findingPairProfile,
         modelDispatchProfile,
@@ -231,11 +232,18 @@ export class PrismaProducerReleaseRepository
             lifecycleVerificationProfile == null
               ? Prisma.DbNull
               : { ...lifecycleVerificationProfile },
-          findingPairProfile: findingPairProfile == null ? Prisma.DbNull : { ...findingPairProfile },
+          findingPairProfile:
+            findingPairProfile == null
+              ? Prisma.DbNull
+              : { ...findingPairProfile },
           prDescriptionProfile:
             prDescriptionProfile == null
               ? Prisma.DbNull
               : { ...prDescriptionProfile },
+          relatedTargetProfile:
+            relatedTargetProfile == null
+              ? Prisma.DbNull
+              : { ...relatedTargetProfile },
           agentProfilesJson:
             agentProfiles === null ? null : canonicalJson(agentProfiles),
           distributionKind: distributionKindToPersistence(
@@ -336,12 +344,23 @@ function producerReleaseTupleWhere(release: ProducerRelease) {
           ? Prisma.DbNull
           : { ...release.lifecycleVerificationProfile },
     },
-    findingPairProfile: { equals: release.findingPairProfile == null ? Prisma.DbNull : { ...release.findingPairProfile } },
+    findingPairProfile: {
+      equals:
+        release.findingPairProfile == null
+          ? Prisma.DbNull
+          : { ...release.findingPairProfile },
+    },
     prDescriptionProfile: {
       equals:
         release.prDescriptionProfile == null
           ? Prisma.DbNull
           : { ...release.prDescriptionProfile },
+    },
+    relatedTargetProfile: {
+      equals:
+        release.relatedTargetProfile == null
+          ? Prisma.DbNull
+          : { ...release.relatedTargetProfile },
     },
     distributionKind: distributionKindToPersistence(release.distributionKind),
     actionCommitSha: release.actionCommitSha,

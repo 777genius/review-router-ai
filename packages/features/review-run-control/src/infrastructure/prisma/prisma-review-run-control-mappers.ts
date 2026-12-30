@@ -19,6 +19,7 @@ import {
   parseProducerContextToolsProfile,
   parseProducerReviewerPlanProfile,
   parseProducerPrDescriptionProfile,
+  parseProducerRelatedTargetProfile,
   parseProducerLifecycleVerificationProfile,
   parseProducerFindingPairProfile,
   reviewInvestigationCapabilityV1,
@@ -80,6 +81,7 @@ export function producerReleaseToDomain(
     contextToolsProfile,
     reviewerPlanProfile,
     prDescriptionProfile,
+    relatedTargetProfile,
     lifecycleVerificationProfile,
     findingPairProfile,
     modelDispatchProfile,
@@ -110,6 +112,12 @@ export function producerReleaseToDomain(
       : {
           prDescriptionProfile:
             parseProducerPrDescriptionProfile(prDescriptionProfile),
+        }),
+    ...(relatedTargetProfile == null
+      ? {}
+      : {
+          relatedTargetProfile:
+            parseProducerRelatedTargetProfile(relatedTargetProfile),
         }),
     ...(lifecycleVerificationProfile == null
       ? {}

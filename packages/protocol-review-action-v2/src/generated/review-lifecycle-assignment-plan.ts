@@ -117,58 +117,9 @@ export function validateReviewLifecycleAssignmentPlan(
     fail("targets");
   const targetIds = new Set<string>();
   for (const value of plan.targets) {
-    const target = row(value);
-    exact(target, [
-      "targetId",
-      "threadId",
-      "fingerprint",
-      "parentId",
-      "parentCreatedAt",
-      "parentUpdatedAt",
-      "parentBodyHash",
-      "claimHash",
-      "commentStateHash",
-      "ledgerWatermark",
-      "originalPath",
-      "currentPath",
-      "originalLine",
-      "currentLine",
-      "severity",
-      "resolutionHistory",
-    ]);
-    for (const key of ["targetId", "threadId", "fingerprint", "parentId"])
-      text(target[key]);
-    if (targetIds.has(String(target.targetId))) fail("duplicate_target");
-    targetIds.add(String(target.targetId));
-    for (const key of ["parentBodyHash", "claimHash", "commentStateHash"])
-      hash(target[key]);
-    for (const key of ["parentCreatedAt", "parentUpdatedAt"])
-      timestamp(target[key]);
-    decimal(target.ledgerWatermark);
-    for (const key of ["originalPath", "currentPath"])
-      if (target[key] !== null) path(target[key]);
-    for (const key of ["originalLine", "currentLine"])
-      if (target[key] !== null) integer(target[key], 1);
-    if (
-      typeof target.severity !== "string" ||
-      !["critical", "major", "minor", "unknown"].includes(target.severity)
-    )
-      fail("severity");
-    const history = row(target.resolutionHistory);
-    exact(history, ["historyCut", "guardVersion", "state"]);
-    text(history.historyCut);
-    decimal(history.guardVersion);
-    if (
-      typeof history.state !== "string" ||
-      ![
-        "no_prior_since_creation",
-        "before_cut_unobserved",
-        "previously_resolved",
-        "effect_unknown",
-        "unavailable",
-      ].includes(history.state)
-    )
-      fail("history");
+    const target = parseReviewLifecycleTargetWitness(value);
+    if (targetIds.has(target.targetId)) fail("duplicate_target");
+    targetIds.add(target.targetId);
   }
   if (!Array.isArray(plan.assignments) || plan.assignments.length > 2)
     fail("assignments");
@@ -218,6 +169,63 @@ export function validateReviewLifecycleAssignmentPlan(
   // Copy all nested records; callers cannot change the admitted plan afterwards.
   return JSON.parse(JSON.stringify(plan)) as ReviewLifecycleAssignmentPlan;
 }
+/** Strict detached witness parser shared by lifecycle and discovery contexts. */
+export function parseReviewLifecycleTargetWitness(
+  value: unknown,
+): ReviewLifecycleTargetWitness {
+  const target = row(value);
+  exact(target, [
+    "targetId",
+    "threadId",
+    "fingerprint",
+    "parentId",
+    "parentCreatedAt",
+    "parentUpdatedAt",
+    "parentBodyHash",
+    "claimHash",
+    "commentStateHash",
+    "ledgerWatermark",
+    "originalPath",
+    "currentPath",
+    "originalLine",
+    "currentLine",
+    "severity",
+    "resolutionHistory",
+  ]);
+  for (const key of ["targetId", "threadId", "fingerprint", "parentId"])
+    text(target[key]);
+  for (const key of ["parentBodyHash", "claimHash", "commentStateHash"])
+    hash(target[key]);
+  for (const key of ["parentCreatedAt", "parentUpdatedAt"])
+    timestamp(target[key]);
+  decimal(target.ledgerWatermark);
+  for (const key of ["originalPath", "currentPath"])
+    if (target[key] !== null) path(target[key]);
+  for (const key of ["originalLine", "currentLine"])
+    if (target[key] !== null) integer(target[key], 1);
+  if (
+    typeof target.severity !== "string" ||
+    !["critical", "major", "minor", "unknown"].includes(target.severity)
+  )
+    fail("severity");
+  const history = row(target.resolutionHistory);
+  exact(history, ["historyCut", "guardVersion", "state"]);
+  text(history.historyCut);
+  decimal(history.guardVersion);
+  if (
+    typeof history.state !== "string" ||
+    ![
+      "no_prior_since_creation",
+      "before_cut_unobserved",
+      "previously_resolved",
+      "effect_unknown",
+      "unavailable",
+    ].includes(history.state)
+  )
+    fail("history");
+  return JSON.parse(JSON.stringify(target)) as ReviewLifecycleTargetWitness;
+}
+
 function fail(reason: string): never {
   throw new Error(`review_lifecycle_assignment_${reason}_invalid`);
 }

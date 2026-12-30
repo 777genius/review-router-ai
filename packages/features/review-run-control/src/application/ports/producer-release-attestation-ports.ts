@@ -5,6 +5,7 @@ import type {
   ProducerReviewerPlanProfile,
   ProducerContextToolsProfile,
   ProducerPrDescriptionProfile,
+  ProducerRelatedTargetProfile,
   ProducerLifecycleVerificationProfile,
   ProducerFindingPairProfile,
   ProducerReviewInvestigationProfile,
@@ -29,6 +30,7 @@ export type TrustedProducerReleaseAttestation = {
   readonly findingPairProfile?: ProducerFindingPairProfile | null;
   readonly modelDispatchProfile?: ReviewModelDispatchProfile | null;
   readonly prDescriptionProfile?: ProducerPrDescriptionProfile | null;
+  readonly relatedTargetProfile?: ProducerRelatedTargetProfile | null;
   readonly agentProfiles?: readonly ReviewAgentProfile[] | null;
   readonly reviewInvestigationProfile?: ProducerReviewInvestigationProfile | null;
   readonly schemaDigest: string;

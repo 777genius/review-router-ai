@@ -8,6 +8,7 @@ import {
 } from "@reviewrouter/shared";
 import { readVerifiedFindingPairLiveSource } from "./review-finding-pair-live-source";
 import { prepareFindingPairRequest } from "./review-finding-pair-prepare-request";
+import { verifyRelatedTargetContextLive } from "./review-action-v2-related-target-context";
 
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const head = "a".repeat(40),
@@ -449,6 +450,134 @@ describe.each(["github", "gitlab"] as const)(
       currentBody += " human edit";
       updated = "2026-01-03T00:00:00.000Z";
       expect(await readVerifiedFindingPairLiveSource(input)).toBeNull();
+    });
+  },
+);
+
+describe.each(["github", "gitlab"] as const)(
+  "%s complete related-target inventory",
+  (provider) => {
+    it("compares full stale set and fails closed on omission or human interaction", async () => {
+      const f = fixture(provider),
+        id = "rrt_0123456789abcdef";
+      const witness = { ...f.witness, targetId: id, currentLine: null };
+      const target = { ...f.target, targetId: id };
+      const o = f.observation as Record<string, unknown>;
+      const observation =
+        provider === "github"
+          ? { ...o, targetId: id, parentLine: null, threadLine: null }
+          : {
+              ...o,
+              targetId: id,
+              position: {
+                ...(o.position as object),
+                headSha: "f".repeat(40),
+                newLine: 1,
+              },
+            };
+      const live = {
+        ...f.live,
+        targets: [target],
+        observations: [observation],
+      };
+      const context = canonicalJson({
+        version: 1,
+        reviewedHeadSha: head,
+        reviewRevisionHash: "d".repeat(64),
+        lifecycleStateHash: "e".repeat(64),
+        targets: [witness],
+      });
+      const input = {
+        canonicalContext: context,
+        expectedExecutionId: "exec",
+        expectedWorkSlotId: "slot",
+        expectedHeadSha: head,
+        expectedReviewRevisionHash: "d".repeat(64),
+        assignedPaths: ["src/a.ts"],
+        source: { provider, resolveForReview: async () => live } as never,
+        history: { read: async () => [f.history] },
+        scope,
+      };
+      expect(await verifyRelatedTargetContextLive(input)).toBe(true);
+      // Synthetic credential-like content: the accepted witness matches exactly,
+      // yet no OCR context may be formed when the common policy redacts it.
+      const sensitiveBody = body.replace(
+        "The error is ignored.",
+        "access_token=" + "x".repeat(24),
+      );
+      const sensitiveClaim = extractReviewLifecycleClaimV1(
+        sensitiveBody,
+        provider === "github" ? "@@ -1 +1 @@" : null,
+      );
+      const sensitiveWitness = {
+        ...witness,
+        parentBodyHash: digest(sensitiveBody),
+        claimHash: digest(
+          `${lifecycleVerificationContract.executor}:claim\0${canonicalJson(sensitiveClaim)}`,
+        ),
+      };
+      const sensitiveTarget = {
+        ...target,
+        parentBodyHash: sensitiveWitness.parentBodyHash,
+      };
+      const sensitiveLive = {
+        ...live,
+        targets: [sensitiveTarget],
+        observations: [{ ...observation, body: sensitiveBody }],
+      };
+      const sensitiveContext = canonicalJson({
+        version: 1,
+        reviewedHeadSha: head,
+        reviewRevisionHash: "d".repeat(64),
+        lifecycleStateHash: "e".repeat(64),
+        targets: [sensitiveWitness],
+      });
+      expect(
+        await verifyRelatedTargetContextLive({
+          ...input,
+          canonicalContext: sensitiveContext,
+          source: {
+            provider,
+            resolveForReview: async () => sensitiveLive,
+          } as never,
+        }),
+      ).toBe(false);
+      const omitted = {
+        ...input,
+        canonicalContext: canonicalJson({
+          version: 1,
+          reviewedHeadSha: head,
+          reviewRevisionHash: "d".repeat(64),
+          lifecycleStateHash: "e".repeat(64),
+          targets: [],
+        }),
+      };
+      expect(await verifyRelatedTargetContextLive(omitted)).toBe(false);
+      const interacted = {
+        ...live,
+        targets: [{ ...target, hasRelevantInteractionAfterParent: true }],
+      };
+      expect(
+        await verifyRelatedTargetContextLive({
+          ...input,
+          source: {
+            provider,
+            resolveForReview: async () => interacted,
+          } as never,
+        }),
+      ).toBe(false);
+      let reads = 0;
+      const changedAtEnd = { ...live, reviewedHeadSha: "b".repeat(40) };
+      expect(
+        await verifyRelatedTargetContextLive({
+          ...input,
+          source: {
+            provider,
+            resolveForReview: async () => (++reads >= 3 ? changedAtEnd : live),
+          } as never,
+        }),
+      ).toBe(false);
+      expect(reads).toBe(3);
     });
   },
 );

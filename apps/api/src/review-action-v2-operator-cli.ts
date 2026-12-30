@@ -1,5 +1,7 @@
 import {
   parseProducerPrDescriptionProfile,
+  parseProducerRelatedTargetProfile,
+  assertRelatedTargetProfileAgents,
   parseProducerLifecycleVerificationProfile,
   parseProducerContextToolsProfile,
   parseReviewAgentProfiles,
@@ -1417,6 +1419,7 @@ export function parseReviewV2ReleaseBundleCandidate(
   const hasReviewerPlanProfile = Object.hasOwn(input, "reviewerPlanProfile");
   const hasContextToolsProfile = Object.hasOwn(input, "contextToolsProfile");
   const hasPrDescriptionProfile = Object.hasOwn(input, "prDescriptionProfile");
+  const hasRelatedTargetProfile = Object.hasOwn(input, "relatedTargetProfile");
   const hasLifecycleVerificationProfile = Object.hasOwn(
     input,
     "lifecycleVerificationProfile",
@@ -1429,6 +1432,7 @@ export function parseReviewV2ReleaseBundleCandidate(
       ...(hasReviewerPlanProfile ? ["reviewerPlanProfile"] : []),
       ...(hasContextToolsProfile ? ["contextToolsProfile"] : []),
       ...(hasPrDescriptionProfile ? ["prDescriptionProfile"] : []),
+      ...(hasRelatedTargetProfile ? ["relatedTargetProfile"] : []),
       ...(hasLifecycleVerificationProfile
         ? ["lifecycleVerificationProfile"]
         : []),
@@ -1484,6 +1488,12 @@ export function parseReviewV2ReleaseBundleCandidate(
         };
 
   const agentProfiles = parseReviewAgentProfiles(input.agentProfiles);
+  const relatedTargetProfile =
+    hasRelatedTargetProfile && input.relatedTargetProfile !== null
+      ? parseProducerRelatedTargetProfile(input.relatedTargetProfile)
+      : null;
+  if (relatedTargetProfile)
+    assertRelatedTargetProfileAgents(relatedTargetProfile, agentProfiles);
   const modelDispatchProfile = hasModelDispatchProfile
     ? parseReviewModelDispatchProfile(input.modelDispatchProfile)
     : null;
@@ -1516,6 +1526,7 @@ export function parseReviewV2ReleaseBundleCandidate(
                 ),
         }
       : {}),
+    ...(hasRelatedTargetProfile ? { relatedTargetProfile } : {}),
     ...(hasPrDescriptionProfile
       ? {
           prDescriptionProfile:

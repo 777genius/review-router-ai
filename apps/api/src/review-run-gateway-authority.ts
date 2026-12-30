@@ -54,9 +54,14 @@ export function createReviewRunGatewayAuthority(
     digest: Sha256DigestPort;
     runtimeSnapshots: Pick<
       ProductionReviewRunRuntimeSnapshot,
-      "lockGatewaySelection" | "isLive" | "matchesStagedCheckout"
+      | "lockGatewaySelection"
+      | "isLive"
+      | "isAllocationLive"
+      | "matchesStagedCheckout"
     >;
     env: Readonly<Record<string, string | undefined>>;
+    /** V4 command principal only; does not enable the staged V6/V7 path. */
+    v4CommandPrincipalReader?: PrismaLockedReviewRunPrincipalReader;
     /** Internal test/staging only. Never compose into a public route. */
     staged?: Readonly<{
       principalReader: PrismaLockedReviewRunPrincipalReader;
@@ -308,7 +313,7 @@ export function createReviewRunGatewayAuthority(
   }
   /** Internal command gate only; caller must keep the returned principal open
    * through transaction commit and recheck DB/app time after all waits. */
-  async function lockStagedV7CommandAuthority(
+  async function lockCommandAuthority(
     tx: Prisma.TransactionClient,
     principal: VerifiedCurrentReviewRunPrincipal,
     rawAuthorization: ReviewRunAuthorization,
@@ -316,8 +321,11 @@ export function createReviewRunGatewayAuthority(
       github?: ReviewRunGatewayCheckoutTarget;
       gitlab?: GitLabRuntimeConfigTarget;
     }>,
+    snapshotKind: "v4" | "v7",
+    principalReader: PrismaLockedReviewRunPrincipalReader | undefined,
+    requireCurrentConfiguration: boolean,
   ) {
-    if (!input.staged) return null;
+    if (!principalReader) return null;
     const authorization = structuredClone(rawAuthorization);
     const canonical = authorization.runtimeSnapshotCanonicalJson;
     if (
@@ -326,9 +334,19 @@ export function createReviewRunGatewayAuthority(
       Boolean(targets.github) === Boolean(targets.gitlab)
     )
       return null;
-    const v7 = parseReviewRunRuntimeSnapshotV7(canonical);
-    const base = parseReviewRunAdmissionSnapshot(v7.baseSnapshotCanonicalJson);
-    if (!base || base.snapshotVersion !== 4) return null;
+    const base =
+      snapshotKind === "v7"
+        ? parseReviewRunAdmissionSnapshot(
+            parseReviewRunRuntimeSnapshotV7(canonical)
+              .baseSnapshotCanonicalJson,
+          )
+        : parseReviewRunRuntimeSnapshot(canonical);
+    if (
+      !base ||
+      base.snapshotVersion !== 4 ||
+      base.producer.producerReleaseId !== authorization.producerReleaseId
+    )
+      return null;
     await acquireCurrentScopeGuards(tx, [
       {
         scope: "repository",
@@ -337,7 +355,7 @@ export function createReviewRunGatewayAuthority(
         repositoryId: authorization.repositoryConnectionId,
       },
     ]);
-    await input.staged.principalReader.lockCommandAdvisory(tx, principal);
+    await principalReader.lockCommandAdvisory(tx, principal);
     if (
       !(await confirmWithinTransaction(
         tx,
@@ -354,28 +372,127 @@ export function createReviewRunGatewayAuthority(
       ))
     )
       return null;
-    const locked = await input.staged.principalReader.lock(tx, principal);
+    const locked = await principalReader.lock(tx, principal);
     try {
+      const frozenAllocationsAreLive = async () => {
+        for (const allocation of base.allocations) {
+          if (
+            !(await runtimeSnapshots.isAllocationLive(
+              {
+                snapshot: base,
+                identity: authorization,
+                allocationId: allocation.allocationId,
+                now: clock.now(),
+              },
+              tx,
+            ))
+          )
+            return false;
+        }
+        return true;
+      };
       if (
         locked.authorization.version !== authorization.version ||
         locked.authorization.runtimeSnapshotCanonicalJson !== canonical ||
+        locked.authorization.schemaDigest !== authorization.schemaDigest ||
+        locked.authorization.producerReleaseId !==
+          authorization.producerReleaseId ||
+        locked.authorization.mutationEpoch !== authorization.mutationEpoch ||
+        canonicalJson(locked.authorization.providerVoteLanes) !==
+          canonicalJson(authorization.providerVoteLanes) ||
         !Object.entries(reviewRunGatewayOwnedIdentity(authorization)).every(
           ([key, value]) => Reflect.get(locked.authorization, key) === value,
         ) ||
-        !(await runtimeSnapshots.matchesStagedCheckout(tx, {
-          snapshot: base,
-          identity: authorization,
-          now: clock.now(),
-        }))
+        !(requireCurrentConfiguration
+          ? await runtimeSnapshots.matchesStagedCheckout(tx, {
+              snapshot: base,
+              identity: authorization,
+              now: clock.now(),
+            })
+          : await frozenAllocationsAreLive())
       ) {
         locked.close();
         return null;
       }
-      return locked;
+      if (requireCurrentConfiguration) return locked;
+      // A caller samples DB time after its final lock wait. Keep the frozen
+      // run deadline and maximum authorization lifetime fenced at that point.
+      const snapshotDeadline = Date.parse(base.deadline);
+      return Object.freeze({
+        ...locked,
+        assert(at: number) {
+          locked.assert(at);
+          if (
+            !Number.isFinite(snapshotDeadline) ||
+            at >= snapshotDeadline ||
+            at >= locked.authorization.maxExpiresAtMs
+          )
+            throw new Error("review_run_command_authority_expired");
+        },
+      });
     } catch (error) {
       locked.close();
       throw error;
     }
+  }
+  async function lockStagedV7CommandAuthority(
+    tx: Prisma.TransactionClient,
+    principal: VerifiedCurrentReviewRunPrincipal,
+    authorization: ReviewRunAuthorization,
+    targets: Readonly<{
+      github?: ReviewRunGatewayCheckoutTarget;
+      gitlab?: GitLabRuntimeConfigTarget;
+    }>,
+  ) {
+    return lockCommandAuthority(
+      tx,
+      principal,
+      authorization,
+      targets,
+      "v7",
+      input.staged?.principalReader,
+      true,
+    );
+  }
+  async function lockStagedV4CommandAuthority(
+    tx: Prisma.TransactionClient,
+    principal: VerifiedCurrentReviewRunPrincipal,
+    authorization: ReviewRunAuthorization,
+    targets: Readonly<{
+      github?: ReviewRunGatewayCheckoutTarget;
+      gitlab?: GitLabRuntimeConfigTarget;
+    }>,
+  ) {
+    return lockCommandAuthority(
+      tx,
+      principal,
+      authorization,
+      targets,
+      "v4",
+      input.staged?.principalReader,
+      true,
+    );
+  }
+  /** V4 command gate for an admitted frozen run. The caller still performs
+   * transient SCM verification and keeps the returned lock through commit. */
+  async function lockV4CommandAuthority(
+    tx: Prisma.TransactionClient,
+    principal: VerifiedCurrentReviewRunPrincipal,
+    authorization: ReviewRunAuthorization,
+    targets: Readonly<{
+      github?: ReviewRunGatewayCheckoutTarget;
+      gitlab?: GitLabRuntimeConfigTarget;
+    }>,
+  ) {
+    return lockCommandAuthority(
+      tx,
+      principal,
+      authorization,
+      targets,
+      "v4",
+      input.v4CommandPrincipalReader,
+      false,
+    );
   }
   async function confirmAccountGatewayAuthority(
     token: string,
@@ -579,6 +696,8 @@ export function createReviewRunGatewayAuthority(
   return Object.freeze({
     readStagedGatewayV6,
     lockStagedV7CommandAuthority,
+    lockStagedV4CommandAuthority,
+    lockV4CommandAuthority,
     readCheckoutTarget,
     confirmAccountGatewayAuthority,
   });

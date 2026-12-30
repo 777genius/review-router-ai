@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createProducerRelease,
   parseProducerContextToolsProfile,
+  parseProducerRelatedTargetProfile,
   parseProducerReviewerPlanProfile,
   supportsProducerReviewerFallback,
   supportsProducerReviewerPlans,
@@ -44,6 +45,225 @@ const attestation = () => ({
 });
 
 describe("producer context tools extension identity", () => {
+  it("validates each V2 related-target qualification against the complete immutable agent roster", () => {
+    const codex = {
+      agentKind: "codex",
+      profileRef: "codex-approved",
+      binarySha256: "a".repeat(64),
+      packageVersion: "0.147.0",
+      modelTransports: ["account_gateway"],
+      contextGateway: true,
+      cancellation: true,
+    } as const;
+    const ocr = {
+      agentKind: "ocr",
+      profileRef: "ocr-approved",
+      binarySha256: "b".repeat(64),
+      packageVersion: "1.13.1-rr.7",
+      modelTransports: ["account_gateway"],
+      contextGateway: false,
+      cancellation: true,
+    } as const;
+    const codexEntry = {
+      agentKind: "codex",
+      profileRef: codex.profileRef,
+      binarySha256: codex.binarySha256,
+      packageVersion: codex.packageVersion,
+      capabilityContract: "codex-related-target.v1",
+      capabilityDigest: "c".repeat(64),
+      manifestVersion: 3,
+      manifestExtensionId: "related-target-codex-context.v1",
+      manifestCanonicalizerDigest: "1".repeat(64),
+    } as const;
+    const ocrEntry = {
+      agentKind: "ocr",
+      profileRef: ocr.profileRef,
+      binarySha256: ocr.binarySha256,
+      packageVersion: ocr.packageVersion,
+      capabilityContract: "ocr-related-target.v1",
+      capabilityDigest: "d".repeat(64),
+      manifestVersion: 2,
+      manifestExtensionId: "related-target-context.v1",
+      manifestCanonicalizerDigest: "2".repeat(64),
+    } as const;
+    const profileV2 = {
+      version: 2,
+      agents: [codexEntry, ocrEntry],
+    } as const;
+    expect(parseProducerRelatedTargetProfile(profileV2)).toEqual(profileV2);
+    const candidate = {
+      ...releaseCandidate,
+      relatedTargetProfile: profileV2,
+      agentProfiles: [codex, ocr],
+    };
+    const codexOnly = { version: 2, agents: [codexEntry] } as const;
+    expect(
+      createProducerRelease(
+        {
+          ...releaseCandidate,
+          relatedTargetProfile: codexOnly,
+          agentProfiles: [codex],
+        },
+        now,
+      ).relatedTargetProfile,
+    ).toEqual(codexOnly);
+    const registered = createProducerRelease(candidate, now);
+    expect(registered.relatedTargetProfile).toEqual(profileV2);
+    const changed = createProducerRelease(
+      {
+        ...candidate,
+        relatedTargetProfile: {
+          ...profileV2,
+          agents: [
+            codexEntry,
+            { ...ocrEntry, capabilityDigest: "f".repeat(64) },
+          ],
+        },
+      },
+      now,
+    );
+    expect(producerReleaseImmutableKey(changed)).not.toBe(
+      producerReleaseImmutableKey(registered),
+    );
+    expect(() =>
+      createProducerRelease({ ...candidate, agentProfiles: [ocr] }, now),
+    ).toThrow("related_target_agent_not_attested");
+    expect(() =>
+      createProducerRelease(
+        {
+          ...candidate,
+          agentProfiles: [{ ...codex, packageVersion: "0.148.0" }, ocr],
+        },
+        now,
+      ),
+    ).toThrow("related_target_agent_not_attested");
+    expect(() =>
+      parseProducerRelatedTargetProfile({
+        ...profileV2,
+        agents: [ocrEntry, codexEntry],
+      }),
+    ).toThrow("related_target_agents_not_canonical");
+    expect(() =>
+      parseProducerRelatedTargetProfile({
+        ...profileV2,
+        agents: [codexEntry, codexEntry],
+      }),
+    ).toThrow("related_target_agents_not_canonical");
+    expect(() =>
+      parseProducerRelatedTargetProfile({
+        ...profileV2,
+        agents: [
+          { ...codexEntry, capabilityContract: "ocr-related-target.v1" },
+        ],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseProducerRelatedTargetProfile({
+        ...profileV2,
+        agents: [{ ...codexEntry, capabilityDigest: "invalid" }],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseProducerRelatedTargetProfile({
+        version: 2,
+        agents: [{ ...codexEntry, manifestVersion: 2 }],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseProducerRelatedTargetProfile({
+        version: 2,
+        agents: [
+          { ...codexEntry, manifestExtensionId: "related-target-context.v1" },
+        ],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseProducerRelatedTargetProfile({
+        ...profileV2,
+        agents: [{ ...codexEntry, extra: true }],
+      }),
+    ).toThrow();
+  });
+  it("binds related-target profile to attestation, registration and immutable identity", async () => {
+    const relatedTargetProfile = {
+      extensionId: "related-target-context.v1",
+      canonicalizerDigest: "a".repeat(64),
+      binarySha256: "c".repeat(64),
+    } as const;
+    expect(() =>
+      createProducerRelease({ ...releaseCandidate, relatedTargetProfile }, now),
+    ).toThrow("related_target_ocr_agent_not_attested");
+    const kit = createReviewRunControlTestKit();
+    const registry = new ConfiguredProducerReleaseAttestationRegistry(
+      readConfiguredProducerReleaseAttestations({
+        [reviewRunProducerReleaseAttestationsEnv]: JSON.stringify([
+          {
+            ...attestation(),
+            relatedTargetProfile,
+            reviewInvestigationCapability: null,
+            reviewInvestigationCoverageProfileHash: null,
+            reviewInvestigationPolicyHash: null,
+            agentProfiles: [
+              {
+                profileRef: "ocr-related-test",
+                agentKind: "ocr",
+                binarySha256: "c".repeat(64),
+                packageVersion: "1.0.0",
+                modelTransports: ["account_gateway"],
+                contextGateway: false,
+                cancellation: true,
+              },
+            ],
+          },
+        ]),
+      }),
+      kit.store,
+    );
+    const attested = await registry.attest(attestInput);
+    expect(attested).toMatchObject({
+      status: ProducerReleaseAttestationStatus.Attested,
+      release: { relatedTargetProfile },
+    });
+    if (attested.status !== ProducerReleaseAttestationStatus.Attested)
+      throw new Error("attestation failed");
+    const materializer = createTrustedProducerReleaseMaterializer({
+      digest: kit.digest,
+      producerReleases: kit.control.producerReleases,
+      releaseQueries: kit.store,
+      protocolLimitsQueries: kit.store,
+      operationalSloQueries: kit.store,
+    });
+    await materializer.ensureRegistered(attested.release);
+    expect(
+      (
+        await kit.store.findProducerReleaseById(
+          releaseCandidate.producerReleaseId,
+        )
+      )?.relatedTargetProfile,
+    ).toEqual(relatedTargetProfile);
+    await expect(
+      materializer.ensureRegistered({
+        ...attested.release,
+        relatedTargetProfile: {
+          ...relatedTargetProfile,
+          canonicalizerDigest: "b".repeat(64),
+        },
+      }),
+    ).rejects.toThrow("trusted_producer_release_conflict");
+    expect(() =>
+      parseProducerRelatedTargetProfile({
+        ...relatedTargetProfile,
+        extra: true,
+      }),
+    ).toThrow();
+    expect(() =>
+      parseProducerRelatedTargetProfile({
+        ...relatedTargetProfile,
+        canonicalizerDigest: "invalid",
+      }),
+    ).toThrow();
+  });
+
   it("round-trips pair capability approval through trusted attestation and rejects drift", async () => {
     const findingPairProfile = {
       extensionId: findingPairPlanContract.extensionId,
@@ -265,6 +485,7 @@ describe("producer context tools extension identity", () => {
       contextToolsProfile: null,
       reviewerPlanProfile: null,
       prDescriptionProfile: null,
+      relatedTargetProfile: null,
       lifecycleVerificationProfile: null,
       modelDispatchProfile: null,
       findingPairProfile: null,
@@ -272,6 +493,21 @@ describe("producer context tools extension identity", () => {
     expect(producerReleaseToDomain(row)).not.toHaveProperty(
       "contextToolsProfile",
     );
+    const relatedTargetProfile = {
+      extensionId: "related-target-context.v1",
+      canonicalizerDigest: "a".repeat(64),
+      binarySha256: "c".repeat(64),
+    } as const;
+    expect(
+      producerReleaseToDomain({ ...row, relatedTargetProfile })
+        .relatedTargetProfile,
+    ).toEqual(relatedTargetProfile);
+    expect(() =>
+      producerReleaseToDomain({
+        ...row,
+        relatedTargetProfile: { ...relatedTargetProfile, extra: true },
+      }),
+    ).toThrow("related_target_profile_invalid");
     expect(
       producerReleaseToDomain({ ...row, contextToolsProfile: profile })
         .contextToolsProfile,

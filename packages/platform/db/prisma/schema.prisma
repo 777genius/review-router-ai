@@ -1477,6 +1477,7 @@ model ProducerRelease {
   reviewerPlanProfile                    Json?
   contextToolsProfile                    Json?
   prDescriptionProfile                   Json?
+  relatedTargetProfile                   Json?
   lifecycleVerificationProfile           Json?
   findingPairProfile                      Json?
   modelDispatchProfile                   Json?

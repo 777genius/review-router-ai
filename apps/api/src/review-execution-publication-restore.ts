@@ -179,6 +179,20 @@ export async function loadAcceptedReviewInvocationManifests(
       !lease.preparedManifestKey
     )
       continue;
+    // A V2 manifest requires the context-verified restore boundary, which is
+    // not wired yet. Do not make it available through the legacy restore path.
+    try {
+      const value: unknown = JSON.parse(lease.preparedManifestCanonicalJson);
+      if (
+        value &&
+        typeof value === "object" &&
+        !Array.isArray(value) &&
+        Reflect.get(value, "manifestVersion") === 2
+      )
+        continue;
+    } catch {
+      // Preserve the legacy handling of malformed persisted manifests.
+    }
     manifests.push({
       workSlotId: slot.workSlotId,
       manifestCanonicalJson: lease.preparedManifestCanonicalJson,

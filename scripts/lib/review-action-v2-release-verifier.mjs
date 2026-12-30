@@ -1,3 +1,4 @@
+import { verifyRelatedTargetReleaseProfile } from "./review-related-target-release-profile.mjs";
 import {
   lifecycleCompanionContractFile,
   projectLifecycleVerificationReleaseProfile,
@@ -84,6 +85,8 @@ export function verifyPublicActionReleaseCommit(input) {
   // This descriptor comes from committed bytes already bound by the handoff.
   const {
     prDescriptionProfile,
+    relatedTargetProfile,
+    relatedTargetCodexProfile,
     contextToolsProfile,
     reviewerPlanProfile,
     lifecycleVerificationProfile: declaredProfile,
@@ -164,6 +167,18 @@ export function verifyPublicActionReleaseCommit(input) {
       ).toString("utf8"),
     ),
   );
+  const verifiedRelatedTargetProfile =
+    relatedTargetProfile === undefined &&
+    relatedTargetCodexProfile === undefined
+      ? undefined
+      : verifyRelatedTargetReleaseProfile({
+          actionRepo: input.actionRepo,
+          actionCommitSha: input.actionCommitSha,
+          relatedTargetProfile,
+          relatedTargetCodexProfile,
+          agentProfiles,
+          generatedFileDigests: handoff.generatedFileDigests,
+        });
   // Query the exact entry without recursion: even an empty committed tree is
   // present metadata and must not acquire the historical-absence meaning.
   const policyRecord = gitText(input.actionRepo, [
@@ -201,6 +216,9 @@ export function verifyPublicActionReleaseCommit(input) {
     );
   }
   return Object.freeze({
+    ...(verifiedRelatedTargetProfile === undefined
+      ? {}
+      : { relatedTargetProfile: verifiedRelatedTargetProfile }),
     ...(modelDispatchProfile === undefined ? {} : { modelDispatchProfile }),
     ...(lifecycleVerificationProfile === undefined
       ? {}

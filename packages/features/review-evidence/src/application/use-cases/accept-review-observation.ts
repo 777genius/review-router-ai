@@ -120,6 +120,13 @@ export class AcceptReviewObservation {
 
   async execute(
     command: AcceptReviewObservationCommand,
+    /** Private server capability, never derived from a client flag. */
+    internal?: Readonly<{
+      verifyRelatedTargetEvidence: (
+        facts: ReviewExecutionAttemptFacts,
+        payload: ReviewObservationPayload,
+      ) => Promise<boolean>;
+    }>,
   ): Promise<AcceptReviewObservationResult> {
     assertIdentifier(command.attemptId, "attempt_id");
     assertIdentifier(command.leaseCapabilityId, "lease_capability_id");
@@ -188,14 +195,30 @@ export class AcceptReviewObservation {
       );
     }
     const preparedPayload = prepareReviewObservationPayload(command.payload);
-    // Server-owned negotiation is not yet available. No caller may persist
-    // this hint through the application use case before a guarded rollout.
     if (
       preparedPayload.payload.normalizedFindings.some((finding) =>
         Object.hasOwn(finding, "relatedTargetId"),
       )
     )
       throw new Error("finding_related_target_id_not_enabled");
+    const hasComparisons = preparedPayload.payload.normalizedFindings.some(
+      (finding) => Object.hasOwn(finding, "relatedTargetComparisons"),
+    );
+    if (
+      facts.manifest.manifestVersion === 2 ||
+      facts.manifest.manifestVersion === 3
+    ) {
+      if (
+        !internal ||
+        !(await internal.verifyRelatedTargetEvidence(
+          facts,
+          preparedPayload.payload,
+        ))
+      )
+        throw new Error("finding_related_target_context_not_authorized");
+    } else if (hasComparisons) {
+      throw new Error("finding_related_target_id_not_enabled");
+    }
     const payloadHash = await this.dependencies.digest.digest(
       preparedPayload.canonicalBytes,
     );

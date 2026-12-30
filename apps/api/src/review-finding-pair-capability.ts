@@ -8,6 +8,8 @@ import {
   parseReviewRunRuntimeSnapshotV7,
   createReviewRunRuntimeSnapshotV7,
   getPrimaryReviewRunReviewer,
+  getReviewRunReviewer,
+  getReviewRunGatewayAllocation,
 } from "@reviewrouter/features-review-run-control";
 import { validateReviewAssignmentManifest } from "@reviewrouter/features-review-executions";
 
@@ -27,6 +29,37 @@ export function findingPairRequestedRouteHash(
         baseSnapshotCanonicalJson,
         primaryReviewerId: reviewer.reviewerId,
         allocationId: reviewer.transport.allocationId,
+      }),
+    )
+    .digest("hex");
+}
+
+/** Requested per-reviewer route identity, not proof of a live Gateway
+ * session. Derive only from the locked server-owned snapshot and revalidate
+ * its selection, producer, account, epoch and limits at admission/forward. */
+export function reviewGatewayReviewerRequestedRouteHashV2(
+  baseSnapshotCanonicalJson: string,
+  reviewerId: string,
+): string {
+  const base = parseReviewRunAdmissionSnapshot(baseSnapshotCanonicalJson);
+  if (
+    !base ||
+    base.snapshotVersion !== 4 ||
+    canonicalJson(base) !== baseSnapshotCanonicalJson
+  )
+    throw new Error("review_gateway_reviewer_route_invalid");
+  const reviewer = getReviewRunReviewer(base, reviewerId);
+  const allocation = getReviewRunGatewayAllocation(
+    base,
+    reviewer.transport.allocationId,
+  );
+  return createHash("sha256")
+    .update("rr.review-gateway-reviewer-route.v2\0")
+    .update(
+      canonicalJson({
+        baseSnapshotCanonicalJson,
+        reviewerId: reviewer.reviewerId,
+        allocationId: allocation.allocationId,
       }),
     )
     .digest("hex");

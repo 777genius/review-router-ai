@@ -75,6 +75,15 @@
           "type": "string",
           "minLength": 2
         },
+        "relatedTargetSemanticPreimage": {
+          "type": "string",
+          "minLength": 2
+        },
+        "relatedTargetRuleText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 262144
+        },
         "manifestKey": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"

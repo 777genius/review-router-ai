@@ -56,6 +56,11 @@ export type NormalizedReviewFinding = Readonly<{
   suggestion: string | null;
   /** Untrusted discovery hint; never sufficient to establish issue identity. */
   relatedTargetId?: string;
+  /** Untrusted model comparisons; coverage and authority are checked separately. */
+  relatedTargetComparisons?: readonly Readonly<{
+    targetId: string;
+    verdict: "same" | "different" | "uncertain";
+  }>[];
 }>;
 
 export type NormalizedLifecycleEvidence = Readonly<{
@@ -451,6 +456,28 @@ function normalizeFinding(
   ) {
     throw new Error("finding_related_target_id_invalid");
   }
+  if (Object.hasOwn(candidate, "relatedTargetComparisons")) {
+    if (
+      !Array.isArray(candidate.relatedTargetComparisons) ||
+      candidate.relatedTargetComparisons.length > 8
+    )
+      throw new Error("finding_related_target_comparisons_invalid");
+    let previous = "";
+    for (const value of candidate.relatedTargetComparisons) {
+      if (
+        !value ||
+        typeof value !== "object" ||
+        Array.isArray(value) ||
+        Object.keys(value).sort().join(",") !== "targetId,verdict" ||
+        typeof value.targetId !== "string" ||
+        !/^rrt_[a-f0-9]{16}$/.test(value.targetId) ||
+        value.targetId <= previous ||
+        !["same", "different", "uncertain"].includes(value.verdict)
+      )
+        throw new Error("finding_related_target_comparisons_invalid");
+      previous = value.targetId;
+    }
+  }
   assertBoundedString(
     candidate.category,
     "finding_category",
@@ -499,6 +526,15 @@ function normalizeFinding(
   }
   return Object.freeze({
     ...candidate,
+    ...(candidate.relatedTargetComparisons === undefined
+      ? {}
+      : {
+          relatedTargetComparisons: Object.freeze(
+            candidate.relatedTargetComparisons.map((item) =>
+              Object.freeze({ ...item }),
+            ),
+          ),
+        }),
     title,
     message,
     suggestion,
@@ -622,6 +658,13 @@ function payloadToCanonicalJson(
       ...(finding.relatedTargetId === undefined
         ? {}
         : { relatedTargetId: finding.relatedTargetId }),
+      ...(finding.relatedTargetComparisons === undefined
+        ? {}
+        : {
+            relatedTargetComparisons: finding.relatedTargetComparisons.map(
+              ({ targetId, verdict }) => ({ targetId, verdict }),
+            ),
+          }),
     })),
     normalizedLifecycleRevalidations:
       payload.normalizedLifecycleRevalidations.map((revalidation) => ({

@@ -103,6 +103,17 @@ describe.skipIf(!admin)(
     it.each(["before-receipt", "after-receipt"])(
       "never resubmits or bills an accepted pipeline after SIGKILL %s",
       async (phase) => {
+        // A disposable migrated template can contain unrelated fixtures. Check
+        // that this replay creates no paid-work records, regardless of those
+        // pre-existing rows, instead of assuming a globally empty database.
+        const beforePaidWork = {
+          allocations: await db.reviewRunGatewayAllocationExecution.count(),
+          leases: await db.reviewInvocationLeaseV2.count(),
+          hostedGrants: await db.hostedCodexInvocationGrant.count(),
+          usageGrants: await db.providerUsageGrant.count(),
+          usageFacts: await db.usageSourceFact.count(),
+          usageCalls: await db.usageCall.count(),
+        };
         const deliveryIdentityHash = await digestUtf8(phase);
         const requestId = "review-request-" + deliveryIdentityHash;
         const event = {
@@ -170,12 +181,22 @@ describe.skipIf(!admin)(
         expect(
           await db.$queryRaw`SELECT id FROM synthetic_pipeline WHERE request_id=${requestId}`,
         ).toEqual([accepted]);
-        expect(await db.reviewRunGatewayAllocationExecution.count()).toBe(0);
-        expect(await db.reviewInvocationLeaseV2.count()).toBe(0);
-        expect(await db.hostedCodexInvocationGrant.count()).toBe(0);
-        expect(await db.providerUsageGrant.count()).toBe(0);
-        expect(await db.usageSourceFact.count()).toBe(0);
-        expect(await db.usageCall.count()).toBe(0);
+        expect(await db.reviewRunGatewayAllocationExecution.count()).toBe(
+          beforePaidWork.allocations,
+        );
+        expect(await db.reviewInvocationLeaseV2.count()).toBe(
+          beforePaidWork.leases,
+        );
+        expect(await db.hostedCodexInvocationGrant.count()).toBe(
+          beforePaidWork.hostedGrants,
+        );
+        expect(await db.providerUsageGrant.count()).toBe(
+          beforePaidWork.usageGrants,
+        );
+        expect(await db.usageSourceFact.count()).toBe(
+          beforePaidWork.usageFacts,
+        );
+        expect(await db.usageCall.count()).toBe(beforePaidWork.usageCalls);
       },
       50_000,
     );

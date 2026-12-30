@@ -362,6 +362,124 @@ describe("review action v2 operator CLI", () => {
     }
   });
 
+  it("binds related-target approval to an approved OCR binary", () => {
+    const binarySha256 = "a".repeat(64);
+    const agentProfiles = [
+      {
+        profileRef: "ocr-related",
+        agentKind: "ocr",
+        binarySha256,
+        packageVersion: "1.13.1-rr.7",
+        modelTransports: ["account_gateway"],
+        contextGateway: false,
+        cancellation: true,
+      },
+    ];
+    const relatedTargetProfile = {
+      extensionId: "related-target-context.v1",
+      canonicalizerDigest: "b".repeat(64),
+      binarySha256,
+    };
+    const candidate = {
+      ...releaseCandidate(),
+      agentProfiles,
+      relatedTargetProfile,
+    };
+    expect(parseReviewV2ReleaseBundleCandidate(candidate)).toEqual(candidate);
+    expect(() =>
+      parseReviewV2ReleaseBundleCandidate({
+        ...candidate,
+        relatedTargetProfile: {
+          ...relatedTargetProfile,
+          binarySha256: "c".repeat(64),
+        },
+      }),
+    ).toThrow("related_target_ocr_agent_not_attested");
+    expect(() =>
+      parseReviewV2ReleaseBundleCandidate({
+        ...candidate,
+        relatedTargetProfile: { ...relatedTargetProfile, extra: true },
+      }),
+    ).toThrow();
+    expect(
+      parseReviewV2ReleaseBundleCandidate({
+        ...candidate,
+        relatedTargetProfile: null,
+      }).relatedTargetProfile,
+    ).toBeNull();
+  });
+
+  it("binds each V2 related-target entry to its exact release agent", () => {
+    const codex = {
+      profileRef: "codex-managed",
+      agentKind: "codex",
+      binarySha256: "a".repeat(64),
+      packageVersion: "0.147.0",
+      modelTransports: ["account_gateway"],
+      contextGateway: true,
+      cancellation: true,
+    };
+    const ocr = {
+      profileRef: "ocr-managed",
+      agentKind: "ocr",
+      binarySha256: "b".repeat(64),
+      packageVersion: "1.13.1-rr.7",
+      modelTransports: ["account_gateway"],
+      contextGateway: false,
+      cancellation: true,
+    };
+    const relatedTargetProfile = {
+      version: 2,
+      agents: [
+        {
+          agentKind: "codex",
+          profileRef: codex.profileRef,
+          binarySha256: codex.binarySha256,
+          packageVersion: codex.packageVersion,
+          capabilityContract: "codex-related-target.v1",
+          capabilityDigest: "d".repeat(64),
+          manifestVersion: 3,
+          manifestExtensionId: "related-target-codex-context.v1",
+          manifestCanonicalizerDigest: "c".repeat(64),
+        },
+        {
+          agentKind: "ocr",
+          profileRef: ocr.profileRef,
+          binarySha256: ocr.binarySha256,
+          packageVersion: ocr.packageVersion,
+          capabilityContract: "ocr-related-target.v1",
+          capabilityDigest: "e".repeat(64),
+          manifestVersion: 2,
+          manifestExtensionId: "related-target-context.v1",
+          manifestCanonicalizerDigest: "f".repeat(64),
+        },
+      ],
+    };
+    const candidate = {
+      ...releaseCandidate(),
+      agentProfiles: [codex, ocr],
+      relatedTargetProfile,
+    };
+    expect(
+      parseReviewV2ReleaseBundleCandidate(candidate).relatedTargetProfile,
+    ).toEqual(relatedTargetProfile);
+    expect(() =>
+      parseReviewV2ReleaseBundleCandidate({
+        ...candidate,
+        agentProfiles: [{ ...codex, packageVersion: "0.148.0" }, ocr],
+      }),
+    ).toThrow("related_target_agent_not_attested");
+    expect(() =>
+      parseReviewV2ReleaseBundleCandidate({
+        ...candidate,
+        relatedTargetProfile: {
+          ...relatedTargetProfile,
+          agents: [...relatedTargetProfile.agents].reverse(),
+        },
+      }),
+    ).toThrow();
+  });
+
   it("binds optional lifecycle approval without granting caller model settings", () => {
     const profile = {
       extensionId: "lifecycle-verification.v1",

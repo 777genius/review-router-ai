@@ -100,12 +100,12 @@ export class PrismaReviewFindingPairCommitmentRepository {
     authority: FindingPairCommitmentAuthority,
     raw: unknown,
   ): Promise<Saved & { status: "created" | "restored" }> {
-    const {
-      pairs: _pairs,
-      route: _route,
-      ...saved
-    } = await this.verifyAndCapture(authority, raw, false);
-    return saved;
+    const { status, commitment, commitmentHash } = await this.verifyAndCapture(
+      authority,
+      raw,
+      false,
+    );
+    return { status, commitment, commitmentHash };
   }
 
   /** Revalidates a previously persisted commitment, and reads its exact
@@ -124,12 +124,12 @@ export class PrismaReviewFindingPairCommitmentRepository {
       }>[];
     }
   > {
-    const {
-      status: _status,
-      route: _route,
-      ...captured
-    } = await this.verifyAndCapture(authority, raw, true);
-    return captured;
+    const { commitment, commitmentHash, pairs } = await this.verifyAndCapture(
+      authority,
+      raw,
+      true,
+    );
+    return { commitment, commitmentHash, pairs };
   }
 
   /** Internal staging only. Call with already verified bearer and lease facts.
@@ -139,13 +139,10 @@ export class PrismaReviewFindingPairCommitmentRepository {
     authority: FindingPairCommitmentAuthority,
     raw: unknown,
   ) {
-    const {
-      status: _status,
-      route,
-      ...capture
-    } = await this.verifyAndCapture(authority, raw, true, true);
+    const { commitment, commitmentHash, pairs, route } =
+      await this.verifyAndCapture(authority, raw, true, true);
     if (!route) return fail();
-    return Object.freeze({ ...capture, route });
+    return Object.freeze({ commitment, commitmentHash, pairs, route });
   }
 
   /** Read inside the caller's already authenticated transaction. The caller
@@ -166,13 +163,10 @@ export class PrismaReviewFindingPairCommitmentRepository {
       typeof transaction.$queryRaw !== "function"
     )
       return fail();
-    const {
-      status: _status,
-      route,
-      ...capture
-    } = await this.verifyAndCapture(authority, raw, true, true, transaction);
+    const { commitment, commitmentHash, pairs, route } =
+      await this.verifyAndCapture(authority, raw, true, true, transaction);
     if (!route) return fail();
-    return Object.freeze({ ...capture, route });
+    return Object.freeze({ commitment, commitmentHash, pairs, route });
   }
 
   private async verifyAndCapture(
@@ -488,7 +482,12 @@ export class PrismaReviewFindingPairCommitmentRepository {
         const observation = observations.find(
           (entry) => entry.observationId === ref.observationId,
         );
-        if (!observation || !ref.sourceLeaseId) return fail();
+        if (
+          !observation ||
+          observation.manifestVersion === 2 ||
+          !ref.sourceLeaseId
+        )
+          return fail();
         await tx.$queryRaw`SELECT "leaseId" FROM "ReviewInvocationLeaseV2" WHERE "leaseId" = ${ref.sourceLeaseId} FOR SHARE`;
         const sourceLease = await tx.reviewInvocationLeaseV2.findUnique({
           where: { leaseId: ref.sourceLeaseId },

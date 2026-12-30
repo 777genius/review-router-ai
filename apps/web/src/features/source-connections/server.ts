@@ -58,3 +58,5 @@ export {
 } from "./adapters/server/gitlab-review-setup-status";
 
 export type { GitLabReviewStatusDependencies } from "./adapters/server/gitlab-project-review-status";
+
+export { handleGitLabSavedObservationsPost } from "./adapters/inbound-http/gitlab-saved-observations-route";

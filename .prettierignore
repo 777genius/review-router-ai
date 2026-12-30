@@ -33,6 +33,10 @@ ai-docs/design/impeccable/reference
 ai-docs/design/impeccable/LICENSE
 ai-docs/design/impeccable/NOTICE.md
 
+# Protocol slot snapshots are copied byte-for-byte from scripts/lib/*.ts.source.
+packages/protocol-review-action-v2/src/generated/review-action-v2-preissuer.ts
+packages/protocol-review-action-v2/src/generated/review-action-v2-prer01.ts
+
 # Generated with pinned TypeScript; generator --check verifies exact bytes.
 scripts/check-runtime-db-privileges.mjs
 

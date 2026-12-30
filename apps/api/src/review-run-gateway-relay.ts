@@ -20,6 +20,7 @@ import {
   parseReviewRunRuntimeSnapshot,
   getReviewRunReviewer,
   getReviewRunGatewayAllocation,
+  findReviewRunV4DispatchRoute,
   reviewRunGatewayOwnedIdentity,
   ReviewRunAuthorizationState,
   ReviewRunCompanionDispatchFailure,
@@ -171,6 +172,19 @@ class RelayFailure extends Error {
     super(code);
   }
 }
+function selectedDispatchCapability(
+  snapshot: NonNullable<ReturnType<typeof parseReviewRunRuntimeSnapshot>>,
+  reviewerId?: string,
+): ReviewModelDispatchCapability | undefined {
+  if (snapshot.snapshotVersion === 4 && snapshot.modelDispatchCapabilities) {
+    const capability =
+      reviewerId && snapshot.modelDispatchCapabilities[reviewerId];
+    if (!capability)
+      throw new RelayFailure("model_dispatch_profile_mismatch", 403);
+    return capability;
+  }
+  return snapshot.modelDispatchCapability;
+}
 /** Thrown by `checkAuthority` when the authority check itself could not
  * complete (SCM throttled/erroring/timing out) and no stale, changed or revoked
  * fact was observed. It never grants anything: the relay refuses the call before
@@ -232,7 +246,11 @@ function emitRequestFailureDiagnostic(
         stage,
         ...(requestRef === undefined
           ? {}
-          : { requestRefSha256: createHash("sha256").update(requestRef).digest("hex") }),
+          : {
+              requestRefSha256: createHash("sha256")
+                .update(requestRef)
+                .digest("hex"),
+            }),
         ...(relayCode === undefined ? {} : { relayCode }),
         ...(sdkCode === undefined ? {} : { sdkCode }),
         ...(effect.success ? { effect: effect.data } : {}),
@@ -1293,8 +1311,10 @@ export function createReviewRunGatewayRelay(input: {
             ...(reviewerId === undefined ? {} : { reviewerId }),
             occurredAt: new Date().toISOString(),
             model:
-              parseReviewRunRuntimeSnapshot(session.canonical)!
-                .modelDispatchCapability?.model ??
+              selectedDispatchCapability(
+                parseReviewRunRuntimeSnapshot(session.canonical)!,
+                reviewerId,
+              )?.model ??
               parseReviewRunRuntimeSnapshot(session.canonical)!
                 .lifecycleVerificationCapability!.model,
           })
@@ -1309,9 +1329,10 @@ export function createReviewRunGatewayRelay(input: {
         });
     };
     const attestNativeRejection = async () => {
-      const capability = parseReviewRunRuntimeSnapshot(
-        session.canonical,
-      )?.modelDispatchCapability;
+      const captured = parseReviewRunRuntimeSnapshot(session.canonical);
+      const capability = captured
+        ? selectedDispatchCapability(captured, reviewerId)
+        : undefined;
       if (
         dispatch.dispatchVersion !== 2 ||
         dispatch.role !== "finding_discovery" ||
@@ -1668,7 +1689,10 @@ export function createReviewRunGatewayRelay(input: {
           throw new RelayFailure("authorization_denied", 401);
         authorized = true;
         lane = selected(auth, reviewerId);
-        const capability = lane.snapshot.modelDispatchCapability;
+        const capability = selectedDispatchCapability(
+          lane.snapshot,
+          reviewerId,
+        );
         companionKind = () => {
           try {
             return (
@@ -1699,13 +1723,14 @@ export function createReviewRunGatewayRelay(input: {
       if (controller.signal.aborted)
         throw new RelayFailure("authorization_denied", 401);
       const { snapshot, gateway } = lane;
+      const modelBudget = selectedDispatchCapability(snapshot, reviewerId);
       // Parent headers are untrusted until the existing authority read selects
       // the frozen route. Reject out-of-budget contexts before native prepare.
       const companion = validateReviewRunCompanionDispatchContext(
         typeof companionSource === "function"
-          ? companionSource(snapshot.modelDispatchCapability)
+          ? companionSource(modelBudget)
           : companionSource,
-        snapshot.modelDispatchCapability,
+        modelBudget,
       );
       const session = await sessionFor(auth, reviewerId);
       if (controller.signal.aborted)
@@ -1713,6 +1738,7 @@ export function createReviewRunGatewayRelay(input: {
       if (
         companion &&
         snapshot.snapshotVersion === 4 &&
+        !snapshot.modelDispatchCapabilities &&
         reviewerId !== snapshot.primaryReviewerId
       )
         throw new RelayFailure("companion_reviewer_invalid", 403);
@@ -1739,7 +1765,6 @@ export function createReviewRunGatewayRelay(input: {
       if (gateway.limits.outputBytes > reviewRunGatewayMaxResponseBytes)
         throw new RelayFailure("gateway_unavailable", 403);
       const capability = snapshot.lifecycleVerificationCapability;
-      const modelBudget = snapshot.modelDispatchCapability;
       if (
         modelBudget &&
         (companion?.dispatchVersion !== 2 ||
@@ -2321,24 +2346,44 @@ export function createReviewRunGatewayRelay(input: {
   }
   return Object.freeze({
     canReadNativeRetryProof: async (dispatch: ReviewRunCompanionDispatch) => {
-      const session = sessions.get(dispatch.authorizationId);
-      if (
-        stopping ||
-        closing.has(dispatch.authorizationId) ||
-        !session ||
-        session.closed
-      )
-        return false;
       const auth = await input.queries.findReviewRunAuthorizationById(
         dispatch.authorizationId,
       );
+      if (!auth || stopping || closing.has(dispatch.authorizationId))
+        return false;
+      const snapshot = parseReviewRunRuntimeSnapshot(
+        auth.runtimeSnapshotCanonicalJson,
+      );
+      if (!snapshot) return false;
+      const lane =
+        snapshot.snapshotVersion === 4 && dispatch.routeIdentityHash
+          ? findReviewRunV4DispatchRoute(snapshot, dispatch.routeIdentityHash)
+          : null;
+      if (snapshot.snapshotVersion === 4 && !lane) return false;
+      const sessionKey = lane
+        ? `${dispatch.authorizationId}\0${lane.reviewer.transport.allocationId}`
+        : dispatch.authorizationId;
+      const session = sessions.get(sessionKey);
+      if (
+        !session ||
+        session.closed ||
+        (lane && session.closedReviewers.has(lane.reviewer.reviewerId))
+      )
+        return false;
       return (
-        !!auth &&
         auth.runtimeSnapshotCanonicalJson === session.canonical &&
         (await input.checkAuthority(auth, "local")) &&
+        (!lane ||
+          (await input.snapshots.isAllocationLive?.({
+            snapshot,
+            allocationId: lane.reviewer.transport.allocationId,
+            identity: auth,
+            now: new Date(),
+          })) === true) &&
         (await session.preparation.hasLiveNativeRetryAuthority()) &&
         !stopping &&
         !closing.has(dispatch.authorizationId) &&
+        (!lane || !session.closedReviewers.has(lane.reviewer.reviewerId)) &&
         !session.closed
       );
     },
@@ -2356,6 +2401,7 @@ export function createReviewRunGatewayRelay(input: {
         const lane = selected(auth, reviewerId);
         if (
           lane.snapshot.snapshotVersion === 4 &&
+          !lane.snapshot.modelDispatchCapabilities &&
           reviewerId !== lane.snapshot.primaryReviewerId
         )
           throw new RelayFailure("companion_reviewer_invalid", 403);

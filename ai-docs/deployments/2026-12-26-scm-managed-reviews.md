@@ -9,10 +9,10 @@
 
 ## Environment status
 
-| Environment / target | Status    | Actual deployed version / image                              | Last verified (UTC) | Evidence / next step / blocker                                       |
-| -------------------- | --------- | ------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------- |
-| Temporary Hetzner | Public exposure ended | Last Web `8b7ae2b0a`, API with role fix `3436db4b2`, worker from the R09 candidate | 2026-12-27 10:10 | Public tunnels expired. Web, API, worker and the isolated Gateway were stopped. Durable evidence retained. |
-| production           | `pending` | Unknown                                                      | Pending             | Await release qualification                                          |
+| Environment / target | Status                | Actual deployed version / image                                                    | Last verified (UTC) | Evidence / next step / blocker                                                                             |
+| -------------------- | --------------------- | ---------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Temporary Hetzner    | Public exposure ended | Last Web `8b7ae2b0a`, API with role fix `3436db4b2`, worker from the R09 candidate | 2026-12-27 10:10    | Public tunnels expired. Web, API, worker and the isolated Gateway were stopped. Durable evidence retained. |
+| production           | `pending`             | Unknown                                                                            | Pending             | Await release qualification                                                                                |
 
 ## Applicability and prerequisites
 
@@ -757,10 +757,10 @@ reviews in MR !2 completed on the migrated GitLab CE project. Both used
 the same protected branch, pinned runtime, and dedicated runner 5.
 The sibling retained its independent runner and inherited audience.
 
-| MR head | Pipeline / job | Generation | Execution | Publication | Gateway calls | Tokens |
-| --- | --- | --- | --- | --- | --- | --- |
-| `00e865b31115fa5277e395cdb148db509b75cdc5` | 34 / 32 | 2 | `rr:execution:94fe4cbf5aeb8832e38dbe5737af579b38029261` | `publication-3884f561adcab01e6ac2b62c655bb25e32639a7a` | 5 | 12,819 |
-| `432aa182b89265f98eeb80d0a0fb9f8681deb17a` | 35 / 33 | 3 | `rr:execution:9c769b34c18bba900dccacf9b4a2c039bd4766a1` | `publication-0a4b34289e7cd095057a20e3456b109d6a25372e` | 6 | 15,263 |
+| MR head                                    | Pipeline / job | Generation | Execution                                               | Publication                                            | Gateway calls | Tokens |
+| ------------------------------------------ | -------------- | ---------- | ------------------------------------------------------- | ------------------------------------------------------ | ------------- | ------ |
+| `00e865b31115fa5277e395cdb148db509b75cdc5` | 34 / 32        | 2          | `rr:execution:94fe4cbf5aeb8832e38dbe5737af579b38029261` | `publication-3884f561adcab01e6ac2b62c655bb25e32639a7a` | 5             | 12,819 |
+| `432aa182b89265f98eeb80d0a0fb9f8681deb17a` | 35 / 33        | 3          | `rr:execution:9c769b34c18bba900dccacf9b4a2c039bd4766a1` | `publication-0a4b34289e7cd095057a20e3456b109d6a25372e` | 6             | 15,263 |
 
 Requests were
 `review-request-c9ad02046dcbe4864df5e3c1f7b2fb3914c983b8921fdf237e331050b37ce692`
@@ -865,12 +865,12 @@ Reviewed source at `ec9b66fc9` against plan section 3.1 and baseline
 `d1ba2a609`. The ratings are engineering judgments based on the current
 boundaries and the integration tests.
 
-| Dimension | Baseline | Current | Evidence and remaining constraint |
-| --- | ---: | ---: | --- |
-| Clean Architecture | 7/10 | 8/10 | Protected GitLab installation runs in an application use case that receives lease, project, credentials, inventory, branch and webhook ports. The Web adapter still owns the concrete installation transaction and authorization context. |
-| SOLID | 6/10 | 7/10 | Publication planning and execution reuse narrow credential and capability ports. A summary-only adapter can omit inline operations. A production SCM still requires explicit composition, schema, authorization and event wiring. |
-| DRY | 6/10 | 7/10 | Both SCMs use the shared publication recovery and scheduling controls. Provider OAuth, trusted CI dispatch and the GitLab managed branch have distinct adapters. The remaining Basic retirement depends on consumer inventory. |
-| Adding an SCM | 5/10 | 6/10 | The R10 contract exercised a string repository ID, provider-specific consent and summary-only publication, including recovery of an accepted write after lost acknowledgement. Production parsing deliberately admits only GitHub and GitLab. A real third provider still needs identity, auth, inventory, webhook and checkout adapters. |
+| Dimension          | Baseline | Current | Evidence and remaining constraint                                                                                                                                                                                                                                                                                                         |
+| ------------------ | -------: | ------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clean Architecture |     7/10 |    8/10 | Protected GitLab installation runs in an application use case that receives lease, project, credentials, inventory, branch and webhook ports. The Web adapter still owns the concrete installation transaction and authorization context.                                                                                                 |
+| SOLID              |     6/10 |    7/10 | Publication planning and execution reuse narrow credential and capability ports. A summary-only adapter can omit inline operations. A production SCM still requires explicit composition, schema, authorization and event wiring.                                                                                                         |
+| DRY                |     6/10 |    7/10 | Both SCMs use the shared publication recovery and scheduling controls. Provider OAuth, trusted CI dispatch and the GitLab managed branch have distinct adapters. The remaining Basic retirement depends on consumer inventory.                                                                                                            |
+| Adding an SCM      |     5/10 |    6/10 | The R10 contract exercised a string repository ID, provider-specific consent and summary-only publication, including recovery of an accepted write after lost acknowledgement. Production parsing deliberately admits only GitHub and GitLab. A real third provider still needs identity, auth, inventory, webhook and checkout adapters. |
 
 The whole branch changed 16,115 lines across 271 files, counting additions
 plus deletions. Test and fixture files account for 5,750 lines, migrations
@@ -1105,32 +1105,32 @@ This index describes historical evidence on the revisions named above.
 A pass applies to the stated scenario and environment. Cases affected by
 the Action 251 candidate still require the release reruns in plan §9.3.
 
-| Case | Status | Verified scope or remaining condition |
-| --- | --- | --- |
-| U01 | pass | GitHub isolated App with one selected repository, merged setup PR, one model-backed result on the intended head. Initial preflight retries made no model calls. |
-| U02 | pass | GitLab.com OAuth without PAT or personal client, hosted protected job, matching workspace model and published discussion on the old trusted image. |
-| U03 | pass | GitLab CE 19.7 personal application, PAT revoked before funded protected job 13, scoped dedicated runner and recorded publication. Other CE/EE versions require their own qualification. |
-| U04 | pass | A preconfigured manual app completed first live setup consent without a PAT. Prior live replay with an existing client preserved installation, publisher and webhook counts. The new grant also persisted through browser sign-in and reload. |
-| U05 | pass | Local PostgreSQL covered expiration, cross-session and registration refusal. Live GitLab verified cancellation, replay, invalid registration credential, a pending callback returning after its stage deadline and a different GitLab user, without changing the prior grant. |
-| U06 | pass | Live role and namespace responses confirmed personal Owner/Maintainer and group Owner/Maintainer on existing projects. Controlled Chromium and PG17 verified first creation, subgroup reuse and no role or account copying. |
-| U07 | blocked | Model and account readiness branches and PostgreSQL isolation between GitHub and GitLab workspace defaults passed. Complete live browser transitions on both SCMs remain open. |
-| U08 | blocked | Self-managed override and natural inheritance each completed with expected depth and usage. GitHub, hosted GitLab and an actual multi-reviewer run remain open. |
-| U09 | pass | Controlled Chromium and PG17 verified the role/save matrix, stale cache and data hiding. Live GitLab CE confirmed direct/inherited Maintainer, Developer and lost access against the product permission adapter. |
-| U10 | pass | Controlled stage and PG17 saved one of two, retained the successful version on reload and retried only the failed project. Server checks reject foreign repository IDs and incompatible GitLab reviewer configuration. |
-| U11 | blocked | GitHub repository pause and self-managed workspace hierarchy ran live. GitLab.com and the remaining GitHub workspace hierarchy require live rechecks. |
-| U12 | pass | The live browser covered OAuth success, cancellation, expired and conflicting returns, setup and repository details. Chromium verified long paths, failure recovery, keyboard and narrow/wide layouts in both themes. The managed status projection regression checks the row/filter states. |
-| R01 | fail | Older live GitLab.com runtime duplicated an open discussion. The upstream runtime is attested. The broader stale-position recurrence fix remains local. Three live revisions on both GitLab targets are required. |
-| R02 | pass | Isolated local and Hetzner PostgreSQL crash cases preserved one submission and either recovered its receipt or recorded unknown outcome. |
-| R03 | pass | PostgreSQL simulated response loss and delayed or absent markers across all five publication kinds. A second publication was never issued. |
-| R04 | pass | Self-managed live head change superseded the stale job before execution; fresh head published and the human control note was unchanged. |
-| R05 | pass | Distinct origins with equal IDs, rename, retained history and operator transfer validated on PG17 with deployed grants. Transfer cutover remains disabled on the shared stage. |
-| R06 | blocked | Runner unavailability, no fallback or model use and conditional recovery guidance verified on self-managed. Remaining live access, installation, image and model states require stage. |
-| R07 | blocked | PG17 controlled failures, live concurrent setup and live publisher rotation on the old trusted image passed. Two signed images were switched on a real protected branch and the lost write response recovered without a second commit. Full worker authority, persisted transition and the post-switch pipeline remain open. |
-| R08 | pass | Local and PG17 projection passed incomplete, partial, unknown, success, expired evidence and read-failure presentation cases. |
-| R09 | pass | Same isolated project exercised Basic and then managed protected execution with model usage; sibling kept inherited audience and no project token. Basic rollback artifacts remain quarantined. |
-| R10 | pass | Local contract third adapter with independent consent and summary-only recovery, without calls to GitHub or GitLab APIs. |
-| R11 | pass | Local marker tests and scoped stage browser, log and three-provider trace evidence passed. Scope is limited to the enumerated test data and retained artifacts. |
-| R12 | blocked | Service rollback, ledger recovery and offline startup of the old image ran while a real SCM job was unassigned. Executing that job against the rolled-back services and observing its real effect remain open. |
+| Case | Status  | Verified scope or remaining condition                                                                                                                                                                                                                                                                                        |
+| ---- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| U01  | pass    | GitHub isolated App with one selected repository, merged setup PR, one model-backed result on the intended head. Initial preflight retries made no model calls.                                                                                                                                                              |
+| U02  | pass    | GitLab.com OAuth without PAT or personal client, hosted protected job, matching workspace model and published discussion on the old trusted image.                                                                                                                                                                           |
+| U03  | pass    | GitLab CE 19.7 personal application, PAT revoked before funded protected job 13, scoped dedicated runner and recorded publication. Other CE/EE versions require their own qualification.                                                                                                                                     |
+| U04  | pass    | A preconfigured manual app completed first live setup consent without a PAT. Prior live replay with an existing client preserved installation, publisher and webhook counts. The new grant also persisted through browser sign-in and reload.                                                                                |
+| U05  | pass    | Local PostgreSQL covered expiration, cross-session and registration refusal. Live GitLab verified cancellation, replay, invalid registration credential, a pending callback returning after its stage deadline and a different GitLab user, without changing the prior grant.                                                |
+| U06  | pass    | Live role and namespace responses confirmed personal Owner/Maintainer and group Owner/Maintainer on existing projects. Controlled Chromium and PG17 verified first creation, subgroup reuse and no role or account copying.                                                                                                  |
+| U07  | blocked | Model and account readiness branches and PostgreSQL isolation between GitHub and GitLab workspace defaults passed. Complete live browser transitions on both SCMs remain open.                                                                                                                                               |
+| U08  | blocked | Self-managed override and natural inheritance each completed with expected depth and usage. GitHub, hosted GitLab and an actual multi-reviewer run remain open.                                                                                                                                                              |
+| U09  | pass    | Controlled Chromium and PG17 verified the role/save matrix, stale cache and data hiding. Live GitLab CE confirmed direct/inherited Maintainer, Developer and lost access against the product permission adapter.                                                                                                             |
+| U10  | pass    | Controlled stage and PG17 saved one of two, retained the successful version on reload and retried only the failed project. Server checks reject foreign repository IDs and incompatible GitLab reviewer configuration.                                                                                                       |
+| U11  | blocked | GitHub repository pause and self-managed workspace hierarchy ran live. GitLab.com and the remaining GitHub workspace hierarchy require live rechecks.                                                                                                                                                                        |
+| U12  | pass    | The live browser covered OAuth success, cancellation, expired and conflicting returns, setup and repository details. Chromium verified long paths, failure recovery, keyboard and narrow/wide layouts in both themes. The managed status projection regression checks the row/filter states.                                 |
+| R01  | fail    | Older live GitLab.com runtime duplicated an open discussion. The upstream runtime is attested. The broader stale-position recurrence fix remains local. Three live revisions on both GitLab targets are required.                                                                                                            |
+| R02  | pass    | Isolated local and Hetzner PostgreSQL crash cases preserved one submission and either recovered its receipt or recorded unknown outcome.                                                                                                                                                                                     |
+| R03  | pass    | PostgreSQL simulated response loss and delayed or absent markers across all five publication kinds. A second publication was never issued.                                                                                                                                                                                   |
+| R04  | pass    | Self-managed live head change superseded the stale job before execution; fresh head published and the human control note was unchanged.                                                                                                                                                                                      |
+| R05  | pass    | Distinct origins with equal IDs, rename, retained history and operator transfer validated on PG17 with deployed grants. Transfer cutover remains disabled on the shared stage.                                                                                                                                               |
+| R06  | blocked | Runner unavailability, no fallback or model use and conditional recovery guidance verified on self-managed. Remaining live access, installation, image and model states require stage.                                                                                                                                       |
+| R07  | blocked | PG17 controlled failures, live concurrent setup and live publisher rotation on the old trusted image passed. Two signed images were switched on a real protected branch and the lost write response recovered without a second commit. Full worker authority, persisted transition and the post-switch pipeline remain open. |
+| R08  | pass    | Local and PG17 projection passed incomplete, partial, unknown, success, expired evidence and read-failure presentation cases.                                                                                                                                                                                                |
+| R09  | pass    | Same isolated project exercised Basic and then managed protected execution with model usage; sibling kept inherited audience and no project token. Basic rollback artifacts remain quarantined.                                                                                                                              |
+| R10  | pass    | Local contract third adapter with independent consent and summary-only recovery, without calls to GitHub or GitLab APIs.                                                                                                                                                                                                     |
+| R11  | pass    | Local marker tests and scoped stage browser, log and three-provider trace evidence passed. Scope is limited to the enumerated test data and retained artifacts.                                                                                                                                                              |
+| R12  | blocked | Service rollback, ledger recovery and offline startup of the old image ran while a real SCM job was unassigned. Executing that job against the rolled-back services and observing its real effect remain open.                                                                                                               |
 
 ### Post-merge build on Hetzner
 
@@ -1360,8 +1360,7 @@ expired-state recovery message. A fresh consent then succeeded, and a
 separate browser sign-in and reload confirmed setup access on the exact
 new origin. The clone contained one active API grant at revision 0.
 Its manually registered app was not promoted to an instance default.
-Installation, run authorization and usage counts stayed at 1, 11 and
-17. The original R09 database was never the writable target. This
+Installation, run authorization and usage counts stayed at 1, 11 and 17. The original R09 database was never the writable target. This
 completes the U04 manual and existing-client sequence in combination
 with the earlier live repeat consent. U05 still requires a live
 account-switch or genuinely expired pending callback, separate from
@@ -1419,8 +1418,7 @@ zero failures.
 GitLab confirmed token 21 revoked and token 22 active. PostgreSQL
 retained the completed phase, service account 14 and the exact protected
 branch commit. The service account, hook and branch counts remained
-one each. Review intents, authorizations and usage remained 13, 11 and
-17. This run used the temporary stage database credentials. The earlier
+one each. Review intents, authorizations and usage remained 13, 11 and 17. This run used the temporary stage database credentials. The earlier
 controlled PG17 worker-role qualification remains the restricted-role
 evidence. The stage has only one signed self-managed runtime binding
 (`42ece762…`), so switching to a second attested image is still open.
@@ -2204,8 +2202,7 @@ The shortened runner probe captured the job trace before shutdown.
 Runner 5 executed job 38, which ended `script_failure`. The trace
 contained repository checkout, the protected MR fetch command and
 the review command, with no matched OIDC, TLS, DNS, ngrok or Git
-failure indicator. The authorization and usage counts stayed 11 and
-17. The next probe extracts only known CLI error codes and exact
+failure indicator. The authorization and usage counts stayed 11 and 17. The next probe extracts only known CLI error codes and exact
 command markers. It does not print trace lines or credentials.
 
 The repeat job trace had no recognized safe CLI error code. Exact
@@ -2224,8 +2221,7 @@ and the numeric job exit status. Snapshot resources were stopped.
 
 On the live protected job at head
 `b079892cf89acabe97c4011f61d8e3a7e32b613b`, the scoped HTTPS proxy
-observed session exchange HTTP 200 and review-run authorization HTTP
-403. PostgreSQL recorded one admitted changed line, no authorization
+observed session exchange HTTP 200 and review-run authorization HTTP 403. PostgreSQL recorded one admitted changed line, no authorization
 ID and no added usage. The job exited 1. This verifies transport and
 protected session exchange without a model binding. The authorization
 endpoint deliberately returns a generic refusal. The next probe
@@ -2804,3 +2800,94 @@ VMs and Gateway are stopped. No live owner session or applicable operator
 revoke was available. The binding must be revoked through an authenticated
 test-owner session and its Gateway fence confirmed before this fixture is
 considered cleaned up. Do not repeat attach or bypass the product ledger.
+
+### R01 integration snapshot, 2026-12-30
+
+On Hetzner, the uncommitted `feat/scm-managed-reviews` working snapshot
+based on `cb87deffa` was copied into an isolated validation directory. With a
+separate PostgreSQL test database, `review-action-v2-production.e2e.test.ts`
+passed 21 tests. The third-SCM publication contract passed four tests. These
+use controlled dependencies; they do not establish a live SCM result and are
+not evidence for a release commit. The retained logs are under
+`/srv/workers/rr-r01-merged-validation-20261230/tmp/`.
+
+The R01 producer and context path is still disabled. In particular, the
+projection must consume the comparisons and the publication effect must
+revalidate their live SCM authority before this path can be enabled. Until
+then the worker rejects related-target v2 observations at the effect boundary.
+The earlier live GitLab.com duplicate remains a failed R01, and the three
+revisions on both GitLab.com and self-managed still need to be rerun on an
+attested, deployed build. The active U07 test binding described above and the
+prior unknown external effect also remain open.
+
+At the same time the test web, API, worker, GitLab and runner were stopped.
+The preserved GitLab and runner images are under
+`/srv/workers/rr-scm-vm-20261226/`; their `start2` scripts write to the base
+images and must not be used for a disposable restart. Use a derived QEMU
+snapshot with scratch on `/srv/workers`, verify guest identity and keep the
+runner stopped until admission. The host root filesystem is full. The saved
+HTTPS certificates are valid until 2027-03-28, but GitLab on the worker IP is
+blocked by the egress policy; the earlier isolated run used a separate HTTPS
+ingress with the exact configured issuer and JWKS. Do not use `restore.sh` as
+a startup script: it changes grants and stops services. A new R01 attempt
+still requires the finished, attested runtime and an unambiguous test budget.
+
+The GitLab checkout can derive required recurrence protection from the run's
+immutable registered producer profile. When required, checkout fails if no
+attested capability can be issued, and an authorized
+runtime receives the `REVIEW_ROUTER_RELATED_TARGET_CONTEXT_REQUIRED` marker.
+This prevents an unsupported release or multi-reviewer configuration from
+silently falling back to the duplicate-prone legacy path. The API composition
+uses the requirement reader with a deny-only capability placeholder, so an R01
+release cannot start until the full path is wired. On the Hetzner snapshot, 33 focused checkout
+and capability tests and API typecheck passed; the engine-side marker handling
+and end-to-end effect gate still need to be integrated and tested together.
+
+After adding the worker's default-closed effect gate, the controlled server
+PostgreSQL E2E suite was rerun on the separate test database: all 21 scenarios
+passed. The worker verifier also passed focused tests against persisted test
+leases, observations and attachments with a synthetic SCM. The worker
+composition now uses that verifier for registered R01 releases; the API still
+rejects those releases until the complete admission path is wired and checked.
+These checks do not replace either live GitLab R01.
+
+After wiring the worker's release-bound requirement and GitLab verifier in an
+isolated source snapshot, the controlled production PostgreSQL E2E suite
+passed 21/21 with the old release. This checks regression of that suite's
+existing flows; it does not exercise a live GitLab or the new R01 release.
+
+A later isolated integration snapshot exercised two OCR reviewer lanes from
+server issuance through persisted evidence and the worker effect gate against
+synthetic SCM, including a human edit rejection. The engine and worker also
+agreed on canonical two-reviewer projection vectors. The Codex 0.147 managed
+binary matched its recorded hash and passed a local CLI test with a synthetic
+model response. These vectors use uncommitted/test-only contract material:
+they do not attest a release. The API still denies R01 checkout, the V4
+per-lane dispatch/receipt chain is incomplete, and Codex/mixed qualification
+and live SCM tests remain open. The older Codex 0.135 helper is a separate
+artifact, not the managed 0.147 binary.
+
+The combined, still-uncommitted API and worker wiring was copied to an isolated
+Hetzner validation snapshot. The protocol determinism check, API and worker
+typechecks, and 171 focused tests passed. Five R01 PostgreSQL cases passed:
+GitHub, GitLab, multi-OCR, mixed OCR/Codex, and GitLab HTTP; four unrelated
+cases were deliberately excluded by the test filter. SCM and model responses
+were synthetic. The copied changed-source file hashes still matched the working
+tree after those checks. These results do not qualify a release or a live MR.
+
+The same uncommitted integration also passed a targeted PostgreSQL/HTTP test
+through production API composition: issuer, evidence lookup and lease
+admission succeeded, while a changed SCM witness returned a denial without
+creating a lease. Its SCM and upstream model remain controlled test doubles.
+This does not establish a live GitLab result or qualify the release.
+
+Subsequent read-only inspection of the retained test databases found forwarded
+dispatches without terminal receipts in two database clones. The clones are
+not evidence of additional independent calls. The original receipt and active
+run token are unavailable, so the unknown effects remain unresolved and must
+not be replayed as if they were known to have had no effect.
+
+The worker host's root filesystem has fallen below the documented free-space
+floor for starting a live stack. The other inventoried Hetzner host contains
+production services, and no isolated SCM test stack was found there. No live
+stack was started or production service changed during this inspection.

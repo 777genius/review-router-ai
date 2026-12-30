@@ -21,12 +21,26 @@ import {
   createProductionReviewInvestigationPublicationEffectGate,
   type ProductionReviewInvestigationPublicationEffectGateDependencies,
 } from "./review-v2-production-publication-effect-gate";
+import { composeProductionRelatedTargetPublication } from "./review-related-target-production-composition";
 import {
   ReviewV2PublicationEffectGateDecision,
   ReviewV2ScmProvider,
 } from "@reviewrouter/features-review-publishing/v2";
 
 describe("production review investigation publication effect gate", () => {
+  it("keeps a registered legacy release working through actual production related-target DI", async () => {
+    const legacy = createFixture(null, { useProductionComposition: true });
+    await expect(legacy.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Allowed,
+    );
+    const revoked = createFixture(null, {
+      useProductionComposition: true,
+      productionReleaseRevoked: true,
+    });
+    await expect(revoked.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Unavailable,
+    );
+  });
   it("rechecks the current writer qualification before a fresh resolve even for an existing captured execution", async () => {
     const proof = controlledRetiredWriterProof();
     let qualified = true;
@@ -63,6 +77,101 @@ describe("production review investigation publication effect gate", () => {
       fixture.authorize(ReviewPublicationKind.Summary),
     ).resolves.toBe(ReviewV2PublicationEffectGateDecision.Allowed);
   });
+  it("rejects V2 before an empty explicit observation list can authorize an effect", async () => {
+    const fixture = createFixture(null, {
+      projectionVersion: 2,
+      emptyAuthoritativeIds: true,
+    });
+    await expect(fixture.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Unavailable,
+    );
+  });
+
+  it.each([true, false])(
+    "rejects an attached V2 observation when the legacy reader hides it: %s",
+    async (hidden) => {
+      const fixture = createFixture(null, {
+        emptyAuthoritativeIds: true,
+        attachedV2: true,
+        hideAttachedV2: hidden,
+      });
+      await expect(fixture.authorize()).resolves.toBe(
+        ReviewV2PublicationEffectGateDecision.Unavailable,
+      );
+    },
+  );
+  it("keeps Codex V3 closed until an attested verifier is supplied", async () => {
+    const fixture = createFixture(null, {
+      attachedV3: true,
+      hideAttachedV2: true,
+      relatedTargetRequired: true,
+    });
+    await expect(fixture.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Unavailable,
+    );
+  });
+  it.each([
+    { attachedV2: true, providerKind: ReviewProviderKind.Codex },
+    { attachedV3: true, providerKind: ReviewProviderKind.Ocr },
+  ])(
+    "rejects a mismatched provider and related-target version",
+    async (options) => {
+      const fixture = createFixture(null, {
+        ...options,
+        hideAttachedV2: true,
+        relatedTargetRequired: true,
+        verifyRelatedTargets: async () => true,
+      });
+      await expect(fixture.authorize()).resolves.toBe(
+        ReviewV2PublicationEffectGateDecision.Unavailable,
+      );
+    },
+  );
+
+  it("calls the staged V2 verifier for every publication effect and fails closed on rejection", async () => {
+    let live = true;
+    let calls = 0;
+    const fixture = createFixture(null, {
+      attachedV2: true,
+      hideAttachedV2: true,
+      relatedTargetRequired: true,
+      verifyRelatedTargets: async () => {
+        calls++;
+        return live;
+      },
+    });
+    await expect(fixture.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Allowed,
+    );
+    live = false;
+    await expect(fixture.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Unavailable,
+    );
+    expect(calls).toBe(2);
+  });
+
+  it("uses the immutable release requirement to reject legacy fallback while preserving old releases", async () => {
+    const old = createFixture(null, { relatedTargetRequired: false });
+    await expect(old.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Allowed,
+    );
+    const requiredWithoutEvidence = createFixture(null, {
+      relatedTargetRequired: true,
+      verifyRelatedTargets: async () => true,
+    });
+    await expect(requiredWithoutEvidence.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Unavailable,
+    );
+    const unprofiledV2 = createFixture(null, {
+      relatedTargetRequired: false,
+      attachedV2: true,
+      verifyRelatedTargets: async () => true,
+    });
+    await expect(unprofiledV2.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Unavailable,
+    );
+  });
+
   it("leaves legacy publication outside investigation rollout", async () => {
     const fixture = createFixture(null);
     fixture.rollout.decisions = [InvestigationRolloutDecision.Unavailable];
@@ -221,12 +330,21 @@ describe("production review investigation publication effect gate", () => {
 function createFixture(
   conclusion: ReviewInvestigationConclusion | null,
   input: {
+    readonly projectionVersion?: number;
+    readonly emptyAuthoritativeIds?: boolean;
     readonly certificateHash?: string;
     readonly executionId?: string;
     readonly executionProfile?: ProviderExecutionProfile;
     readonly attachUnusedShadow?: boolean;
     readonly providerKind?: ReviewProviderKind;
     readonly legacyZeroLineage?: boolean;
+    readonly attachedV2?: boolean;
+    readonly attachedV3?: boolean;
+    readonly hideAttachedV2?: boolean;
+    readonly verifyRelatedTargets?: () => Promise<boolean>;
+    readonly relatedTargetRequired?: boolean;
+    readonly useProductionComposition?: boolean;
+    readonly productionReleaseRevoked?: boolean;
     readonly resolutionWriters?: ProductionReviewInvestigationPublicationEffectGateDependencies["resolutionWriters"];
     readonly resolutionHistory?: ProductionReviewInvestigationPublicationEffectGateDependencies["resolutionHistory"];
   } = {},
@@ -237,6 +355,7 @@ function createFixture(
     conclusion === null ? null : (input.certificateHash ?? digest("7"));
   const observation = {
     observationId: "observation-1",
+    manifestVersion: input.attachedV3 ? 3 : input.attachedV2 ? 2 : 1,
     scope: {
       workspaceId: permit.workspaceId,
       repositoryConnectionId: permit.repositoryConnectionId,
@@ -250,7 +369,9 @@ function createFixture(
       headSha: permit.reviewedHeadSha,
       reviewRevisionHash: permit.reviewRevisionHash,
     },
-    providerKind: input.providerKind ?? ReviewProviderKind.Codex,
+    providerKind:
+      input.providerKind ??
+      (input.attachedV2 ? ReviewProviderKind.Ocr : ReviewProviderKind.Codex),
     producerReleaseId: permit.producerReleaseId,
     executionProfile:
       input.executionProfile ??
@@ -280,6 +401,7 @@ function createFixture(
         };
   const shadowObservation = {
     ...observation,
+    observationId: "shadow-observation-unused",
     executionProfile: ProviderExecutionProfile.InvestigationGatewayV1,
     investigationCertificateId: "shadow-certificate-unused",
     investigationCertificateHash: digest("8"),
@@ -292,6 +414,20 @@ function createFixture(
   let authorizationReadCount = 0;
   let investigationReadCount = 0;
   const dependencies = {
+    ...(input.relatedTargetRequired === undefined
+      ? {}
+      : {
+          relatedTargetRequired: async () => input.relatedTargetRequired,
+        }),
+    ...(input.verifyRelatedTargets
+      ? {
+          relatedTargets: {
+            readForVerification: async (id: string) =>
+              observations.get(id) ?? null,
+            verify: input.verifyRelatedTargets,
+          },
+        }
+      : {}),
     ...(input.resolutionWriters
       ? { resolutionWriters: input.resolutionWriters }
       : {}),
@@ -324,14 +460,17 @@ function createFixture(
               : []),
           ],
           artifact: {
+            projectionEnvelopeVersion: input.projectionVersion ?? 1,
             projectionHash: permit.projectionHash,
             projectionEnvelopeJson: JSON.stringify(
-              input.legacyZeroLineage
-                ? { occurrences: [] }
-                : {
-                    authoritativeObservationIds: [observation.observationId],
-                    occurrences: [],
-                  },
+              input.emptyAuthoritativeIds
+                ? { authoritativeObservationIds: [], occurrences: [] }
+                : input.legacyZeroLineage
+                  ? { occurrences: [] }
+                  : {
+                      authoritativeObservationIds: [observation.observationId],
+                      occurrences: [],
+                    },
             ),
           },
         };
@@ -339,7 +478,12 @@ function createFixture(
     },
     observations: {
       async findById(observationId: string) {
-        return observations.get(observationId) ?? null;
+        const observation = observations.get(observationId) ?? null;
+        return input.hideAttachedV2 &&
+          (observation?.manifestVersion === 2 ||
+            observation?.manifestVersion === 3)
+          ? null
+          : observation;
       },
     },
     investigations: {
@@ -358,14 +502,40 @@ function createFixture(
           scmRepositoryIdentityId: permit.scmRepositoryIdentityId,
           pullRequestNumber: permit.pullRequestNumber,
           producerReleaseId: permit.producerReleaseId,
+          headSha: permit.reviewedHeadSha,
+          reviewRevisionHash: permit.reviewRevisionHash,
+          schemaDigest: "test-schema",
           trustDomain: ReviewTrustDomain.TrustedManaged,
         };
       },
     },
     rollout,
   } as unknown as ProductionReviewInvestigationPublicationEffectGateDependencies;
-  const gate =
-    createProductionReviewInvestigationPublicationEffectGate(dependencies);
+  const production = input.useProductionComposition
+    ? composeProductionRelatedTargetPublication({
+        authorizations: dependencies.authorizations,
+        releases: {
+          findProducerReleaseById: async () =>
+            ({
+              producerReleaseId: permit.producerReleaseId,
+              state: input.productionReleaseRevoked ? "revoked" : "registered",
+              schemaDigest: "test-schema",
+              relatedTargetProfile: null,
+            }) as never,
+        },
+        observations: {
+          ...dependencies.observations,
+          findRelatedTargetForVerification: async () => null,
+        },
+        executions: { findLease: async () => null },
+        history: { read: async () => [] },
+        gitlabSource: null,
+      })
+    : {};
+  const gate = createProductionReviewInvestigationPublicationEffectGate({
+    ...dependencies,
+    ...production,
+  });
   return {
     authorizationReads: () => authorizationReadCount,
     investigationReads: () => investigationReadCount,

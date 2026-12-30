@@ -156,6 +156,26 @@ export async function generateReviewActionV2Protocol(input = {}) {
       ),
     ],
     [
+      "generated/review-action-v2-preissuer.ts",
+      await readFile(
+        join(
+          repositoryRoot,
+          "scripts/lib/review-action-v2-preissuer-slot.ts.source",
+        ),
+        "utf8",
+      ),
+    ],
+    [
+      "generated/review-action-v2-prer01.ts",
+      await readFile(
+        join(
+          repositoryRoot,
+          "scripts/lib/review-action-v2-prer01-slot.ts.source",
+        ),
+        "utf8",
+      ),
+    ],
+    [
       "generated/review-action-v2-pinned171.ts",
       await readFile(
         join(
@@ -257,20 +277,82 @@ export async function generateReviewActionV2Protocol(input = {}) {
       ),
     ],
     [
+      "generated/fixtures/review-gitlab-lifecycle-inventory-v1.golden.json",
+      await format(
+        await readFile(
+          join(
+            repositoryRoot,
+            "packages/shared/src/tests/fixtures/review-gitlab-lifecycle-inventory-v1.golden.json",
+          ),
+          "utf8",
+        ),
+        { parser: "json" },
+      ),
+    ],
+    [
       "generated/fixtures/review-lifecycle-claim-v1.golden.json",
-      await format(await readFile(join(repositoryRoot, "packages/shared/src/tests/fixtures/review-lifecycle-claim-v1.golden.json"), "utf8"), { parser: "json" }),
+      await format(
+        await readFile(
+          join(
+            repositoryRoot,
+            "packages/shared/src/tests/fixtures/review-lifecycle-claim-v1.golden.json",
+          ),
+          "utf8",
+        ),
+        { parser: "json" },
+      ),
     ],
     [
       "generated/fixtures/review-finding-pair-request-v1.golden.json",
-      await format(await readFile(join(repositoryRoot, "packages/shared/src/tests/fixtures/review-finding-pair-request-v1.golden.json"), "utf8"), { parser: "json" }),
+      await format(
+        await readFile(
+          join(
+            repositoryRoot,
+            "packages/shared/src/tests/fixtures/review-finding-pair-request-v1.golden.json",
+          ),
+          "utf8",
+        ),
+        { parser: "json" },
+      ),
     ],
     [
       "generated/fixtures/review-gateway-dispatch-v4.golden.json",
-      await format(await readFile(join(repositoryRoot, "packages/shared/src/tests/fixtures/review-gateway-dispatch-v4.golden.json"), "utf8"), { parser: "json" }),
+      await format(
+        await readFile(
+          join(
+            repositoryRoot,
+            "packages/shared/src/tests/fixtures/review-gateway-dispatch-v4.golden.json",
+          ),
+          "utf8",
+        ),
+        { parser: "json" },
+      ),
+    ],
+    [
+      "generated/fixtures/review-gateway-dispatch-v5.golden.json",
+      await format(
+        await readFile(
+          join(
+            repositoryRoot,
+            "packages/shared/src/tests/fixtures/review-gateway-dispatch-v5.golden.json",
+          ),
+          "utf8",
+        ),
+        { parser: "json" },
+      ),
     ],
     [
       "generated/fixtures/review-finding-pair-lease-manifest-v1.golden.json",
-      await format(await readFile(join(repositoryRoot, "packages/shared/src/tests/fixtures/review-finding-pair-lease-manifest-v1.golden.json"), "utf8"), { parser: "json" }),
+      await format(
+        await readFile(
+          join(
+            repositoryRoot,
+            "packages/shared/src/tests/fixtures/review-finding-pair-lease-manifest-v1.golden.json",
+          ),
+          "utf8",
+        ),
+        { parser: "json" },
+      ),
     ],
     [
       "generated/companion-contracts.ts",
@@ -283,6 +365,7 @@ export async function generateReviewActionV2Protocol(input = {}) {
         "review-model-dispatch-contract",
         "review-gateway-dispatch-v3",
         "review-gateway-dispatch-v4",
+        "review-gateway-dispatch-v5",
         "review-finding-pair-lease-manifest-v1",
         "review-gateway-checkout-v2",
         "review-model-route-policy",
@@ -292,6 +375,10 @@ export async function generateReviewActionV2Protocol(input = {}) {
         "review-finding-pair-route-policy-v1",
         "review-lifecycle-assignment-plan",
         "review-lifecycle-claim-v1",
+        "review-gitlab-lifecycle-inventory",
+        "review-ocr-related-context-rule",
+        "review-codex-related-output-schema",
+        "review-redaction",
       ].map(async (name) => [
         `generated/${name}.ts`,
         await format(
@@ -413,6 +500,31 @@ export async function generateReviewActionV2Protocol(input = {}) {
   for (const [relativePath, contents] of generatedCanonicalizers) {
     files.set(relativePath, contents);
   }
+  const ocrRuleSource = files.get(
+    "generated/review-ocr-related-context-rule.ts",
+  );
+  const codexSchemaSource = files.get(
+    "generated/review-codex-related-output-schema.ts",
+  );
+  if (
+    typeof ocrRuleSource !== "string" ||
+    typeof codexSchemaSource !== "string"
+  )
+    throw new Error("related_target_capability_sources_missing");
+  files.set(
+    "generated/review-related-target-capability-digests.ts",
+    await format(
+      `// Generated from the exact related-target capability sources. Do not edit.\nexport const relatedTargetAgentCapabilityDigestsV1 = ${JSON.stringify(
+        {
+          ocr: sha256(ocrRuleSource),
+          codex: sha256(codexSchemaSource),
+        },
+        null,
+        2,
+      )} as const;\n`,
+      { parser: "typescript" },
+    ),
+  );
   for (const [canonicalizerId, goldenFixture] of Object.entries(
     published.canonicalizerFixtures,
   )) {
@@ -789,7 +901,7 @@ function createManifest(
 }
 
 function generatedIndexSource() {
-  return `// Generated by scripts/generate-review-action-v2-protocol.mjs. Do not edit.\nexport * from "./generated/review-action-v2-negotiation.js";\nexport * from "./generated/review-action-v2.js";\nexport * from "./generated/provider-invocation-manifest-v1.js";\nexport { normalizePrDescriptionInvocationManifestV1, canonicalizePrDescriptionInvocationManifestV1, serializePrDescriptionInvocationManifestV1CanonicalWireJson, prDescriptionInvocationManifestV1CanonicalizerDescriptor, prDescriptionExtensionV1 } from "./generated/pr-description-invocation-manifest-v1.js";\nexport * from "./generated/usage-v1.js";\nexport * from "./generated/review-reviewer-plan.js";\nexport * from "./generated/review-finding-pair-plan-contract.js";\nexport * from "./generated/review-finding-pair-request-v1.js";\nexport * from "./generated/review-finding-pair-route-policy-v1.js";\nexport * from "./generated/review-gateway-dispatch-v3.js";\nexport * from "./generated/review-gateway-dispatch-v4.js";\nexport * from "./generated/review-finding-pair-lease-manifest-v1.js";\nexport * from "./generated/review-gateway-checkout-v2.js";\nexport * from "./generated/review-lifecycle-assignment-plan.js";\nexport * from "./generated/review-lifecycle-claim-v1.js";\nexport * as reviewActionV2LegacySlot from "./generated/review-action-v2-legacy.js";\nexport * from "./schema-slots.js";\n`;
+  return `// Generated by scripts/generate-review-action-v2-protocol.mjs. Do not edit.\nexport * from "./generated/review-action-v2-negotiation.js";\nexport * from "./generated/review-action-v2.js";\nexport * from "./generated/provider-invocation-manifest-v1.js";\nexport { normalizeProviderInvocationManifestV2, canonicalizeProviderInvocationManifestV2, serializeProviderInvocationManifestV2CanonicalWireJson, providerInvocationManifestV2CanonicalizerDescriptor, providerInvocationManifestV2GoldenFixture, relatedTargetContextExtensionV1 } from "./generated/provider-invocation-manifest-v2.js";\nexport { normalizeProviderInvocationManifestV3, canonicalizeProviderInvocationManifestV3, serializeProviderInvocationManifestV3CanonicalWireJson, providerInvocationManifestV3CanonicalizerDescriptor, providerInvocationManifestV3GoldenFixture, relatedTargetCodexContextExtensionV1 } from "./generated/provider-invocation-manifest-v3.js";\nexport { normalizePrDescriptionInvocationManifestV1, canonicalizePrDescriptionInvocationManifestV1, serializePrDescriptionInvocationManifestV1CanonicalWireJson, prDescriptionInvocationManifestV1CanonicalizerDescriptor, prDescriptionExtensionV1 } from "./generated/pr-description-invocation-manifest-v1.js";\nexport * from "./generated/usage-v1.js";\nexport * from "./generated/review-reviewer-plan.js";\nexport * from "./generated/review-finding-pair-plan-contract.js";\nexport * from "./generated/review-finding-pair-request-v1.js";\nexport * from "./generated/review-finding-pair-route-policy-v1.js";\nexport * from "./generated/review-gateway-dispatch-v3.js";\nexport * from "./generated/review-gateway-dispatch-v4.js";\nexport * from "./generated/review-gateway-dispatch-v5.js";\nexport * from "./generated/review-finding-pair-lease-manifest-v1.js";\nexport * from "./generated/review-gateway-checkout-v2.js";\nexport * from "./generated/review-lifecycle-assignment-plan.js";\nexport * from "./generated/review-lifecycle-claim-v1.js";\nexport * from "./generated/review-gitlab-lifecycle-inventory.js";\nexport * from "./generated/review-ocr-related-context-rule.js";\nexport * from "./generated/review-codex-related-output-schema.js";\nexport * from "./generated/review-related-target-capability-digests.js";\nexport * from "./generated/review-redaction.js";\nexport * as reviewActionV2LegacySlot from "./generated/review-action-v2-legacy.js";\nexport * from "./schema-slots.js";\n`;
 }
 
 function generatedContractSource(contract, operation, schemaDigest, fixture) {

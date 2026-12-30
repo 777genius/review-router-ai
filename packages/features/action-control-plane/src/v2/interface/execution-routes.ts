@@ -8,6 +8,7 @@ import {
 
 export type RegisterReviewExecutionV2RoutesDependencies =
   ReviewActionV2RouteRuntimeDependencies & {
+    readonly issueRelatedTargetContext?: ReviewActionV2EnabledHandler<ReviewActionV2OperationId.ReviewRelatedTargetContextIssueV1>;
     readonly restore?: ReviewActionV2EnabledHandler<ReviewActionV2OperationId.ReviewExecutionRestore>;
     readonly start?: ReviewActionV2EnabledHandler<ReviewActionV2OperationId.ReviewExecutionStart>;
     readonly supersede?: ReviewActionV2EnabledHandler<ReviewActionV2OperationId.ReviewExecutionSupersede>;
@@ -24,6 +25,12 @@ export async function registerReviewExecutionV2Routes(
   app: FastifyInstance,
   dependencies: RegisterReviewExecutionV2RoutesDependencies,
 ): Promise<void> {
+  registerReviewActionV2Operation(
+    app,
+    ReviewActionV2OperationId.ReviewRelatedTargetContextIssueV1,
+    dependencies,
+    dependencies.issueRelatedTargetContext,
+  );
   registerReviewActionV2Operation(
     app,
     ReviewActionV2OperationId.ReviewExecutionRestore,

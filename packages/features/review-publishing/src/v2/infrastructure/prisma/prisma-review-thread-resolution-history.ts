@@ -254,6 +254,40 @@ export type LegacyResolutionEntry = Readonly<{
 export type ResolutionWriterQuiescenceProof =
   ResolutionWriterDrainQualification;
 
+/** Uses the same repository writer fence as read(); caller owns the transaction. */
+export async function readResolutionHistoryWithinTransaction(
+  transaction: Transaction,
+  scope: ReviewPublicationScope,
+  threadIds: readonly string[],
+): Promise<readonly ResolutionHistory[]> {
+  const connection = await lockResolutionConnection(transaction, scope);
+  if (connection.scmRepositoryIdentityId !== scope.scmRepositoryIdentityId)
+    throw new Error("resolution_repository_binding_changed");
+  const historyCut = historyCutOf(connection);
+  const ids = [...new Set(threadIds)].sort();
+  const guards = new Map<string, GuardRow>();
+  for (let offset = 0; offset < ids.length; offset += 512) {
+    const batch = ids.slice(offset, offset + 512);
+    const rows = await transaction.$queryRaw<
+      (GuardRow & { threadId: string })[]
+    >(Prisma.sql`
+      SELECT "threadId","version","confirmedFactJson","pendingFactsJson" FROM "ReviewThreadResolutionGuardV1"
+      WHERE "workspaceId"=${scope.workspaceId} AND "repositoryConnectionId"=${scope.repositoryConnectionId}
+      AND "scmRepositoryIdentityId"=${scope.scmRepositoryIdentityId} AND "pullRequestNumber"=${scope.pullRequestNumber}
+      AND "threadId" IN (${Prisma.join(batch)})`);
+    for (const row of rows) guards.set(row.threadId, row);
+  }
+  return ids.map((threadId) => {
+    const row = guards.get(threadId);
+    return {
+      threadId,
+      version: row?.version ?? 0,
+      historyCut,
+      ...parseResolutionFacts(row?.confirmedFactJson, row?.pendingFactsJson),
+    };
+  });
+}
+
 export class PrismaReviewThreadResolutionHistory {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -325,37 +359,9 @@ export class PrismaReviewThreadResolutionHistory {
     scope: ReviewPublicationScope,
     threadIds: readonly string[],
   ): Promise<readonly ResolutionHistory[]> {
-    return this.prisma.$transaction(async (transaction) => {
-      const connection = await lockResolutionConnection(transaction, scope);
-      if (connection.scmRepositoryIdentityId !== scope.scmRepositoryIdentityId)
-        throw new Error("resolution_repository_binding_changed");
-      const historyCut = historyCutOf(connection);
-      const ids = [...new Set(threadIds)].sort();
-      const guards = new Map<string, GuardRow>();
-      for (let offset = 0; offset < ids.length; offset += 512) {
-        const batch = ids.slice(offset, offset + 512);
-        const rows = await transaction.$queryRaw<
-          (GuardRow & { threadId: string })[]
-        >(Prisma.sql`
-          SELECT "threadId","version","confirmedFactJson","pendingFactsJson" FROM "ReviewThreadResolutionGuardV1"
-          WHERE "workspaceId"=${scope.workspaceId} AND "repositoryConnectionId"=${scope.repositoryConnectionId}
-          AND "scmRepositoryIdentityId"=${scope.scmRepositoryIdentityId} AND "pullRequestNumber"=${scope.pullRequestNumber}
-          AND "threadId" IN (${Prisma.join(batch)})`);
-        for (const row of rows) guards.set(row.threadId, row);
-      }
-      return ids.map((threadId) => {
-        const row = guards.get(threadId);
-        return {
-          threadId,
-          version: row?.version ?? 0,
-          historyCut,
-          ...parseResolutionFacts(
-            row?.confirmedFactJson,
-            row?.pendingFactsJson,
-          ),
-        };
-      });
-    });
+    return this.prisma.$transaction((transaction) =>
+      readResolutionHistoryWithinTransaction(transaction, scope, threadIds),
+    );
   }
 
   async beginDrain(scope: ReviewPublicationScope): Promise<void> {

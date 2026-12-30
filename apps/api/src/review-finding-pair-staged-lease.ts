@@ -80,6 +80,7 @@ async function assertDiscoveryAccepted(
     });
     if (
       !observation ||
+      observation.manifestVersion === 2 ||
       observation.workspaceId !== scope.workspaceId ||
       observation.repositoryConnectionId !== scope.repositoryConnectionId ||
       observation.scmRepositoryIdentityId !== scope.scmRepositoryIdentityId ||

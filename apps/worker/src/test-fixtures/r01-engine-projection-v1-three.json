@@ -1,0 +1,259 @@
+{
+  "envelope": {
+    "envelopeVersion": "review_projection.v1",
+    "relatedTargetSourceLedger": [
+      {
+        "observationId": "obs-1",
+        "findingIndex": 0,
+        "sourceFindingId": "rr:finding:52430fd41d8353c0ee79adbd81230c4de22d86d7",
+        "status": "same",
+        "targetId": "rrt_0123456789abcdef",
+        "lineageId": "cccccccccccccccccccccccc"
+      },
+      {
+        "observationId": "obs-2",
+        "findingIndex": 0,
+        "sourceFindingId": "rr:finding:bef7f6f029452bc1306e4b51fbd7bb1946a07d6a",
+        "status": "same",
+        "targetId": "rrt_0123456789abcdef",
+        "lineageId": "cccccccccccccccccccccccc"
+      },
+      {
+        "observationId": "obs-3",
+        "findingIndex": 0,
+        "sourceFindingId": "rr:finding:43dbfd6418c2e51928d7aa7d0cd8e48a91bf248a",
+        "status": "new"
+      }
+    ],
+    "projectionPolicyVersion": "projection-policy.v1",
+    "authoritativeObservationIds": ["obs-1", "obs-2", "obs-3"],
+    "scope": {
+      "scmRepositoryIdentityId": "s",
+      "pullRequestNumber": 1,
+      "baseSha": "1111111111111111111111111111111111111111",
+      "reviewedHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reviewRevisionHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "coverage": {
+      "state": "complete",
+      "mode": "full",
+      "totalFiles": 1,
+      "reviewedFiles": 1,
+      "unreviewedFiles": 0,
+      "limitations": []
+    },
+    "lifecycleStateHash": "state-1",
+    "commandLedgerWatermark": "ledger-1",
+    "occurrences": [
+      {
+        "lineageId": "rrl_c87c68deb0fe16c1d8577c79b3dc1a58",
+        "sourceFindingIds": [
+          "rr:finding:43dbfd6418c2e51928d7aa7d0cd8e48a91bf248a"
+        ],
+        "state": "new",
+        "severity": "major",
+        "category": "correctness",
+        "normalizedFailureModeHash": "distinct-failure",
+        "trustedMarker": "rrl_c87c68deb0fe16c1d8577c79b3dc1a58",
+        "title": "Different issue",
+        "message": "A distinct failure.",
+        "filePath": "src/a.ts",
+        "line": 1,
+        "placement": {
+          "lineageId": "rrl_c87c68deb0fe16c1d8577c79b3dc1a58",
+          "kind": "inline",
+          "path": "src/a.ts",
+          "line": 1,
+          "body": "Different issue\nA distinct failure."
+        },
+        "providerVoteKeys": [
+          "3333333333333333333333333333333333333333333333333333333333333333"
+        ],
+        "observationIds": ["obs-3"],
+        "firstSeenHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sourceHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "blocking": true
+      },
+      {
+        "lineageId": "cccccccccccccccccccccccc",
+        "sourceFindingIds": [
+          "rr:finding:52430fd41d8353c0ee79adbd81230c4de22d86d7",
+          "rr:finding:bef7f6f029452bc1306e4b51fbd7bb1946a07d6a"
+        ],
+        "state": "reconfirmed",
+        "severity": "major",
+        "category": "correctness",
+        "normalizedFailureModeHash": "failure-mode-1",
+        "trustedMarker": "cccccccccccccccccccccccc",
+        "title": "Concrete runtime failure",
+        "message": "The changed call throws for valid input.",
+        "filePath": "src/a.ts",
+        "line": 2,
+        "placement": {
+          "lineageId": "cccccccccccccccccccccccc",
+          "kind": "summary",
+          "path": "src/a.ts",
+          "reason": "finding already has an open review thread"
+        },
+        "providerVoteKeys": [
+          "1111111111111111111111111111111111111111111111111111111111111111",
+          "2222222222222222222222222222222222222222222222222222222222222222"
+        ],
+        "observationIds": ["obs-1", "obs-2"],
+        "firstSeenHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sourceHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "blocking": true
+      }
+    ],
+    "mergeGate": {
+      "conclusion": "fail",
+      "blockingLineageIds": [
+        "cccccccccccccccccccccccc",
+        "rrl_c87c68deb0fe16c1d8577c79b3dc1a58"
+      ],
+      "reasonCodes": ["blocking_current_findings"]
+    },
+    "publishing": {
+      "lifecycleObservationVersion": "review_lifecycle_observation.v1",
+      "summary": {
+        "marker": "reviewrouter:summary:v2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "body": "No blocking findings in reviewed coverage",
+        "allClear": false,
+        "occurrenceCounts": {
+          "new": 1,
+          "reconfirmed": 1,
+          "changed": 0,
+          "carried_unverified": 0,
+          "resolved": 0,
+          "uncertain": 0,
+          "suppressed_by_human": 0
+        }
+      },
+      "check": {
+        "marker": "reviewrouter:check:v2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "name": "ReviewRouter",
+        "title": "Review complete",
+        "summary": "No blocking findings in reviewed coverage",
+        "conclusion": "failure"
+      },
+      "inlineReviewChunks": [
+        {
+          "chunkIndex": 0,
+          "marker": "reviewrouter:inline-chunk:v2:0",
+          "bodyHash": "1b68c73c2b1de4d331e8c89cc3ad37c0b1096c3c4d1048b70fdb6719edcdb47f",
+          "comments": [
+            {
+              "lineageId": "rrl_c87c68deb0fe16c1d8577c79b3dc1a58",
+              "marker": "reviewrouter:finding:v2:rrl_c87c68deb0fe16c1d8577c79b3dc1a58",
+              "path": "src/a.ts",
+              "line": 1,
+              "body": "Different issue\nA distinct failure."
+            }
+          ]
+        }
+      ],
+      "lifecycle": [
+        {
+          "targetId": "rrt_0123456789abcdef",
+          "threadId": "thread-1",
+          "markerFingerprint": "cccccccccccccccccccccccc",
+          "threadStateHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "lineageId": "cccccccccccccccccccccccc",
+          "verdict": "uncertain",
+          "reasonCodes": ["missing_vote", "outside_review_scope"],
+          "mutationEligible": false
+        }
+      ]
+    },
+    "snapshot": {
+      "occurrenceProvenance": [
+        {
+          "lineageId": "rrl_c87c68deb0fe16c1d8577c79b3dc1a58",
+          "state": "new",
+          "sourceHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "firstSeenHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "observationIds": ["obs-3"],
+          "providerVoteKeys": [
+            "3333333333333333333333333333333333333333333333333333333333333333"
+          ],
+          "filePath": "src/a.ts",
+          "line": 1
+        },
+        {
+          "lineageId": "cccccccccccccccccccccccc",
+          "state": "reconfirmed",
+          "sourceHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "firstSeenHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "observationIds": ["obs-1", "obs-2"],
+          "providerVoteKeys": [
+            "1111111111111111111111111111111111111111111111111111111111111111",
+            "2222222222222222222222222222222222222222222222222222222222222222"
+          ],
+          "filePath": "src/a.ts",
+          "line": 2
+        }
+      ],
+      "lineageHints": [
+        {
+          "lineageId": "rrl_c87c68deb0fe16c1d8577c79b3dc1a58",
+          "category": "correctness",
+          "normalizedFailureModeHash": "distinct-failure",
+          "trustedMarker": "rrl_c87c68deb0fe16c1d8577c79b3dc1a58",
+          "severity": "major",
+          "title": "Different issue",
+          "message": "A distinct failure.",
+          "filePath": "src/a.ts",
+          "line": 1,
+          "firstSeenHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "lastSeenHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "active": true
+        },
+        {
+          "lineageId": "cccccccccccccccccccccccc",
+          "category": "correctness",
+          "normalizedFailureModeHash": "failure-mode-1",
+          "trustedMarker": "cccccccccccccccccccccccc",
+          "severity": "major",
+          "title": "Concrete runtime failure",
+          "message": "The changed call throws for valid input.",
+          "filePath": "src/a.ts",
+          "line": 2,
+          "firstSeenHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "lastSeenHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "active": true
+        }
+      ]
+    }
+  },
+  "canonicalJson": "{\"authoritativeObservationIds\":[\"obs-1\",\"obs-2\",\"obs-3\"],\"commandLedgerWatermark\":\"ledger-1\",\"coverage\":{\"limitations\":[],\"mode\":\"full\",\"reviewedFiles\":1,\"state\":\"complete\",\"totalFiles\":1,\"unreviewedFiles\":0},\"envelopeVersion\":\"review_projection.v1\",\"lifecycleStateHash\":\"state-1\",\"mergeGate\":{\"blockingLineageIds\":[\"cccccccccccccccccccccccc\",\"rrl_c87c68deb0fe16c1d8577c79b3dc1a58\"],\"conclusion\":\"fail\",\"reasonCodes\":[\"blocking_current_findings\"]},\"occurrences\":[{\"blocking\":true,\"category\":\"correctness\",\"filePath\":\"src/a.ts\",\"firstSeenHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"line\":1,\"lineageId\":\"rrl_c87c68deb0fe16c1d8577c79b3dc1a58\",\"message\":\"A distinct failure.\",\"normalizedFailureModeHash\":\"distinct-failure\",\"observationIds\":[\"obs-3\"],\"placement\":{\"body\":\"Different issue\\nA distinct failure.\",\"kind\":\"inline\",\"line\":1,\"lineageId\":\"rrl_c87c68deb0fe16c1d8577c79b3dc1a58\",\"path\":\"src/a.ts\"},\"providerVoteKeys\":[\"3333333333333333333333333333333333333333333333333333333333333333\"],\"severity\":\"major\",\"sourceFindingIds\":[\"rr:finding:43dbfd6418c2e51928d7aa7d0cd8e48a91bf248a\"],\"sourceHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"new\",\"title\":\"Different issue\",\"trustedMarker\":\"rrl_c87c68deb0fe16c1d8577c79b3dc1a58\"},{\"blocking\":true,\"category\":\"correctness\",\"filePath\":\"src/a.ts\",\"firstSeenHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"line\":2,\"lineageId\":\"cccccccccccccccccccccccc\",\"message\":\"The changed call throws for valid input.\",\"normalizedFailureModeHash\":\"failure-mode-1\",\"observationIds\":[\"obs-1\",\"obs-2\"],\"placement\":{\"kind\":\"summary\",\"lineageId\":\"cccccccccccccccccccccccc\",\"path\":\"src/a.ts\",\"reason\":\"finding already has an open review thread\"},\"providerVoteKeys\":[\"1111111111111111111111111111111111111111111111111111111111111111\",\"2222222222222222222222222222222222222222222222222222222222222222\"],\"severity\":\"major\",\"sourceFindingIds\":[\"rr:finding:52430fd41d8353c0ee79adbd81230c4de22d86d7\",\"rr:finding:bef7f6f029452bc1306e4b51fbd7bb1946a07d6a\"],\"sourceHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"reconfirmed\",\"title\":\"Concrete runtime failure\",\"trustedMarker\":\"cccccccccccccccccccccccc\"}],\"projectionPolicyVersion\":\"projection-policy.v1\",\"publishing\":{\"check\":{\"conclusion\":\"failure\",\"marker\":\"reviewrouter:check:v2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"name\":\"ReviewRouter\",\"summary\":\"No blocking findings in reviewed coverage\",\"title\":\"Review complete\"},\"inlineReviewChunks\":[{\"bodyHash\":\"1b68c73c2b1de4d331e8c89cc3ad37c0b1096c3c4d1048b70fdb6719edcdb47f\",\"chunkIndex\":0,\"comments\":[{\"body\":\"Different issue\\nA distinct failure.\",\"line\":1,\"lineageId\":\"rrl_c87c68deb0fe16c1d8577c79b3dc1a58\",\"marker\":\"reviewrouter:finding:v2:rrl_c87c68deb0fe16c1d8577c79b3dc1a58\",\"path\":\"src/a.ts\"}],\"marker\":\"reviewrouter:inline-chunk:v2:0\"}],\"lifecycle\":[{\"lineageId\":\"cccccccccccccccccccccccc\",\"markerFingerprint\":\"cccccccccccccccccccccccc\",\"mutationEligible\":false,\"reasonCodes\":[\"missing_vote\",\"outside_review_scope\"],\"targetId\":\"rrt_0123456789abcdef\",\"threadId\":\"thread-1\",\"threadStateHash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"verdict\":\"uncertain\"}],\"lifecycleObservationVersion\":\"review_lifecycle_observation.v1\",\"summary\":{\"allClear\":false,\"body\":\"No blocking findings in reviewed coverage\",\"marker\":\"reviewrouter:summary:v2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"occurrenceCounts\":{\"carried_unverified\":0,\"changed\":0,\"new\":1,\"reconfirmed\":1,\"resolved\":0,\"suppressed_by_human\":0,\"uncertain\":0}}},\"relatedTargetSourceLedger\":[{\"findingIndex\":0,\"lineageId\":\"cccccccccccccccccccccccc\",\"observationId\":\"obs-1\",\"sourceFindingId\":\"rr:finding:52430fd41d8353c0ee79adbd81230c4de22d86d7\",\"status\":\"same\",\"targetId\":\"rrt_0123456789abcdef\"},{\"findingIndex\":0,\"lineageId\":\"cccccccccccccccccccccccc\",\"observationId\":\"obs-2\",\"sourceFindingId\":\"rr:finding:bef7f6f029452bc1306e4b51fbd7bb1946a07d6a\",\"status\":\"same\",\"targetId\":\"rrt_0123456789abcdef\"},{\"findingIndex\":0,\"observationId\":\"obs-3\",\"sourceFindingId\":\"rr:finding:43dbfd6418c2e51928d7aa7d0cd8e48a91bf248a\",\"status\":\"new\"}],\"scope\":{\"baseSha\":\"1111111111111111111111111111111111111111\",\"pullRequestNumber\":1,\"reviewRevisionHash\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"reviewedHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"scmRepositoryIdentityId\":\"s\"},\"snapshot\":{\"lineageHints\":[{\"active\":true,\"category\":\"correctness\",\"filePath\":\"src/a.ts\",\"firstSeenHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"lastSeenHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"line\":1,\"lineageId\":\"rrl_c87c68deb0fe16c1d8577c79b3dc1a58\",\"message\":\"A distinct failure.\",\"normalizedFailureModeHash\":\"distinct-failure\",\"severity\":\"major\",\"title\":\"Different issue\",\"trustedMarker\":\"rrl_c87c68deb0fe16c1d8577c79b3dc1a58\"},{\"active\":true,\"category\":\"correctness\",\"filePath\":\"src/a.ts\",\"firstSeenHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"lastSeenHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"line\":2,\"lineageId\":\"cccccccccccccccccccccccc\",\"message\":\"The changed call throws for valid input.\",\"normalizedFailureModeHash\":\"failure-mode-1\",\"severity\":\"major\",\"title\":\"Concrete runtime failure\",\"trustedMarker\":\"cccccccccccccccccccccccc\"}],\"occurrenceProvenance\":[{\"filePath\":\"src/a.ts\",\"firstSeenHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"line\":1,\"lineageId\":\"rrl_c87c68deb0fe16c1d8577c79b3dc1a58\",\"observationIds\":[\"obs-3\"],\"providerVoteKeys\":[\"3333333333333333333333333333333333333333333333333333333333333333\"],\"sourceHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"new\"},{\"filePath\":\"src/a.ts\",\"firstSeenHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"line\":2,\"lineageId\":\"cccccccccccccccccccccccc\",\"observationIds\":[\"obs-1\",\"obs-2\"],\"providerVoteKeys\":[\"1111111111111111111111111111111111111111111111111111111111111111\",\"2222222222222222222222222222222222222222222222222222222222222222\"],\"sourceHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"reconfirmed\"}]}}",
+  "projectionHash": "00a7fa5b747b1d0d81db909736fa51697e6df36874be0e12de4c6f385b9002d9",
+  "facts": [
+    {
+      "observationId": "obs-1",
+      "findingIndex": 0,
+      "sourceFindingId": "rr:finding:52430fd41d8353c0ee79adbd81230c4de22d86d7",
+      "vote": "1111111111111111111111111111111111111111111111111111111111111111",
+      "targetId": "rrt_0123456789abcdef",
+      "lineageId": "cccccccccccccccccccccccc",
+      "verdict": "same"
+    },
+    {
+      "observationId": "obs-2",
+      "findingIndex": 0,
+      "sourceFindingId": "rr:finding:bef7f6f029452bc1306e4b51fbd7bb1946a07d6a",
+      "vote": "2222222222222222222222222222222222222222222222222222222222222222",
+      "targetId": "rrt_0123456789abcdef",
+      "lineageId": "cccccccccccccccccccccccc",
+      "verdict": "same"
+    },
+    {
+      "observationId": "obs-3",
+      "findingIndex": 0,
+      "sourceFindingId": "rr:finding:43dbfd6418c2e51928d7aa7d0cd8e48a91bf248a",
+      "vote": "3333333333333333333333333333333333333333333333333333333333333333",
+      "targetId": "rrt_0123456789abcdef",
+      "lineageId": "cccccccccccccccccccccccc",
+      "verdict": "different"
+    }
+  ]
+}

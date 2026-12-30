@@ -1,7 +1,9 @@
 import { LinkButton } from "@reviewrouter/ui";
+import { GitLabSavedObservations } from "./gitlab-saved-observations";
 import type { GitLabReviewPresentation } from "../../features/source-connections/public";
 
 type GitLabRepository = {
+  readonly id?: string;
   readonly gitLabReviewPresentation?: GitLabReviewPresentation;
   readonly externalRepositoryId: string;
   readonly sourceBaseUrl: string;
@@ -94,6 +96,12 @@ export function GitLabRepositoryDetails({
             "not confirmed"}
           .
         </p>
+      ) : null}
+      {repository.id && repository.selected && !repository.archived ? (
+        <GitLabSavedObservations
+          workspaceId={workspaceId}
+          repositoryId={repository.id}
+        />
       ) : null}
       {canRecheck ? (
         <LinkButton

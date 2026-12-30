@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import type { VerifiedReviewRunAuthorizationTokenWithMetadata } from "../../application/ports/platform-ports";
+import type {
+  ReviewRunAuthorizationTokenPort,
+  VerifiedReviewRunAuthorizationTokenWithMetadata,
+} from "../../application/ports/platform-ports";
 import { tokenClaimsMatchAuthorization } from "../../application/use-cases/token-claims-match-authorization";
 import type { ReviewRunAuthorization } from "../../domain/review-run-authorization";
 import {
   canonicalJson,
   ReviewRunAuthorizationState,
 } from "../../domain/review-run-control-types";
-import { ReviewRunAuthorizationSignedCapabilityAdapter } from "../signed-capabilities/review-run-authorization-token-adapter";
 import { reviewRunAuthorizationToDomain } from "./prisma-review-run-control-mappers";
 import {
   lockReviewRunControlKeys,
@@ -67,7 +69,9 @@ export class PrismaLockedReviewRunPrincipalReader {
   readonly #verified = new WeakSet<VerifiedCurrentReviewRunPrincipal>();
 
   constructor(
-    private readonly tokens: ReviewRunAuthorizationSignedCapabilityAdapter,
+    private readonly tokens: Required<
+      Pick<ReviewRunAuthorizationTokenPort, "verifyWithMetadata">
+    >,
   ) {}
 
   async preflight(bearer: string): Promise<VerifiedCurrentReviewRunPrincipal> {

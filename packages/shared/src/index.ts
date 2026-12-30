@@ -10,6 +10,7 @@ export * from "./validation/index";
 export * from "./review-model-dispatch-contract";
 export * from "./review-gateway-dispatch-v3";
 export * from "./review-gateway-dispatch-v4";
+export * from "./review-gateway-dispatch-v5";
 export * from "./review-finding-pair-lease-manifest-v1";
 export { reviewRouterApiUrlsMatch } from "./reviewrouter-service-origin";
 export {
@@ -47,3 +48,10 @@ export * from "./review-lifecycle-claim-v1";
 
 export * from "./review-merge-risk";
 export * from "./review-reviewer-plan";
+
+export * from "./review-ocr-related-context-rule";
+export * from "./review-codex-related-output-schema";
+
+export * from "./review-redaction";
+
+export * from "./review-gitlab-lifecycle-inventory";
