@@ -11,7 +11,11 @@ import { PrismaReviewFindingPairCommitmentRepository } from "../infrastructure/p
 vi.mock("../infrastructure/prisma/prisma-review-run-control-mappers", () => ({
   reviewRunAuthorizationToDomain: (value: unknown) => value,
 }));
-const guard = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => undefined));
+const guard = vi.hoisted(() =>
+  vi.fn<(transaction: unknown, scopes: unknown) => Promise<void>>(
+    async () => {},
+  ),
+);
 vi.mock("@reviewrouter/platform-db", () => ({
   acquireCurrentScopeGuards: guard,
 }));

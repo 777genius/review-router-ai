@@ -74,6 +74,7 @@ export function parseReviewStatus(value: unknown): ReviewStatus | null {
     typeof value.repositoryId === "string" &&
     value.repositoryId.length > 0 &&
     value.repositoryId.length <= 256 &&
+    // eslint-disable-next-line no-control-regex -- Reject control characters in repository IDs.
     !/[\u0000-\u001f\u007f]/u.test(value.repositoryId)
       ? { repositoryId: value.repositoryId }
       : {}),

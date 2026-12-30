@@ -913,11 +913,11 @@ db.each([false, true])("pair V7=%s", (v7) => {
         .digest("hex");
       // Staged repository fixture: the production execution mapper does not
       // yet admit pair slots, so this is not a scheduler/lease E2E assertion.
-      const pairLease =
+      const leaseData =
         await fixture.prisma.reviewInvocationLeaseV2.findUniqueOrThrow({
           where: { leaseId: legacyClaim.leaseId },
+          omit: { fencingToken: true },
         });
-      const { fencingToken: _oldFence, ...leaseData } = pairLease;
       const lifecycleLease =
         await fixture.prisma.reviewInvocationLeaseV2.create({
           data: {

@@ -74,6 +74,17 @@ export default [
     ],
     rules: { "max-lines": ["error", { max: webMaxLines }] },
   },
+  // These wire validators explicitly reject control characters. Keep the frozen
+  // sources and their generated protocol copies byte-for-byte stable.
+  {
+    files: [
+      "packages/protocol-review-action-v2/src/generated/review-finding-pair-lease-manifest-v1.ts",
+      "packages/protocol-review-action-v2/src/generated/review-gateway-checkout-v2.ts",
+      "packages/shared/src/review-finding-pair-lease-manifest-v1.ts",
+      "packages/shared/src/review-gateway-checkout-v2.ts",
+    ],
+    rules: { "no-control-regex": "off" },
+  },
   // Google tag commands require the native arguments object in the data layer.
   {
     files: [

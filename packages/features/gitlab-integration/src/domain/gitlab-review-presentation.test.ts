@@ -7,10 +7,13 @@ import {
 describe("GitLab setup and dashboard presentation", () => {
   const gateway = { authMode: "codex_account_gateway" };
   const direct = { authMode: "provider_api" };
-  const latestSuccess = {
+  const successWithoutGenerationProof = {
     url: "https://gitlab.example/a/b/-/merge_requests/4",
     confirmedAt: new Date(0),
     currentConfiguration: true,
+  };
+  const latestSuccess = {
+    ...successWithoutGenerationProof,
     currentGeneration: true,
   };
   it.each([
@@ -78,12 +81,13 @@ describe("GitLab setup and dashboard presentation", () => {
     });
   });
   it("does not mark a success verified without generation proof", () => {
-    const { currentGeneration: _omitted, ...withoutProof } = latestSuccess;
-    expect(presentGitLabReview({
-      setupStatus: "active",
-      configurationReady: true,
-      latestSuccess: withoutProof as typeof latestSuccess,
-    }).status).not.toBe("verified");
+    expect(
+      presentGitLabReview({
+        setupStatus: "active",
+        configurationReady: true,
+        latestSuccess: successWithoutGenerationProof as typeof latestSuccess,
+      }).status,
+    ).not.toBe("verified");
   });
   it("gives runner recovery steps without claiming an active job is blocked", () => {
     const presentation = presentGitLabReview({
