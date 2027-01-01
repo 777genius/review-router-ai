@@ -4,6 +4,112 @@ import { PrismaReviewProgressPublicationStore } from "./review-progress-store";
 
 const now = new Date("2026-08-12T12:00:00.000Z");
 
+it("schedules a fenced, nonterminal partial status only while a matching publication is uncertain", async () => {
+  let snapshot: Record<string, unknown> = {
+    schemaVersion: 1,
+    phase: "assembling",
+    terminal: "none",
+    counts: {
+      requiredTotal: 1,
+      requiredCompleted: 0,
+      requiredExhausted: 1,
+      requiredCancelled: 0,
+    },
+  };
+  let head = "a".repeat(40);
+  let settled = false;
+  let uncertain = false;
+  const progressUpdate = vi.fn(
+    async ({ data }: { data: { snapshotJson: Record<string, unknown> } }) => {
+      snapshot = data.snapshotJson;
+    },
+  );
+  const publicationUpdate = vi.fn(async () => ({}));
+  const transaction = {
+    reviewExecutionV2: {
+      findUnique: async () => ({
+        executionId: "execution-1",
+        state: "partial",
+      }),
+    },
+    reviewCompletionProcess: {
+      findUnique: async () => ({ publicationAttemptId: "attempt-1" }),
+    },
+    reviewPublicationAttemptV2: {
+      findUnique: async () => ({
+        executionId: "execution-1",
+        generation: 7n,
+        reviewedHeadSha: head,
+        state: settled ? "terminal" : "publishing",
+        terminalOutcome: settled ? "succeeded" : null,
+      }),
+    },
+    reviewPublicationOperationV2: {
+      count: async () => (!settled && uncertain ? 1 : 0),
+    },
+    reviewExecutionProgressV1: {
+      findUnique: async () => ({
+        executionId: "execution-1",
+        workspaceId: "w",
+        repositoryConnectionId: "r",
+        scmRepositoryIdentityId: "i",
+        pullRequestNumber: 1,
+        generation: 7n,
+        headSha: "a".repeat(40),
+        planHash: "b".repeat(64),
+        terminalOutcome: null,
+        snapshotJson: snapshot,
+      }),
+      update: progressUpdate,
+    },
+    reviewProgressPublicationV1: {
+      findUnique: async () => ({
+        activeExecutionId: "execution-1",
+        activeGeneration: 7n,
+        activeHeadSha: "a".repeat(40),
+        activePlanHash: "b".repeat(64),
+        desiredVersion: 73n,
+      }),
+      update: publicationUpdate,
+    },
+  };
+  const store = new PrismaReviewProgressPublicationStore({
+    $transaction: async (fn: (tx: unknown) => unknown) => fn(transaction),
+  } as never);
+  const input = { executionIds: ["execution-1"], now };
+  await expect(store.promoteSettledExecutions(input)).resolves.toBe(0);
+  expect(snapshot).not.toHaveProperty("publicationChecking");
+  expect(publicationUpdate).not.toHaveBeenCalled();
+  uncertain = true;
+  head = "c".repeat(40);
+  await expect(store.promoteSettledExecutions(input)).resolves.toBe(0);
+  head = "a".repeat(40);
+  await expect(store.promoteSettledExecutions(input)).resolves.toBe(1);
+  expect(snapshot).toMatchObject({
+    phase: "assembling",
+    terminal: "none",
+    publicationChecking: true,
+  });
+  expect(publicationUpdate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({ desiredVersion: 74n }),
+    }),
+  );
+  await expect(store.promoteSettledExecutions(input)).resolves.toBe(0);
+  expect(publicationUpdate).toHaveBeenCalledTimes(1);
+  settled = true;
+  await expect(store.promoteSettledExecutions(input)).resolves.toBe(1);
+  expect(progressUpdate).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({
+        phase: "terminal",
+        terminalOutcome: "complete_with_gaps",
+      }),
+    }),
+  );
+  expect(snapshot).not.toHaveProperty("publicationChecking");
+});
+
 function settledAttempt(outcome: "succeeded" | "failed_no_effect") {
   return {
     publicationAttemptId: "attempt-1",
@@ -1930,7 +2036,7 @@ describe("PrismaReviewProgressPublicationStore recovery", () => {
       expect.objectContaining({
         where: {
           executionId: { in: ["execution-1", "execution-2"] },
-          phase: "assembling",
+          phase: { in: ["assembling", "publishing"] },
           terminalOutcome: null,
         },
       }),

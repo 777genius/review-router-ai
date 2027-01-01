@@ -96,6 +96,12 @@ Record the exact candidate SHA, trusted image digests and previous versions per 
 3. Update API, worker and web through the approved release process. Check instance settings and image support consistently across roles. Verify revision labels, readiness, no restarts or grant errors and correct routing for an existing GitHub installation.
 4. On isolated projects, confirm self-managed consent with a personal application and an existing application, GitLab.com hosted execution, GitHub App execution, authorization, pause, and actual usage. Confirm that repeating a review reuses the open discussion. Record the matrix and any unverified items before promotion.
 
+Before a worker may emit the nonterminal `publicationChecking` progress field,
+stop or update all older progress publishers and verify fleet convergence. An
+older formatter ignores the field and can mark the old message as delivered.
+Do not roll back those publishers while such active snapshots remain without
+first safely reconciling and republishing their versions.
+
 ## Recovery and partial completion
 
 Stop new admissions for affected installations on uncertain dispatch, duplicate effects or authorization discrepancies. Reconcile by request, execution, publication and SCM object IDs before retrying. Keep uncertain registration attempts for recovery. Never reissue a creation request just because its response was lost.
