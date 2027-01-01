@@ -39,6 +39,7 @@ import { createReviewRunCompanionDispatchAdmission } from "./review-lifecycle-ve
 import { normalizeProviderInvocationManifest } from "@reviewrouter/features-review-evidence";
 import {
   providerInvocationManifestV1GoldenFixture,
+  providerInvocationManifestV2GoldenFixture,
   providerInvocationManifestV3GoldenFixture,
 } from "@reviewrouter/protocol-review-action-v2";
 import { assertReviewModelDispatchEvidence } from "./review-model-dispatch-evidence";
@@ -111,6 +112,18 @@ describe("model dispatch claim failure diagnostics", () => {
         ),
         status: 409,
         code: "model_dispatch_profile_mismatch",
+        phase: "admission",
+      },
+      {
+        name: "related-target manifest rejection",
+        authorized: true,
+        authority: true,
+        invalidBody: false,
+        error: new ReviewRunCompanionDispatchFailure(
+          "related_target_manifest_required",
+        ),
+        status: 409,
+        code: "related_target_manifest_required",
         phase: "admission",
       },
       {
@@ -594,6 +607,8 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
     gatewayDeadline?: Date,
     findingPairHoldsEnabled = false,
     snapshotV4 = false,
+    reviewerKind: "codex" | "ocr" = "codex",
+    source: "github" | "gitlab" = "github",
   ): Promise<Fixture> {
     const prefix = `model-dispatch-test-${randomUUID()}`;
     const deadline = new Date(Date.now() + 600_000).toISOString();
@@ -748,7 +763,15 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
             reasoningEffort: configured.reasoningEffort,
             agenticContext: configured.agenticContext,
             fastMode: configured.fastMode,
-            agentProfile: agent,
+            agentProfile:
+              reviewerKind === "ocr"
+                ? {
+                    ...agent,
+                    profileRef: "ocr-qualified",
+                    agentKind: "ocr",
+                    contextGateway: false,
+                  }
+                : agent,
             agentProfileDigest,
             concurrencyGroupId: "allocation-0",
             investigationGrant: null,
@@ -762,6 +785,10 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
       ...(await createReviewDispatchDatabaseFixture(databaseUrl!, prefix, {
         runtimeSnapshotCanonicalJson,
         modelDispatchProfile: profile,
+        discoveryProviderKind: reviewerKind,
+        ...(source === "gitlab"
+          ? { gitlabProjectId: `${prefix}-project` }
+          : {}),
         skipInitialLease: true,
         ...(findingPairHoldsEnabled
           ? { findingPairHoldsEnabled: true as const }
@@ -1349,7 +1376,7 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
     ).toBe(1);
   });
 
-  it("rejects a legacy discovery manifest before a V4 R01 dispatch can be reserved", async () => {
+  it("admits a GitHub V4 OCR discovery manifest without related-target context", async () => {
     const f = await fixture(
       4,
       "account_gateway",
@@ -1359,12 +1386,19 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
       undefined,
       false,
       true,
+      "ocr",
     );
+    await f.prisma.producerRelease.update({
+      where: {
+        producerReleaseId: `${f.scope.repositoryConnectionId.replace(/-repository$/, "")}-release`,
+      },
+      data: { relatedTargetProfile: { fixture: true } },
+    });
     const c = claim(await f.acquireClaim(0), f);
     const legacy = normalizeProviderInvocationManifest({
       ...providerInvocationManifestV1GoldenFixture.input,
       taskKindSet: ["finding_discovery"],
-      providerKind: "codex",
+      providerKind: "ocr",
       requestedModel: f.budget.model,
     });
     await f.prisma.reviewInvocationLeaseV2.update({
@@ -1402,35 +1436,104 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
         },
         c.providerRequestEnvelopeHash,
       ),
-    ).rejects.toMatchObject({ code: "related_target_manifest_required" });
-    expect(
-      await f.prisma.reviewRunCompanionDispatchV1.count({
-        where: { authorizationId: c.authorizationId },
-      }),
-    ).toBe(0);
-    const codex = normalizeProviderInvocationManifest({
-      ...providerInvocationManifestV3GoldenFixture.input,
-      requestedModel: f.budget.model,
-    });
-    await f.prisma.reviewInvocationLeaseV2.update({
-      where: { leaseId: c.leaseId },
-      data: { preparedManifestCanonicalJson: canonicalJson(codex) },
-    });
-    await expect(
-      admission.claim(
-        {
-          authorizationId: c.authorizationId,
-          runtimeSnapshotCanonicalJson: f.snapshot,
-        } as ReviewRunAuthorization,
-        {
-          ...c,
-          fencingToken: c.fencingToken.toString(),
-          leaseCapability: "synthetic-lease",
-        },
-        c.providerRequestEnvelopeHash,
-      ),
     ).resolves.toMatchObject({ status: "claimed" });
   });
+
+  it.each(["ocr", "codex"] as const)(
+    "requires the %s related-target manifest for GitLab V4 R01",
+    async (reviewerKind) => {
+      const f = await fixture(
+        4,
+        "account_gateway",
+        true,
+        true,
+        true,
+        undefined,
+        false,
+        true,
+        reviewerKind,
+        "gitlab",
+      );
+      await f.prisma.producerRelease.update({
+        where: {
+          producerReleaseId: `${f.scope.repositoryConnectionId.replace(/-repository$/, "")}-release`,
+        },
+        data: { relatedTargetProfile: { fixture: true } },
+      });
+      const c = claim(await f.acquireClaim(0), f);
+      const legacy = normalizeProviderInvocationManifest({
+        ...providerInvocationManifestV1GoldenFixture.input,
+        taskKindSet: ["finding_discovery"],
+        providerKind: reviewerKind,
+        requestedModel: f.budget.model,
+      });
+      await f.prisma.reviewInvocationLeaseV2.update({
+        where: { leaseId: c.leaseId },
+        data: { preparedManifestCanonicalJson: canonicalJson(legacy) },
+      });
+      const admission = createReviewRunCompanionDispatchAdmission({
+        prisma: f.prisma,
+        lockSelection: async () => true,
+        verifyLease: async () => ({
+          capabilityId: c.leaseCapabilityId,
+          authorizationId: c.authorizationId,
+          mutationEpoch: c.capabilityMutationEpoch,
+          scopeHash: c.capabilityScopeHash,
+          executionId: c.executionId,
+          workSlotId: c.workSlotId,
+          leaseId: c.leaseId,
+          ownerIdHash: c.ownerIdHash,
+          providerInvocationKey: c.providerInvocationKey,
+          purpose: "provider_execution",
+          reviewRevisionHash: c.capabilityReviewRevisionHash,
+          ownershipExpiresAt: c.ownershipExpiresAt,
+        }),
+      });
+      await expect(
+        admission.claim(
+          {
+            authorizationId: c.authorizationId,
+            runtimeSnapshotCanonicalJson: f.snapshot,
+          } as ReviewRunAuthorization,
+          {
+            ...c,
+            fencingToken: c.fencingToken.toString(),
+            leaseCapability: "synthetic-lease",
+          },
+          c.providerRequestEnvelopeHash,
+        ),
+      ).rejects.toMatchObject({ code: "related_target_manifest_required" });
+      expect(
+        await f.prisma.reviewRunCompanionDispatchV1.count({
+          where: { authorizationId: c.authorizationId },
+        }),
+      ).toBe(0);
+      const related = normalizeProviderInvocationManifest({
+        ...(reviewerKind === "ocr"
+          ? providerInvocationManifestV2GoldenFixture.input
+          : providerInvocationManifestV3GoldenFixture.input),
+        requestedModel: f.budget.model,
+      });
+      await f.prisma.reviewInvocationLeaseV2.update({
+        where: { leaseId: c.leaseId },
+        data: { preparedManifestCanonicalJson: canonicalJson(related) },
+      });
+      await expect(
+        admission.claim(
+          {
+            authorizationId: c.authorizationId,
+            runtimeSnapshotCanonicalJson: f.snapshot,
+          } as ReviewRunAuthorization,
+          {
+            ...c,
+            fencingToken: c.fencingToken.toString(),
+            leaseCapability: "synthetic-lease",
+          },
+          c.providerRequestEnvelopeHash,
+        ),
+      ).resolves.toMatchObject({ status: "claimed" });
+    },
+  );
 
   it("admits V4 HTTP claims through the saved lane and rejects a foreign route", async () => {
     const f = await fixture(

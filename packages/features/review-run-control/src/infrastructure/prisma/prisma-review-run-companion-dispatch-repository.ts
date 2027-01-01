@@ -56,7 +56,11 @@ type DispatchDependencies = Readonly<{
     slot: ManifestFacts,
     manifest: unknown,
     assignmentManifest: unknown,
-    timing: Readonly<{ now: Date; executionDeadlineAt: Date }>,
+    timing: Readonly<{
+      now: Date;
+      executionDeadlineAt: Date;
+      relatedTargetRequired: boolean;
+    }>,
   ): void;
   /** Runs on this transaction before the authorization lock, in the existing
    * selection lock order. Required by production composition. */
@@ -145,6 +149,10 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
       const release = await tx.producerRelease.findUnique({
         where: { producerReleaseId: auth.producerReleaseId },
       });
+      const scmIdentity = await tx.scmRepositoryIdentity.findUnique({
+        where: { scmRepositoryIdentityId: auth.scmRepositoryIdentityId },
+        select: { provider: true },
+      });
       const mutation = await tx.reviewMutationAuthority.findUnique({
         where: {
           scmRepositoryIdentityId_laneKind: {
@@ -162,6 +170,7 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         auth.maxExpiresAt <= now ||
         input.ownershipExpiresAt <= now ||
         !release ||
+        !scmIdentity ||
         release.state !== "registered" ||
         !mutation ||
         mutation.mode !== "v2_active" ||
@@ -299,7 +308,13 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         slot,
         manifest,
         execution.assignmentManifestJson,
-        { now, executionDeadlineAt: execution.executionDeadlineAt },
+        {
+          now,
+          executionDeadlineAt: execution.executionDeadlineAt,
+          relatedTargetRequired:
+            scmIdentity.provider === "gitlab" &&
+            release.relatedTargetProfile != null,
+        },
       );
       // Signed POST admission requires current ownership; readback after release
       // uses the separate bearer-authenticated read method.

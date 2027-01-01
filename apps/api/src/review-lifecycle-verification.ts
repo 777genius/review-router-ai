@@ -552,6 +552,7 @@ export function createReviewRunCompanionDispatchAdmission(
           if (
             snapshot?.snapshotVersion === 4 &&
             snapshot.modelDispatchCapabilities &&
+            timing.relatedTargetRequired &&
             slot.taskKind === ReviewTaskKind.FindingDiscovery
           )
             requireFact(

@@ -68,6 +68,8 @@ const claimFailureCodes = [
   "model_dispatch_effect_unresolved",
   "model_dispatch_ordinal_invalid",
   "model_dispatch_claim_invalid",
+  "model_dispatch_manifest_route_mismatch",
+  "related_target_manifest_required",
   "model_dispatch_retry_denied",
   "companion_lease_capability_invalid",
   "companion_lease_capability_mismatch",
