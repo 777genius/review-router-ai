@@ -38,6 +38,8 @@ import {
   resolveImmutableRegistryProfileId,
   serializeOperatorCliJson,
   updateGlobalEmergencyControl,
+  updateRepositoryEmergencyControl,
+  updateWorkspaceEmergencyControl,
 } from "./review-action-v2-operator-cli";
 
 describe("review action v2 operator CLI", () => {
@@ -777,6 +779,87 @@ describe("review action v2 operator CLI", () => {
     expect(f.current()).toMatchObject({ version: 5, stopped: false });
   });
 
+  it.each(["workspace", "repository"] as const)(
+    "protects the %s emergency control against stale and racing operators",
+    async (kind) => {
+      const scope =
+        kind === "workspace"
+          ? {
+              scope: ReviewSafetyPolicyScope.Workspace,
+              workspaceId: "workspace",
+            }
+          : {
+              scope: ReviewSafetyPolicyScope.Repository,
+              workspaceId: "workspace",
+              repositoryConnectionId: "connection",
+              scmRepositoryIdentityId: "identity",
+            };
+      const target = {
+        repository: { fullName: "owner/repo" },
+        identity: {
+          currentWorkspaceId: "workspace",
+          currentRepositoryConnectionId: "connection",
+          scmRepositoryIdentityId: "identity",
+        },
+      } as unknown as Parameters<typeof updateRepositoryEmergencyControl>[1];
+      const apply = (
+        f: ReturnType<typeof globalEmergencyFixture>,
+        version?: number,
+      ) =>
+        kind === "workspace"
+          ? updateWorkspaceEmergencyControl(
+              f.runtime,
+              "workspace",
+              { stopped: false, reason: "open" },
+              version,
+            )
+          : updateRepositoryEmergencyControl(
+              f.runtime,
+              target,
+              { stopped: false, reason: "open" },
+              version,
+            );
+      const stale = globalEmergencyFixture(2);
+      await expect(apply(stale, 1)).rejects.toThrow(
+        `review_v2_${kind}_emergency_control_version_conflict`,
+      );
+      expect(stale.read).toHaveBeenCalledWith(scope);
+      expect(stale.write).not.toHaveBeenCalled();
+      const concurrent = globalEmergencyFixture(1, true);
+      await expect(apply(concurrent, 1)).rejects.toThrow(
+        `review_v2_${kind}_emergency_control_version_conflict`,
+      );
+      expect(concurrent.write).toHaveBeenCalledWith(
+        expect.objectContaining({ scope, expectedVersion: 1 }),
+      );
+      expect(concurrent.current()).toMatchObject({ version: 2, stopped: true });
+      const exact = globalEmergencyFixture(3);
+      expect((await apply(exact, 3)).status).toBe(
+        ReviewSafetyControlWriteStatus.Updated,
+      );
+      expect(exact.write).toHaveBeenCalledWith(
+        expect.objectContaining({ scope, expectedVersion: 3 }),
+      );
+      const missing = globalEmergencyFixture(0);
+      missing.read.mockResolvedValue(null as never);
+      await expect(apply(missing, 1)).rejects.toThrow(
+        `review_v2_${kind}_emergency_control_version_conflict`,
+      );
+      expect(missing.write).not.toHaveBeenCalled();
+      await apply(missing);
+      expect(missing.write).toHaveBeenCalledWith(
+        expect.objectContaining({ scope, expectedVersion: 0 }),
+      );
+      const legacy = globalEmergencyFixture(4);
+      expect((await apply(legacy)).status).toBe(
+        ReviewSafetyControlWriteStatus.Updated,
+      );
+      expect(legacy.write).toHaveBeenCalledWith(
+        expect.objectContaining({ scope, expectedVersion: 4 }),
+      );
+    },
+  );
+
   it("maps only explicit repository emergency transitions", () => {
     expect(
       reviewV2RepositoryEmergencyTransitionForCommand(
@@ -872,13 +955,15 @@ function globalEmergencyFixture(version: number, changeBeforeWrite = false) {
     };
     return { status: ReviewSafetyControlWriteStatus.Updated, control: current };
   });
+  const read = vi.fn(async () => ({ ...current }));
   return {
     current: () => current,
     write,
+    read,
     runtime: {
       repositories: {
         safetyControls: {
-          findReviewSafetyEmergencyControl: async () => ({ ...current }),
+          findReviewSafetyEmergencyControl: read,
         },
       },
       runControl: { safetyControls: { setReviewSafetyEmergencyStop: write } },

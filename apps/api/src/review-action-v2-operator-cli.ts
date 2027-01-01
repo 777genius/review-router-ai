@@ -397,6 +397,7 @@ async function main() {
           runtime,
           workspace.id,
           workspaceEmergencyTransition,
+          parseReviewV2ExpectedEmergencyVersion(parsed),
         ),
       );
       return;
@@ -414,6 +415,7 @@ async function main() {
           runtime,
           target,
           repositoryEmergencyTransition,
+          parseReviewV2ExpectedEmergencyVersion(parsed),
         ),
       );
       return;
@@ -734,36 +736,47 @@ export async function updateGlobalEmergencyControl(
   return result;
 }
 
-async function updateRepositoryEmergencyControl(
-  runtime: ReturnType<typeof composeReviewActionV2SafetyControlRuntime>,
+export async function updateRepositoryEmergencyControl(
+  runtime: GlobalEmergencyControlRuntime,
   target: Awaited<ReturnType<typeof resolveRepositoryTarget>>,
   transition: {
     readonly stopped: boolean;
     readonly reason: string;
   },
+  expectedVersion?: number,
 ) {
   const scope = repositorySafetyScope(target);
   const existing =
     await runtime.repositories.safetyControls.findReviewSafetyEmergencyControl(
       scope,
     );
+  if (expectedVersion !== undefined && existing?.version !== expectedVersion) {
+    throw new Error("review_v2_repository_emergency_control_version_conflict");
+  }
   const result =
     await runtime.runControl.safetyControls.setReviewSafetyEmergencyStop({
-      expectedVersion: existing?.version ?? 0,
+      expectedVersion: expectedVersion ?? existing?.version ?? 0,
       scope,
       ...transition,
       updatedBy: "review-v2-operator",
     });
+  if (
+    expectedVersion !== undefined &&
+    result.status === ReviewSafetyControlWriteStatus.Conflict
+  ) {
+    throw new Error("review_v2_repository_emergency_control_version_conflict");
+  }
   return { repository: target.repository.fullName, ...result };
 }
 
-async function updateWorkspaceEmergencyControl(
-  runtime: ReturnType<typeof composeReviewActionV2SafetyControlRuntime>,
+export async function updateWorkspaceEmergencyControl(
+  runtime: GlobalEmergencyControlRuntime,
   workspaceId: string,
   transition: {
     readonly stopped: boolean;
     readonly reason: string;
   },
+  expectedVersion?: number,
 ) {
   const scope = {
     scope: ReviewSafetyPolicyScope.Workspace,
@@ -773,13 +786,22 @@ async function updateWorkspaceEmergencyControl(
     await runtime.repositories.safetyControls.findReviewSafetyEmergencyControl(
       scope,
     );
+  if (expectedVersion !== undefined && existing?.version !== expectedVersion) {
+    throw new Error("review_v2_workspace_emergency_control_version_conflict");
+  }
   const result =
     await runtime.runControl.safetyControls.setReviewSafetyEmergencyStop({
-      expectedVersion: existing?.version ?? 0,
+      expectedVersion: expectedVersion ?? existing?.version ?? 0,
       scope,
       ...transition,
       updatedBy: "review-v2-operator",
     });
+  if (
+    expectedVersion !== undefined &&
+    result.status === ReviewSafetyControlWriteStatus.Conflict
+  ) {
+    throw new Error("review_v2_workspace_emergency_control_version_conflict");
+  }
   return { workspaceId, ...result };
 }
 
@@ -1661,10 +1683,10 @@ function printUsage() {
     `  emergency global open|stop --confirm global [--expected-version N]\n`,
   );
   process.stdout.write(
-    `  emergency workspace open|stop --workspace WORKSPACE_ID --confirm WORKSPACE_ID\n`,
+    `  emergency workspace open|stop --workspace WORKSPACE_ID --confirm WORKSPACE_ID [--expected-version N]\n`,
   );
   process.stdout.write(
-    `  emergency repository open|stop --repo OWNER/REPO --confirm OWNER/REPO\n`,
+    `  emergency repository open|stop --repo OWNER/REPO --confirm OWNER/REPO [--expected-version N]\n`,
   );
   process.stdout.write(
     `  investigation rollout-status --repo OWNER/REPO --release RELEASE_ID --provider codex|claude\n`,
