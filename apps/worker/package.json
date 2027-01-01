@@ -46,5 +46,8 @@
     "typecheck": "node ../../scripts/local-checks/compiler-cli.ts --native --noEmit -p tsconfig.json",
     "skills:dev": "tsx src/skill-scan-worker.ts",
     "skills:start": "node --conditions=production dist/skill-scan-worker.js"
+  },
+  "devDependencies": {
+    "node-or-bun": "0.3.1"
   }
 }
