@@ -406,6 +406,31 @@ describe("multi-reviewer checkout projection", () => {
     expect(JSON.stringify(result)).not.toContain("t".repeat(100));
   });
 
+  it("exports every frozen dispatch lane for GitHub and GitLab without a related-target requirement", async () => {
+    const f = fixture(
+      2,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      async () => undefined,
+      false,
+      true,
+    );
+    const github = (await f.issue()).runtimeConfig.runtimeEnv;
+    const gitlab = (await f.issueGitLab()).runtimeEnv;
+    for (const env of [github, gitlab]) {
+      expect(
+        JSON.parse(env[reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey]!),
+      ).toEqual(f.snapshot.modelDispatchCapabilities);
+      expect(env).not.toHaveProperty(relatedTargetRequiredRuntimeEnvKey);
+    }
+    const legacy = fixture();
+    expect((await legacy.issue()).runtimeConfig.runtimeEnv).not.toHaveProperty(
+      reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey,
+    );
+  });
+
   it("passes an attested related-target capability only through the GitLab configuration", async () => {
     const capability = {
       ...relatedTargetContextExtensionV1,

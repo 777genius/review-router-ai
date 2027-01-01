@@ -766,9 +766,12 @@ function createReviewRunCheckout(
       const runtimeEnv = mapConfigToRuntimeEnv(configuration);
       if (relatedTargetRequired)
         runtimeEnv[relatedTargetRequiredRuntimeEnvKey] = "1";
-      if (relatedTargetRequired && snapshot.snapshotVersion === 4)
+      if (
+        snapshot.snapshotVersion === 4 &&
+        snapshot.modelDispatchCapabilities !== undefined
+      )
         runtimeEnv[reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey] =
-          canonicalJson(snapshot.modelDispatchCapabilities!);
+          canonicalJson(snapshot.modelDispatchCapabilities);
       if (relatedTargetCapability !== undefined)
         runtimeEnv[relatedTargetCapabilityRuntimeEnvKey] = canonicalJson(
           relatedTargetCapability,
