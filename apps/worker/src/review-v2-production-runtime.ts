@@ -923,6 +923,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
         ...composeProductionRelatedTargetPublication({
           authorizations,
           releases,
+          identities: scmIdentities,
           observations,
           executions,
           history: resolutionHistory,

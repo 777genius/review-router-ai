@@ -45,6 +45,9 @@ export type ProductionReviewInvestigationPublicationEffectGateDependencies =
     /** Immutable producer profile decides whether legacy publication is forbidden. */
     relatedTargetRequired?: (
       permit: ReviewPublicationPermitIdentity,
+      provider: Parameters<
+        ReviewV2PublicationEffectGatePort["authorize"]
+      >[0]["provider"],
     ) => Promise<boolean>;
     resolutionWriters?: ResolutionWriterDrainQualificationPort;
     resolutionHistory?: Pick<
@@ -107,7 +110,10 @@ class ProductionReviewInvestigationPublicationEffectGate implements ReviewV2Publ
         return ReviewV2PublicationEffectGateDecision.Unavailable;
       }
       const relatedTargetRequired = this.dependencies.relatedTargetRequired
-        ? await this.dependencies.relatedTargetRequired(input.permit)
+        ? await this.dependencies.relatedTargetRequired(
+            input.permit,
+            input.provider,
+          )
         : undefined;
       if (
         relatedTargetRequired !== undefined &&

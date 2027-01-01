@@ -41,6 +41,23 @@ describe("production review investigation publication effect gate", () => {
       ReviewV2PublicationEffectGateDecision.Unavailable,
     );
   });
+  it("scopes a registered related-target profile to GitLab at the production effect boundary", async () => {
+    const github = createFixture(null, {
+      useProductionComposition: true,
+      productionRelatedTargetProfile: true,
+    });
+    await expect(github.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Allowed,
+    );
+    const gitlab = createFixture(null, {
+      useProductionComposition: true,
+      productionRelatedTargetProfile: true,
+      productionProvider: ReviewV2ScmProvider.GitLab,
+    });
+    await expect(gitlab.authorize()).resolves.toBe(
+      ReviewV2PublicationEffectGateDecision.Unavailable,
+    );
+  });
   it("rechecks the current writer qualification before a fresh resolve even for an existing captured execution", async () => {
     const proof = controlledRetiredWriterProof();
     let qualified = true;
@@ -345,6 +362,8 @@ function createFixture(
     readonly relatedTargetRequired?: boolean;
     readonly useProductionComposition?: boolean;
     readonly productionReleaseRevoked?: boolean;
+    readonly productionRelatedTargetProfile?: boolean;
+    readonly productionProvider?: ReviewV2ScmProvider;
     readonly resolutionWriters?: ProductionReviewInvestigationPublicationEffectGateDependencies["resolutionWriters"];
     readonly resolutionHistory?: ProductionReviewInvestigationPublicationEffectGateDependencies["resolutionHistory"];
   } = {},
@@ -514,13 +533,24 @@ function createFixture(
   const production = input.useProductionComposition
     ? composeProductionRelatedTargetPublication({
         authorizations: dependencies.authorizations,
+        identities: {
+          findScmRepositoryIdentityById: async () =>
+            ({
+              scmRepositoryIdentityId: permit.scmRepositoryIdentityId,
+              currentWorkspaceId: permit.workspaceId,
+              currentRepositoryConnectionId: permit.repositoryConnectionId,
+              provider: input.productionProvider ?? "github",
+            }) as never,
+        },
         releases: {
           findProducerReleaseById: async () =>
             ({
               producerReleaseId: permit.producerReleaseId,
               state: input.productionReleaseRevoked ? "revoked" : "registered",
               schemaDigest: "test-schema",
-              relatedTargetProfile: null,
+              relatedTargetProfile: input.productionRelatedTargetProfile
+                ? {}
+                : null,
             }) as never,
         },
         observations: {
@@ -542,7 +572,7 @@ function createFixture(
     rollout,
     authorize: (publicationKind?: ReviewPublicationKind) =>
       gate.authorize({
-        provider: ReviewV2ScmProvider.GitHub,
+        provider: input.productionProvider ?? ReviewV2ScmProvider.GitHub,
         permit,
         operation: { publicationKind } as ReviewPublicationOperation,
       }),

@@ -1963,6 +1963,7 @@ describe.skipIf(!url)("staged authenticated gateway V6", () => {
                   history,
                   authorizations: repos.authorizations,
                   releases: repos.producerReleases,
+                  identities: repos.repositoryIdentities,
                   gitlabSource: source as never,
                 });
               const productionGate =
@@ -3280,6 +3281,7 @@ describe.skipIf(!url)("staged authenticated gateway V6", () => {
                 createRelatedTargetPublicationRequirementReader({
                   authorizations: repos.authorizations,
                   releases: repos.producerReleases,
+                  identities: repos.repositoryIdentities,
                 }),
               rollout: {
                 execute: async () => {

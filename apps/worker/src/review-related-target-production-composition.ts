@@ -22,6 +22,9 @@ export function composeProductionRelatedTargetPublication(
     history: VerifierDependencies["history"];
     authorizations: RegistryDependencies["authorizations"];
     releases: RegistryDependencies["releases"];
+    identities: Parameters<
+      typeof createRelatedTargetPublicationRequirementReader
+    >[0]["identities"];
     gitlabSource: GitLabSource | null;
   }>,
 ) {
