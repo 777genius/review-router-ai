@@ -380,7 +380,7 @@ describe("multi-reviewer immutable capture", () => {
               concurrency: 1,
               requestBytes: 64000,
               outputBytes: 20000,
-              tokens: 4096,
+              tokens: 2048,
             },
           },
         ],
@@ -593,7 +593,7 @@ describe("multi-reviewer immutable capture", () => {
                 concurrency: 2,
                 requestBytes: 64000,
                 outputBytes: 20000,
-                tokens: 4096,
+                tokens: 2048,
               },
             },
           ],
@@ -1449,7 +1449,7 @@ describe("one prepared route for discovery and verification", () => {
                 concurrency: 1,
                 requestBytes: 64000,
                 outputBytes: 20000,
-                tokens: 4096,
+                tokens: Math.min(2048, options.outputTokens ?? 2048),
               },
             },
           ],
@@ -1526,11 +1526,9 @@ describe("one prepared route for discovery and verification", () => {
     });
 
     it.each([
-      ["wrong profile", { qualifiedProfileId: "foreign-profile" }],
       ["wrong protocol", { protocol: "chat-completions" }],
       ["wrong authentication kind", { authKinds: ["oauth"] }],
       ["missing authentication declaration", { authKinds: [] }],
-      ["missing qualification", { qualificationCount: 0 }],
       ["insufficient output bound", { outputTokens: 1023 }],
     ] as const)(
       "keeps discovery but no verifier for %s",
@@ -1545,17 +1543,18 @@ describe("one prepared route for discovery and verification", () => {
       },
     );
 
-    it("does not choose between duplicate qualifications", async () => {
-      const captured = await captureDynamic({ qualificationCount: 2 });
-      expect(captured).not.toHaveProperty("captureDenied");
-      expect(captured).toHaveProperty(
-        "lifecycleVerificationUnavailableReason",
-        version === 1
-          ? "verification_configuration_invalid"
-          : "verification_unavailable",
-      );
-      expect(captured).not.toHaveProperty("lifecycleVerificationCapability");
-    });
+    it.each([
+      { qualifiedProfileId: "foreign-profile" },
+      { qualificationCount: 0 },
+      { qualificationCount: 2 },
+    ])(
+      "rejects a missing or ambiguous relay qualification",
+      async (options) => {
+        expect(await captureDynamic(options)).toEqual({
+          captureDenied: "gateway_profile_unapproved",
+        });
+      },
+    );
   });
 
   it.each([
@@ -2290,7 +2289,7 @@ describe("lifecycle verification capture", () => {
       outputTokens: 2048,
     },
   ];
-  function source(qualification = qualified) {
+  function source(qualification = qualified, runTokens?: number) {
     return new ProductionReviewRunRuntimeSnapshot(
       {} as PrismaClient,
       {
@@ -2302,7 +2301,9 @@ describe("lifecycle verification capture", () => {
               concurrency: 1,
               requestBytes: 64000,
               outputBytes: 20000,
-              tokens: 4096,
+              tokens:
+                runTokens ??
+                Math.min(2048, qualification[0]?.outputTokens ?? 2048),
             },
           },
         ],
@@ -2314,6 +2315,30 @@ describe("lifecycle verification capture", () => {
       { profiles: qualification, ingressBytes: 32000, requestTimeoutMs: 30000 },
     );
   }
+  it.each([[], [qualified[0]!, qualified[0]!]])(
+    "rejects an absent or duplicate static relay profile",
+    async (...qualification) => {
+      expect(
+        await source(qualification).capture(
+          captureInput(),
+          readerFor(gatewayPolicyJson({})),
+        ),
+      ).toEqual({ captureDenied: "gateway_profile_unapproved" });
+    },
+  );
+  it("rejects an allowance above the static relay output bound before admission", async () => {
+    const reader = readerFor(gatewayPolicyJson({}));
+    expect(
+      await source(qualified, 2049).capture(captureInput(), reader),
+    ).toEqual({
+      captureDenied: "gateway_profile_unapproved",
+    });
+    expect(
+      await source(qualified, 2048).capture(captureInput(), reader),
+    ).toMatchObject({
+      gateway: { limits: { tokens: 2048 } },
+    });
+  });
   it("captures the saved model and lower qualified bounds without partitioning R", async () => {
     const captured = await source().capture(
       {
@@ -2396,7 +2421,7 @@ describe("lifecycle verification capture", () => {
                 concurrency: 1,
                 requestBytes: 64000,
                 outputBytes: 20000,
-                tokens: 4096,
+                tokens: 2048,
               },
             },
           ],
@@ -2454,7 +2479,6 @@ describe("lifecycle verification capture", () => {
       );
     });
     it.each([
-      ["wrong profile", { qualifiedProfileId: "foreign-profile" }],
       ["wrong protocol", { protocol: "chat-completions" }],
       ["wrong authentication kind", { authKinds: ["oauth"] }],
       ["missing authentication declaration", { authKinds: [] }],
@@ -2518,7 +2542,6 @@ describe("lifecycle verification capture", () => {
         qualified,
         "verification_configuration_invalid",
       ],
-      [profile, [], "verification_unavailable"],
       [
         profile,
         [{ ...qualified[0]!, outputTokens: 1023 }],
@@ -2583,7 +2606,16 @@ describe("server scoped Gateway request ceilings", () => {
       "codex-default",
       false,
       {
-        profiles: [],
+        profiles: [
+          {
+            profile: {
+              profileId: gatewayProfileRef,
+              protocol: "openai-responses",
+              modelIds: ["mimo-v2-pro"],
+            },
+            outputTokens: 4096,
+          },
+        ],
         ingressBytes: 98304,
         requestTimeoutMs: 60000,
         requestCaps: rules,
@@ -3027,11 +3059,53 @@ describe("native discovery admission ownership", () => {
       unavailable() {
         observation = undefined;
       },
-      refresh() {
-        observation = { policy, expiresAt: now + 30_000 };
+      refresh(outputTokens = 4096, profileCount = 1) {
+        observation = {
+          policy: {
+            ...policy,
+            profiles: Array.from({ length: profileCount }, () => ({
+              ...policy.profiles[0]!,
+              outputTokens,
+            })),
+          },
+          expiresAt: now + 30_000,
+        };
       },
     };
   }
+
+  it.each([0, 2])(
+    "rejects %i native qualifications after refresh",
+    async (profileCount) => {
+      const f = fixture();
+      await f.capture("admission-before-refresh");
+      f.at(30_000);
+      f.refresh(4096, profileCount);
+      expect(
+        await f.runtime.capture({
+          ...captureInput(),
+          admissionId: "admission-after-refresh",
+        }),
+      ).toEqual({ captureDenied: "gateway_profile_unapproved" });
+    },
+  );
+
+  it("checks the refreshed native output bound before admitting a new run", async () => {
+    const f = fixture();
+    const first = await f.capture("admission-before-refresh");
+    f.at(30_000);
+    f.refresh(127);
+    expect(f.runtime.isAdmissionFresh(first)).toBe(false);
+    expect(
+      await f.runtime.capture({
+        ...captureInput(),
+        admissionId: "admission-after-refresh",
+      }),
+    ).toEqual({ captureDenied: "gateway_profile_unapproved" });
+    f.refresh(128);
+    const recovered = await f.capture("admission-after-recovery");
+    expect(f.runtime.isAdmissionFresh(recovered)).toBe(true);
+  });
 
   it("pins concurrent candidates to their own observation and never revives an old candidate with an identical catalog", async () => {
     const f = fixture();

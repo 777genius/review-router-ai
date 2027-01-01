@@ -618,10 +618,20 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
       // same actionable configuration error, not a changed admission fact.
       if (binding.profileRef !== selected.provider.gatewayProfileRef)
         return { captureDenied: "gateway_profile_unapproved" };
-      const qualifiedProfile = qualifiedRelayPolicy?.profiles.find(
+      const qualifiedEntries = qualifiedRelayPolicy?.profiles.filter(
         (entry) =>
           entry.profile.profileId === selected.provider.gatewayProfileRef,
-      )?.profile;
+      );
+      // A configured relay can serve exactly one qualification per profile.
+      // An absent policy retains the legacy non-relay behavior.
+      if (qualifiedEntries && qualifiedEntries.length !== 1)
+        return { captureDenied: "gateway_profile_unapproved" };
+      const qualifiedEntry = qualifiedEntries?.[0];
+      // The relay rejects a run allowance above its qualified output bound.
+      // Check the same policy observation before admitting an unusable run.
+      if (qualifiedEntry && limits.tokens > qualifiedEntry.outputTokens)
+        return { captureDenied: "gateway_profile_unapproved" };
+      const qualifiedProfile = qualifiedEntry?.profile;
       const nativeContext = qualifiedProfile?.nativeContext;
       if (
         this.nativePolicySource &&
