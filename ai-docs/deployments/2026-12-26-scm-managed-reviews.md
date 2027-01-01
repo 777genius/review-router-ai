@@ -85,6 +85,29 @@ observed. This verifies dispatch and input identity only, not a review, model
 access or production attestation. The exact authorization failure is unknown.
 The user-scoped GitHub API later returned a rate-limit 403; no retry was made.
 
+The same isolated stack subsequently received one real user-authored test
+[PR #6](https://github.com/777genius/rr-saas-fresh-e2e-20260601-github/pull/6)
+at head `ff129be3432c10175629e0ee0b955d5458700279`. Its webhook created one
+intent and a workflow run. Two no-authorization failures were followed by the
+configured automatic recovery, not a manual replay. The third run authorized
+but produced a partial execution: its frozen Gateway allowance was 16,384
+tokens while the test relay allowed 8,192, so the relay denied the request
+before it reached the Gateway. Readback showed zero Gateway requests,
+executions and usage. The run ended in failure; its summary publication later
+reached `terminal_unknown`, with no recorded receipt or external effect. A
+read-only GitHub snapshot showed only the App's progress comment, but does not
+prove that the uncertain publication had no effect. Do not replay that
+publication or treat this attempt as a completed review. The test API allowance
+was subsequently reduced to 8,192 for future authorizations; the PR 6 snapshot
+remains unchanged. This attempt used the test-only release receipt described
+above and does not qualify production.
+
+On the same test image, one synthetic cancellation for each GitHub ingress
+event type was processed once by the fenced worker without creating an intent,
+authorization or model request. A separate disposable PostgreSQL test covered
+positive handler-to-intent persistence and replay for both event types with
+synthetic provider facts. Neither check establishes a successful live review.
+
 ## Applicability and prerequisites
 
 Record the exact candidate SHA, trusted image digests and previous versions per environment. Verify active installations and producer bindings, available runner capacity, callback origins and dedicated test identities. Preserve the current trusted images used by existing branches. Keep the public Basic template and operator CLI until [consumer reconciliation](../operations/18-gitlab-basic-migration.md) is complete.
