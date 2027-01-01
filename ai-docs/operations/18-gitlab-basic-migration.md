@@ -1,9 +1,11 @@
 # GitLab Basic inventory and migration
 
 This runbook implements the compatibility procedure in [the SCM plan, L0–L2](../plans/2026-12-26-scm-onboarding-and-managed-reviews.md#6-переход-с-basic).
-The disposable Basic baseline and sibling check ran on GitLab CE 19.7.
-The Managed cutover and live consumer inventory remain open. See the
+The disposable Basic baseline, sibling check and pilot Managed cutover ran on
+GitLab CE 19.7; two Managed reviews completed after the cutover. See the
 [deployment evidence](../deployments/2026-12-26-scm-managed-reviews.md#gitlab-basic-baseline).
+This historical pilot does not establish acceptance of the current revision.
+The live consumer inventory remains open.
 Keep Basic contracts available while consumers or supported runtime versions
 remain unknown.
 
