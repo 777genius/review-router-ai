@@ -74,6 +74,17 @@ enforced at registration and admission, remains required before promoting the
 R01 producer; a test image or an unverified caller-provided receipt is not that
 proof.
 
+On 2027-01-01, a separate GitHub test stack on the existing worker used app
+image `6f319d3beb1749cfe690923e8658b388788184dd` and the test-only a02 release
+receipt. With global stop held closed, one scoped App dispatch produced
+[run 53105824002](https://github.com/777genius/rr-saas-fresh-e2e-20260601-github/actions/runs/53105824002):
+its logs confirmed PR 4, head `e58b81519d89b8f8aa77a3aebaffefaa59002b8a`,
+and reusable workflow `a02d68ad7d7cc2ba57677bdd8034358192d5172c`. The run
+failed authorization; no authorization, execution or Gateway request was
+observed. This verifies dispatch and input identity only, not a review, model
+access or production attestation. The exact authorization failure is unknown.
+The user-scoped GitHub API later returned a rate-limit 403; no retry was made.
+
 ## Applicability and prerequisites
 
 Record the exact candidate SHA, trusted image digests and previous versions per environment. Verify active installations and producer bindings, available runner capacity, callback origins and dedicated test identities. Preserve the current trusted images used by existing branches. Keep the public Basic template and operator CLI until [consumer reconciliation](../operations/18-gitlab-basic-migration.md) is complete.
