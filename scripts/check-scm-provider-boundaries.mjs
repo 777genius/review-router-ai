@@ -72,7 +72,9 @@ for (const file of files) {
   if (pattern.test(readFileSync(file, "utf8"))) violations.push(file);
 }
 if (violations.length > 0) {
-  console.error("SCM provider boundaries violated; use getScmProviderPort capabilities:");
+  console.error(
+    "SCM provider boundaries violated; use getScmProviderPort capabilities:",
+  );
   for (const file of violations) console.error("  " + file);
   process.exit(1);
 }
