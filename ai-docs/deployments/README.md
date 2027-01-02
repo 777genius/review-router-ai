@@ -2,9 +2,16 @@
 
 [Managed SCM reviews and self-managed GitLab registration](2026-12-26-scm-managed-reviews.md) — deployed on production `ec4bbfd08` (2027-01-02); live E2E qualification continues on the stands.
 
-[Automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md) — Web revision installed; automatic collection and browser verification pending.
+[Automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md) — Web `ec4bbfd08`; automatic collection and browser verification pending.
 
 [SEO guides and GA4 landing measurement](2026-12-27-seo-ga4.md) — historical consent-based record; consent steps superseded by [automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md).
+
+Older per-task records keep the status they had when written. A `pending` or
+`in_progress` value in a historical file is not open work unless the list above
+links to it. The 2027-01-02 audit found no open deployment work in those files:
+production runs `ec4bbfd08` (web, api, worker, scan; image `sha256:78fa9d4d…`)
+and the only remaining item is the browser-level analytics verification in the
+record above.
 
 Keep one Markdown file per task whose implementation still needs deployment or
 environment work. This includes ordinary code rollout, migrations, configuration,
