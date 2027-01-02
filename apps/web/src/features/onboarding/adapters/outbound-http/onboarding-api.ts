@@ -1,6 +1,6 @@
 import type {
-  OnboardingStatus,
-  OnboardingTestPullRequestRecord,
+  OnboardingSnapshot,
+  OnboardingTestPullRequest,
 } from "../../application/onboarding-view-model";
 
 export type OnboardingTestPullRequestApiResult =
@@ -14,13 +14,34 @@ export type OnboardingTestPullRequestApiResult =
     }>
   | Readonly<{ ok: false; error: string }>;
 
+export type OnboardingTrackedTestPullRequest = Pick<
+  OnboardingTestPullRequest,
+  "repositoryId" | "number"
+>;
+
+function isOnboardingSnapshot(value: unknown): value is OnboardingSnapshot {
+  if (!value || typeof value !== "object") return false;
+  const snapshot = value as Partial<OnboardingSnapshot>;
+  return (
+    typeof snapshot.workspaceId === "string" &&
+    typeof snapshot.generatedAt === "number" &&
+    typeof snapshot.hidden === "boolean" &&
+    Array.isArray(snapshot.tasks) &&
+    snapshot.progress !== undefined &&
+    Array.isArray(snapshot.providerOptions) &&
+    Array.isArray(snapshot.readyRepositories) &&
+    snapshot.capabilities !== undefined &&
+    Array.isArray(snapshot.errors)
+  );
+}
+
 export async function fetchOnboardingStatus(
   input: Readonly<{
     workspaceId: string;
-    testPullRequest: OnboardingTestPullRequestRecord | null;
+    testPullRequest: OnboardingTrackedTestPullRequest | null;
     signal?: AbortSignal;
   }>,
-): Promise<OnboardingStatus> {
+): Promise<OnboardingSnapshot> {
   const query = new URLSearchParams({ workspaceId: input.workspaceId });
   if (input.testPullRequest) {
     query.set("repositoryId", input.testPullRequest.repositoryId);
@@ -34,13 +55,17 @@ export async function fetchOnboardingStatus(
     },
   );
   if (!response.ok) throw new Error("onboarding_status_unavailable");
-  return (await response.json()) as OnboardingStatus;
+  const payload: unknown = await response.json();
+  if (!isOnboardingSnapshot(payload))
+    throw new Error("onboarding_status_invalid");
+  return payload;
 }
 
 export async function createOnboardingTestPullRequest(
   input: Readonly<{
     workspaceId: string;
-    repositoryId: string | null;
+    repositoryId: string;
+    idempotencyKey: string;
   }>,
 ): Promise<OnboardingTestPullRequestApiResult> {
   const response = await fetch("/api/dashboard/onboarding/test-pull-request", {
@@ -50,7 +75,10 @@ export async function createOnboardingTestPullRequest(
     cache: "no-store",
   });
   if (response.ok) {
-    return (await response.json()) as OnboardingTestPullRequestApiResult;
+    const payload = (await response.json().catch(() => null)) as
+      | OnboardingTestPullRequestApiResult
+      | null;
+    if (payload && payload.ok) return payload;
   }
   const payload = (await response.json().catch(() => null)) as {
     error?: unknown;

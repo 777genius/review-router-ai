@@ -71,6 +71,16 @@ export type EffectiveProviderReadinessFacts = Readonly<{
  */
 export type GatewayAuthorizationState = "ready" | "not_established" | "blocked";
 
+export type ProviderPathKind =
+  | "gateway"
+  | "repository_secrets"
+  | "hosted_pool";
+
+export type ProviderPathReadiness = Readonly<{
+  kind: ProviderPathKind;
+  ready: boolean;
+}>;
+
 export type EffectiveProviderReadiness = Readonly<{
   /** The health report with provider evidence applied. */
   healthStatus: ProviderReadinessHealthStatus | undefined;
@@ -82,6 +92,8 @@ export type EffectiveProviderReadiness = Readonly<{
   verificationNeeded: boolean;
   /** The hosted review authorization; "none" without a Gateway provider. */
   gatewayAuthorization: GatewayAuthorizationState | "none";
+  /** The configured provider paths and whether each one is usable. */
+  providerPaths: readonly ProviderPathReadiness[];
 }>;
 
 const workflowCurrentHealthStatuses: ReadonlySet<
@@ -120,13 +132,19 @@ export function resolveEffectiveProviderReadiness(
     facts.runtimeCompatibility === "compatible" &&
     !workflowUpdateRequired &&
     workflowCurrentHealthStatuses.has(healthStatus);
+  const repositorySecretsReady =
+    providerSetupConfirmedAt !== null &&
+    !facts.providerSecretCheckFailed &&
+    (!facts.latestActionHealthReceivedAt ||
+      providerSetupConfirmedAt >= facts.latestActionHealthReceivedAt);
   const providerReady = gatewayProvider
     ? facts.gatewayAccountReady
-    : facts.hostedSessionReady ||
-      (providerSetupConfirmedAt !== null &&
-        !facts.providerSecretCheckFailed &&
-        (!facts.latestActionHealthReceivedAt ||
-          providerSetupConfirmedAt >= facts.latestActionHealthReceivedAt));
+    : facts.hostedSessionReady || repositorySecretsReady;
+  const providerPaths = describeProviderPaths(facts.providers ?? [], {
+    gateway: facts.gatewayAccountReady,
+    hosted_pool: facts.hostedSessionReady,
+    repository_secrets: repositorySecretsReady,
+  });
 
   const verificationNeeded =
     facts.runtimeCompatibility === "unknown" &&
@@ -139,6 +157,7 @@ export function resolveEffectiveProviderReadiness(
     runtimeCompatibility: facts.runtimeCompatibility,
     verificationNeeded,
     gatewayAuthorization: gatewayProvider ? facts.gatewayAuthorization : "none",
+    providerPaths,
     step: setupStep({
       setupStatus: facts.setupStatus,
       setupNeedsAttention: facts.setupNeedsAttention,
@@ -247,4 +266,32 @@ function setupStep(input: {
 
 function providerSetupKey(kind: string, authMode: string): string {
   return `${kind}:${authMode}`;
+}
+
+function providerPathKind(authMode: ProviderAuthMode): ProviderPathKind {
+  if (authMode === "codex_account_gateway") return "gateway";
+  if (authMode === "codex_subscription_oauth_hosted_pool") return "hosted_pool";
+  return "repository_secrets";
+}
+
+function describeProviderPaths(
+  providers: NonNullable<EffectiveProviderReadinessFacts["providers"]>,
+  readyByKind: Readonly<Record<ProviderPathKind, boolean>>,
+): readonly ProviderPathReadiness[] {
+  const seen = new Set<ProviderPathKind>();
+  const paths: ProviderPathReadiness[] = [];
+  for (const provider of providers) {
+    const kind = providerPathKind(provider.authMode);
+    if (seen.has(kind)) continue;
+    seen.add(kind);
+    paths.push({ kind, ready: readyByKind[kind] });
+  }
+  const order: readonly ProviderPathKind[] = [
+    "gateway",
+    "hosted_pool",
+    "repository_secrets",
+  ];
+  return order
+    .map((kind) => paths.find((path) => path.kind === kind))
+    .filter((path): path is ProviderPathReadiness => path !== undefined);
 }

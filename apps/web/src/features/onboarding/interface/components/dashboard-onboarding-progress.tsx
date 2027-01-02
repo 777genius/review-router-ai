@@ -1,22 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import { Badge, Button, LinkButton } from "@reviewrouter/ui";
+import { useEffect, useRef, useState } from "react";
+import useEmblaCarousel from "embla-carousel-react";
 import {
-  Check,
-  ChevronDown,
-  CircleDot,
-  ExternalLink,
-  RefreshCw,
-  X,
-} from "lucide-react";
+  Badge,
+  Button,
+  LinkButton,
+  SearchSelectField,
+} from "@reviewrouter/ui";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import type { OnboardingSnapshot } from "../../application/onboarding-view-model";
 import {
-  onboardingReviewStatusLabel,
-  onboardingStepHref,
-  type OnboardingStatus,
-  type OnboardingStepView,
-} from "../../application/onboarding-view-model";
-import type { OnboardingReviewStatus } from "../../domain/onboarding-progress";
+  ConfirmTestPullRequest,
+  ProviderOptions,
+  ReviewRow,
+  TaskStateIcon,
+  currentTaskIndex,
+} from "./onboarding-parts";
 import {
   useOnboardingDismissed,
   useOnboardingStatus,
@@ -30,135 +30,113 @@ export type DashboardOnboardingProgressProps = Readonly<{
 function errorText(error: string): string {
   switch (error) {
     case "forbidden":
-      return "You do not have permission to create a pull request in this workspace.";
+    case "forbidden_origin":
+      return "You do not have permission to create a test pull request in this workspace.";
     case "repository_not_found":
-      return "The repository is no longer available. Refresh and try again.";
+      return "That repository is no longer available. Refresh and try again.";
     case "repository_not_ready":
       return "Finish repository setup before creating a test pull request.";
+    case "repository_empty":
+      return "The repository has no default branch, so a test pull request cannot be created.";
     case "provider_connection_missing":
       return "Reconnect GitHub or GitLab in Connections, then try again.";
+    case "repository_write_forbidden":
+      return "ReviewRouter cannot write to this repository. Open a pull request manually instead.";
+    case "rate_limited":
+      return "Too many test pull requests. Try again later or open one manually.";
     default:
-      return "The test pull request could not be created. Try again after checking the repository connection.";
+      return "The test pull request could not be created. Check the repository connection and try again.";
   }
 }
 
-function reviewTone(status: OnboardingReviewStatus) {
-  if (status === "completed" || status === "partial") return "success" as const;
-  if (status === "failed" || status === "superseded") return "danger" as const;
-  if (status === "queued" || status === "running") return "accent" as const;
-  return "neutral" as const;
-}
+function OnboardingCarousel({
+  snapshot,
+  onDismiss,
+  onRefresh,
+  creating,
+  error,
+  confirming,
+  onBeginConfirm,
+  onCancelConfirm,
+  onConfirmTestPullRequest,
+  selectedRepositoryId,
+  onSelectedRepositoryChange,
+}: {
+  readonly snapshot: OnboardingSnapshot;
+  readonly onDismiss: () => void;
+  readonly onRefresh: () => void;
+  readonly creating: boolean;
+  readonly error: string | null;
+  readonly confirming: boolean;
+  readonly onBeginConfirm: () => void;
+  readonly onCancelConfirm: () => void;
+  readonly onConfirmTestPullRequest: () => void;
+  readonly selectedRepositoryId: string;
+  readonly onSelectedRepositoryChange: (repositoryId: string) => void;
+}) {
+  const initialIndex = currentTaskIndex(snapshot);
+  const [emblaRef, emblaApi] = useEmblaCarousel({
+    align: "center",
+    loop: false,
+    startIndex: initialIndex,
+  });
+  const [activeIndex, setActiveIndex] = useState(initialIndex);
+  const [search, setSearch] = useState("");
+  const selectedRepository =
+    snapshot.readyRepositories.find(
+      (repository) => repository.id === selectedRepositoryId,
+    ) ??
+    snapshot.readyRepositories[0] ??
+    null;
 
-function StepMarker({ step }: { readonly step: OnboardingStepView }) {
-  if (step.state === "complete")
-    return (
-      <span
-        aria-hidden="true"
-        className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-emerald-300/40 bg-emerald-300/10 text-emerald-200"
-      >
-        <Check className="h-3.5 w-3.5" />
-      </span>
-    );
-  if (step.state === "current")
-    return (
-      <span
-        aria-hidden="true"
-        className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-cyan-300/60 bg-cyan-300/10 text-cyan-100"
-      >
-        <CircleDot className="h-3.5 w-3.5" />
-      </span>
-    );
-  return (
-    <span
-      aria-hidden="true"
-      className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-600/60 text-[0.65rem] font-mono text-slate-500"
-    >
-      {ONBOARDING_STEP_NUMBER[step.id]}
-    </span>
+  useEffect(() => {
+    if (!emblaApi) return;
+    const onSelect = () => setActiveIndex(emblaApi.selectedScrollSnap());
+    onSelect();
+    emblaApi.on("select", onSelect);
+    return () => {
+      emblaApi.off("select", onSelect);
+    };
+  }, [emblaApi]);
+
+  const scrollTo = (index: number) => {
+    emblaApi?.scrollTo(index);
+    setActiveIndex(index);
+  };
+
+  const repositorySearch = (
+    <div className="mt-3">
+      {snapshot.readyRepositories.length > 1 ? (
+        <SearchSelectField
+          label="Repository"
+          value={{
+            value: selectedRepository?.id ?? "",
+            label: selectedRepository?.fullName ?? "Choose a repository",
+          }}
+          options={snapshot.readyRepositories
+            .filter(
+              (repository) =>
+                !search.trim() ||
+                repository.fullName
+                  .toLowerCase()
+                  .includes(search.trim().toLowerCase()),
+            )
+            .map((repository) => ({
+              value: repository.id,
+              label: repository.fullName,
+            }))}
+          search={search}
+          onSearchChange={setSearch}
+          onValueChange={(option) => onSelectedRepositoryChange(option.value)}
+          className="max-w-md"
+        />
+      ) : selectedRepository ? (
+        <p className="text-xs text-slate-400">
+          Repository: <span className="text-cyan-100">{selectedRepository.fullName}</span>
+        </p>
+      ) : null}
+    </div>
   );
-}
-
-const ONBOARDING_STEP_NUMBER: Record<OnboardingStepView["id"], number> = {
-  repositories: 1,
-  account: 2,
-  provider: 3,
-  repository: 4,
-  first_review: 5,
-};
-
-export function DashboardOnboardingProgress({
-  workspaceId,
-  workspaceKey,
-}: DashboardOnboardingProgressProps): React.ReactElement | null {
-  const [dismissed, dismiss] = useOnboardingDismissed();
-  const [creating, setCreating] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const {
-    query,
-    refresh,
-    createTestPullRequest,
-    testPullRequest,
-    setTestPullRequest,
-  } = useOnboardingStatus(workspaceId);
-
-  if (dismissed) return null;
-
-  const status: OnboardingStatus | undefined = query.data;
-  if (!status) {
-    return (
-      <section
-        data-onboarding-checklist
-        aria-label="Getting started"
-        className="border-y border-cyan-200/15 py-5"
-      >
-        <p className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-cyan-100/80">
-          Getting started
-        </p>
-        <p className="mt-2 text-sm text-slate-400">
-          {query.isError
-            ? "Getting started progress is unavailable right now."
-            : "Loading getting started progress..."}
-        </p>
-        {query.isError ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-3"
-            onClick={refresh}
-          >
-            Retry
-          </Button>
-        ) : null}
-      </section>
-    );
-  }
-
-  const facts = status.facts;
-  const reviewStatus: OnboardingReviewStatus =
-    facts.testPullRequest?.reviewStatus ?? "waiting";
-  const progressPercent =
-    status.total > 0 ? Math.round((status.completed / status.total) * 100) : 0;
-
-  async function handleCreateTestPullRequest() {
-    setCreating(true);
-    setActionError(null);
-    const result = await createTestPullRequest(
-      facts.repositoryTarget?.id ?? null,
-    );
-    if (result.ok) {
-      setTestPullRequest({
-        number: result.number,
-        url: result.url,
-        repositoryId: result.repositoryId,
-        repositoryFullName: result.repositoryFullName,
-        provider: result.provider,
-      });
-    } else {
-      setActionError(errorText(result.error));
-    }
-    setCreating(false);
-  }
 
   return (
     <section
@@ -177,14 +155,10 @@ export function DashboardOnboardingProgress({
           >
             Get your first review running
           </h2>
-          <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-400 sm:text-sm">
-            Follow these steps to connect a repository and see ReviewRouter
-            review a pull request.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs text-cyan-100/90">
-            {status.completed} / {status.total} complete
+            {snapshot.progress.completed} / {snapshot.progress.total} complete
           </span>
           <Button
             type="button"
@@ -192,148 +166,256 @@ export function DashboardOnboardingProgress({
             size="sm"
             aria-label="Dismiss getting started checklist"
             className="h-8 w-8 px-0"
-            onClick={dismiss}
+            onClick={onDismiss}
           >
             <X aria-hidden="true" className="h-4 w-4" />
           </Button>
         </div>
       </div>
-      <div
-        role="progressbar"
-        aria-label="Getting started progress"
-        aria-valuemin={0}
-        aria-valuemax={status.total}
-        aria-valuenow={status.completed}
-        className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-cyan-200/10"
+
+      <ol
+        className="mt-4 flex gap-1 overflow-x-auto border-b border-cyan-200/10 pb-3"
+        aria-label="Getting started steps"
       >
-        <div
-          className="h-full rounded-full bg-cyan-300 transition-[width] duration-300"
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
-      <ol className="mt-4 divide-y divide-cyan-200/10 border-y border-cyan-200/10">
-        {status.steps.map((step) => (
-          <li
-            key={step.id}
-            data-onboarding-step={step.id}
-            data-state={step.state}
-            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:gap-4"
-          >
-            <div className="flex min-w-0 flex-1 items-start gap-3">
-              <StepMarker step={step} />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3
-                    className={[
-                      "text-sm font-semibold",
-                      step.state === "upcoming"
-                        ? "text-slate-300"
-                        : "text-cyan-50",
-                    ].join(" ")}
-                  >
-                    {step.title}
-                  </h3>
-                  {step.state === "complete" ? (
-                    <Badge tone="success" size="xs">
-                      Done
-                    </Badge>
-                  ) : step.state === "current" ? (
-                    <Badge tone="accent" size="xs">
-                      Next
-                    </Badge>
-                  ) : null}
-                </div>
-                <p className="mt-0.5 text-xs leading-5 text-slate-400 sm:text-sm">
-                  {step.summary}
-                </p>
-                {step.id === "first_review" && testPullRequest ? (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                    <a
-                      href={testPullRequest.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-w-0 items-center gap-1 break-all text-cyan-200 underline"
-                    >
-                      {testPullRequest.repositoryFullName} #
-                      {testPullRequest.number}
-                      <ExternalLink
-                        aria-hidden="true"
-                        className="h-3 w-3 shrink-0"
-                      />
-                    </a>
-                    <Badge tone={reviewTone(reviewStatus)} size="xs">
-                      {onboardingReviewStatusLabel(reviewStatus)}
-                    </Badge>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 gap-1 px-2 text-xs"
-                      onClick={refresh}
-                    >
-                      <RefreshCw aria-hidden="true" className="h-3 w-3" />
-                      Refresh
-                    </Button>
-                  </div>
-                ) : null}
-                {step.id === "first_review" && actionError ? (
-                  <p
-                    role="alert"
-                    className="mt-2 text-xs leading-5 text-amber-100"
-                  >
-                    {actionError}
-                  </p>
-                ) : null}
-                <details className="group mt-1">
-                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs text-cyan-200/80 transition-colors hover:text-cyan-100">
-                    Details
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="h-3 w-3 transition-transform group-open:rotate-180"
-                    />
-                  </summary>
-                  <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-400">
-                    {step.detail}
-                  </p>
-                </details>
-              </div>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2 pl-9 sm:pl-0">
-              {step.actionKind === "create-pr" ? (
-                <Button
-                  type="button"
-                  variant={step.state === "current" ? "solid" : "outline"}
-                  size="sm"
-                  className="min-h-9 rounded-lg"
-                  disabled={step.actionDisabled || creating}
-                  onClick={handleCreateTestPullRequest}
-                >
-                  {creating ? "Creating..." : step.actionLabel}
-                </Button>
-              ) : step.actionLabel && !step.actionDisabled ? (
-                <LinkButton
-                  href={onboardingStepHref(step.id, workspaceKey, facts)}
-                  variant={step.state === "current" ? "solid" : "outline"}
-                  size="sm"
-                  className="min-h-9 rounded-lg"
-                >
-                  {step.actionLabel}
-                </LinkButton>
-              ) : step.actionLabel ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-9 rounded-lg"
-                  disabled
-                >
-                  {step.actionLabel}
-                </Button>
-              ) : null}
-            </div>
+        {snapshot.tasks.map((task, index) => (
+          <li key={task.id} className="min-w-max">
+            <button
+              type="button"
+              onClick={() => scrollTo(index)}
+              aria-current={activeIndex === index ? "step" : undefined}
+              className={[
+                "flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors motion-reduce:transition-none",
+                activeIndex === index
+                  ? "bg-cyan-200/10 text-cyan-50"
+                  : "text-slate-400 hover:text-cyan-100",
+              ].join(" ")}
+            >
+              <TaskStateIcon task={task} />
+              <span>{task.title}</span>
+            </button>
           </li>
         ))}
       </ol>
+
+      <div className="relative mt-4">
+        <div ref={emblaRef} className="overflow-hidden">
+          <div className="-ml-3 flex">
+            {snapshot.tasks.map((task) => {
+              const taskError = task.id === "first_review" ? error : null;
+              return (
+                <div
+                  key={task.id}
+                  className="min-w-0 shrink-0 basis-[88%] pl-3 sm:basis-[50%] lg:basis-[34%]"
+                >
+                  <article className="flex h-full min-h-[13rem] flex-col rounded-2xl border border-cyan-200/10 bg-slate-950/35 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-cyan-50">
+                        {task.title}
+                      </h3>
+                      {task.status === "complete" ? (
+                        <Badge tone="success" size="xs">Done</Badge>
+                      ) : task.status === "current" ? (
+                        <Badge tone="accent" size="xs">Next</Badge>
+                      ) : task.status === "blocked" ? (
+                        <Badge tone="warning" size="xs">Needs attention</Badge>
+                      ) : task.status === "unknown" ? (
+                        <Badge tone="neutral" size="xs">Unknown</Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-xs leading-5 text-slate-400 sm:text-sm">
+                      {task.summary}
+                    </p>
+                    {task.id === "provider" ? (
+                      <ProviderOptions
+                        options={snapshot.providerOptions}
+                        repositoryOptions={snapshot.readyRepositories}
+                      />
+                    ) : null}
+                    {task.id === "first_review" ? (
+                      <>
+                        <ReviewRow snapshot={snapshot} onRefresh={onRefresh} />
+                        {selectedRepository && task.status !== "complete" ? (
+                          repositorySearch
+                        ) : null}
+                        {selectedRepository &&
+                        task.status !== "complete" &&
+                        confirming ? (
+                          <ConfirmTestPullRequest
+                            repository={selectedRepository}
+                            creating={creating}
+                            error={taskError}
+                            onConfirm={onConfirmTestPullRequest}
+                            onCancel={onCancelConfirm}
+                          />
+                        ) : null}
+                      </>
+                    ) : null}
+                    <p className="mt-3 flex-1 text-xs leading-5 text-slate-500">
+                      {task.detail}
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {task.action.kind === "link" ? (
+                        <LinkButton
+                          href={task.action.href}
+                          variant={task.status === "current" ? "solid" : "outline"}
+                          size="sm"
+                          className="min-h-9 rounded-lg"
+                        >
+                          {task.action.label}
+                        </LinkButton>
+                      ) : task.action.kind === "create_test_pull_request" ? (
+                        <Button
+                          type="button"
+                          variant={task.status === "current" ? "solid" : "outline"}
+                          size="sm"
+                          className="min-h-9 rounded-lg"
+                          disabled={creating}
+                          onClick={onBeginConfirm}
+                        >
+                          {task.action.label}
+                        </Button>
+                      ) : null}
+                      {task.id === "first_review" && task.status === "complete" ? (
+                        <Button type="button" variant="ghost" size="sm" onClick={onRefresh}>
+                          Refresh
+                        </Button>
+                      ) : null}
+                    </div>
+                  </article>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        {snapshot.tasks.length > 1 ? (
+          <>
+            <button
+              type="button"
+              aria-label="Previous step"
+              className="absolute left-0 top-1/2 z-10 -translate-x-2 -translate-y-1/2 rounded-full border border-cyan-200/20 bg-slate-950/90 p-1.5 text-cyan-100 disabled:opacity-30"
+              disabled={activeIndex === 0}
+              onClick={() => scrollTo(Math.max(0, activeIndex - 1))}
+            >
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Next step"
+              className="absolute right-0 top-1/2 z-10 -translate-y-1/2 translate-x-2 rounded-full border border-cyan-200/20 bg-slate-950/90 p-1.5 text-cyan-100 disabled:opacity-30"
+              disabled={activeIndex === snapshot.tasks.length - 1}
+              onClick={() => scrollTo(Math.min(snapshot.tasks.length - 1, activeIndex + 1))}
+            >
+              <ChevronRight aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </>
+        ) : null}
+      </div>
     </section>
+  );
+}
+
+export function DashboardOnboardingProgress({
+  workspaceId,
+}: DashboardOnboardingProgressProps): React.ReactElement | null {
+  const [dismissed, dismiss] = useOnboardingDismissed(workspaceId);
+  const { query, refresh, createTestPullRequest, pointer, setPointer } =
+    useOnboardingStatus(workspaceId, { enabled: !dismissed });
+  const [creating, setCreating] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedRepositoryId, setSelectedRepositoryId] = useState("");
+  const attemptKeyRef = useRef<string | null>(null);
+  const data = query.data;
+
+  useEffect(() => {
+    if (!data) return;
+    if (pointer && data.trackedTestPullRequest === null) setPointer(null);
+  }, [data, pointer, setPointer]);
+
+  useEffect(() => {
+    if (!data || data.readyRepositories.length === 0) return;
+    setSelectedRepositoryId((current) =>
+      data.readyRepositories.some((repository) => repository.id === current)
+        ? current
+        : data.readyRepositories[0]!.id,
+    );
+  }, [data]);
+
+  if (dismissed) return null;
+
+  const beginConfirm = () => {
+    if (!attemptKeyRef.current) attemptKeyRef.current = crypto.randomUUID();
+    setConfirming(true);
+  };
+
+  const cancelConfirm = () => {
+    if (creating) return;
+    attemptKeyRef.current = null;
+    setConfirming(false);
+    setError(null);
+  };
+
+  const handleConfirm = async () => {
+    const repository = data?.readyRepositories.find(
+      (candidate) => candidate.id === selectedRepositoryId,
+    );
+    if (!repository || creating) return;
+    setCreating(true);
+    setError(null);
+    const idempotencyKey =
+      attemptKeyRef.current ?? (attemptKeyRef.current = crypto.randomUUID());
+    const result = await createTestPullRequest({
+      repositoryId: repository.id,
+      idempotencyKey,
+    });
+    if (!result.ok) {
+      setError(errorText(result.error));
+    } else {
+      attemptKeyRef.current = null;
+      setConfirming(false);
+    }
+    setCreating(false);
+  };
+
+  if (!data) {
+    return (
+      <section
+        data-onboarding-loading
+        aria-label="Getting started"
+        className="min-h-[13rem] border-y border-cyan-200/15 py-5"
+      >
+        <p className="font-mono text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-cyan-100/80">
+          Getting started
+        </p>
+        <p className="mt-2 text-sm text-slate-400">
+          {query.isError
+            ? "Getting started progress is unavailable right now."
+            : "Loading getting started progress..."}
+        </p>
+        {query.isError ? (
+          <Button type="button" variant="outline" size="sm" className="mt-3" onClick={refresh}>
+            Retry
+          </Button>
+        ) : null}
+      </section>
+    );
+  }
+
+  if (data.hidden) return null;
+
+  return (
+    <OnboardingCarousel
+      snapshot={data}
+      onDismiss={dismiss}
+      onRefresh={refresh}
+      creating={creating}
+      error={error}
+      confirming={confirming}
+      onBeginConfirm={beginConfirm}
+      onCancelConfirm={cancelConfirm}
+      onConfirmTestPullRequest={() => void handleConfirm()}
+      selectedRepositoryId={selectedRepositoryId}
+      onSelectedRepositoryChange={setSelectedRepositoryId}
+    />
   );
 }

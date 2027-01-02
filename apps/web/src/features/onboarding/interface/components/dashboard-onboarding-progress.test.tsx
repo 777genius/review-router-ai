@@ -3,19 +3,61 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardOnboardingProgress } from "./dashboard-onboarding-progress";
-import { buildOnboardingStatus } from "../../application/onboarding-view-model";
+import { buildOnboardingSnapshot } from "../../application/onboarding-view-model";
 
-const facts = {
-  repositoryCount: 2,
-  accountCount: 1,
-  providerCount: 1,
-  readyRepositoryCount: 1,
-  repositoryTarget: { id: "repo-1", fullName: "acme/shop" },
-  testPullRequest: null,
-  canManageWorkspace: true,
-  accountsReadable: true,
-  providersReadable: true,
-};
+vi.mock("embla-carousel-react", () => ({
+  default: () => [
+    () => undefined,
+    {
+      on: vi.fn(),
+      off: vi.fn(),
+      selectedScrollSnap: () => 3,
+      scrollTo: vi.fn(),
+    },
+  ],
+}));
+
+function snapshot(withTracked = false) {
+  return buildOnboardingSnapshot({
+    workspaceId: "workspace-1",
+    workspaceKey: "acme",
+    generatedAt: 1,
+    repositoryCount: 2,
+    readyProviderRepositoryCount: 1,
+    readyRepositoryCount: 1,
+    hasPublishedReview: false,
+    blockedRepositoryCount: 0,
+    repositoryTarget: { id: "repo-1", fullName: "acme/shop", provider: "github" },
+    providerOptions: [
+      {
+        repositoryId: "repo-1",
+        kind: "gateway",
+        ready: true,
+        summary: "Ready for this repository",
+      },
+    ],
+    readyRepositories: [
+      { id: "repo-1", fullName: "acme/shop", provider: "github" },
+    ],
+    trackedTestPullRequest: withTracked
+      ? {
+          number: 42,
+          url: "https://github.com/acme/shop/pull/42",
+          repositoryId: "repo-1",
+          repositoryFullName: "acme/shop",
+          provider: "github",
+          reviewStatus: "waiting",
+        }
+      : null,
+    capabilities: {
+      canManageAccounts: true,
+      canManageProviders: true,
+      canCreateTestPullRequest: true,
+      canOpenRepository: true,
+    },
+    errors: [],
+  });
+}
 
 function renderPanel() {
   const client = new QueryClient({
@@ -52,19 +94,16 @@ afterEach(() => {
 });
 
 describe("DashboardOnboardingProgress", () => {
-  it("renders live steps and lets the user dismiss the checklist", async () => {
+  it("renders the stepper and lets the user dismiss the checklist", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify(buildOnboardingStatus("workspace-1", facts, 1)),
-          { status: 200 },
-        ),
+        new Response(JSON.stringify(snapshot()), { status: 200 }),
       ),
     );
     renderPanel();
-    expect(await screen.findByText("4 / 5 complete")).toBeTruthy();
-    expect(screen.getByText("Create test pull request")).toBeTruthy();
+    expect(await screen.findByText("3 / 4 complete")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /First review/ })).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", { name: "Dismiss getting started checklist" }),
     );
@@ -73,15 +112,14 @@ describe("DashboardOnboardingProgress", () => {
     );
   });
 
-  it("creates a test pull request and remembers it for the workspace", async () => {
+  it("confirms, creates a test pull request, and remembers only its pointer", async () => {
+    let created = false;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).startsWith("/api/dashboard/onboarding/status")) {
-        return new Response(
-          JSON.stringify(buildOnboardingStatus("workspace-1", facts, 1)),
-          { status: 200 },
-        );
+        return new Response(JSON.stringify(snapshot(created)), { status: 200 });
       }
-      if (init?.method === "POST")
+      if (init?.method === "POST") {
+        created = true;
         return new Response(
           JSON.stringify({
             ok: true,
@@ -93,6 +131,7 @@ describe("DashboardOnboardingProgress", () => {
           }),
           { status: 200 },
         );
+      }
       return new Response("not found", { status: 404 });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -101,12 +140,18 @@ describe("DashboardOnboardingProgress", () => {
       await screen.findByRole("button", { name: "Create test pull request" }),
     );
     expect(
+      screen.getByText(/A real pull request or merge request will be opened/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create pull request" }));
+    expect(
       await screen.findByRole("link", { name: /acme\/shop #42/ }),
     ).toBeTruthy();
-    expect(
-      window.localStorage.getItem(
+    await waitFor(() => {
+      const pointer = window.localStorage.getItem(
         "reviewrouter:onboarding:test-pr:workspace-1",
-      ),
-    ).toContain('"number":42');
+      );
+      expect(pointer).toContain('"number":42');
+      expect(pointer).not.toContain("url");
+    });
   });
 });

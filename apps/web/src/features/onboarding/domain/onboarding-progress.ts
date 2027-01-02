@@ -1,12 +1,18 @@
-export const ONBOARDING_STEP_IDS = [
+export const ONBOARDING_TASK_IDS = [
   "repositories",
-  "account",
   "provider",
   "repository",
   "first_review",
 ] as const;
 
-export type OnboardingStepId = (typeof ONBOARDING_STEP_IDS)[number];
+export type OnboardingTaskId = (typeof ONBOARDING_TASK_IDS)[number];
+
+export type OnboardingTaskStatus =
+  | "complete"
+  | "current"
+  | "upcoming"
+  | "blocked"
+  | "unknown";
 
 export type OnboardingReviewStatus =
   | "none"
@@ -16,64 +22,108 @@ export type OnboardingReviewStatus =
   | "completed"
   | "partial"
   | "failed"
-  | "superseded";
+  | "superseded"
+  | "unknown";
 
-export type OnboardingTestPullRequest = Readonly<{
-  number: number;
-  url: string;
-  repositoryId: string;
-  repositoryFullName: string;
-  reviewStatus: OnboardingReviewStatus;
-}>;
-
-export type OnboardingFacts = Readonly<{
+export type OnboardingTaskFacts = Readonly<{
   repositoryCount: number;
-  accountCount: number;
-  providerCount: number;
+  readyProviderRepositoryCount: number;
   readyRepositoryCount: number;
-  repositoryTarget: Readonly<{
-    id: string;
-    fullName: string;
-  }> | null;
-  testPullRequest: OnboardingTestPullRequest | null;
-  canManageWorkspace: boolean;
-  accountsReadable: boolean;
-  providersReadable: boolean;
+  hasPublishedReview: boolean;
+  blockedRepositoryCount: number;
+  readErrors?: Partial<Record<OnboardingTaskId, boolean>> | undefined;
 }>;
 
-export function isOnboardingStepComplete(
-  facts: OnboardingFacts,
-  step: OnboardingStepId,
+export type OnboardingTaskProgress = Readonly<{
+  id: OnboardingTaskId;
+  status: OnboardingTaskStatus;
+}>;
+
+export function isSuccessfulOnboardingReview(
+  status: OnboardingReviewStatus,
 ): boolean {
-  switch (step) {
-    case "repositories":
-      return facts.repositoryCount > 0;
-    case "account":
-      return facts.accountCount > 0;
-    case "provider":
-      return facts.providerCount > 0;
-    case "repository":
-      return facts.readyRepositoryCount > 0;
-    case "first_review":
-      return (
-        facts.testPullRequest?.reviewStatus === "completed" ||
-        facts.testPullRequest?.reviewStatus === "partial"
-      );
+  return status === "completed" || status === "partial";
+}
+
+export function isFailedOnboardingReview(
+  status: OnboardingReviewStatus,
+): boolean {
+  return status === "failed" || status === "superseded";
+}
+
+export function mapReviewExecutionState(
+  state: string | null | undefined,
+): OnboardingReviewStatus {
+  switch (state) {
+    case "planned":
+      return "queued";
+    case "running":
+      return "running";
+    case "completed":
+      return "completed";
+    case "partial":
+      return "partial";
+    case "failed":
+      return "failed";
+    case "superseded":
+      return "superseded";
+    default:
+      return "unknown";
   }
 }
 
-export function countCompletedOnboardingSteps(facts: OnboardingFacts): number {
-  return ONBOARDING_STEP_IDS.filter((step) =>
-    isOnboardingStepComplete(facts, step),
-  ).length;
+export function mapReviewIntentState(input: {
+  readonly admissionState: string | null;
+  readonly state: string | null;
+}): OnboardingReviewStatus {
+  if (input.admissionState === "rejected") return "failed";
+  if (input.state === "superseded") return "superseded";
+  if (input.state === "terminal") return "failed";
+  return "queued";
 }
 
-export function isOnboardingComplete(facts: OnboardingFacts): boolean {
-  return countCompletedOnboardingSteps(facts) === ONBOARDING_STEP_IDS.length;
-}
-
-export function canCreateOnboardingTestPullRequest(
-  facts: OnboardingFacts,
+function taskComplete(
+  facts: OnboardingTaskFacts,
+  task: OnboardingTaskId,
 ): boolean {
-  return facts.readyRepositoryCount > 0 && facts.canManageWorkspace;
+  switch (task) {
+    case "repositories":
+      return facts.repositoryCount > 0;
+    case "provider":
+      return facts.readyProviderRepositoryCount > 0;
+    case "repository":
+      return facts.readyRepositoryCount > 0;
+    case "first_review":
+      return facts.hasPublishedReview;
+  }
+}
+
+function taskBlocked(
+  facts: OnboardingTaskFacts,
+  task: OnboardingTaskId,
+): boolean {
+  if (task === "repository") return facts.blockedRepositoryCount > 0;
+  return false;
+}
+
+export function deriveOnboardingTaskProgress(
+  facts: OnboardingTaskFacts,
+): readonly OnboardingTaskProgress[] {
+  const completed = ONBOARDING_TASK_IDS.map((id) => taskComplete(facts, id));
+  const currentIndex = completed.findIndex((complete) => !complete);
+  return ONBOARDING_TASK_IDS.map((id, index): OnboardingTaskProgress => {
+    if (facts.readErrors?.[id]) return { id, status: "unknown" };
+    if (completed[index]) return { id, status: "complete" };
+    if (index !== currentIndex) return { id, status: "upcoming" };
+    return {
+      id,
+      status: taskBlocked(facts, id) ? "blocked" : "current",
+    };
+  });
+}
+
+export function countCompletedOnboardingTasks(
+  progress: readonly OnboardingTaskProgress[],
+): number {
+  return progress.filter((task) => task.status === "complete").length;
 }

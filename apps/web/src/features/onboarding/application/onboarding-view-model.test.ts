@@ -1,130 +1,122 @@
 import { describe, expect, it } from "vitest";
-import type { OnboardingFacts } from "../domain/onboarding-progress";
 import {
-  buildOnboardingStatus,
-  onboardingStepHref,
+  buildOnboardingSnapshot,
+  onboardingReviewStatusLabel,
+  type BuildOnboardingSnapshotInput,
 } from "./onboarding-view-model";
+import {
+  deriveOnboardingTaskProgress,
+  isSuccessfulOnboardingReview,
+  mapReviewExecutionState,
+} from "../domain/onboarding-progress";
 
-const emptyFacts: OnboardingFacts = {
-  repositoryCount: 0,
-  accountCount: 0,
-  providerCount: 0,
-  readyRepositoryCount: 0,
-  repositoryTarget: null,
-  testPullRequest: null,
-  canManageWorkspace: true,
-  accountsReadable: true,
-  providersReadable: true,
-};
+function input(
+  overrides: Partial<BuildOnboardingSnapshotInput> = {},
+): BuildOnboardingSnapshotInput {
+  return {
+    workspaceId: "workspace-1",
+    workspaceKey: "acme",
+    generatedAt: 1,
+    repositoryCount: 2,
+    readyProviderRepositoryCount: 1,
+    readyRepositoryCount: 1,
+    hasPublishedReview: false,
+    blockedRepositoryCount: 0,
+    repositoryTarget: { id: "repo-1", fullName: "acme/shop", provider: "github" },
+    providerOptions: [
+      {
+        repositoryId: "repo-1",
+        kind: "gateway",
+        ready: true,
+        summary: "Ready for this repository",
+      },
+    ],
+    readyRepositories: [
+      { id: "repo-1", fullName: "acme/shop", provider: "github" },
+    ],
+    trackedTestPullRequest: null,
+    capabilities: {
+      canManageAccounts: true,
+      canManageProviders: true,
+      canCreateTestPullRequest: true,
+      canOpenRepository: true,
+    },
+    errors: [],
+    ...overrides,
+  };
+}
 
-describe("onboarding view model", () => {
-  it("starts with repositories as the current step", () => {
-    const status = buildOnboardingStatus("workspace-1", emptyFacts, 1);
-    expect(status.completed).toBe(0);
-    expect(status.total).toBe(5);
-    expect(status.steps.map((step) => step.state)).toEqual([
-      "current",
-      "upcoming",
-      "upcoming",
-      "upcoming",
-      "upcoming",
+describe("onboarding snapshot", () => {
+  it("uses four outcome tasks and only completes the first review on a terminal result", () => {
+    const snapshot = buildOnboardingSnapshot(input());
+    expect(snapshot.tasks.map((task) => task.id)).toEqual([
+      "repositories",
+      "provider",
+      "repository",
+      "first_review",
     ]);
-    expect(status.steps[4]?.actionDisabled).toBe(true);
-  });
-
-  it("advances step by step and enables the test pull request when a repository is ready", () => {
-    const status = buildOnboardingStatus(
-      "workspace-1",
-      {
-        ...emptyFacts,
-        repositoryCount: 3,
-        accountCount: 1,
-        providerCount: 1,
-        readyRepositoryCount: 1,
-        repositoryTarget: { id: "repo-1", fullName: "acme/shop" },
-      },
-      1,
-    );
-    expect(status.completed).toBe(4);
-    expect(status.steps[4]).toMatchObject({
-      state: "current",
-      summary: "Create a test pull request",
-      actionDisabled: false,
+    expect(snapshot.progress).toEqual({ completed: 3, total: 4 });
+    expect(snapshot.hidden).toBe(false);
+    expect(snapshot.tasks[3]?.status).toBe("current");
+    expect(snapshot.tasks[3]?.action).toMatchObject({
+      kind: "create_test_pull_request",
     });
   });
 
-  it("marks the checklist complete after the first review finishes", () => {
-    const status = buildOnboardingStatus(
-      "workspace-1",
-      {
-        ...emptyFacts,
-        repositoryCount: 1,
-        accountCount: 1,
-        providerCount: 1,
-        readyRepositoryCount: 1,
-        testPullRequest: {
-          number: 12,
-          url: "https://github.com/acme/shop/pull/12",
-          repositoryId: "repo-1",
-          repositoryFullName: "acme/shop",
-          reviewStatus: "completed",
-        },
-      },
-      1,
-    );
-    expect(status.completed).toBe(5);
-    expect(status.steps.every((step) => step.state === "complete")).toBe(true);
+  it("hides the checklist after completed evidence and keeps failed reviews visible", () => {
+    expect(
+      buildOnboardingSnapshot(input({ hasPublishedReview: true })).hidden,
+    ).toBe(true);
+    expect(
+      buildOnboardingSnapshot(
+        input({
+          trackedTestPullRequest: {
+            number: 12,
+            url: "https://github.com/acme/shop/pull/12",
+            repositoryId: "repo-1",
+            repositoryFullName: "acme/shop",
+            provider: "github",
+            reviewStatus: "failed",
+          },
+        }),
+      ).hidden,
+    ).toBe(false);
+    expect(
+      buildOnboardingSnapshot(
+        input({
+          hasPublishedReview: true,
+          trackedTestPullRequest: {
+            number: 12,
+            url: "https://github.com/acme/shop/pull/12",
+            repositoryId: "repo-1",
+            repositoryFullName: "acme/shop",
+            provider: "github",
+            reviewStatus: "completed",
+          },
+        }),
+      ).trackedTestPullRequest?.reviewStatus,
+    ).toBe("completed");
   });
 
-  it("keeps the review step current while the test review is running", () => {
-    const status = buildOnboardingStatus(
-      "workspace-1",
-      {
-        ...emptyFacts,
-        repositoryCount: 1,
-        accountCount: 1,
-        providerCount: 1,
-        readyRepositoryCount: 1,
-        testPullRequest: {
-          number: 12,
-          url: "https://github.com/acme/shop/pull/12",
-          repositoryId: "repo-1",
-          repositoryFullName: "acme/shop",
-          reviewStatus: "running",
-        },
-      },
-      1,
-    );
-    expect(status.steps[4]).toMatchObject({
-      state: "current",
-      summary: "Review running",
-      actionLabel: "Create new test pull request",
+  it("marks unknown reads as unknown rather than completion", () => {
+    const progress = deriveOnboardingTaskProgress({
+      repositoryCount: 2,
+      readyProviderRepositoryCount: 1,
+      readyRepositoryCount: 1,
+      hasPublishedReview: false,
+      blockedRepositoryCount: 0,
+      readErrors: { first_review: true },
     });
+    expect(progress[3]).toEqual({ id: "first_review", status: "unknown" });
   });
 
-  it("builds action links that land on the right dialog or repository", () => {
-    const facts: OnboardingFacts = {
-      ...emptyFacts,
-      repositoryTarget: { id: "repo-1", fullName: "acme/shop" },
-    };
-    expect(onboardingStepHref("account", "acme", facts)).toBe(
-      "/dashboard/setup?workspace=acme&dialog=add-account#dashboard-section-content",
-    );
-    expect(onboardingStepHref("provider", "acme", facts)).toBe(
-      "/dashboard?section=providers&workspace=acme&dialog=add-provider#dashboard-section-content",
-    );
-    expect(onboardingStepHref("repository", "acme", facts)).toBe(
-      "/dashboard?section=repositories&workspace=acme&repository=acme%2Fshop&repository_id=repo-1#repository-repo-1",
-    );
-  });
-
-  it("disables account and provider actions for non-managing members", () => {
-    const status = buildOnboardingStatus("workspace-1", {
-      ...emptyFacts,
-      canManageWorkspace: false,
-    });
-    expect(status.steps[1]?.actionDisabled).toBe(true);
-    expect(status.steps[1]?.summary).toContain("workspace owner or admin");
-    expect(status.steps[2]?.actionDisabled).toBe(true);
+  it("maps only terminal successful states to completion", () => {
+    expect(mapReviewExecutionState("completed")).toBe("completed");
+    expect(mapReviewExecutionState("partial")).toBe("partial");
+    expect(mapReviewExecutionState("planned")).toBe("queued");
+    expect(mapReviewExecutionState("mystery")).toBe("unknown");
+    expect(isSuccessfulOnboardingReview("running")).toBe(false);
+    expect(isSuccessfulOnboardingReview("unknown")).toBe(false);
+    expect(onboardingReviewStatusLabel("unknown")).toContain("unavailable");
   });
 });

@@ -6,18 +6,24 @@ import {
   createOnboardingTestPullRequest,
   fetchOnboardingStatus,
 } from "../../adapters/outbound-http/onboarding-api";
-import type { OnboardingTestPullRequestRecord } from "../../application/onboarding-view-model";
+import type { OnboardingTrackedTestPullRequest } from "../../adapters/outbound-http/onboarding-api";
 
-const TEST_PULL_REQUEST_KEY_PREFIX = "reviewrouter:onboarding:test-pr:";
-const DISMISSED_KEY_PREFIX = "reviewrouter:onboarding:dismissed:";
+const POINTER_PREFIX = "reviewrouter:onboarding:test-pr:";
+const DISMISSED_PREFIX = "reviewrouter:onboarding:dismissed:";
 
-function readStoredTestPullRequest(
+function pointerKey(workspaceId: string): string {
+  return `${POINTER_PREFIX}${workspaceId}`;
+}
+
+function dismissedKey(workspaceId: string): string {
+  return `${DISMISSED_PREFIX}${workspaceId}`;
+}
+
+function readPointer(
   workspaceId: string,
-): OnboardingTestPullRequestRecord | null {
+): OnboardingTrackedTestPullRequest | null {
   try {
-    const raw = window.localStorage.getItem(
-      `${TEST_PULL_REQUEST_KEY_PREFIX}${workspaceId}`,
-    );
+    const raw = window.localStorage.getItem(pointerKey(workspaceId));
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (
@@ -25,16 +31,12 @@ function readStoredTestPullRequest(
       typeof parsed === "object" &&
       "number" in parsed &&
       typeof parsed.number === "number" &&
-      "url" in parsed &&
-      typeof parsed.url === "string" &&
+      Number.isSafeInteger(parsed.number) &&
+      parsed.number > 0 &&
       "repositoryId" in parsed &&
-      typeof parsed.repositoryId === "string" &&
-      "repositoryFullName" in parsed &&
-      typeof parsed.repositoryFullName === "string" &&
-      "provider" in parsed &&
-      (parsed.provider === "github" || parsed.provider === "gitlab")
+      typeof parsed.repositoryId === "string"
     )
-      return parsed as OnboardingTestPullRequestRecord;
+      return { repositoryId: parsed.repositoryId, number: parsed.number };
     return null;
   } catch {
     return null;
@@ -42,106 +44,122 @@ function readStoredTestPullRequest(
 }
 
 export function useOnboardingTestPullRequest(workspaceId: string) {
-  const [record, setRecord] = useState<OnboardingTestPullRequestRecord | null>(
-    null,
-  );
+  const [pointer, setPointerState] =
+    useState<OnboardingTrackedTestPullRequest | null>(null);
   useEffect(() => {
-    setRecord(readStoredTestPullRequest(workspaceId));
+    setPointerState(readPointer(workspaceId));
   }, [workspaceId]);
-  const update = useCallback(
-    (next: OnboardingTestPullRequestRecord | null) => {
-      setRecord(next);
+  const setPointer = useCallback(
+    (next: OnboardingTrackedTestPullRequest | null) => {
+      setPointerState(next);
       try {
         if (next)
           window.localStorage.setItem(
-            `${TEST_PULL_REQUEST_KEY_PREFIX}${workspaceId}`,
+            pointerKey(workspaceId),
             JSON.stringify(next),
           );
-        else
-          window.localStorage.removeItem(
-            `${TEST_PULL_REQUEST_KEY_PREFIX}${workspaceId}`,
-          );
+        else window.localStorage.removeItem(pointerKey(workspaceId));
       } catch {
-        // Storage can be blocked; the onboarding still works for this view.
+        // Storage can be unavailable; the current view still works.
       }
     },
     [workspaceId],
   );
-  return [record, update] as const;
+  return [pointer, setPointer] as const;
 }
 
-export function useOnboardingDismissed() {
+export function useOnboardingDismissed(workspaceId: string) {
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => {
     try {
-      setDismissed(
-        window.localStorage.getItem(DISMISSED_KEY_PREFIX) === "true",
-      );
+      setDismissed(window.localStorage.getItem(dismissedKey(workspaceId)) === "true");
     } catch {
       setDismissed(false);
     }
-  }, []);
+  }, [workspaceId]);
   const dismiss = useCallback(() => {
     setDismissed(true);
     try {
-      window.localStorage.setItem(DISMISSED_KEY_PREFIX, "true");
+      window.localStorage.setItem(dismissedKey(workspaceId), "true");
     } catch {
       // Dismissal stays for this view only.
     }
-  }, []);
+  }, [workspaceId]);
   return [dismissed, dismiss] as const;
 }
 
-export function useOnboardingStatus(workspaceId: string) {
+export function useOnboardingStatus(
+  workspaceId: string,
+  options: Readonly<{ enabled?: boolean }> = {},
+) {
   const queryClient = useQueryClient();
-  const [testPullRequest, setTestPullRequest] =
-    useOnboardingTestPullRequest(workspaceId);
+  const [pointer, setPointer] = useOnboardingTestPullRequest(workspaceId);
   const queryKey = useMemo(
     () => [
       "dashboard-onboarding",
       workspaceId,
-      testPullRequest?.repositoryId ?? null,
-      testPullRequest?.number ?? null,
+      pointer?.repositoryId ?? null,
+      pointer?.number ?? null,
     ],
-    [workspaceId, testPullRequest?.repositoryId, testPullRequest?.number],
+    [workspaceId, pointer?.repositoryId, pointer?.number],
   );
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) =>
-      fetchOnboardingStatus({ workspaceId, testPullRequest, signal }),
+      fetchOnboardingStatus({
+        workspaceId,
+        testPullRequest: pointer,
+        signal,
+      }),
+    enabled: options.enabled !== false,
     staleTime: 2_000,
     refetchInterval: (state) => {
       const data = state.state.data;
-      if (data && data.completed === data.total) return false;
-      return 4_000;
+      if (data?.hidden) return false;
+      if (
+        data &&
+        data.progress.completed === data.progress.total &&
+        data.progress.total > 0
+      )
+        return false;
+      return data ? 5_000 : 2_000;
     },
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: 1,
   });
   const refresh = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey });
-  }, [queryClient, queryKey]);
+    void queryClient.invalidateQueries({
+      queryKey: ["dashboard-onboarding", workspaceId],
+    });
+  }, [queryClient, workspaceId]);
   const createTestPullRequest = useCallback(
-    async (repositoryId: string | null) => {
+    async (input: {
+      repositoryId: string;
+      idempotencyKey: string;
+    }) => {
       const result = await createOnboardingTestPullRequest({
         workspaceId,
-        repositoryId,
+        ...input,
       });
       if (result.ok) {
-        queryClient.setQueryData(queryKey, (previous: unknown) => previous);
-        void queryClient.invalidateQueries({
+        setPointer({
+          repositoryId: result.repositoryId,
+          number: result.number,
+        });
+        await queryClient.invalidateQueries({
           queryKey: ["dashboard-onboarding", workspaceId],
         });
       }
       return result;
     },
-    [queryClient, queryKey, workspaceId],
+    [queryClient, setPointer, workspaceId],
   );
   return {
     query,
     refresh,
     createTestPullRequest,
-    testPullRequest,
-    setTestPullRequest,
+    pointer,
+    setPointer,
   };
 }

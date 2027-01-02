@@ -1,76 +1,120 @@
 import {
-  ONBOARDING_STEP_IDS,
-  canCreateOnboardingTestPullRequest,
-  countCompletedOnboardingSteps,
-  isOnboardingStepComplete,
-  type OnboardingFacts,
+  countCompletedOnboardingTasks,
+  deriveOnboardingTaskProgress,
+  isFailedOnboardingReview,
+  isSuccessfulOnboardingReview,
   type OnboardingReviewStatus,
-  type OnboardingStepId,
-  type OnboardingTestPullRequest,
+  type OnboardingTaskId,
+  type OnboardingTaskStatus,
 } from "../domain/onboarding-progress";
 
-export type OnboardingStepState = "complete" | "current" | "upcoming";
+export type OnboardingCapabilities = Readonly<{
+  canManageAccounts: boolean;
+  canManageProviders: boolean;
+  canCreateTestPullRequest: boolean;
+  canOpenRepository: boolean;
+}>;
 
-export type OnboardingStepActionKind =
-  | "link"
-  | "create-pr"
-  | "refresh"
-  | "none";
+export type OnboardingAction =
+  | Readonly<{ kind: "link"; label: string; href: string }>
+  | Readonly<{
+      kind: "create_test_pull_request";
+      label: string;
+      disabled: boolean;
+      disabledReason?: string | undefined;
+    }>
+  | Readonly<{ kind: "none"; label: null }>;
 
-export type OnboardingStepView = Readonly<{
-  id: OnboardingStepId;
-  state: OnboardingStepState;
+export type OnboardingTaskView = Readonly<{
+  id: OnboardingTaskId;
+  status: OnboardingTaskStatus;
   title: string;
   summary: string;
   detail: string;
-  actionLabel: string | null;
-  actionKind: OnboardingStepActionKind;
-  actionDisabled: boolean;
+  action: OnboardingAction;
 }>;
 
-export type OnboardingStatus = Readonly<{
+export type OnboardingRepositoryOption = Readonly<{
+  id: string;
+  fullName: string;
+  provider: "github" | "gitlab";
+}>;
+
+export type OnboardingProviderOption = Readonly<{
+  repositoryId: string;
+  kind: "gateway" | "repository_secrets" | "hosted_pool";
+  ready: boolean;
+  summary: string;
+}>;
+
+export type OnboardingTestPullRequest = Readonly<{
+  number: number;
+  url: string;
+  repositoryId: string;
+  repositoryFullName: string;
+  provider: "github" | "gitlab";
+  reviewStatus: OnboardingReviewStatus;
+}>;
+
+export type OnboardingSnapshot = Readonly<{
   workspaceId: string;
   generatedAt: number;
-  facts: OnboardingFacts;
-  steps: readonly OnboardingStepView[];
-  completed: number;
-  total: number;
+  hidden: boolean;
+  tasks: readonly OnboardingTaskView[];
+  progress: Readonly<{ completed: number; total: number }>;
+  providerOptions: readonly OnboardingProviderOption[];
+  readyRepositories: readonly OnboardingRepositoryOption[];
+  trackedTestPullRequest: OnboardingTestPullRequest | null;
+  capabilities: OnboardingCapabilities;
+  errors: readonly Readonly<{ scope: string; code: string }>[];
 }>;
 
-const STEP_COPY: Record<
-  OnboardingStepId,
-  Readonly<{ title: string; detail: string }>
-> = {
+export type BuildOnboardingSnapshotInput = Readonly<{
+  workspaceId: string;
+  workspaceKey: string;
+  generatedAt: number;
+  repositoryCount: number;
+  readyProviderRepositoryCount: number;
+  readyRepositoryCount: number;
+  hasPublishedReview: boolean;
+  blockedRepositoryCount: number;
+  repositoryTarget: OnboardingRepositoryOption | null;
+  providerOptions: readonly OnboardingProviderOption[];
+  readyRepositories: readonly OnboardingRepositoryOption[];
+  trackedTestPullRequest: OnboardingTestPullRequest | null;
+  capabilities: OnboardingCapabilities;
+  errors: readonly Readonly<{ scope: string; code: string }>[];
+  readErrors?: Partial<Record<OnboardingTaskId, boolean>> | undefined;
+}>;
+
+const TASK_COPY: Record<OnboardingTaskId, Readonly<{ title: string; detail: string }>> = {
   repositories: {
-    title: "Sync repositories",
+    title: "Repositories",
     detail:
-      "ReviewRouter discovers repositories through the connected GitHub App or GitLab installation. They appear in this workspace automatically once the connection is active.",
-  },
-  account: {
-    title: "Add a provider account",
-    detail:
-      "Connect the account your reviews will use, such as Codex, Claude Code, OpenAI, or OpenRouter. The credential stays in ReviewRouter and can be reused across repositories. Workspace owners and admins manage shared accounts.",
+      "Connect a GitHub App or GitLab installation so repositories appear in this workspace.",
   },
   provider: {
-    title: "Choose a provider",
+    title: "Review provider",
     detail:
-      "Pick a provider and model for the workspace default, or choose one for an individual repository. Repositories without their own provider inherit the workspace default.",
+      "Connect an account and choose a provider for at least one repository. The checklist accepts any usable provider path.",
   },
   repository: {
-    title: "Finish one repository setup",
+    title: "Repository ready",
     detail:
-      "Open a repository, create its setup pull request, and merge it. When the workflow is installed and its provider is ready, the repository shows as ready to review.",
+      "Install the repository workflow and make sure its provider, health and authorization are ready for review.",
   },
   first_review: {
-    title: "Get your first review",
+    title: "First review",
     detail:
-      "Create a small test pull request in a ready repository to verify that ReviewRouter starts automatically. If the result is not what you expect, adjust your provider or settings and create a new test pull request.",
+      "Open a test pull request, or open one manually. The step completes after a review finishes and publishes its result.",
   },
 };
 
-function plural(count: number, singular: string, pluralForm: string): string {
-  return `${count} ${count === 1 ? singular : pluralForm}`;
-}
+const PROVIDER_PATH_LABELS: Record<OnboardingProviderOption["kind"], string> = {
+  gateway: "Account Gateway",
+  repository_secrets: "Repository secrets",
+  hosted_pool: "Hosted pool",
+};
 
 export function onboardingReviewStatusLabel(
   status: OnboardingReviewStatus,
@@ -92,192 +136,209 @@ export function onboardingReviewStatusLabel(
       return "Review did not complete";
     case "superseded":
       return "Review was superseded";
+    case "unknown":
+      return "Review status is unavailable";
   }
 }
 
-function repositoriesSummary(facts: OnboardingFacts): string {
-  return facts.repositoryCount > 0
-    ? `${plural(facts.repositoryCount, "repository", "repositories")} synced`
-    : "Connect repositories to this workspace";
+export function providerPathLabel(
+  kind: OnboardingProviderOption["kind"],
+): string {
+  return PROVIDER_PATH_LABELS[kind];
 }
 
-function accountSummary(facts: OnboardingFacts): string {
-  if (facts.accountCount > 0)
-    return plural(facts.accountCount, "account", "accounts") + " connected";
-  if (!facts.accountsReadable) return "Account status is unavailable";
-  if (!facts.canManageWorkspace)
-    return "A workspace owner or admin needs to add an account";
-  return "Add a provider account";
+function repositoriesHref(workspaceKey: string): string {
+  return `/dashboard?${new URLSearchParams({
+    section: "repositories",
+    workspace: workspaceKey,
+  }).toString()}#dashboard-section-content`;
 }
 
-function providerSummary(facts: OnboardingFacts): string {
-  if (facts.providerCount > 0)
-    return `${plural(facts.providerCount, "provider", "providers")} configured`;
-  if (!facts.providersReadable) return "Provider status is unavailable";
-  if (!facts.canManageWorkspace)
-    return "A workspace owner or admin needs to choose a provider";
-  return "Add a provider and model";
-}
-
-function repositorySummary(facts: OnboardingFacts): string {
-  return facts.readyRepositoryCount > 0
-    ? `${plural(facts.readyRepositoryCount, "repository", "repositories")} ready`
-    : "Finish one repository's setup";
-}
-
-function firstReviewSummary(facts: OnboardingFacts): string {
-  if (!facts.testPullRequest) return "Create a test pull request";
-  return onboardingReviewStatusLabel(facts.testPullRequest.reviewStatus);
-}
-
-function actionLabel(
-  step: OnboardingStepId,
-  facts: OnboardingFacts,
-): string | null {
-  switch (step) {
-    case "repositories":
-      return facts.repositoryCount > 0
-        ? "View repositories"
-        : "Connect repositories";
-    case "account":
-      return facts.accountCount > 0 ? "Open accounts" : "Add account";
-    case "provider":
-      return facts.providerCount > 0 ? "Open providers" : "Add provider";
-    case "repository":
-      return facts.repositoryTarget ? "Open repository" : "View repositories";
-    case "first_review":
-      return facts.testPullRequest
-        ? "Create new test pull request"
-        : "Create test pull request";
-  }
-}
-
-export function buildOnboardingStatus(
-  workspaceId: string,
-  facts: OnboardingFacts,
-  generatedAt = Date.now(),
-): OnboardingStatus {
-  const currentStep = ONBOARDING_STEP_IDS.find(
-    (step) => !isOnboardingStepComplete(facts, step),
-  );
-  const steps = ONBOARDING_STEP_IDS.map((id): OnboardingStepView => {
-    const complete = isOnboardingStepComplete(facts, id);
-    const state: OnboardingStepState = complete
-      ? "complete"
-      : id === currentStep
-        ? "current"
-        : "upcoming";
-    const summary =
-      id === "repositories"
-        ? repositoriesSummary(facts)
-        : id === "account"
-          ? accountSummary(facts)
-          : id === "provider"
-            ? providerSummary(facts)
-            : id === "repository"
-              ? repositorySummary(facts)
-              : firstReviewSummary(facts);
-    const kind: OnboardingStepActionKind =
-      id === "first_review" ? "create-pr" : "link";
-    const disabled =
-      id === "first_review"
-        ? !canCreateOnboardingTestPullRequest(facts)
-        : (id === "account" || id === "provider") && !facts.canManageWorkspace;
-    return {
-      id,
-      state,
-      title: STEP_COPY[id].title,
-      summary,
-      detail: STEP_COPY[id].detail,
-      actionLabel: actionLabel(id, facts),
-      actionKind: kind,
-      actionDisabled: disabled,
-    };
-  });
-  return {
-    workspaceId,
-    generatedAt,
-    facts,
-    steps,
-    completed: countCompletedOnboardingSteps(facts),
-    total: ONBOARDING_STEP_IDS.length,
-  };
-}
-
-export function onboardingStepHref(
-  step: OnboardingStepId,
+function repositoryHref(
   workspaceKey: string,
-  facts: OnboardingFacts,
+  repository: OnboardingRepositoryOption,
 ): string {
-  switch (step) {
-    case "repositories": {
-      const query = new URLSearchParams({
-        section: "repositories",
-        workspace: workspaceKey,
-      });
-      return `/dashboard?${query.toString()}#dashboard-section-content`;
+  return `/dashboard?${new URLSearchParams({
+    section: "repositories",
+    workspace: workspaceKey,
+    repository: repository.fullName,
+    repository_id: repository.id,
+  }).toString()}#repository-${encodeURIComponent(repository.id)}`;
+}
+
+function providersHref(workspaceKey: string): string {
+  return `/dashboard?${new URLSearchParams({
+    section: "providers",
+    workspace: workspaceKey,
+  }).toString()}#dashboard-section-content`;
+}
+
+function setupHref(workspaceKey: string): string {
+  return `/dashboard/setup?${new URLSearchParams({
+    workspace: workspaceKey,
+  }).toString()}#dashboard-section-content`;
+}
+
+function accountsHref(workspaceKey: string): string {
+  return `/dashboard/setup?${new URLSearchParams({
+    workspace: workspaceKey,
+    dialog: "add-account",
+  }).toString()}#dashboard-section-content`;
+}
+
+function providerSummary(input: BuildOnboardingSnapshotInput): string {
+  if (input.readyProviderRepositoryCount > 0) {
+    const readyPaths = [
+      ...new Set(
+        input.providerOptions
+          .filter((option) => option.ready)
+          .map((option) => providerPathLabel(option.kind)),
+      ),
+    ];
+    return readyPaths.length > 0
+      ? `${readyPaths.join(", ")} ready`
+      : "A review provider is ready";
+  }
+  return "Choose a review provider";
+}
+
+function repositorySummary(input: BuildOnboardingSnapshotInput): string {
+  if (input.readyRepositoryCount > 0) {
+    return `${input.readyRepositoryCount} ${input.readyRepositoryCount === 1 ? "repository" : "repositories"} ready`;
+  }
+  if (input.blockedRepositoryCount > 0) return "Repository setup needs attention";
+  return "Finish one repository setup";
+}
+
+function firstReviewSummary(input: BuildOnboardingSnapshotInput): string {
+  if (input.trackedTestPullRequest) {
+    const label = onboardingReviewStatusLabel(
+      input.trackedTestPullRequest.reviewStatus,
+    );
+    if (isFailedOnboardingReview(input.trackedTestPullRequest.reviewStatus)) {
+      return label;
     }
-    case "account": {
-      const query = new URLSearchParams({
-        workspace: workspaceKey,
-        dialog: "add-account",
-      });
-      return `/dashboard/setup?${query.toString()}#dashboard-section-content`;
-    }
-    case "provider": {
-      const query = new URLSearchParams({
-        section: "providers",
-        workspace: workspaceKey,
-        dialog: "add-provider",
-      });
-      return `/dashboard?${query.toString()}#dashboard-section-content`;
-    }
-    case "repository": {
-      const query = new URLSearchParams({
-        section: "repositories",
-        workspace: workspaceKey,
-      });
-      if (facts.repositoryTarget) {
-        query.set("repository", facts.repositoryTarget.fullName);
-        query.set("repository_id", facts.repositoryTarget.id);
-        return `/dashboard?${query.toString()}#repository-${encodeURIComponent(facts.repositoryTarget.id)}`;
-      }
-      return `/dashboard?${query.toString()}#dashboard-section-content`;
-    }
+    return label;
+  }
+  if (input.hasPublishedReview) return "First review completed";
+  return "Create or open a pull request";
+}
+
+function taskSummary(
+  id: OnboardingTaskId,
+  input: BuildOnboardingSnapshotInput,
+): string {
+  switch (id) {
+    case "repositories":
+      return input.repositoryCount > 0
+        ? `${input.repositoryCount} ${input.repositoryCount === 1 ? "repository" : "repositories"} synced`
+        : "Connect repositories";
+    case "provider":
+      return providerSummary(input);
+    case "repository":
+      return repositorySummary(input);
     case "first_review":
-      return `/dashboard?${new URLSearchParams({
-        section: "repositories",
-        workspace: workspaceKey,
-      }).toString()}#dashboard-section-content`;
+      return firstReviewSummary(input);
   }
 }
 
-export type OnboardingTestPullRequestRecord = Readonly<{
-  number: number;
-  url: string;
-  repositoryId: string;
-  repositoryFullName: string;
-  provider: "github" | "gitlab";
-}>;
+function taskAction(
+  id: OnboardingTaskId,
+  input: BuildOnboardingSnapshotInput,
+): OnboardingAction {
+  switch (id) {
+    case "repositories":
+      return {
+        kind: "link",
+        label: input.repositoryCount > 0 ? "View repositories" : "Connect repositories",
+        href: repositoriesHref(input.workspaceKey),
+      };
+    case "provider":
+      if (!input.capabilities.canManageProviders) {
+        return {
+          kind: "link",
+          label: "Open setup",
+          href: setupHref(input.workspaceKey),
+        };
+      }
+      return {
+        kind: "link",
+        label: input.readyProviderRepositoryCount > 0 ? "View providers" : "Set up provider",
+        href: providersHref(input.workspaceKey),
+      };
+    case "repository":
+      return input.repositoryTarget
+        ? {
+            kind: "link",
+            label: "Open repository",
+            href: repositoryHref(input.workspaceKey, input.repositoryTarget),
+          }
+        : {
+            kind: "link",
+            label: "View repositories",
+            href: repositoriesHref(input.workspaceKey),
+          };
+    case "first_review": {
+      if (input.readyRepositories.length === 0 || !input.capabilities.canCreateTestPullRequest) {
+        return {
+          kind: "link",
+          label: "Finish repository setup",
+          href: repositoriesHref(input.workspaceKey),
+        };
+      }
+      return {
+        kind: "create_test_pull_request",
+        label: "Create test pull request",
+        disabled: false,
+      };
+    }
+  }
+}
 
-export function toOnboardingTestPullRequest(
-  record: OnboardingTestPullRequestRecord,
-  reviewStatus: OnboardingReviewStatus,
-): OnboardingTestPullRequest {
+export function buildOnboardingSnapshot(
+  input: BuildOnboardingSnapshotInput,
+): OnboardingSnapshot {
+  const progress = deriveOnboardingTaskProgress({
+    repositoryCount: input.repositoryCount,
+    readyProviderRepositoryCount: input.readyProviderRepositoryCount,
+    readyRepositoryCount: input.readyRepositoryCount,
+    hasPublishedReview: input.hasPublishedReview,
+    blockedRepositoryCount: input.blockedRepositoryCount,
+    readErrors: input.readErrors,
+  });
+  const tasks = progress.map(
+    (task): OnboardingTaskView => ({
+      id: task.id,
+      status: task.status,
+      title: TASK_COPY[task.id].title,
+      summary: taskSummary(task.id, input),
+      detail: TASK_COPY[task.id].detail,
+      action: taskAction(task.id, input),
+    }),
+  );
   return {
-    number: record.number,
-    url: record.url,
-    repositoryId: record.repositoryId,
-    repositoryFullName: record.repositoryFullName,
-    reviewStatus,
+    workspaceId: input.workspaceId,
+    generatedAt: input.generatedAt,
+    hidden: input.hasPublishedReview,
+    tasks,
+    progress: {
+      completed: countCompletedOnboardingTasks(progress),
+      total: progress.length,
+    },
+    providerOptions: input.providerOptions,
+    readyRepositories: input.readyRepositories,
+    trackedTestPullRequest: input.trackedTestPullRequest,
+    capabilities: input.capabilities,
+    errors: input.errors,
   };
 }
 
-export function onboardingStatusFingerprint(
-  status: OnboardingStatus | undefined,
-): string {
-  if (!status) return "pending";
-  return `${status.completed}/${status.total}:${status.steps
-    .map((step) => `${step.id}=${step.state}`)
-    .join(",")}`;
+export function accountsActionHref(workspaceKey: string): string {
+  return accountsHref(workspaceKey);
+}
+
+export function onboardingReviewIsSuccessful(
+  status: OnboardingReviewStatus,
+): boolean {
+  return isSuccessfulOnboardingReview(status);
 }
