@@ -195,3 +195,211 @@ are the acceptance gate.
   snapshots and the live prefixes above.
 - Added LOC expected: ~1.5–2.5k production, ~1–1.5k tests across ~54 files, no
   schema changes.
+
+
+## Appendix A — baseline hotspot inventory
+
+Generated with `rg -c 'provider === "(gitlab|github)"|switch (.*provider'`
+over non-test `*.ts` / `*.tsx` at `main = ec4bbfd08`.
+
+| File | Branches |
+| --- | ---: |
+| `apps/web/src/composition/dashboard-workspace/repository-table.tsx` | 10 |
+| `scripts/identity-r0-e2e/src/joint-browser.ts` | 6 |
+| `packages/features/auth/src/infrastructure/prisma/prisma-user-repository.ts` | 5 |
+| `apps/api/src/review-action-v2-production-composition.ts` | 5 |
+| `apps/api/src/review-action-v2-investigation-composition.ts` | 5 |
+| `scripts/provider-setup-visual/identity-connections-fixture.ts` | 4 |
+| `packages/features/review-publishing/src/domain/review-publication-summary.ts` | 4 |
+| `apps/web/src/features/auth/application/auth-options.ts` | 4 |
+| `apps/api/src/review-related-target-fresh-attachment.ts` | 4 |
+| `scripts/identity-r0-e2e/src/actual-web-social-browser.ts` | 3 |
+| `apps/worker/src/review-requested-provider-gateway.ts` | 3 |
+| `apps/web/src/features/repository/interface/components/repository-live-search.tsx` | 3 |
+| `apps/web/src/features/repository/adapters/server/dashboard-repository-guards.ts` | 3 |
+| `apps/web/src/composition/dashboard-workspace/repository-table-rows.ts` | 3 |
+| `apps/web/src/composition/dashboard-workspace/dashboard-workspace-page.tsx` | 3 |
+| `packages/features/review-statistics/src/infrastructure/prisma-statistics-reader.ts` | 2 |
+| `packages/features/review-publishing/src/interface/cli/reviewrouter-publish-review.ts` | 2 |
+| `apps/web/src/features/workspace-access/adapters/server/dashboard-mutations.ts` | 2 |
+| `apps/web/src/features/provider-setup/application/provider-setup-model.ts` | 2 |
+| `apps/web/src/features/provider-setup/adapters/server/provider-setup-view.ts` | 2 |
+| `apps/web/src/features/provider-setup/adapters/server/dashboard-repository-readiness.ts` | 2 |
+| `apps/api/src/review-run-gateway-authority.ts` | 2 |
+| `apps/api/src/review-related-target-evidence-guard.ts` | 2 |
+| `apps/api/src/review-related-target-admission.ts` | 2 |
+| `apps/api/src/review-investigation-certificate-verification-adapter.ts` | 2 |
+| `apps/api/src/review-finding-pair-staged-lease.ts` | 2 |
+| `apps/api/src/review-action-v2-context-attestation-admission.ts` | 2 |
+
+The remaining 27 files have one branch each and are listed at the bottom of
+this appendix for the implementer (regenerate at any time with the `rg`
+command above).
+
+Scripts under `scripts/**` are test harnesses and stay out of Phase 2–4; they
+may still be updated in Phase 5 if the shared union changes.
+
+## Appendix B — provider capability matrix (initial)
+
+| Capability | GitHub | GitLab | Meaning |
+| --- | --- | --- | --- |
+| `managedReview` | true | true | managed review run can be authorized and dispatched |
+| `mergeRequestNotes` | true | true | comments / notes can be published on a PR/MR |
+| `ci` | true | true | workflow / pipeline metadata exists |
+| `webhooks` | true | true | signed inbound events exist |
+| `oauthApp` | true | true | personal OAuth app can be registered |
+| `selfManagedInstance` | false | true | user can register a custom instance URL |
+| `namespaceWorkspaces` | false | true | GitLab namespace auto-workspace mapping |
+| `enterpriseInstallation` | true | false | GitHub App installation model |
+| `automaticAppRegistration` | false | true | GitLab OAuth auto-registration |
+
+Adding a capability requires a product reason and a caller that consumes it.
+Unused flags are not added.
+
+## Appendix C — step-by-step implementation order
+
+### C0. Preflight (no push)
+
+1. `git fetch origin main && git checkout -b refactor/scm-provider-contract origin/main`.
+2. Run baseline: `pnpm typecheck`, `pnpm architecture:check`,
+   `npx vitest run apps/api/src/gitlab apps/api/src/review-*`.
+3. Confirm zero unexpected failures; record the numbers in this doc.
+
+### C1. Phase 0 commit — snapshots
+
+Files to add:
+
+- `packages/features/github-installations/src/tests/provider-contract-golden.test.ts`
+- `packages/features/gitlab-integration/src/tests/provider-contract-golden.test.ts`
+- `packages/features/review-publishing/src/v2/tests/publication-summary-golden.test.ts`
+
+Each golden test pins the *current* output of one stable function:
+
+- repository source URL and display label for a sample repository;
+- `describeSourceFacts(...)` output for both providers;
+- publication-summary title/body for a sample review result;
+- permission decision for a fixed input (allowed/denied).
+
+Use `toMatchInlineSnapshot` so any refactor diff is visible in review.
+
+### C2. Phase 1 commit — contract and adapters
+
+1. Add `packages/shared/src/scm/provider-port.ts` exporting:
+
+   - `ScmCapability` union as in "Target model";
+   - `ScmProviderPort` with the five sub-port interfaces;
+   - `scmProviderCapabilities: Record<ScmProvider, Record<ScmCapability, boolean>>`;
+   - `isScmCapability(value: string): value is ScmCapability`.
+
+2. Keep sub-port interfaces minimal: `ScmRepositoryPort` (list/visible/manage
+   permission), `ScmInstallationPort` (list status), `ScmReviewPort`
+   (authorization inputs), `ScmPublishingPort` (publish note + result),
+   `ScmLinksPort` (repo URL, MR/PR URL).
+
+3. Add `getScmProviderPort` in a new composition file per app
+   (`apps/api/src/scm-provider-registry.ts`, `apps/worker/src/...`,
+   `apps/web/src/...`), not in shared, because it depends on Prisma-backed
+   adapters.
+
+4. Use `Object.freeze` for descriptors and adapters; no class hierarchies.
+
+5. Fake provider test: `packages/shared/src/scm/provider-port.test.ts` and a
+   registry test that registers `"fake"` via a test seam.
+
+### C3. Phase 2 — web
+
+For each file:
+
+1. Replace `provider === "github"` checks with `port.capabilities.<flag>` or
+   `providerLabels[port.provider]`.
+2. Never introduce `if (provider === ...)` in JSX; resolve a boolean before the
+   render.
+3. Keep sorting and query-string behaviour identical; add a regression test if
+   the file already has a test suite.
+4. After each file: `npx vitest run <matching test>`.
+
+Acceptance for Phase 2:
+
+- `rg 'provider === "(gitlab|github)"' apps/web/src` returns only descriptors.
+- Web typecheck, dashboard tests and `architecture:web` pass.
+
+### C4. Phase 3 — api + worker
+
+1. At each composition root (`apps/api/src/review-action-v2-*.ts`,
+   `apps/worker/src/review-*composition*.ts`) resolve `ScmProviderPort` once and
+   pass it down. Leaf modules accept the port, not the raw string.
+2. Preserve existing failure codes and error messages; the provider adapter maps
+   its errors to the existing domain errors.
+3. Because this touches authorization paths, run the existing PostgreSQL
+   contract suites for the pairing flows after Phase 3.
+
+Acceptance: `rg` finds no provider comparisons in api/worker leaf modules; the
+api/worker typecheck and both stand E2E paths pass.
+
+### C5. Phase 4 — publication/summary DRY
+
+1. Extract `mapPublicationResult(result, port)` in review-publishing domain;
+   `port.summary` supplies provider strings.
+2. Replace the duplicated switch blocks in `review-publication-summary.ts`,
+   `reviewrouter-publish-review.ts`, `prisma-statistics-reader.ts`.
+3. Add golden snapshots for both providers covering success, failure and
+   "no changes".
+4. No schema change; existing tests must stay green unchanged.
+
+### C6. Phase 5 — guardrail and cleanup
+
+1. Add check to `scripts/check-architecture-boundaries.mjs` (or a new
+   `scripts/check-scm-provider-boundaries.mjs` invoked from `architecture:check`):
+
+   - pattern: `provider === "github" | provider === "gitlab"` in
+     `apps/**`, `packages/features/**` outside `**/provider-*/**` and `tests`.
+   - failure message names the file and the port that should be used.
+
+2. Delete the unreachable helper branches.
+3. Update `packages/shared/src/scm/index.ts` to re-export the new types.
+4. Close this plan with an outcome section once all phases are merged.
+
+## Appendix D — local verification commands
+
+```bash
+# typecheck touched units
+pnpm --filter @reviewrouter/web-... typecheck   # or pnpm typecheck for full
+
+# unit + contract suites
+npx vitest run <changed directories>
+
+# boundary guard (includes the new check in Phase 5)
+pnpm architecture:check
+
+# platform boundary check (web specific)
+pnpm architecture:web
+```
+
+From the phase PR, no CI wait: run the 3 commands above plus the stand matrix
+described in "Verification playbook". The deploy check uses
+`deploy/hetzner/release.sh all <sha>` in plan-only mode.
+
+## Appendix E — verification matrix per phase
+
+| Phase | Typecheck | Vitest | architecture:check | Web architecture | GitLab stand R01 | GitHub smoke |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | ✅ | ✅ | ✅ | ✅ | — | — |
+| 1 | ✅ | ✅ (new contract tests) | ✅ | ✅ | — | — |
+| 2 | ✅ | ✅ (web + dashboard) | ✅ | ✅ | — | ✅ |
+| 3 | ✅ | ✅ (api + worker) | ✅ | — | ✅ | ✅ |
+| 4 | ✅ | ✅ (publishing + stats) | ✅ | — | ✅ | ✅ |
+| 5 | ✅ | ✅ (whole) | ✅ (with guard) | ✅ | ✅ | ✅ |
+
+## Appendix F — scheduling
+
+| Day | Work |
+| --- | --- |
+| 1 | C0 preflight + Phase 0 snapshots |
+| 2 | Phase 1 contract + adapters (start) |
+| 3 | Phase 1 finish, open/merge PR |
+| 4–6 | Phase 2 (lane A) and Phase 3 (lane B) in parallel |
+| 7–8 | Phase 4 (lane C) |
+| 9 | Phase 5 guardrail + final matrix |
+
+Serial time ~9 days. Lane A/B/C can drop to ~6 days if the branch is
+rebaseable (no conflicts expected: disjoint files besides `scm/index.ts`).
