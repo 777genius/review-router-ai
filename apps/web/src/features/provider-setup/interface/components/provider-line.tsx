@@ -69,7 +69,7 @@ export function ProviderLine({
     dialog.target.kind === "repository" &&
     scmProviderCapability(
       dialog.target.repository.provider,
-      "gatewayOnlyReview",
+      "managedReviewSetup",
     );
   const copy = providerLineCopy(summary, dialog.target.kind, gitLab);
   const [dialogOpen, setDialogOpen] = useState(false);

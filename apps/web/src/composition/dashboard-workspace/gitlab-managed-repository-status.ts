@@ -67,7 +67,7 @@ export async function projectGitLabManagedRepositoryStatus(
   apiBaseUrl?: string,
 ): Promise<readonly (Repository & GitLabRepositoryReviewFacts)[]> {
   const gitLab = repositories.filter((repository) =>
-    scmProviderCapability(repository.provider, "gatewayOnlyReview"),
+    scmProviderCapability(repository.provider, "managedReviewSetup"),
   );
   if (gitLab.length === 0) return repositories;
   let facts: readonly Facts[];
@@ -92,7 +92,7 @@ export async function projectGitLabManagedRepositoryStatus(
     `;
   } catch {
     return repositories.map((repository) =>
-      !scmProviderCapability(repository.provider, "gatewayOnlyReview")
+      !scmProviderCapability(repository.provider, "managedReviewSetup")
         ? repository
         : {
             ...repository,
@@ -105,7 +105,7 @@ export async function projectGitLabManagedRepositoryStatus(
   }
   const byRepository = new Map(facts.map((fact) => [fact.repositoryId, fact]));
   return repositories.map((repository) => {
-    if (!scmProviderCapability(repository.provider, "gatewayOnlyReview"))
+    if (!scmProviderCapability(repository.provider, "managedReviewSetup"))
       return repository;
     const fact = byRepository.get(repository.id);
     // Manual Basic projects have no protected-install receipt.

@@ -75,7 +75,7 @@ export async function AccountOverviewPage(): Promise<React.ReactElement | null> 
           {facts.map((entry) => {
             const state = describeAccountSourceStatus(
               entry,
-              scmProviderCapability(entry.provider, "workflowProvisioning")
+              scmProviderCapability(entry.provider, "githubInstallationSecrets")
                 ? githubConnection.state
                 : null,
             );

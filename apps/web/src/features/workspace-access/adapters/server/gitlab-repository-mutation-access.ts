@@ -89,7 +89,7 @@ export async function assertGitLabRepositoryMutationAccess(
       await assertCurrent();
       const current = await dependencies.reload(repository);
       if (
-        !scmProviderCapability(current.provider, "gatewayOnlyReview") ||
+        !scmProviderCapability(current.provider, "managedReviewSetup") ||
         current.sourceBaseUrl !== repository.sourceBaseUrl ||
         current.externalRepositoryId !== repository.externalRepositoryId ||
         current.gitlabInstallationId !== repository.gitlabInstallationId ||

@@ -36,7 +36,7 @@ function assertRepositoryTransportAllowed(
   config: ReviewConfiguration,
 ): void {
   if (
-    scmProviderCapability(repository?.provider, "gatewayOnlyReview") &&
+    scmProviderCapability(repository?.provider, "managedReviewSetup") &&
     !isGitLabReviewConfigurationCompatible(config)
   )
     throw new Error("gitlab_provider_incompatible");

@@ -227,7 +227,7 @@ function ProviderSetupDialogBody({
   const repository = target.kind === "repository" ? target.repository : null;
   const gitLab = scmProviderCapability(
     repository?.provider,
-    "gatewayOnlyReview",
+    "managedReviewSetup",
   );
   const [step, setStep] = useState<
     "provider" | "credentials" | "results" | "workspace_saved"

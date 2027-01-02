@@ -54,7 +54,7 @@ export async function readGitLabReviewEvidence(
   }>,
 ): Promise<ReadonlyMap<string, GitLabReviewEvidence>> {
   const repositories = input.repositories.filter((repository) =>
-    scmProviderCapability(repository.provider, "gatewayOnlyReview"),
+    scmProviderCapability(repository.provider, "managedReviewSetup"),
   );
   if (repositories.length === 0) return new Map();
   const rows = await input.prisma.$queryRaw<Evidence[]>`

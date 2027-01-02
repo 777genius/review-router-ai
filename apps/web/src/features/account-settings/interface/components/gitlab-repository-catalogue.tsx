@@ -101,7 +101,7 @@ export function GitLabRepositoryCatalogue({
               !repository ||
               !scmProviderCapability(
                 repository.provider,
-                "gatewayOnlyReview",
+                "managedReviewSetup",
               ) ||
               repository.sourceBaseUrl !== sourceBaseUrl ||
               typeof repository.externalRepositoryId !== "string" ||

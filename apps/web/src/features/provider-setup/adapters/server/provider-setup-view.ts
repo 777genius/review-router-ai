@@ -144,7 +144,7 @@ export async function loadProviderSetupView(input: {
           repository.id,
           admin
             ? "direct_config"
-            : scmProviderCapability(repository.provider, "gatewayOnlyReview")
+            : scmProviderCapability(repository.provider, "managedReviewSetup")
               ? await gitlabCapability(
                   prisma,
                   workspaceId,

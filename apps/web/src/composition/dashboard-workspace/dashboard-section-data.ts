@@ -342,7 +342,7 @@ export async function loadDashboardSectionData(
       : new Map();
   const presentedRepositories = visibleRepositories.map((repository) => {
     if (
-      !scmProviderCapability(repository.provider, "gatewayOnlyReview") ||
+      !scmProviderCapability(repository.provider, "managedReviewSetup") ||
       !("gitLabReviewSetupStatus" in repository)
     )
       return repository;

@@ -154,7 +154,7 @@ export async function AccountRepositoriesPage({
           {facts.map((entry) => {
             const github = scmProviderCapability(
               entry.provider,
-              "workflowProvisioning",
+              "githubInstallationSecrets",
             );
             const state = describeAccountSourceStatus(
               entry,

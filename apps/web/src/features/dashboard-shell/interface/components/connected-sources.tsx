@@ -86,7 +86,7 @@ function SourceRow({
         <SourceProviderLogo
           provider={provider}
           className={
-            scmProviderCapability(provider, "workflowProvisioning")
+            scmProviderCapability(provider, "githubInstallationSecrets")
               ? "size-4 shrink-0 [html:not([data-theme=light])_&]:invert"
               : "size-4 shrink-0"
           }

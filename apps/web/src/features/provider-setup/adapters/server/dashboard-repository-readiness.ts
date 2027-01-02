@@ -198,7 +198,7 @@ export function resolveDashboardRepositoryReadiness<
     });
     const healthView = describeRepositoryHealth(readiness.healthStatus);
     const gitLabPresentation =
-      scmProviderCapability(repository.provider, "gatewayOnlyReview") &&
+      scmProviderCapability(repository.provider, "managedReviewSetup") &&
       repository.gitLabReviewSetupStatus
         ? presentGitLabReview({
             setupStatus: repository.gitLabReviewSetupStatus,
@@ -221,7 +221,7 @@ export function resolveDashboardRepositoryReadiness<
       repository: gitLabPresentation
         ? { ...repository, gitLabReviewPresentation: gitLabPresentation }
         : repository,
-      state: scmProviderCapability(repository.provider, "gatewayOnlyReview")
+      state: scmProviderCapability(repository.provider, "managedReviewSetup")
         ? !repository.selected || repository.archived
           ? "unavailable"
           : gitLabPresentation

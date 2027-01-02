@@ -299,7 +299,8 @@ export async function getDashboardMutationStatus(): Promise<DashboardMutationSta
     githubUserId: principal?.githubUserId ?? null,
     githubLogin: principal?.githubLogin ?? null,
     githubAvatarUrl:
-      source && scmProviderCapability(source.provider, "workflowProvisioning")
+      source &&
+      scmProviderCapability(source.provider, "githubInstallationSecrets")
         ? source.avatarUrl
         : null,
     reason: !configured

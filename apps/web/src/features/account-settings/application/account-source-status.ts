@@ -18,7 +18,10 @@ export function describeAccountSourceStatus(
   facts: AccountSourceFacts,
   githubConsent: GitHubConsentState,
 ): AccountSourceStatus {
-  const consent = scmProviderCapability(facts.provider, "workflowProvisioning")
+  const consent = scmProviderCapability(
+    facts.provider,
+    "githubInstallationSecrets",
+  )
     ? githubConsent
     : null;
   if (

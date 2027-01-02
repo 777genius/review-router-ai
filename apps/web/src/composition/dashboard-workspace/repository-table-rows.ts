@@ -107,7 +107,7 @@ export function buildRepositoryTableRows({
       visibility: row.repository.visibility,
       state: row.state,
       setupProgressStep: row.setupProgressStep,
-      ...(scmProviderCapability(row.repository.provider, "gatewayOnlyReview")
+      ...(scmProviderCapability(row.repository.provider, "managedReviewSetup")
         ? { providerStatus: gitLabRepositoryStatus(row.repository) }
         : {}),
       stargazersCount: row.repository.stargazersCount,

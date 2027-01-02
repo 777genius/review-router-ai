@@ -170,7 +170,7 @@ export async function assertDashboardRepositoryConfigMutationAllowed(
     await assertWorkspaceMutationAllowedForActor(
       workspaceId,
       actor,
-      !scmProviderCapability(repository.provider, "gatewayOnlyReview"),
+      !scmProviderCapability(repository.provider, "managedReviewSetup"),
     );
     return withWorkspaceAdminAccess(actor);
   } catch (error) {
@@ -179,7 +179,7 @@ export async function assertDashboardRepositoryConfigMutationAllowed(
     }
   }
 
-  if (scmProviderCapability(repository.provider, "gatewayOnlyReview")) {
+  if (scmProviderCapability(repository.provider, "managedReviewSetup")) {
     if (!gitlabDependencies) throw new Error("repository_mutation_forbidden");
     const { assertGitLabRepositoryMutationAccess } =
       await import("./gitlab-repository-mutation-access");

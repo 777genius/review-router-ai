@@ -89,7 +89,7 @@ export function RepositoryTable({
     (repository.gitLabReviewSetupStatus !== undefined &&
       repository.gitLabReviewSetupStatus !== "unknown");
   const supportsSettings = (repository: (typeof repositories)[number]) =>
-    scmProviderCapability(repository.provider, "gatewayOnlyReview")
+    scmProviderCapability(repository.provider, "managedReviewSetup")
       ? repository.selected &&
         !repository.archived &&
         hasManagedSetup(repository)
@@ -360,7 +360,7 @@ export function RepositoryTable({
                           ) : null}
                           {scmProviderCapability(
                             repository.provider,
-                            "gatewayOnlyReview",
+                            "managedReviewSetup",
                           ) ? (
                             <label
                               htmlFor={setupDisclosureId}
@@ -395,7 +395,7 @@ export function RepositoryTable({
                       >
                         {scmProviderCapability(
                           repository.provider,
-                          "gatewayOnlyReview",
+                          "managedReviewSetup",
                         ) ? (
                           <div className="space-y-4 border-t border-cyan-200/10 pt-4">
                             <GitLabRepositoryDetails
@@ -491,7 +491,7 @@ export function RepositoryTable({
                       </div>
                       {scmProviderCapability(
                         repository.provider,
-                        "gatewayOnlyReview",
+                        "managedReviewSetup",
                       ) ? (
                         hasManagedReviews ? (
                           <RepositoryReviewControls

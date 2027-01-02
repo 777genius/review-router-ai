@@ -589,7 +589,7 @@ function batchAuthority(
 ) {
   return (
     authorized.allowed.find(({ repository }) =>
-      scmProviderCapability(repository.provider, "gatewayOnlyReview"),
+      scmProviderCapability(repository.provider, "managedReviewSetup"),
     ) ?? authorized.allowed[0]
   );
 }
