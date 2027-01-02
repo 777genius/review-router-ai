@@ -106,7 +106,7 @@ export async function createOnboardingTestPullRequest(input: {
   try {
     snapshot = await loadOnboardingSnapshot({
       workspaceId: input.workspaceId,
-      preview: input.preview,
+      ...(input.preview === undefined ? {} : { preview: input.preview }),
     });
   } catch {
     return { ok: false, error: "pull_request_failed" };
