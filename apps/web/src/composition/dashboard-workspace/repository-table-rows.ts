@@ -102,7 +102,7 @@ export function buildRepositoryTableRows({
       fullName: row.repository.fullName,
       sourceUrl: repositorySourceUrl(row.repository),
       searchText: row.searchableText,
-      provider: row.repository.provider === "gitlab" ? "gitlab" : "github",
+      provider: row.repository.provider,
       visibility: row.repository.visibility,
       state: row.state,
       setupProgressStep: row.setupProgressStep,
@@ -122,8 +122,7 @@ export function buildRepositoryTableRows({
       : rows.filter(
           (row) =>
             (searchProvider === "all" ||
-              (row.repository.provider === "gitlab" ? "gitlab" : "github") ===
-                searchProvider) &&
+              row.repository.provider === searchProvider) &&
             repositoryMatchesSetupFilter(
               { visibility: row.repository.visibility, state: row.state },
               searchFilter,
