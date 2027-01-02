@@ -1,3 +1,4 @@
+import { getScmProviderPort } from "../scm-provider-registry";
 import type { ContextConnectionMetadata } from "@reviewrouter/features-review-context-tools";
 import { WorkspaceOtherSettings } from "../../features/provider-setup/ui";
 import { Badge, LinkButton } from "@reviewrouter/ui";
@@ -305,23 +306,24 @@ export function WorkspaceCard({
       );
       return {
         ...repository,
-        setupStatus:
-          repository.provider === "gitlab"
-            ? repository.setupStatus
-            : projectRepositorySetupStatus({
-                workflowProvisioningStatus:
-                  repositoryProvisioning?.status ?? null,
-                legacySetupStatus: repository.setupStatus,
-              }),
+        setupStatus: !getScmProviderPort(repository.provider).capabilities
+          .workflowProvisioning
+          ? repository.setupStatus
+          : projectRepositorySetupStatus({
+              workflowProvisioningStatus:
+                repositoryProvisioning?.status ?? null,
+              legacySetupStatus: repository.setupStatus,
+            }),
         setupNeedsAttention:
-          repository.provider === "github" &&
+          getScmProviderPort(repository.provider).capabilities
+            .workflowProvisioning &&
           isSetupRecoveryIssue(repositoryProvisioning?.errorMessage ?? null),
         installedWorkflowRequirement:
           repositoryProvisioning?.installedWorkflowRequirement ?? null,
-        workflowProvisioning:
-          repository.provider === "github"
-            ? (repositoryProvisioning ?? null)
-            : null,
+        workflowProvisioning: getScmProviderPort(repository.provider)
+          .capabilities.workflowProvisioning
+          ? (repositoryProvisioning ?? null)
+          : null,
       };
     }),
     health,

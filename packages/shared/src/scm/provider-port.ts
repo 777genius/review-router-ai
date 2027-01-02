@@ -9,7 +9,10 @@ export type ScmCapability =
   | "selfManagedInstance"
   | "namespaceWorkspaces"
   | "enterpriseInstallation"
-  | "automaticAppRegistration";
+  | "automaticAppRegistration"
+  | "workflowProvisioning"
+  | "gatewayOnlyReview"
+  | "installationScopedReview";
 
 export type ScmRepositoryRef = {
   readonly fullName: string;
@@ -60,6 +63,9 @@ export const scmProviderCapabilities: Readonly<
     namespaceWorkspaces: false,
     enterpriseInstallation: true,
     automaticAppRegistration: false,
+    workflowProvisioning: true,
+    gatewayOnlyReview: false,
+    installationScopedReview: true,
   }),
   gitlab: Object.freeze({
     managedReview: true,
@@ -71,6 +77,9 @@ export const scmProviderCapabilities: Readonly<
     namespaceWorkspaces: true,
     enterpriseInstallation: false,
     automaticAppRegistration: true,
+    workflowProvisioning: false,
+    gatewayOnlyReview: true,
+    installationScopedReview: false,
   }),
 });
 
