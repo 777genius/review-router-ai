@@ -142,6 +142,7 @@ export function useOnboardingStatus(
     }) => {
       const result = await createOnboardingTestPullRequest({
         workspaceId,
+        preview: options.preview === true,
         ...input,
       });
       if (result.ok) {
@@ -155,7 +156,7 @@ export function useOnboardingStatus(
       }
       return result;
     },
-    [queryClient, setPointer, workspaceId],
+    [options.preview, queryClient, setPointer, workspaceId],
   );
   return {
     query,

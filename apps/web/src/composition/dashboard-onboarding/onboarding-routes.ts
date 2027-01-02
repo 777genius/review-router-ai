@@ -96,6 +96,7 @@ export async function handleOnboardingTestPullRequestPost(
     workspaceId,
     repositoryId,
     idempotencyKey,
+    preview: request.nextUrl.searchParams.get("preview") === "1",
   });
   if (result.ok)
     return NextResponse.json(result, {

@@ -71,6 +71,7 @@ export async function createOnboardingTestPullRequest(input: {
   workspaceId: string;
   repositoryId: string;
   idempotencyKey: string;
+  preview?: boolean;
 }): Promise<OnboardingTestPullRequestResult> {
   let actor;
   try {
@@ -105,6 +106,7 @@ export async function createOnboardingTestPullRequest(input: {
   try {
     snapshot = await loadOnboardingSnapshot({
       workspaceId: input.workspaceId,
+      preview: input.preview,
     });
   } catch {
     return { ok: false, error: "pull_request_failed" };

@@ -86,12 +86,10 @@ export function currentTaskIndex(snapshot: OnboardingSnapshot): number {
 
 export function ProviderOptions({
   options,
-  repositoryOptions,
 }: {
   readonly options: readonly OnboardingProviderOption[];
   readonly repositoryOptions: readonly OnboardingRepositoryOption[];
 }) {
-  const names = new Map(repositoryOptions.map((item) => [item.id, item.fullName]));
   const rows = [...new Map(options.map((item) => [`${item.repositoryId}:${item.kind}`, item])).values()];
   if (rows.length === 0) return null;
   return (
@@ -102,8 +100,6 @@ export function ProviderOptions({
             {option.ready ? "Ready" : "Needs setup"}
           </Badge>
           <span>{providerPathLabel(option.kind)}</span>
-          <span className="text-slate-600">·</span>
-          <span className="truncate">{names.get(option.repositoryId) ?? "Repository"}</span>
         </li>
       ))}
     </ul>

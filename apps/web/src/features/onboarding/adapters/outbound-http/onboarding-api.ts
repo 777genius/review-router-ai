@@ -68,9 +68,11 @@ export async function createOnboardingTestPullRequest(
     workspaceId: string;
     repositoryId: string;
     idempotencyKey: string;
+    preview?: boolean;
   }>,
 ): Promise<OnboardingTestPullRequestApiResult> {
-  const response = await fetch("/api/dashboard/onboarding/test-pull-request", {
+  const preview = input.preview ? "?preview=1" : "";
+  const response = await fetch(`/api/dashboard/onboarding/test-pull-request${preview}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input),

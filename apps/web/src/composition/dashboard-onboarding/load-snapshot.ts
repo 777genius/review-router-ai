@@ -179,6 +179,9 @@ export async function loadOnboardingSnapshot(
   const readiness = resolveWorkspaceRepositoryReadiness(data, {
     gatewayAccounts,
   });
+  const previewMode =
+    query.preview === true &&
+    process.env.REVIEW_ROUTER_ONBOARDING_PREVIEW === "1";
   const visibleRepositories = activeSelectedRepositories(data.repositories);
   const visibleIds = new Set(visibleRepositories.map((repository) => repository.id));
   const trackedRepository =
@@ -231,7 +234,7 @@ export async function loadOnboardingSnapshot(
       ),
   );
   const readyRepositories = readableRepositories
-    .filter(readyForTestPullRequest)
+    .filter((item) => previewMode || readyForTestPullRequest(item))
     .map(
       (item): OnboardingRepositoryOption => ({
         id: item.repository.id,
@@ -243,9 +246,9 @@ export async function loadOnboardingSnapshot(
   const readyProviderRepositoryIds = new Set(
     providerOptions.filter((option) => option.ready).map((option) => option.repositoryId),
   );
-  const blockedRepositoryCount = readableRepositories.filter(
-    (item) => item.state === "attention",
-  ).length;
+  const blockedRepositoryCount = previewMode
+    ? 0
+    : readableRepositories.filter((item) => item.state === "attention").length;
   const repositoryTarget =
     readyRepositories[0] ??
     (readableRepositories[0]
@@ -275,9 +278,6 @@ export async function loadOnboardingSnapshot(
         }
       : null;
   const canManageProviders = data.canSetDefaultProvider === true;
-  const previewMode =
-    query.preview === true &&
-    process.env.REVIEW_ROUTER_ONBOARDING_PREVIEW === "1";
 
   return buildOnboardingSnapshot({
     workspaceId,
