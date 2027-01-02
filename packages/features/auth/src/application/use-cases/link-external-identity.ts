@@ -15,7 +15,7 @@ export async function linkExternalIdentity(
 ): Promise<NativeIdentityLinkResult> {
   const principal = await dependencies.users.upsertExternalIdentity(identity);
   await dependencies.memberships?.ensurePersonalWorkspaceOwner(principal);
-  if (scmProviderCapability(identity.provider, "workflowProvisioning")) {
+  if (scmProviderCapability(identity.provider, "installationScopedReview")) {
     await dependencies.memberships?.ensureGitHubUserInstallationWorkspaceOwners(
       principal,
     );

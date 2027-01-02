@@ -1324,7 +1324,7 @@ function publishedEnvelope(input: {
         utf8ByteLength: (value) => Buffer.byteLength(value, "utf8"),
       },
     );
-    if (scmProviderCapability(input.provider, "gatewayOnlyReview")) {
+    if (scmProviderCapability(input.provider, "managedReviewSetup")) {
       gitlab = adaptCanonicalGitLabReviewPublication(
         {
           rendered,

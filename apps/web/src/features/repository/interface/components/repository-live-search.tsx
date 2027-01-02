@@ -513,7 +513,7 @@ function RepositorySummaryRow({
             repositoryUrl={item.sourceUrl}
             className="min-w-0 break-words text-sm font-semibold leading-snug text-cyan-50 sm:text-[0.95rem]"
           />
-          {scmProviderCapability(item.provider, "workflowProvisioning") ? (
+          {scmProviderCapability(item.provider, "installationScopedReview") ? (
             <RepositoryStarsBadge stargazersCount={item.stargazersCount} />
           ) : null}
         </div>
@@ -528,15 +528,17 @@ function RepositorySummaryRow({
             aria-label={`Open setup/settings for ${item.fullName}`}
             className={[
               repositorySetupStepPillClassName(
-                scmProviderCapability(item.provider, "workflowProvisioning") &&
-                  item.setupProgressStep === "ready",
+                scmProviderCapability(
+                  item.provider,
+                  "installationScopedReview",
+                ) && item.setupProgressStep === "ready",
               ),
               "disabled:cursor-wait disabled:opacity-70",
             ].join(" ")}
           >
             {pending ? (
               "Opening..."
-            ) : scmProviderCapability(item.provider, "gatewayOnlyReview") ? (
+            ) : scmProviderCapability(item.provider, "managedReviewSetup") ? (
               (item.providerStatus ?? "View GitLab setup")
             ) : (
               <RepositorySetupStepPillBody step={item.setupProgressStep} />

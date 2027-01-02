@@ -230,8 +230,10 @@ export async function loadProviderSetupView(input: {
         version: head?.version ?? null,
         execution: policy?.execution ?? {},
         rotatingAvailable:
-          scmProviderCapability(repository.provider, "workflowProvisioning") &&
-          isCodexRotatingOAuthAllowedForRepository(repository.fullName),
+          scmProviderCapability(
+            repository.provider,
+            "installationScopedReview",
+          ) && isCodexRotatingOAuthAllowedForRepository(repository.fullName),
       };
     }),
     managedKeys: {
@@ -256,7 +258,7 @@ async function githubCapability(
   },
 ): Promise<ProviderRepositoryCapability | null> {
   if (
-    !scmProviderCapability(repository.provider, "workflowProvisioning") ||
+    !scmProviderCapability(repository.provider, "installationScopedReview") ||
     !repository.githubRepositoryId ||
     !repository.installation
   )

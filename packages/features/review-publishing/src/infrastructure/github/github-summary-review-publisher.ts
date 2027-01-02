@@ -92,7 +92,9 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
   }
 
   async publishReview(plan: ReviewPublicationPlan) {
-    if (!scmProviderCapability(plan.target.provider, "workflowProvisioning")) {
+    if (
+      !scmProviderCapability(plan.target.provider, "installationScopedReview")
+    ) {
       throw new Error("github_review_publisher_target_invalid");
     }
     const [owner, repo] = splitRepositoryFullName(

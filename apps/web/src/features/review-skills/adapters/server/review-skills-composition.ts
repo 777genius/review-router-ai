@@ -34,7 +34,7 @@ export async function productionReviewSkills() {
               if (
                 !scmProviderCapability(
                   repository.provider,
-                  "workflowProvisioning",
+                  "installationScopedReview",
                 ) ||
                 !repository.githubRepositoryId ||
                 !repository.installation ||

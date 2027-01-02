@@ -2651,7 +2651,7 @@ function requireGitHubRepositoryContext(
   repository: CodexRotatingRepositoryContextRow,
 ): GitHubCodexRotatingRepositoryContextRow {
   if (
-    !scmProviderCapability(repository.provider, "workflowProvisioning") ||
+    !scmProviderCapability(repository.provider, "installationScopedReview") ||
     !repository.githubRepositoryId ||
     !repository.installation
   ) {

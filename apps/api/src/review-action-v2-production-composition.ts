@@ -451,7 +451,7 @@ export function createRelatedTargetGitLabComposition(
   const { lifecycle, gitlabLiveLifecycle, ...dependencies } = input;
   const history = new PrismaReviewThreadResolutionHistory(dependencies.prisma);
   const sourceForProvider = (provider: "github" | "gitlab") =>
-    scmProviderCapability(provider, "gatewayOnlyReview")
+    scmProviderCapability(provider, "managedReviewSetup")
       ? {
           provider: "gitlab" as const,
           resolveForReview:

@@ -28,7 +28,7 @@ function findInstallationForRepository(
   workspace: DashboardWorkspace,
   repository: DashboardWorkspaceData["repositories"][number],
 ): DashboardInstallation | undefined {
-  if (!scmProviderCapability(repository.provider, "workflowProvisioning"))
+  if (!scmProviderCapability(repository.provider, "installationScopedReview"))
     return undefined;
 
   const owner = repository.fullName.split("/")[0]?.toLowerCase();
@@ -59,7 +59,7 @@ export function repositoryProviderContext(input: {
       ? installation.accountLogin
       : null;
   const rotatingEnabled =
-    scmProviderCapability(repository.provider, "workflowProvisioning") &&
+    scmProviderCapability(repository.provider, "installationScopedReview") &&
     isCodexRotatingOAuthAllowedForRepository(repository.fullName);
   return {
     id: repository.id,

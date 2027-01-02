@@ -410,7 +410,7 @@ export class GitHubActionsReviewRequestedDispatchGateway implements ReviewReques
       !repository ||
       repository.workspaceId !== intent.workspaceId ||
       repository.scmRepositoryIdentityId !== intent.scmRepositoryIdentityId ||
-      !scmProviderCapability(repository.provider, "workflowProvisioning") ||
+      !scmProviderCapability(repository.provider, "installationScopedReview") ||
       repository.defaultBranch.length === 0 ||
       repository.defaultBranch.trim() !== repository.defaultBranch ||
       !repository.selected ||

@@ -250,7 +250,10 @@ export class PrismaRepositoryConnectionRepository implements RepositoryConnectio
         id: repository.id,
         workspaceId: repository.workspaceId,
         installationId: repository.installationId,
-        ...(scmProviderCapability(repository.provider, "workflowProvisioning")
+        ...(scmProviderCapability(
+          repository.provider,
+          "installationScopedReview",
+        )
           ? {
               provider: "github" as const,
               githubRepositoryId: requireGitHubRepositoryId(

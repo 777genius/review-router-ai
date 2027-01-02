@@ -49,7 +49,7 @@ export const authOptions: NextAuthOptions = {
       const users = new PrismaUserRepository(prisma);
       const memberships = new PrismaWorkspaceMembershipRepository(prisma);
 
-      if (scmProviderCapability(account.provider, "workflowProvisioning")) {
+      if (scmProviderCapability(account.provider, "installationScopedReview")) {
         await linkGitHubIdentity(parseNextAuthGitHubProfile(message.profile), {
           users,
           memberships,
@@ -73,12 +73,12 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, profile, account }) {
       if (
         profile &&
-        (scmProviderCapability(account?.provider, "workflowProvisioning") ||
-          scmProviderCapability(account?.provider, "gatewayOnlyReview"))
+        (scmProviderCapability(account?.provider, "installationScopedReview") ||
+          scmProviderCapability(account?.provider, "managedReviewSetup"))
       )
         token.scmSessionId = randomUUID();
       if (
-        scmProviderCapability(account?.provider, "workflowProvisioning") &&
+        scmProviderCapability(account?.provider, "installationScopedReview") &&
         profile
       ) {
         const identity = parseNextAuthGitHubProfile(profile);
@@ -91,7 +91,7 @@ export const authOptions: NextAuthOptions = {
         token.githubAvatarUrl = identity.avatarUrl ?? null;
       }
       if (
-        scmProviderCapability(account?.provider, "gatewayOnlyReview") &&
+        scmProviderCapability(account?.provider, "managedReviewSetup") &&
         profile
       ) {
         const identity = parseNextAuthGitLabProfile(profile);

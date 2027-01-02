@@ -15,7 +15,7 @@ export class PrismaWorkspaceMembershipRepository implements WorkspaceMembershipR
   ): Promise<WorkspaceMembership> {
     const githubLogin = scmProviderCapability(
       principal.provider,
-      "workflowProvisioning",
+      "installationScopedReview",
     )
       ? (principal.githubLogin ?? null)
       : null;
@@ -32,7 +32,7 @@ export class PrismaWorkspaceMembershipRepository implements WorkspaceMembershipR
     principal: NativeIdentityLinkResult,
   ): Promise<readonly WorkspaceMembership[]> {
     if (
-      !scmProviderCapability(principal.provider, "workflowProvisioning") ||
+      !scmProviderCapability(principal.provider, "installationScopedReview") ||
       !principal.githubLogin
     ) {
       return [];

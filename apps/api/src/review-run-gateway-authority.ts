@@ -601,13 +601,13 @@ export function createReviewRunGatewayAuthority(
       });
       const github = scmProviderCapability(
         identity?.provider,
-        "workflowProvisioning",
+        "relatedTargetCheckoutSource",
       )
         ? await readCheckoutTarget(prisma, authorization)
         : null;
       const gitlab = scmProviderCapability(
         identity?.provider,
-        "gatewayOnlyReview",
+        "relatedTargetRuntimeSource",
       )
         ? await readGitLabRuntimeTarget(prisma, authorization, input.env)
         : null;

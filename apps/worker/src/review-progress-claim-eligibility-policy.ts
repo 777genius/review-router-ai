@@ -47,7 +47,7 @@ export function isPublishableGitHubRepository(
     installationStatus === "active" &&
     repository.selected === true &&
     repository.archived === false &&
-    scmProviderCapability(repository.provider, "workflowProvisioning")
+    scmProviderCapability(repository.provider, "installationScopedReview")
   );
 }
 

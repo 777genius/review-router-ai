@@ -351,7 +351,7 @@ export function validateV3ManifestProposal(
   ]);
   if (
     typeof repository.provider !== "string" ||
-    !scmProviderCapability(repository.provider, "workflowProvisioning") ||
+    !scmProviderCapability(repository.provider, "installationScopedReview") ||
     repository.repositoryId !== approvedScope.githubRepositoryId ||
     target.pullRequestNumber !== scope.pullRequest
   )

@@ -21,7 +21,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
       provider: identity.provider,
       externalUserId: scmProviderCapability(
         identity.provider,
-        "workflowProvisioning",
+        "installationScopedReview",
       )
         ? BigInt(identity.externalUserId).toString()
         : identity.externalUserId,
@@ -47,13 +47,18 @@ export class PrismaUserRepository implements UserRepositoryPort {
           },
         });
         if (
-          scmProviderCapability(snapshot.provider, "workflowProvisioning") &&
+          scmProviderCapability(
+            snapshot.provider,
+            "installationScopedReview",
+          ) &&
           existingIdentity?.user.githubUserId != null &&
           existingIdentity.user.githubUserId !== BigInt(snapshot.externalUserId)
         ) {
           throw new Error("external_identity_owner_conflict");
         }
-        if (scmProviderCapability(snapshot.provider, "workflowProvisioning")) {
+        if (
+          scmProviderCapability(snapshot.provider, "installationScopedReview")
+        ) {
           const knownUserId =
             existingIdentity?.userId ??
             (
@@ -74,7 +79,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
               where: { id: existingIdentity.userId },
               data: userSnapshotForIdentity(snapshot),
             })
-          : scmProviderCapability(snapshot.provider, "workflowProvisioning")
+          : scmProviderCapability(snapshot.provider, "installationScopedReview")
             ? await tx.user.upsert({
                 // Installation owner grants can create this User before login.
                 // Their independent writer uses this same immutable unique key.
@@ -122,7 +127,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
 }
 
 function userSnapshotForIdentity(identity: ExternalIdentity) {
-  if (scmProviderCapability(identity.provider, "workflowProvisioning")) {
+  if (scmProviderCapability(identity.provider, "installationScopedReview")) {
     return {
       githubUserId: BigInt(identity.externalUserId),
       githubLogin: identity.login,

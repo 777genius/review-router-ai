@@ -125,7 +125,7 @@ export async function loadDashboardRepository(input: {
       throw new Error("repository_not_found");
     scmRepositoryIdentityVersion = identity.version;
   }
-  if (scmProviderCapability(repository.provider, "workflowProvisioning")) {
+  if (scmProviderCapability(repository.provider, "installationScopedReview")) {
     if (
       !repository.githubRepositoryId ||
       !repository.installation ||
@@ -168,7 +168,7 @@ export async function loadDashboardGitHubRepository(
   input: Parameters<typeof loadDashboardRepository>[0],
 ): Promise<DashboardGitHubRepository> {
   const repository = await loadDashboardRepository(input);
-  if (!scmProviderCapability(repository.provider, "workflowProvisioning"))
+  if (!scmProviderCapability(repository.provider, "installationScopedReview"))
     throw new Error("repository_not_found");
   return repository as DashboardGitHubRepository;
 }
@@ -195,8 +195,8 @@ export function assertDashboardRepositoryBindingUnchanged(
     original.selected !== current.selected ||
     original.archived !== current.archived ||
     original.installation.status !== current.installation.status ||
-    (scmProviderCapability(original.provider, "workflowProvisioning") &&
-      scmProviderCapability(current.provider, "workflowProvisioning") &&
+    (scmProviderCapability(original.provider, "installationScopedReview") &&
+      scmProviderCapability(current.provider, "installationScopedReview") &&
       ((original as DashboardGitHubRepository).githubRepositoryId !==
         (current as DashboardGitHubRepository).githubRepositoryId ||
         (original.installation as { githubInstallationId: bigint })

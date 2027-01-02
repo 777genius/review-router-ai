@@ -138,7 +138,7 @@ export class PrismaHostedCodexRelayAuthorization implements HostedCodexRelayAuth
       !binding.repository.selected ||
       !scmProviderCapability(
         binding.repository.provider,
-        "workflowProvisioning",
+        "installationScopedReview",
       ) ||
       binding.repository.githubRepositoryId === null ||
       binding.repository.installation === null ||
