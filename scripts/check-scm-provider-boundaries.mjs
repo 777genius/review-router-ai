@@ -39,8 +39,6 @@ const pending = new Set([
   "apps/web/src/features/repository/application/repository-setup-state.ts",
   "apps/web/src/features/repository/application/repository-source-url.ts",
   "apps/web/src/features/repository/interface/components/repository-live-search.tsx",
-  "apps/web/src/features/site-chrome/interface/components/header-profile-menu.tsx",
-  "apps/web/src/features/site-chrome/interface/components/primary-nav.tsx",
   "apps/web/src/features/source-connections/adapters/server/gitlab-review-evidence.ts",
   "apps/web/src/features/workspace-access/adapters/server/dashboard-mutations.ts",
   "apps/worker/src/review-progress-claim-eligibility-policy.ts",
