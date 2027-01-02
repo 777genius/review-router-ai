@@ -12,7 +12,7 @@
 | Environment / target | Status                | Actual deployed version / image                                                    | Last verified (UTC) | Evidence / next step / blocker                                                                             |
 | -------------------- | --------------------- | ---------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Temporary Hetzner    | Public exposure ended | Last Web `8b7ae2b0a`, API with role fix `3436db4b2`, worker from the R09 candidate | 2026-12-27 10:10    | Public tunnels expired. Web, API, worker and the isolated Gateway were stopped. Durable evidence retained. |
-| production           | `pending`             | Unknown                                                                            | Pending             | Await release qualification                                                                                |
+| production           | `deployed`            | Web/API/worker/scan `ec4bbfd08313735bd39b3c7ca2ad504f4d607539`, image `sha256:78fa9d4db7a9d67f12835247ea5da10eb8bfe3939ac53523f803da780c3a6e7a` | 2027-01-02 11:55 UTC | `release.sh all --apply`: backup `20270102-115011F`, migrate ledger `237`, canonical runtime ACL pass (api 27/worker 66/web 17 checks), all four roles running with no restarts at revision `ec4bbfd0`, `/ready` 200. |
 
 ### Isolated E2E attempt, 2026-12-30
 
