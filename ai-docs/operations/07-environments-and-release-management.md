@@ -191,8 +191,9 @@ architecture:web`. Package change: its `typecheck` and tests. SQL, grants or
    `pnpm check:changed` covers the rest. Fix what they report before going on.
 2. **Merge without waiting.** `main` requires `Quality Gates` and `Dedicated
 Release Authority PG17 contract`. While they are still running, an approved PR
-   is merged with `gh pr merge --squash --admin`. Do not use this for a check
-   that has already failed: find the cause first.
+   is merged with the method chosen in "Merge method" below
+   (`gh pr merge --squash --admin` or `gh pr merge --merge --admin`). Do not use
+   this for a check that has already failed: find the cause first.
 3. **Ship from the verified commit.** `deploy/hetzner/release.sh all <full-sha>
 --apply` builds the image on the host from `git archive <sha>` and needs no CI
    and no registry. Prefer the merged `main` commit. Do not ship a commit with
@@ -216,6 +217,22 @@ of cases of `prisma-central-lifecycle-store.postgres.test.ts` in
 file without updating the list fails the job with a bare `AssertionError` and a
 file listing as the only output. Download the `rr-identity-actual-host-*`
 artifact (`native-results.json`, `native-phases.json`) for the real cause.
+
+## Merge method
+
+Owner decision of 2027-01-02: choose the merge method from the shape of the PR,
+not from one fixed default. All three merge methods stay enabled in the
+repository settings; GitHub has no single "default" method.
+
+- **Squash merge** (`gh pr merge --squash --admin`) is the default for ordinary
+  PRs: a focused change, a short commit list, no merge history inside the
+  branch. It keeps `main` readable as one commit per PR.
+- **Merge commit** (`gh pr merge --merge --admin`) is preferred for large
+  long-lived feature PRs where one squashed commit would hide which part of the
+  change landed when. Use it when the branch carries many commits across
+  subsystems (or already contains `main` merge commits) and preserving the
+  per-commit and per-merge history is worth the extra commits on `main`.
+- Do not rebase-merge a branch that already contains merge commits from `main`.
 
 ## Release Order
 
