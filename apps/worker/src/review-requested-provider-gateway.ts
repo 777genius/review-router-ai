@@ -1,4 +1,4 @@
-import { isScmProvider, scmProviderCapability } from "@reviewrouter/shared/scm";
+import { isScmProvider } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type {
   ReviewRequestedDispatchGatewayPort,
