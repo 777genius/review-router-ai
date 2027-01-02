@@ -84,3 +84,45 @@ the deployed runtime can produce.
 - The R01 matrix: second review on a changed neighbour line keeping the
   original discussion ID, and a third review after fixing the finding.
 - Release checks (final CI) for the current candidate.
+
+## Outcome — 2027-01-02: the live GitLab review works
+
+The blocker above is resolved. Merge request !6 (`e2e-review-3`) went through
+the whole protected-review path and published notes:
+
+- first pass (clean file): summary note `## No findings`, pipeline 56 green;
+- second pass with an obvious bug (`discount = total * pct`): DiffNote
+  `🟡 Major` plus summary `Review updated: 1 new · 0 resolved · 1 confirmed open`;
+- third pass changing only a neighbouring line: `0 new · 0 resolved · 1 confirmed open`
+  — one DiffNote, the original discussion is reused;
+- fix pass (`pct / 100.0`): a reply in the same discussion,
+  `✅ ReviewRouter verified this fix`, summary `2 new · 0 resolved · 1 fix verified · 2 confirmed open`.
+  The two new findings concern the neighbouring `round()` change.
+
+What had to be fixed on the stand to get there:
+
+1. **Runtime image protocol mismatch** — the 2026-12-27 runtime image bundled a
+   CLI pinned to `schemaDigest` `71f316…`, while this candidate publishes
+   `d6a6f323…`; the CLI rejected the (already accepted) authorize response and
+   masked it as `gitlab_review_error`. Built a runtime image from the candidate's
+   CLI and the pinned review engine (`engine commit a02d68a`), pushed it as
+   `ghcr.io/777genius/review-router-gitlab-runtime@sha256:6acf615f0171…`, and
+   pointed the stand env, bindings, `GitLabProjectProvisioning` and the managed
+   branch `.gitlab-ci.yml` at it.
+2. **Expired GitLab user authorization** — the OAuth token expired while the
+   stand was down (`reconnect-required`); re-authorized through the UI, then
+   repaired the project provisioning so the webhook scope returned `active` again.
+3. **Account gateway dead after its Postgres crash** — `workers` capacity was
+   consumed by stale rows (`account_gateway_fact_capacity`); raised the slot
+   count and restarted the gateway, after which the runtime snapshot captured
+   again (`RR_CAPTURE OK`).
+4. **Related-target capability gate** — the synthetic operator receipt declared
+   a `relatedTargetProfile` whose agents (1.13.1-rr.7) do not match the
+   configuration's reviewer profile; removed `relatedTargetProfile` from the
+   receipt fixture so checkout stops demanding the capability.
+5. **Runner sandbox** — `bwrap` in the unprivileged engine process needs
+   unprivileged user namespaces; enabled `kernel.apparmor_restrict_unprivileged_userns=0`
+   and `kernel.unprivileged_userns_clone=1` on the runner guest.
+
+Still not done: release checks (final CI) for the candidate; the stand's
+receipt/runtime binding is a test fixture, not a formal attestation.
