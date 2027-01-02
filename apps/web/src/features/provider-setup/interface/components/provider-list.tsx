@@ -47,6 +47,7 @@ export type ProviderListProps = Readonly<{
   /** Where Access rights are changed. */
   accessRightsHref: string;
   accountsHref?: string;
+  autoOpenAddProvider?: boolean;
 }>;
 
 const changesOff: ProviderListDecision = {
@@ -174,6 +175,7 @@ export function ProviderList(props: ProviderListProps): React.ReactElement {
             triggerSize="sm"
             triggerClassName="rounded-xl"
             triggerDisabled={!add.allowed}
+            initiallyOpen={props.autoOpenAddProvider === true}
           />
           {!add.allowed &&
           mutationsEnabled &&

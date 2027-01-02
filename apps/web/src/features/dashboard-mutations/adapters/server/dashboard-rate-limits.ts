@@ -48,6 +48,14 @@ const dashboardMutationLimits = {
     limit: 10,
     windowMs: 15 * minute,
   },
+  onboardingTestPullRequestRepository: {
+    limit: 3,
+    windowMs: hour,
+  },
+  onboardingTestPullRequestWorkspace: {
+    limit: 10,
+    windowMs: 24 * hour,
+  },
 } as const;
 
 export class DashboardRateLimitPolicy {
@@ -151,6 +159,24 @@ export class DashboardRateLimitPolicy {
     });
   }
 
+  async assertOnboardingTestPullRequestAllowed(input: {
+    readonly workspaceId: string;
+    readonly repositoryId: string;
+  }): Promise<void> {
+    await this.assertOperationAllowed({
+      operation: "onboarding_test_pull_request_repository",
+      workspaceId: input.workspaceId,
+      resourceId: input.repositoryId,
+      ...dashboardMutationLimits.onboardingTestPullRequestRepository,
+    });
+    await this.assertOperationAllowed({
+      operation: "onboarding_test_pull_request_workspace",
+      workspaceId: input.workspaceId,
+      resourceId: "workspace",
+      ...dashboardMutationLimits.onboardingTestPullRequestWorkspace,
+    });
+  }
+
   private async assertOperationAllowed(input: {
     readonly operation:
       | "installation_sync"
@@ -160,7 +186,9 @@ export class DashboardRateLimitPolicy {
       | "outbox_retry"
       | "org_ruleset_provisioning"
       | "repository_access_refresh"
-      | "gitlab_instance_check";
+      | "gitlab_instance_check"
+      | "onboarding_test_pull_request_repository"
+      | "onboarding_test_pull_request_workspace";
     readonly workspaceId: string;
     readonly resourceId: string;
     readonly limit: number;

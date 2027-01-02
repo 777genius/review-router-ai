@@ -62,7 +62,10 @@ const ready = {
   workflowUpdateRequired: false,
   step: "ready",
   verificationNeeded: false,
-} as const satisfies Omit<EffectiveProviderReadiness, "gatewayAuthorization">;
+} as const satisfies Omit<
+  EffectiveProviderReadiness,
+  "gatewayAuthorization" | "providerPaths"
+>;
 const providerMissing = {
   runtimeCompatibility: "compatible",
   healthStatus: "provider_needs_setup",
@@ -70,7 +73,10 @@ const providerMissing = {
   workflowUpdateRequired: false,
   step: "provider",
   verificationNeeded: false,
-} as const satisfies Omit<EffectiveProviderReadiness, "gatewayAuthorization">;
+} as const satisfies Omit<
+  EffectiveProviderReadiness,
+  "gatewayAuthorization" | "providerPaths"
+>;
 
 describe("resolveEffectiveProviderReadiness", () => {
   it.each(["unknown", "update_required"] as const)(

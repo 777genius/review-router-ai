@@ -10,6 +10,7 @@ import {
 import { usePathname, useSearchParams } from "next/navigation";
 import { useNavigationFeedback } from "../../../site-chrome/ui";
 import { DashboardCollapsibleShell } from "./dashboard-collapsible-shell";
+import { DashboardOnboardingProgress } from "../../../onboarding/ui";
 import { ConnectedSources } from "./connected-sources";
 import { DashboardSectionLoading } from "./dashboard-section-loading";
 import { resolveDashboardSection } from "../../../dashboard-navigation/public";
@@ -108,6 +109,13 @@ export function DashboardShell({
       {selectedWorkspace ? (
         <main className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 md:py-10">
           <DashboardLayoutMetrics workspaceCount={workspaces.length} />
+          <DashboardOnboardingProgress
+            workspaceId={selectedWorkspace.workspace.id}
+            workspaceKey={dashboardWorkspaceUrlKey(
+              selectedWorkspace.workspace,
+              workspaces,
+            )}
+          />
           <WorkspaceSwitcher
             part="intro"
             workspaces={workspaces}

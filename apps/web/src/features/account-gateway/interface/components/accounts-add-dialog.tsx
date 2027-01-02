@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Dialog, SelectField } from "@reviewrouter/ui";
 import { accountsCopy } from "../../application/accounts-copy";
 
@@ -8,12 +8,30 @@ export function AccountsAddDialog({
   personalConnect,
   organizationConnect,
   workspaceName,
+  initiallyOpen = false,
 }: {
   personalConnect: ReactNode;
   organizationConnect: ReactNode;
   workspaceName: string;
+  initiallyOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
+  useEffect(() => {
+    if (!initiallyOpen) return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("dialog") === "add-account") {
+        url.searchParams.delete("dialog");
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${url.pathname}${url.search}${url.hash}`,
+        );
+      }
+    } catch {
+      // Keep the dialog open even if history cannot be updated.
+    }
+  }, [initiallyOpen]);
   const [path, setPath] = useState<"personal" | "organization">("personal");
   const cancel = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);

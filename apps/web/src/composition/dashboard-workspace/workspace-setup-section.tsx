@@ -43,6 +43,7 @@ export function WorkspaceSetupSection({
       <AccountGatewayAccountsSection
         workspaceId={workspace.id}
         workspaceName={workspace.name}
+        autoOpenAddAccount={params.dialog === "add-account"}
       />
 
       {hasWorkspaceWideAccess ? (

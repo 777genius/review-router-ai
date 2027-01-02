@@ -3,7 +3,6 @@ import { WorkspaceOtherSettings } from "../../features/provider-setup/ui";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import { RepositoryFirstRunGuide } from "../../features/repository/ui";
 import { readApiKeySetupIntent } from "../../features/provider-catalog/public";
-import { projectRepositorySetupStatus } from "@reviewrouter/features-workflow-provisioning";
 import {
   defaultWorkspaceReviewPolicy,
   effectiveReviewSettings,
@@ -13,7 +12,6 @@ import {
   OrgRulesetAdvancedCard,
 } from "../../features/repository/server";
 import {
-  resolveDashboardRepositoryReadiness,
   ProviderLine,
   ProviderList,
   ProviderSetupDialog,
@@ -26,7 +24,6 @@ import {
   readRepositoryProviderFilter,
   showsFirstRunGuide,
   summarizeRepositorySetup,
-  isSetupRecoveryIssue,
 } from "../../features/repository/public";
 import type { ReviewModelOption } from "../../features/provider-catalog/server";
 import { DashboardInstallRequestToast } from "../../features/source-connections/ui";
@@ -46,10 +43,8 @@ import {
   type AccountsPage,
   type AccountsResult,
 } from "../../features/account-gateway/public";
-import {
-  type DashboardWorkspaceData,
-  repositoryEffectiveConfigs,
-} from "./dashboard-workspace-data";
+import { type DashboardWorkspaceData } from "./dashboard-workspace-data";
+import { resolveWorkspaceRepositoryReadiness } from "./workspace-repository-readiness";
 import { readParam } from "./dashboard-search-params";
 import { DashboardActionToast } from "./dashboard-action-toast";
 import { RepositoryAccessRefreshNotice } from "./repository-access-refresh";
@@ -104,7 +99,6 @@ export function WorkspaceCard({
     repositories,
     health,
     provisioning,
-    providerSetup,
     gatewayReadiness,
     repositoryConfigs,
     orgRuleset,
@@ -213,6 +207,7 @@ export function WorkspaceCard({
             agentProfileOptions={agentProfileOptions}
             accessRightsHref={dashboardSectionHref("other", workspaceKey)}
             accountsHref={dashboardSectionHref("setup", workspaceKey)}
+            autoOpenAddProvider={readParam(params.dialog) === "add-provider"}
           />
         ) : (
           <p className="max-w-3xl text-sm leading-6 text-slate-400">
@@ -295,42 +290,8 @@ export function WorkspaceCard({
         item.status === "resave_required" &&
         item.expectedVersion != null,
     );
-  const provisioningByRepositoryId = new Map(
-    provisioning.map((item) => [item.repositoryId, item] as const),
-  );
-  const repositoryReadiness = resolveDashboardRepositoryReadiness({
-    repositories: repositories.map((repository) => {
-      const repositoryProvisioning = provisioningByRepositoryId.get(
-        repository.id,
-      );
-      return {
-        ...repository,
-        setupStatus:
-          repository.provider === "gitlab"
-            ? repository.setupStatus
-            : projectRepositorySetupStatus({
-                workflowProvisioningStatus:
-                  repositoryProvisioning?.status ?? null,
-                legacySetupStatus: repository.setupStatus,
-              }),
-        setupNeedsAttention:
-          repository.provider === "github" &&
-          isSetupRecoveryIssue(repositoryProvisioning?.errorMessage ?? null),
-        installedWorkflowRequirement:
-          repositoryProvisioning?.installedWorkflowRequirement ?? null,
-        workflowProvisioning:
-          repository.provider === "github"
-            ? (repositoryProvisioning ?? null)
-            : null,
-      };
-    }),
-    health,
-    providerSetup,
-    ...repositoryEffectiveConfigs(repositoryConfigs),
-    hostedRepositories: hostedPool.repositories,
+  const repositoryReadiness = resolveWorkspaceRepositoryReadiness(data, {
     gatewayAccounts,
-    gatewayReadiness,
-    runtimeReleases: data.runtimeReleases ?? null,
     providerSecretCheckFailedRepositoryFullName:
       providerSecretCheckFailedRepositoryFullName || null,
   });
