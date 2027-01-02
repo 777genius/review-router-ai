@@ -12,7 +12,8 @@ export type ScmCapability =
   | "automaticAppRegistration"
   | "workflowProvisioning"
   | "gatewayOnlyReview"
-  | "installationScopedReview";
+  | "installationScopedReview"
+  | "reviewRiskBanner";
 
 export type ScmRepositoryRef = {
   readonly fullName: string;
@@ -75,6 +76,7 @@ export const scmProviderCapabilities: Readonly<
     workflowProvisioning: true,
     gatewayOnlyReview: false,
     installationScopedReview: true,
+    reviewRiskBanner: true,
   }),
   gitlab: Object.freeze({
     managedReview: true,
@@ -89,6 +91,7 @@ export const scmProviderCapabilities: Readonly<
     workflowProvisioning: false,
     gatewayOnlyReview: true,
     installationScopedReview: false,
+    reviewRiskBanner: false,
   }),
 });
 
