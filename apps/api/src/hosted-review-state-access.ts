@@ -238,7 +238,7 @@ export function authorizeHostedReviewStateScope(input: {
     binding.pool.authzEpoch !== grant.authzEpoch ||
     repository.id !== grant.repositoryConnectionId ||
     repository.workspaceId !== grant.workspaceId ||
-    !scmProviderCapability(repository.provider, "workflowProvisioning") ||
+    !scmProviderCapability(repository.provider, "authoritySourceAccess") ||
     repository.githubRepositoryId === null ||
     !repository.selected ||
     repository.archived ||

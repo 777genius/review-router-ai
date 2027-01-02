@@ -1,4 +1,4 @@
-import { scmProviderCapability } from "@reviewrouter/shared/scm";
+import { scmProviderCapability, isScmProvider } from "@reviewrouter/shared/scm";
 import { isRelatedTargetReleaseAttested } from "./review-related-target-release-proof";
 import type { QualifiedRelatedTargetCapabilitiesV2 } from "./review-related-target-capability";
 import { createHash } from "node:crypto";
@@ -150,13 +150,13 @@ function createRelatedTargetPreparation(
       });
       const preflightGithub = scmProviderCapability(
         preflightScm?.provider,
-        "workflowProvisioning",
+        "relatedTargetCheckoutSource",
       )
         ? await input.authority.readCheckoutTarget(input.prisma, authorization)
         : null;
       const preflightGitlab = scmProviderCapability(
         preflightScm?.provider,
-        "gatewayOnlyReview",
+        "relatedTargetRuntimeSource",
       )
         ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
         : null;
@@ -265,18 +265,13 @@ function createRelatedTargetPreparation(
     const scm = await input.prisma.scmRepositoryIdentity.findUnique({
       where: { scmRepositoryIdentityId: scope.scmRepositoryIdentityId },
     });
-    if (
-      scm === null ||
-      (!scmProviderCapability(scm.provider, "workflowProvisioning") &&
-        !scmProviderCapability(scm.provider, "gatewayOnlyReview"))
-    )
-      return deny();
+    if (scm === null || !isScmProvider(scm.provider)) return deny();
     const source = input.sourceForProvider(scm.provider);
     if (!source || source.provider !== scm.provider) return deny();
-    const github = scmProviderCapability(scm.provider, "workflowProvisioning")
+    const github = scmProviderCapability(scm.provider, "relatedTargetCheckoutSource")
       ? await input.authority.readCheckoutTarget(input.prisma, authorization)
       : null;
-    const gitlab = scmProviderCapability(scm.provider, "gatewayOnlyReview")
+    const gitlab = scmProviderCapability(scm.provider, "relatedTargetRuntimeSource")
       ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
       : null;
     if ((!github && !gitlab) || (github && gitlab)) return deny();

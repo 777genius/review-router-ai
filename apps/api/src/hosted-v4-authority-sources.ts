@@ -103,7 +103,7 @@ export function createHostedV4AuthoritySources(input: {
       const binding = repository?.hostedCodexBindings[0];
       if (
         !repository ||
-        !scmProviderCapability(repository.provider, "workflowProvisioning") ||
+        !scmProviderCapability(repository.provider, "authoritySourceAccess") ||
         !repository.githubRepositoryId ||
         !repository.installation ||
         !binding ||

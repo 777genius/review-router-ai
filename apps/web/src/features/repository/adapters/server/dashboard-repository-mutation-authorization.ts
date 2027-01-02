@@ -22,12 +22,12 @@ export async function assertDashboardScmRepositoryConfigMutationAllowed(
         repositoryId: original.id,
       });
       assertRepositoryConfigMutable(current);
-      if (!scmProviderCapability(current.provider, "gatewayOnlyReview"))
+      if (!scmProviderCapability(current.provider, "managedReviewSetup"))
         throw new Error("dashboard_action_stale");
       return current as Extract<DashboardRepository, { provider: "gitlab" }>;
     },
   });
-  if (scmProviderCapability(repository.provider, "gatewayOnlyReview")) {
+  if (scmProviderCapability(repository.provider, "managedReviewSetup")) {
     // A Basic token installation can also be active. Only a completed project
     // setup may use workspace credentials and scheduling controls.
     const receipt = await getPrisma().gitLabProjectProvisioning.findFirst({

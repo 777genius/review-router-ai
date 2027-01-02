@@ -80,7 +80,7 @@ export function createProviderDraftDispatchGate(dependencies: {
     const input = { intent, ...(signal ? { signal } : {}) };
     const provider = await dependencies.provider(input);
     signal?.throwIfAborted();
-    return scmProviderCapability(provider, "gatewayOnlyReview")
+    return scmProviderCapability(provider, "gatewayPublicationPayloads")
       ? dependencies.gitlab(input)
       : dependencies.github(intent, signal);
   };

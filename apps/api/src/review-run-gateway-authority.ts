@@ -91,7 +91,7 @@ export function createReviewRunGatewayAuthority(
     });
     if (
       !identity ||
-      !scmProviderCapability(identity.provider, "workflowProvisioning") ||
+      !scmProviderCapability(identity.provider, "authoritySourceAccess") ||
       identity.normalizedSourceBaseUrl !== "https://github.com" ||
       identity.currentWorkspaceId !== authorization.workspaceId ||
       identity.currentRepositoryConnectionId !==

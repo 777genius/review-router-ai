@@ -1,4 +1,4 @@
-import { scmProviderCapability } from "@reviewrouter/shared/scm";
+import { scmProviderCapability, isScmProvider } from "@reviewrouter/shared/scm";
 import type { NextAuthOptions } from "next-auth";
 import { randomUUID } from "node:crypto";
 import GitHubProvider from "next-auth/providers/github";
@@ -42,11 +42,7 @@ export const authOptions: NextAuthOptions = {
   events: {
     async signIn(message) {
       const account = message.account;
-      if (
-        !account ||
-        (!scmProviderCapability(account.provider, "workflowProvisioning") &&
-          !scmProviderCapability(account.provider, "gatewayOnlyReview"))
-      ) {
+      if (!account || !isScmProvider(account.provider)) {
         return;
       }
       const prisma = getPrisma();

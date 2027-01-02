@@ -163,7 +163,9 @@ export async function verifyRelatedTargetContextLive(
       if (!observation) return false;
       if (target.isResolved) continue;
       let path: string | null, line: number | null, current: number | null;
-      if (scmProviderCapability(source.provider, "gatewayOnlyReview")) {
+      if (
+        scmProviderCapability(source.provider, "relatedTargetRuntimeSource")
+      ) {
         const p = (
           observation as {
             position?: {

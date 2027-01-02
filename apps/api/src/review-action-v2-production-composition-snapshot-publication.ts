@@ -1,4 +1,4 @@
-import { scmProviderCapability } from "@reviewrouter/shared/scm";
+import { scmProviderCapability, isScmProvider } from "@reviewrouter/shared/scm";
 import { createApiPublicationLifecycleFacts } from "./review-publication-lifecycle-facts";
 import { assertReviewRunCompanionDispatchEvidence } from "./review-lifecycle-verification.js";
 import {
@@ -233,11 +233,7 @@ export function composeReviewActionV2SnapshotPublicationRoutes(input: {
         },
         select: { provider: true },
       });
-      if (
-        !repository ||
-        (!scmProviderCapability(repository.provider, "workflowProvisioning") &&
-          !scmProviderCapability(repository.provider, "gatewayOnlyReview"))
-      )
+      if (!repository || !isScmProvider(repository.provider))
         throw new Error("review_publication_provider_unavailable");
       return repository.provider;
     },

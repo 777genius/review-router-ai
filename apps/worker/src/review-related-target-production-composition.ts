@@ -45,7 +45,7 @@ export function composeProductionRelatedTargetPublication(
           qualifiedCapabilityDigests: relatedTargetAgentCapabilityDigestsV1,
         }),
         sourceForProvider: (provider) =>
-          scmProviderCapability(provider, "gatewayOnlyReview")
+          scmProviderCapability(provider, "relatedTargetRuntimeSource")
             ? input.gitlabSource
             : null,
       }),

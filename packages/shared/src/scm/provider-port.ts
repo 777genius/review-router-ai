@@ -18,7 +18,12 @@ export type ScmCapability =
   | "githubInstallationSecrets"
   | "repositoryStars"
   | "reviewPauseControl"
-  | "setupPullRequestRefresh";
+  | "setupPullRequestRefresh"
+  | "gatewayReviewDispatch"
+  | "gatewayPublicationPayloads"
+  | "relatedTargetCheckoutSource"
+  | "relatedTargetRuntimeSource"
+  | "authoritySourceAccess";
 
 export type ScmRepositoryRef = {
   readonly fullName: string;
@@ -87,6 +92,11 @@ export const scmProviderCapabilities: Readonly<
     repositoryStars: true,
     reviewPauseControl: true,
     setupPullRequestRefresh: true,
+    gatewayReviewDispatch: false,
+    gatewayPublicationPayloads: false,
+    relatedTargetCheckoutSource: true,
+    relatedTargetRuntimeSource: false,
+    authoritySourceAccess: true,
   }),
   gitlab: Object.freeze({
     managedReview: true,
@@ -107,6 +117,11 @@ export const scmProviderCapabilities: Readonly<
     repositoryStars: false,
     reviewPauseControl: false,
     setupPullRequestRefresh: false,
+    gatewayReviewDispatch: true,
+    gatewayPublicationPayloads: true,
+    relatedTargetCheckoutSource: false,
+    relatedTargetRuntimeSource: true,
+    authoritySourceAccess: false,
   }),
 });
 

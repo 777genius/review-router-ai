@@ -117,7 +117,7 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
   }
 
   async publishReview(plan: ReviewPublicationPlan) {
-    if (!scmProviderCapability(plan.target.provider, "gatewayOnlyReview")) {
+    if (!scmProviderCapability(plan.target.provider, "managedReviewSetup")) {
       throw new Error("gitlab_review_publisher_target_invalid");
     }
 

@@ -163,13 +163,13 @@ export function createStagedFindingPairLease(
     });
     const github = scmProviderCapability(
       identity?.provider,
-      "workflowProvisioning",
+      "relatedTargetCheckoutSource",
     )
       ? await input.authority.readCheckoutTarget(input.prisma, authorization)
       : null;
     const gitlab = scmProviderCapability(
       identity?.provider,
-      "gatewayOnlyReview",
+      "relatedTargetRuntimeSource",
     )
       ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
       : null;

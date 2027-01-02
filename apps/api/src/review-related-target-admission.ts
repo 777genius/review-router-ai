@@ -1,4 +1,4 @@
-import { scmProviderCapability } from "@reviewrouter/shared/scm";
+import { scmProviderCapability, isScmProvider } from "@reviewrouter/shared/scm";
 import { isRelatedTargetReleaseAttested } from "./review-related-target-release-proof";
 import type { QualifiedRelatedTargetCapabilitiesV2 } from "./review-related-target-capability";
 import { createHash } from "node:crypto";
@@ -295,13 +295,13 @@ export function createRelatedTargetAdmission(
     });
     const github = scmProviderCapability(
       scmIdentity?.provider,
-      "workflowProvisioning",
+      "relatedTargetCheckoutSource",
     )
       ? await input.authority.readCheckoutTarget(input.prisma, authorization)
       : null;
     const gitlab = scmProviderCapability(
       scmIdentity?.provider,
-      "gatewayOnlyReview",
+      "relatedTargetRuntimeSource",
     )
       ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
       : null;
@@ -309,8 +309,7 @@ export function createRelatedTargetAdmission(
       (!github && !gitlab) ||
       (github && gitlab) ||
       scmIdentity === null ||
-      (!scmProviderCapability(scmIdentity.provider, "workflowProvisioning") &&
-        !scmProviderCapability(scmIdentity.provider, "gatewayOnlyReview"))
+      !isScmProvider(scmIdentity.provider)
     )
       return denied();
     const source = input.sourceForProvider(scmIdentity.provider);

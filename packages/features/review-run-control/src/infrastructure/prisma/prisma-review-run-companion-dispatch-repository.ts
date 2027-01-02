@@ -313,7 +313,7 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
           now,
           executionDeadlineAt: execution.executionDeadlineAt,
           relatedTargetRequired:
-            scmProviderCapability(scmIdentity.provider, "gatewayOnlyReview") &&
+            scmProviderCapability(scmIdentity.provider, "managedReviewSetup") &&
             release.relatedTargetProfile != null,
         },
       );
