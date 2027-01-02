@@ -268,10 +268,16 @@ function createRelatedTargetPreparation(
     if (scm === null || !isScmProvider(scm.provider)) return deny();
     const source = input.sourceForProvider(scm.provider);
     if (!source || source.provider !== scm.provider) return deny();
-    const github = scmProviderCapability(scm.provider, "relatedTargetCheckoutSource")
+    const github = scmProviderCapability(
+      scm.provider,
+      "relatedTargetCheckoutSource",
+    )
       ? await input.authority.readCheckoutTarget(input.prisma, authorization)
       : null;
-    const gitlab = scmProviderCapability(scm.provider, "relatedTargetRuntimeSource")
+    const gitlab = scmProviderCapability(
+      scm.provider,
+      "relatedTargetRuntimeSource",
+    )
       ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
       : null;
     if ((!github && !gitlab) || (github && gitlab)) return deny();

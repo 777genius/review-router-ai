@@ -194,7 +194,10 @@ export function createRelatedTargetEvidenceGuard(
       )
         ? await input.authority.readCheckoutTarget(input.prisma, auth)
         : null;
-      const gitlab = scmProviderCapability(scm?.provider, "relatedTargetRuntimeSource")
+      const gitlab = scmProviderCapability(
+        scm?.provider,
+        "relatedTargetRuntimeSource",
+      )
         ? await readGitLabRuntimeTarget(input.prisma, auth, input.env)
         : null;
       if ((!github && !gitlab) || (github && gitlab)) return false;

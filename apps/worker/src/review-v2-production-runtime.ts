@@ -364,7 +364,12 @@ export function createProductionReviewV2WorkerRuntime(input: {
           },
           select: { provider: true },
         });
-        if (scmProviderCapability(repository?.provider, "gatewayPublicationPayloads"))
+        if (
+          scmProviderCapability(
+            repository?.provider,
+            "gatewayPublicationPayloads",
+          )
+        )
           return gitlabLiveLifecycle
             ? gitlabLiveLifecycle.resolve(scope)
             : { status: LiveReviewPublicationLifecycleStatus.Unavailable };
