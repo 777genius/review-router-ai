@@ -14,7 +14,9 @@ describe("GitLabConnectButton", () => {
 
     const link = screen.getByRole("link", { name: /Connect GitLab/i });
 
-    expect(link.getAttribute("href")).toBe("/account/repositories");
+    expect(link.getAttribute("href")).toBe(
+      "/account/repositories?source=gitlab",
+    );
     expect(screen.queryByText("In development")).toBeNull();
   });
 });

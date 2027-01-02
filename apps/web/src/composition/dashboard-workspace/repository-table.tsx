@@ -172,13 +172,15 @@ export function RepositoryTable({
               Repository providers
             </p>
             <div className="flex flex-wrap items-center gap-2">
-              {gitLabAccess === "not_connected" ? (
+              {gitLabAccess ? (
                 <LinkButton
-                  href="/account/repositories"
+                  href="/account/repositories?source=gitlab"
                   variant="ghost"
                   size="sm"
                 >
-                  Connect GitLab
+                  {gitLabAccess === "not_connected"
+                    ? "Connect GitLab"
+                    : "Manage GitLab connection"}
                 </LinkButton>
               ) : null}
               {canRefresh ? (

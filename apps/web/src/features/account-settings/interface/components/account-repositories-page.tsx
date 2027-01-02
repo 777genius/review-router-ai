@@ -1,4 +1,12 @@
-import { Badge, LinkButton } from "@reviewrouter/ui";
+import Link from "next/link";
+import {
+  Badge,
+  LinkButton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@reviewrouter/ui";
 import {
   getDashboardMutationStatus,
   getDashboardSignedInActor,
@@ -91,6 +99,11 @@ export async function AccountRepositoriesPage({
   const now = new Date();
   const appInstallUrl = getGitHubAppInstallUrl();
   const enabled = mutations.enabled && isGitHubAuthConfigured();
+  const requestedSource =
+    typeof params?.source === "string" ? params.source : "";
+  const selectedSource =
+    facts.find((entry) => entry.provider === requestedSource)?.provider ??
+    facts[0]?.provider;
   return (
     <>
       <AccountPageHeader
@@ -118,88 +131,114 @@ export async function AccountRepositoriesPage({
           Sign in again
         </LinkButton>
       ) : null}
-      {facts.map((entry) => {
-        const github = entry.provider === "github";
-        const state = describeAccountSourceStatus(
-          entry,
-          github ? githubConnection.state : null,
-        );
-        const hasInstallation = entry.installations > 0;
-        return (
-          <section
-            key={entry.provider}
-            id={entry.provider}
-            aria-labelledby={`${entry.provider}-title`}
-            className="scroll-mt-24 space-y-4 border-t border-cyan-200/10 pt-8 first-of-type:border-t-0 first-of-type:pt-0"
-          >
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3
-                  id={`${entry.provider}-title`}
-                  className="text-xl font-semibold text-cyan-50"
-                >
-                  {providerLabels[entry.provider]}
-                </h3>
-                <Badge size="xs" tone={state.tone}>
-                  {!github && gitlabConnection && !hasInstallation
-                    ? "No installed repositories"
-                    : state.label}
-                </Badge>
-              </div>
-              <p className="text-sm leading-6 text-slate-300">
-                {describeSourceFacts(entry, now)}
-              </p>
-              {github ? (
-                <p className="text-sm leading-6 text-slate-300 [overflow-wrap:anywhere]">
-                  {githubConsentCopy(
-                    githubConnection.state,
-                    githubConnection.login,
-                    hasInstallation,
-                  )}
-                </p>
-              ) : null}
-            </div>
-            {github ? (
-              <>
-                <GitHubConsentControls
-                  revision={githubConnection.revision}
-                  state={githubConnection.state}
-                  enabled={enabled}
-                />
-                {appInstallUrl ? (
-                  <div>
-                    <LinkButton
-                      href={appInstallUrl}
-                      variant="outline"
-                      size="sm"
-                    >
-                      Manage GitHub App access
-                    </LinkButton>
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <div className="space-y-4">
-                {gitlabConnection ? (
-                  <GitLabAccountControls
-                    connection={gitlabConnection}
-                    enabled={mutations.enabled}
+      {selectedSource ? (
+        <Tabs value={selectedSource} className="gap-8">
+          <TabsList aria-label="Repository sources">
+            {facts.map((entry) => (
+              <TabsTrigger
+                key={entry.provider}
+                value={entry.provider}
+                nativeButton={false}
+                render={
+                  <Link
+                    href={`/account/repositories?source=${entry.provider}`}
+                    scroll={false}
                   />
-                ) : null}
-                {gitLabInstancesConfiguration(actor.userId) ? (
-                  <LinkButton
-                    href="/setup/gitlab/instance"
-                    variant="outline"
-                    size="sm"
-                  >
-                    Connect your own GitLab
-                  </LinkButton>
-                ) : null}
-              </div>
-            )}
-          </section>
-        );
-      })}
+                }
+              >
+                {providerLabels[entry.provider]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {facts.map((entry) => {
+            const github = entry.provider === "github";
+            const state = describeAccountSourceStatus(
+              entry,
+              github ? githubConnection.state : null,
+            );
+            const hasInstallation = entry.installations > 0;
+            return (
+              <TabsContent
+                key={entry.provider}
+                value={entry.provider}
+                className="space-y-4"
+              >
+                <section
+                  id={entry.provider}
+                  aria-labelledby={`${entry.provider}-title`}
+                  className="scroll-mt-24 space-y-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3
+                        id={`${entry.provider}-title`}
+                        className="text-xl font-semibold text-cyan-50"
+                      >
+                        {providerLabels[entry.provider]}
+                      </h3>
+                      <Badge size="xs" tone={state.tone}>
+                        {!github && gitlabConnection && !hasInstallation
+                          ? "No installed repositories"
+                          : state.label}
+                      </Badge>
+                    </div>
+                    <p className="text-sm leading-6 text-slate-300">
+                      {describeSourceFacts(entry, now)}
+                    </p>
+                    {github ? (
+                      <p className="text-sm leading-6 text-slate-300 [overflow-wrap:anywhere]">
+                        {githubConsentCopy(
+                          githubConnection.state,
+                          githubConnection.login,
+                          hasInstallation,
+                        )}
+                      </p>
+                    ) : null}
+                  </div>
+                  {github ? (
+                    <>
+                      <GitHubConsentControls
+                        revision={githubConnection.revision}
+                        state={githubConnection.state}
+                        enabled={enabled}
+                      />
+                      {appInstallUrl ? (
+                        <div>
+                          <LinkButton
+                            href={appInstallUrl}
+                            variant="outline"
+                            size="sm"
+                          >
+                            Manage GitHub App access
+                          </LinkButton>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : (
+                    <div className="space-y-4">
+                      {gitlabConnection ? (
+                        <GitLabAccountControls
+                          connection={gitlabConnection}
+                          enabled={mutations.enabled}
+                        />
+                      ) : null}
+                      {gitLabInstancesConfiguration(actor.userId) ? (
+                        <LinkButton
+                          href="/setup/gitlab/instance"
+                          variant="outline"
+                          size="sm"
+                        >
+                          Connect your own GitLab
+                        </LinkButton>
+                      ) : null}
+                    </div>
+                  )}
+                </section>
+              </TabsContent>
+            );
+          })}
+        </Tabs>
+      ) : null}
       <div className="space-y-3 border-t border-cyan-200/10 pt-8">
         <LinkButton href="/dashboard" variant="outline">
           Choose repositories
