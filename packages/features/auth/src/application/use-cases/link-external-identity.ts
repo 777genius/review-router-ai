@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import type { ExternalIdentity } from "../../domain/external-identity";
 import type { UserRepositoryPort } from "../ports/user-repository-port";
@@ -15,7 +15,7 @@ export async function linkExternalIdentity(
 ): Promise<NativeIdentityLinkResult> {
   const principal = await dependencies.users.upsertExternalIdentity(identity);
   await dependencies.memberships?.ensurePersonalWorkspaceOwner(principal);
-  if (isGithubProvider(identity.provider)) {
+  if (scmProviderCapability(identity.provider, "workflowProvisioning")) {
     await dependencies.memberships?.ensureGitHubUserInstallationWorkspaceOwners(
       principal,
     );

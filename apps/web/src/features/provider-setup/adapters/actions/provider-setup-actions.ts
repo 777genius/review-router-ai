@@ -1,6 +1,6 @@
 "use server";
 
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { assertDashboardScmRepositoryConfigMutationAllowed as assertDashboardRepositoryConfigMutationAllowed } from "../../../repository/server";
 
 import { z } from "zod";
@@ -589,7 +589,7 @@ function batchAuthority(
 ) {
   return (
     authorized.allowed.find(({ repository }) =>
-      isGitLabProvider(repository.provider),
+      scmProviderCapability(repository.provider, "gatewayOnlyReview"),
     ) ?? authorized.allowed[0]
   );
 }

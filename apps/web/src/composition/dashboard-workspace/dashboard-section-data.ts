@@ -1,4 +1,4 @@
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   inspectConfiguredRuntimeMigrationTarget,
   resolveWorkflowPublicApiUrl,
@@ -342,7 +342,7 @@ export async function loadDashboardSectionData(
       : new Map();
   const presentedRepositories = visibleRepositories.map((repository) => {
     if (
-      !isGitLabProvider(repository.provider) ||
+      !scmProviderCapability(repository.provider, "gatewayOnlyReview") ||
       !("gitLabReviewSetupStatus" in repository)
     )
       return repository;

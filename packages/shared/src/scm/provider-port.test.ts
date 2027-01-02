@@ -28,7 +28,7 @@ describe("ScmProviderPort contract", () => {
       installation: { label: "Fake" },
       review: { supportsManagedReview: false },
       publishing: { noteNoun: "note" },
-      links: { repositoryUrl: () => null },
+      links: { repositoryUrl: () => null, blobUrl: () => null },
     };
     expect(isScmProviderPort(fake)).toBe(true);
     expect(isScmProviderPort({ ...fake, capabilities: {} })).toBe(false);

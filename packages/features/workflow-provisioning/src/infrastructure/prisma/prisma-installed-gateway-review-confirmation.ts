@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { App } from "@octokit/app";
 import { request as githubRequest } from "@octokit/request";
 import { createHash, randomUUID } from "node:crypto";
@@ -111,7 +111,7 @@ export function createInstalledGatewayReviewConfirmation(input: {
         });
         if (
           !identity ||
-          !isGithubProvider(identity.provider) ||
+          !scmProviderCapability(identity.provider, "workflowProvisioning") ||
           identity.currentWorkspaceId !== command.workspaceId ||
           identity.currentRepositoryConnectionId !== command.repositoryId ||
           identity.externalRepositoryId !== repository.externalRepositoryId ||

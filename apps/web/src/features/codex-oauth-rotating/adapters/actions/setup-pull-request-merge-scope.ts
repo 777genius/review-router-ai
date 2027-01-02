@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { getPrisma } from "../../../../platform/database/prisma";
 import {
   classifySetupPullRequestHead,
@@ -70,7 +70,7 @@ export async function loadConfirmedSetupScope(
     throw new Error("repository_not_found");
   }
   if (
-    !isGithubProvider(repository.provider) ||
+    !scmProviderCapability(repository.provider, "workflowProvisioning") ||
     !repository.githubRepositoryId ||
     !repository.installation ||
     !repository.installationId

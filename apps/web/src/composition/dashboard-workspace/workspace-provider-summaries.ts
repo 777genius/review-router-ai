@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { savedProviderIdentity } from "../../features/account-gateway/server";
 import { apiKeyProviders } from "@reviewrouter/features-review-providers";
 import type { UserCiSecretAuthMode } from "@reviewrouter/features-review-config/workspace-provider-profile";
@@ -28,7 +28,8 @@ function findInstallationForRepository(
   workspace: DashboardWorkspace,
   repository: DashboardWorkspaceData["repositories"][number],
 ): DashboardInstallation | undefined {
-  if (!isGithubProvider(repository.provider)) return undefined;
+  if (!scmProviderCapability(repository.provider, "workflowProvisioning"))
+    return undefined;
 
   const owner = repository.fullName.split("/")[0]?.toLowerCase();
   return (
@@ -58,7 +59,7 @@ export function repositoryProviderContext(input: {
       ? installation.accountLogin
       : null;
   const rotatingEnabled =
-    isGithubProvider(repository.provider) &&
+    scmProviderCapability(repository.provider, "workflowProvisioning") &&
     isCodexRotatingOAuthAllowedForRepository(repository.fullName);
   return {
     id: repository.id,

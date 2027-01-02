@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type {
   HostedV4AuthoritySources,
@@ -103,7 +103,7 @@ export function createHostedV4AuthoritySources(input: {
       const binding = repository?.hostedCodexBindings[0];
       if (
         !repository ||
-        !isGithubProvider(repository.provider) ||
+        !scmProviderCapability(repository.provider, "workflowProvisioning") ||
         !repository.githubRepositoryId ||
         !repository.installation ||
         !binding ||

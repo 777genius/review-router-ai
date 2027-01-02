@@ -1,4 +1,4 @@
-import { isGitLabProvider, isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { isRelatedTargetReleaseAttested } from "./review-related-target-release-proof";
 import type { QualifiedRelatedTargetCapabilitiesV2 } from "./review-related-target-capability";
 import { createHash } from "node:crypto";
@@ -148,10 +148,16 @@ function createRelatedTargetPreparation(
           scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
         },
       });
-      const preflightGithub = isGithubProvider(preflightScm?.provider)
+      const preflightGithub = scmProviderCapability(
+        preflightScm?.provider,
+        "workflowProvisioning",
+      )
         ? await input.authority.readCheckoutTarget(input.prisma, authorization)
         : null;
-      const preflightGitlab = isGitLabProvider(preflightScm?.provider)
+      const preflightGitlab = scmProviderCapability(
+        preflightScm?.provider,
+        "gatewayOnlyReview",
+      )
         ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
         : null;
       if (
@@ -261,15 +267,16 @@ function createRelatedTargetPreparation(
     });
     if (
       scm === null ||
-      (!isGithubProvider(scm.provider) && !isGitLabProvider(scm.provider))
+      (!scmProviderCapability(scm.provider, "workflowProvisioning") &&
+        !scmProviderCapability(scm.provider, "gatewayOnlyReview"))
     )
       return deny();
     const source = input.sourceForProvider(scm.provider);
     if (!source || source.provider !== scm.provider) return deny();
-    const github = isGithubProvider(scm.provider)
+    const github = scmProviderCapability(scm.provider, "workflowProvisioning")
       ? await input.authority.readCheckoutTarget(input.prisma, authorization)
       : null;
-    const gitlab = isGitLabProvider(scm.provider)
+    const gitlab = scmProviderCapability(scm.provider, "gatewayOnlyReview")
       ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
       : null;
     if ((!github && !gitlab) || (github && gitlab)) return deny();

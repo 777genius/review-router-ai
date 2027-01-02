@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { App } from "@octokit/app";
 import {
   isSafeGitHubBranchName,
@@ -410,7 +410,7 @@ export class GitHubActionsReviewRequestedDispatchGateway implements ReviewReques
       !repository ||
       repository.workspaceId !== intent.workspaceId ||
       repository.scmRepositoryIdentityId !== intent.scmRepositoryIdentityId ||
-      !isGithubProvider(repository.provider) ||
+      !scmProviderCapability(repository.provider, "workflowProvisioning") ||
       repository.defaultBranch.length === 0 ||
       repository.defaultBranch.trim() !== repository.defaultBranch ||
       !repository.selected ||

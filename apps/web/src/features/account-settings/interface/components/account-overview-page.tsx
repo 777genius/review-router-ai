@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import {
   getDashboardMutationStatus,
@@ -75,7 +75,9 @@ export async function AccountOverviewPage(): Promise<React.ReactElement | null> 
           {facts.map((entry) => {
             const state = describeAccountSourceStatus(
               entry,
-              isGithubProvider(entry.provider) ? githubConnection.state : null,
+              scmProviderCapability(entry.provider, "workflowProvisioning")
+                ? githubConnection.state
+                : null,
             );
             return (
               <AccountRow

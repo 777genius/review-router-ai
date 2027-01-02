@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@prisma/client";
 import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import type {
@@ -13,7 +13,10 @@ export class PrismaWorkspaceMembershipRepository implements WorkspaceMembershipR
   async ensurePersonalWorkspaceOwner(
     principal: NativeIdentityLinkResult,
   ): Promise<WorkspaceMembership> {
-    const githubLogin = isGithubProvider(principal.provider)
+    const githubLogin = scmProviderCapability(
+      principal.provider,
+      "workflowProvisioning",
+    )
       ? (principal.githubLogin ?? null)
       : null;
     return this.prisma.$transaction((transaction) =>
@@ -28,7 +31,10 @@ export class PrismaWorkspaceMembershipRepository implements WorkspaceMembershipR
   async ensureGitHubUserInstallationWorkspaceOwners(
     principal: NativeIdentityLinkResult,
   ): Promise<readonly WorkspaceMembership[]> {
-    if (!isGithubProvider(principal.provider) || !principal.githubLogin) {
+    if (
+      !scmProviderCapability(principal.provider, "workflowProvisioning") ||
+      !principal.githubLogin
+    ) {
       return [];
     }
     const installations = await this.prisma.gitHubInstallation.findMany({

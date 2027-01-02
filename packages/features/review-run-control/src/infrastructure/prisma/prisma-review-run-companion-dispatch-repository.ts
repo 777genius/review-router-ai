@@ -1,4 +1,4 @@
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   createHash,
   randomBytes,
@@ -313,7 +313,7 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
           now,
           executionDeadlineAt: execution.executionDeadlineAt,
           relatedTargetRequired:
-            isGitLabProvider(scmIdentity.provider) &&
+            scmProviderCapability(scmIdentity.provider, "gatewayOnlyReview") &&
             release.relatedTargetProfile != null,
         },
       );

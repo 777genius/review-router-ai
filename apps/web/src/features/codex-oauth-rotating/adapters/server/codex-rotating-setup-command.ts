@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type { CodexRotatingInstallerArgument } from "@reviewrouter/features-provider-setup";
 import {
@@ -84,7 +84,7 @@ export function assertCodexRotatingSetupRepository(
   repository: CodexRotatingSetupRepository,
 ): void {
   if (
-    !isGithubProvider(repository.provider) ||
+    !scmProviderCapability(repository.provider, "workflowProvisioning") ||
     !repository.githubRepositoryId
   ) {
     throw new Error("repository_not_found");

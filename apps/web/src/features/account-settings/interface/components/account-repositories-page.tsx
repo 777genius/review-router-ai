@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import Link from "next/link";
 import {
   Badge,
@@ -152,7 +152,10 @@ export async function AccountRepositoriesPage({
             ))}
           </TabsList>
           {facts.map((entry) => {
-            const github = isGithubProvider(entry.provider);
+            const github = scmProviderCapability(
+              entry.provider,
+              "workflowProvisioning",
+            );
             const state = describeAccountSourceStatus(
               entry,
               github ? githubConnection.state : null,

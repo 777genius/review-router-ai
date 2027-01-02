@@ -1,4 +1,4 @@
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   ReviewV2PublicationPayloadKind,
   type ReviewV2PublicationPayload,
@@ -227,7 +227,7 @@ function buildCatalog(
     utf8ByteLength: (value: string) => Buffer.byteLength(value, "utf8"),
   };
   const rendered = renderCanonicalReviewPublication(renderInput, primitives);
-  const gitlab = isGitLabProvider(provider)
+  const gitlab = scmProviderCapability(provider, "gatewayOnlyReview")
     ? renderCanonicalGitLabReviewPublication(renderInput, primitives)
     : null;
   const summary: PayloadOfKind<ReviewV2PublicationPayloadKind.Summary> = {

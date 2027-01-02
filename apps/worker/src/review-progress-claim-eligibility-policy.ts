@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { Prisma } from "@prisma/client";
 import type { ClaimedReviewProgress } from "./review-progress-store";
 
@@ -47,7 +47,7 @@ export function isPublishableGitHubRepository(
     installationStatus === "active" &&
     repository.selected === true &&
     repository.archived === false &&
-    isGithubProvider(repository.provider)
+    scmProviderCapability(repository.provider, "workflowProvisioning")
   );
 }
 

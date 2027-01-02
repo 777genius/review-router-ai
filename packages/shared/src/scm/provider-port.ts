@@ -35,8 +35,17 @@ export interface ScmPublishingPort {
   readonly noteNoun: "comment" | "note";
 }
 
+export type ScmBlobUrlInput = {
+  readonly repositoryFullName: string;
+  readonly sourceBaseUrl?: string | null;
+  readonly sha: string;
+  readonly filePath: string;
+  readonly line?: number;
+};
+
 export interface ScmLinksPort {
   readonly repositoryUrl: (repository: ScmRepositoryRef) => string | null;
+  readonly blobUrl: (input: ScmBlobUrlInput) => string | null;
 }
 
 export interface ScmProviderPort {
@@ -107,6 +116,7 @@ export function isScmProviderPort(value: unknown): value is ScmProviderPort {
     ) &&
     typeof port.repository?.repositoryUrl === "function" &&
     typeof port.links?.repositoryUrl === "function" &&
+    typeof port.links?.blobUrl === "function" &&
     typeof port.installation?.label === "string" &&
     typeof port.review?.supportsManagedReview === "boolean" &&
     (port.publishing?.noteNoun === "comment" ||

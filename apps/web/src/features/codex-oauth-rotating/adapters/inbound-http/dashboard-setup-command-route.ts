@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { NextResponse } from "next/server";
 import { assertDashboardRepositoryMutationAllowed } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
@@ -48,7 +48,7 @@ export async function handleDashboardSetupCommandPost(
       throw new Error("repository_not_found");
     }
     if (
-      !isGithubProvider(repository.provider) ||
+      !scmProviderCapability(repository.provider, "workflowProvisioning") ||
       !repository.githubRepositoryId ||
       !repository.installation
     ) {

@@ -1,4 +1,4 @@
-import { isGitLabProvider, isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type {
   ReviewRequestedDispatchGatewayPort,
@@ -131,9 +131,11 @@ export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGa
       identity.externalRepositoryId !== repository.externalRepositoryId
     )
       throw new Error("review_requested_dispatch_repository_unavailable");
-    if (isGithubProvider(repository.provider)) return "github";
+    if (scmProviderCapability(repository.provider, "workflowProvisioning"))
+      return "github";
     // The GitLab gateway resolves the repository's instance itself.
-    if (isGitLabProvider(repository.provider)) return "gitlab";
+    if (scmProviderCapability(repository.provider, "gatewayOnlyReview"))
+      return "gitlab";
     throw new Error("review_requested_dispatch_provider_unsupported");
   }
 }

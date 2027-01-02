@@ -215,11 +215,7 @@ import {
   type ContextReuseProducerReleaseQueryPort,
   type ReviewV2ContextReusePublicationGuardPort,
 } from "./review-v2-context-reuse-publication-guard";
-import {
-  gitLabDotCom,
-  isGitLabProvider,
-  isGithubProvider,
-} from "@reviewrouter/shared/scm";
+import { gitLabDotCom, scmProviderCapability } from "@reviewrouter/shared/scm";
 
 export {
   progressOutcome,
@@ -364,7 +360,7 @@ export function createProductionReviewV2WorkerRuntime(input: {
           },
           select: { provider: true },
         });
-        if (isGitLabProvider(repository?.provider))
+        if (scmProviderCapability(repository?.provider, "gatewayOnlyReview"))
           return gitlabLiveLifecycle
             ? gitlabLiveLifecycle.resolve(scope)
             : { status: LiveReviewPublicationLifecycleStatus.Unavailable };
@@ -418,8 +414,8 @@ export function createProductionReviewV2WorkerRuntime(input: {
       });
       if (
         !repository ||
-        (!isGithubProvider(repository.provider) &&
-          !isGitLabProvider(repository.provider))
+        (!scmProviderCapability(repository.provider, "workflowProvisioning") &&
+          !scmProviderCapability(repository.provider, "gatewayOnlyReview"))
       )
         throw new Error("review_publication_provider_unavailable");
       return repository.provider;

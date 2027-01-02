@@ -1,4 +1,4 @@
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { GitLabConnectionDependencies } from "@reviewrouter/features-auth/gitlab-connection";
 import type { GitLabInstance } from "@reviewrouter/shared/scm";
 import { withGitLabConnection } from "@reviewrouter/features-auth/gitlab-connection";
@@ -89,7 +89,7 @@ export async function assertGitLabRepositoryMutationAccess(
       await assertCurrent();
       const current = await dependencies.reload(repository);
       if (
-        !isGitLabProvider(current.provider) ||
+        !scmProviderCapability(current.provider, "gatewayOnlyReview") ||
         current.sourceBaseUrl !== repository.sourceBaseUrl ||
         current.externalRepositoryId !== repository.externalRepositoryId ||
         current.gitlabInstallationId !== repository.gitlabInstallationId ||

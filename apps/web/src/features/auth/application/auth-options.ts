@@ -1,4 +1,4 @@
-import { isGithubProvider, isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { NextAuthOptions } from "next-auth";
 import { randomUUID } from "node:crypto";
 import GitHubProvider from "next-auth/providers/github";
@@ -44,8 +44,8 @@ export const authOptions: NextAuthOptions = {
       const account = message.account;
       if (
         !account ||
-        (!isGithubProvider(account.provider) &&
-          !isGitLabProvider(account.provider))
+        (!scmProviderCapability(account.provider, "workflowProvisioning") &&
+          !scmProviderCapability(account.provider, "gatewayOnlyReview"))
       ) {
         return;
       }
@@ -53,7 +53,7 @@ export const authOptions: NextAuthOptions = {
       const users = new PrismaUserRepository(prisma);
       const memberships = new PrismaWorkspaceMembershipRepository(prisma);
 
-      if (isGithubProvider(account.provider)) {
+      if (scmProviderCapability(account.provider, "workflowProvisioning")) {
         await linkGitHubIdentity(parseNextAuthGitHubProfile(message.profile), {
           users,
           memberships,
@@ -77,11 +77,14 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, profile, account }) {
       if (
         profile &&
-        (isGithubProvider(account?.provider) ||
-          isGitLabProvider(account?.provider))
+        (scmProviderCapability(account?.provider, "workflowProvisioning") ||
+          scmProviderCapability(account?.provider, "gatewayOnlyReview"))
       )
         token.scmSessionId = randomUUID();
-      if (isGithubProvider(account?.provider) && profile) {
+      if (
+        scmProviderCapability(account?.provider, "workflowProvisioning") &&
+        profile
+      ) {
         const identity = parseNextAuthGitHubProfile(profile);
         token.sourceProvider = "github";
         token.externalUserId = identity.githubUserId;
@@ -91,7 +94,10 @@ export const authOptions: NextAuthOptions = {
         token.githubLogin = identity.githubLogin;
         token.githubAvatarUrl = identity.avatarUrl ?? null;
       }
-      if (isGitLabProvider(account?.provider) && profile) {
+      if (
+        scmProviderCapability(account?.provider, "gatewayOnlyReview") &&
+        profile
+      ) {
         const identity = parseNextAuthGitLabProfile(profile);
         token.sourceProvider = "gitlab";
         token.externalUserId = identity.externalUserId;

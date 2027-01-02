@@ -1,4 +1,4 @@
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { RepositorySearchIndexItem } from "../../features/repository/ui";
 import {
   buildRepositorySearchText,
@@ -107,7 +107,7 @@ export function buildRepositoryTableRows({
       visibility: row.repository.visibility,
       state: row.state,
       setupProgressStep: row.setupProgressStep,
-      ...(isGitLabProvider(row.repository.provider)
+      ...(scmProviderCapability(row.repository.provider, "gatewayOnlyReview")
         ? { providerStatus: gitLabRepositoryStatus(row.repository) }
         : {}),
       stargazersCount: row.repository.stargazersCount,

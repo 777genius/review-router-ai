@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   assertAutomaticRuntimeDatabaseRecoveryWitness,
   assertLockedWorkflowAdmissionMatches,
@@ -2651,7 +2651,7 @@ function requireGitHubRepositoryContext(
   repository: CodexRotatingRepositoryContextRow,
 ): GitHubCodexRotatingRepositoryContextRow {
   if (
-    !isGithubProvider(repository.provider) ||
+    !scmProviderCapability(repository.provider, "workflowProvisioning") ||
     !repository.githubRepositoryId ||
     !repository.installation
   ) {

@@ -10,7 +10,7 @@ import { gitLabWebhookConfigurationDigest } from "@reviewrouter/features-auth/gi
 import type { PrismaRepositoryConnectionRepository } from "@reviewrouter/features-repositories";
 import {
   gitLabDotComBaseUrl,
-  isGitLabProvider,
+  scmProviderCapability,
 } from "@reviewrouter/shared/scm";
 import {
   presentGitLabReview,
@@ -67,7 +67,7 @@ export async function projectGitLabManagedRepositoryStatus(
   apiBaseUrl?: string,
 ): Promise<readonly (Repository & GitLabRepositoryReviewFacts)[]> {
   const gitLab = repositories.filter((repository) =>
-    isGitLabProvider(repository.provider),
+    scmProviderCapability(repository.provider, "gatewayOnlyReview"),
   );
   if (gitLab.length === 0) return repositories;
   let facts: readonly Facts[];
@@ -92,7 +92,7 @@ export async function projectGitLabManagedRepositoryStatus(
     `;
   } catch {
     return repositories.map((repository) =>
-      !isGitLabProvider(repository.provider)
+      !scmProviderCapability(repository.provider, "gatewayOnlyReview")
         ? repository
         : {
             ...repository,
@@ -105,7 +105,8 @@ export async function projectGitLabManagedRepositoryStatus(
   }
   const byRepository = new Map(facts.map((fact) => [fact.repositoryId, fact]));
   return repositories.map((repository) => {
-    if (!isGitLabProvider(repository.provider)) return repository;
+    if (!scmProviderCapability(repository.provider, "gatewayOnlyReview"))
+      return repository;
     const fact = byRepository.get(repository.id);
     // Manual Basic projects have no protected-install receipt.
     if (!fact) return repository;

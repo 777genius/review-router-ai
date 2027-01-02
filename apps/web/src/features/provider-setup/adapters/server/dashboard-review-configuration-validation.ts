@@ -1,4 +1,4 @@
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { isGitLabReviewConfigurationCompatible } from "@reviewrouter/features-gitlab-integration/review-presentation";
 import { requiredWorkflowTransport } from "@reviewrouter/features-workflow-provisioning";
 import {
@@ -36,7 +36,7 @@ function assertRepositoryTransportAllowed(
   config: ReviewConfiguration,
 ): void {
   if (
-    isGitLabProvider(repository?.provider) &&
+    scmProviderCapability(repository?.provider, "gatewayOnlyReview") &&
     !isGitLabReviewConfigurationCompatible(config)
   )
     throw new Error("gitlab_provider_incompatible");

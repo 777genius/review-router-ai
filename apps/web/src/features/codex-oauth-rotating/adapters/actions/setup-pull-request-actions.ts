@@ -1,6 +1,6 @@
 "use server";
 
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   WorkflowProvisioningOutcomeError,
   CodexRotatingReviewActionV2Mode,
@@ -133,7 +133,7 @@ async function createSetupPullRequestMutation(
       throw new Error("repository_not_found");
     }
     if (
-      !isGithubProvider(repository.provider) ||
+      !scmProviderCapability(repository.provider, "workflowProvisioning") ||
       !repository.githubRepositoryId ||
       !repository.installation
     ) {

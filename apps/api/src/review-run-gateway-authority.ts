@@ -1,4 +1,4 @@
-import { isGithubProvider, isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
@@ -91,7 +91,7 @@ export function createReviewRunGatewayAuthority(
     });
     if (
       !identity ||
-      !isGithubProvider(identity.provider) ||
+      !scmProviderCapability(identity.provider, "workflowProvisioning") ||
       identity.normalizedSourceBaseUrl !== "https://github.com" ||
       identity.currentWorkspaceId !== authorization.workspaceId ||
       identity.currentRepositoryConnectionId !==
@@ -599,10 +599,16 @@ export function createReviewRunGatewayAuthority(
           scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
         },
       });
-      const github = isGithubProvider(identity?.provider)
+      const github = scmProviderCapability(
+        identity?.provider,
+        "workflowProvisioning",
+      )
         ? await readCheckoutTarget(prisma, authorization)
         : null;
-      const gitlab = isGitLabProvider(identity?.provider)
+      const gitlab = scmProviderCapability(
+        identity?.provider,
+        "gatewayOnlyReview",
+      )
         ? await readGitLabRuntimeTarget(prisma, authorization, input.env)
         : null;
       if ((!github && !gitlab) || signal.aborted) return null;

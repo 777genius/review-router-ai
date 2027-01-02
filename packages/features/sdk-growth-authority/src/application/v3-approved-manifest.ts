@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { AuthorityScope } from "./ports.js";
@@ -351,7 +351,7 @@ export function validateV3ManifestProposal(
   ]);
   if (
     typeof repository.provider !== "string" ||
-    !isGithubProvider(repository.provider) ||
+    !scmProviderCapability(repository.provider, "workflowProvisioning") ||
     repository.repositoryId !== approvedScope.githubRepositoryId ||
     target.pullRequestNumber !== scope.pullRequest
   )

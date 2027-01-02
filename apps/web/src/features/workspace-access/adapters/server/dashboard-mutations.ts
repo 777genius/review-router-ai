@@ -1,4 +1,4 @@
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type {
   GitLabMutationRepository,
   GitLabMutationDependencies,
@@ -170,7 +170,7 @@ export async function assertDashboardRepositoryConfigMutationAllowed(
     await assertWorkspaceMutationAllowedForActor(
       workspaceId,
       actor,
-      !isGitLabProvider(repository.provider),
+      !scmProviderCapability(repository.provider, "gatewayOnlyReview"),
     );
     return withWorkspaceAdminAccess(actor);
   } catch (error) {
@@ -179,7 +179,7 @@ export async function assertDashboardRepositoryConfigMutationAllowed(
     }
   }
 
-  if (isGitLabProvider(repository.provider)) {
+  if (scmProviderCapability(repository.provider, "gatewayOnlyReview")) {
     if (!gitlabDependencies) throw new Error("repository_mutation_forbidden");
     const { assertGitLabRepositoryMutationAccess } =
       await import("./gitlab-repository-mutation-access");

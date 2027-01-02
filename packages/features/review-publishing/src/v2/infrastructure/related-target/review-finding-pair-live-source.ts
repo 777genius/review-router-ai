@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { createHash } from "node:crypto";
 import {
   cleanReviewLifecycleCommentV1,
@@ -131,7 +131,7 @@ export async function readVerifiedFindingPairLiveSource(
       currentPath: string | null,
       originalLine: number | null,
       currentLine: number | null;
-    if (isGithubProvider(input.source.provider)) {
+    if (scmProviderCapability(input.source.provider, "workflowProvisioning")) {
       const o = observation as GitHubObservation;
       // Omitted GraphQL fields are unavailable, not evidence of null.
       if (

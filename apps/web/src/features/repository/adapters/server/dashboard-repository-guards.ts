@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/composition";
 import {
   assertWorkspaceFeatureEntitlement,
@@ -125,7 +125,7 @@ export async function loadDashboardRepository(input: {
       throw new Error("repository_not_found");
     scmRepositoryIdentityVersion = identity.version;
   }
-  if (isGithubProvider(repository.provider)) {
+  if (scmProviderCapability(repository.provider, "workflowProvisioning")) {
     if (
       !repository.githubRepositoryId ||
       !repository.installation ||
@@ -168,7 +168,7 @@ export async function loadDashboardGitHubRepository(
   input: Parameters<typeof loadDashboardRepository>[0],
 ): Promise<DashboardGitHubRepository> {
   const repository = await loadDashboardRepository(input);
-  if (!isGithubProvider(repository.provider))
+  if (!scmProviderCapability(repository.provider, "workflowProvisioning"))
     throw new Error("repository_not_found");
   return repository as DashboardGitHubRepository;
 }
@@ -195,8 +195,8 @@ export function assertDashboardRepositoryBindingUnchanged(
     original.selected !== current.selected ||
     original.archived !== current.archived ||
     original.installation.status !== current.installation.status ||
-    (isGithubProvider(original.provider) &&
-      isGithubProvider(current.provider) &&
+    (scmProviderCapability(original.provider, "workflowProvisioning") &&
+      scmProviderCapability(current.provider, "workflowProvisioning") &&
       ((original as DashboardGitHubRepository).githubRepositoryId !==
         (current as DashboardGitHubRepository).githubRepositoryId ||
         (original.installation as { githubInstallationId: bigint })

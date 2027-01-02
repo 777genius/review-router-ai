@@ -1,4 +1,4 @@
-import { isGitLabProvider, isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   assessMergeRisk,
   formatMergeRiskReason,
@@ -201,7 +201,7 @@ export function renderFindingsSummaryMarkdown(input: {
     }),
   );
   const banner =
-    isGithubProvider(input.target?.provider) &&
+    scmProviderCapability(input.target?.provider, "workflowProvisioning") &&
     (input.reviewState === "complete" || input.reviewState === "incomplete")
       ? renderRiskBanner(input.bannerBaseUrl, merge, security)
       : "";
@@ -462,13 +462,16 @@ function renderLocation(
   if (!sha || !/^[a-f0-9]{40}$/i.test(sha)) return fallback;
   const base = safeHttpsBase(
     input.sourceBaseUrl ??
-      (isGithubProvider(target.provider) ? "https://github.com" : ""),
+      (scmProviderCapability(target.provider, "workflowProvisioning")
+        ? "https://github.com"
+        : ""),
   );
   const parts = target.repositoryFullName.split("/");
   if (
     !base ||
     parts.some((part) => !part || part === "." || part === "..") ||
-    (isGithubProvider(target.provider) && parts.length !== 2)
+    (scmProviderCapability(target.provider, "workflowProvisioning") &&
+      parts.length !== 2)
   )
     return fallback;
   const pathParts = location.filePath.split("/");
@@ -477,7 +480,7 @@ function renderLocation(
   const path = pathParts.map(encodeURIComponent).join("/");
   const repo = parts.map(encodeURIComponent).join("/");
   const line = location.newLine ?? location.oldLine;
-  const url = `${base}/${repo}/${isGitLabProvider(target.provider) ? "-/blob" : "blob"}/${sha}/${path}${line ? `#L${line}` : ""}`;
+  const url = `${base}/${repo}/${scmProviderCapability(target.provider, "gatewayOnlyReview") ? "-/blob" : "blob"}/${sha}/${path}${line ? `#L${line}` : ""}`;
   return `[${escapeMarkdownInline(label)}](<${url}>)`;
 }
 

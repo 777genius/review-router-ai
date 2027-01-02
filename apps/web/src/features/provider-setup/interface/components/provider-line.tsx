@@ -1,6 +1,6 @@
 "use client";
 
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { isGitLabReviewConfigurationCompatible } from "@reviewrouter/features-gitlab-integration/review-presentation";
 import { useCallback, useState } from "react";
 
@@ -67,7 +67,10 @@ export function ProviderLine({
   }>): React.ReactElement | null {
   const gitLab =
     dialog.target.kind === "repository" &&
-    isGitLabProvider(dialog.target.repository.provider);
+    scmProviderCapability(
+      dialog.target.repository.provider,
+      "gatewayOnlyReview",
+    );
   const copy = providerLineCopy(summary, dialog.target.kind, gitLab);
   const [dialogOpen, setDialogOpen] = useState(false);
   const handleDialogOpenChange = useCallback(

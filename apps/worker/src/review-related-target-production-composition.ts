@@ -1,4 +1,4 @@
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { relatedTargetAgentCapabilityDigestsV1 } from "@reviewrouter/protocol-review-action-v2";
 import { createRelatedTargetPublicationVerifier } from "./review-related-target-publication-verifier";
 import { createRelatedTargetPublicationRequirementReader } from "./review-related-target-publication-requirement";
@@ -45,7 +45,9 @@ export function composeProductionRelatedTargetPublication(
           qualifiedCapabilityDigests: relatedTargetAgentCapabilityDigestsV1,
         }),
         sourceForProvider: (provider) =>
-          isGitLabProvider(provider) ? input.gitlabSource : null,
+          scmProviderCapability(provider, "gatewayOnlyReview")
+            ? input.gitlabSource
+            : null,
       }),
     },
   };

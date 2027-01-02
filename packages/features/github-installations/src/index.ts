@@ -63,3 +63,4 @@ export type {
   WebhookRecoveryConfirmation,
   WebhookRecoveryPollOutcome,
 } from "./application/use-cases/poll-webhook-recovery";
+export { githubProviderPort } from "./domain/github-provider-port";

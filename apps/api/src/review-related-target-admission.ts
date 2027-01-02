@@ -1,4 +1,4 @@
-import { isGitLabProvider, isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { isRelatedTargetReleaseAttested } from "./review-related-target-release-proof";
 import type { QualifiedRelatedTargetCapabilitiesV2 } from "./review-related-target-capability";
 import { createHash } from "node:crypto";
@@ -293,18 +293,24 @@ export function createRelatedTargetAdmission(
     const scmIdentity = await input.prisma.scmRepositoryIdentity.findUnique({
       where: { scmRepositoryIdentityId: authorization.scmRepositoryIdentityId },
     });
-    const github = isGithubProvider(scmIdentity?.provider)
+    const github = scmProviderCapability(
+      scmIdentity?.provider,
+      "workflowProvisioning",
+    )
       ? await input.authority.readCheckoutTarget(input.prisma, authorization)
       : null;
-    const gitlab = isGitLabProvider(scmIdentity?.provider)
+    const gitlab = scmProviderCapability(
+      scmIdentity?.provider,
+      "gatewayOnlyReview",
+    )
       ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
       : null;
     if (
       (!github && !gitlab) ||
       (github && gitlab) ||
       scmIdentity === null ||
-      (!isGithubProvider(scmIdentity.provider) &&
-        !isGitLabProvider(scmIdentity.provider))
+      (!scmProviderCapability(scmIdentity.provider, "workflowProvisioning") &&
+        !scmProviderCapability(scmIdentity.provider, "gatewayOnlyReview"))
     )
       return denied();
     const source = input.sourceForProvider(scmIdentity.provider);

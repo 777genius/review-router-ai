@@ -1,4 +1,4 @@
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   gitLabReviewConfigurationState,
   presentGitLabReview,
@@ -198,7 +198,7 @@ export function resolveDashboardRepositoryReadiness<
     });
     const healthView = describeRepositoryHealth(readiness.healthStatus);
     const gitLabPresentation =
-      isGitLabProvider(repository.provider) &&
+      scmProviderCapability(repository.provider, "gatewayOnlyReview") &&
       repository.gitLabReviewSetupStatus
         ? presentGitLabReview({
             setupStatus: repository.gitLabReviewSetupStatus,
@@ -221,7 +221,7 @@ export function resolveDashboardRepositoryReadiness<
       repository: gitLabPresentation
         ? { ...repository, gitLabReviewPresentation: gitLabPresentation }
         : repository,
-      state: isGitLabProvider(repository.provider)
+      state: scmProviderCapability(repository.provider, "gatewayOnlyReview")
         ? !repository.selected || repository.archived
           ? "unavailable"
           : gitLabPresentation

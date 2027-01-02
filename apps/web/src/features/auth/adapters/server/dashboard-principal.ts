@@ -1,4 +1,4 @@
-import { isGithubProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@prisma/client";
 import { headers } from "next/headers";
 import {
@@ -299,7 +299,9 @@ export async function getDashboardMutationStatus(): Promise<DashboardMutationSta
     githubUserId: principal?.githubUserId ?? null,
     githubLogin: principal?.githubLogin ?? null,
     githubAvatarUrl:
-      source && isGithubProvider(source.provider) ? source.avatarUrl : null,
+      source && scmProviderCapability(source.provider, "workflowProvisioning")
+        ? source.avatarUrl
+        : null,
     reason: !configured
       ? "auth_misconfigured"
       : !enabled

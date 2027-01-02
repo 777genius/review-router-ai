@@ -1,4 +1,4 @@
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type { EffectiveReviewConfiguration } from "@reviewrouter/features-review-config";
 import type { GitLabReviewSuccess } from "../../application/gitlab-review-presentation";
@@ -54,7 +54,7 @@ export async function readGitLabReviewEvidence(
   }>,
 ): Promise<ReadonlyMap<string, GitLabReviewEvidence>> {
   const repositories = input.repositories.filter((repository) =>
-    isGitLabProvider(repository.provider),
+    scmProviderCapability(repository.provider, "gatewayOnlyReview"),
   );
   if (repositories.length === 0) return new Map();
   const rows = await input.prisma.$queryRaw<Evidence[]>`

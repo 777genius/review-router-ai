@@ -1,6 +1,6 @@
 "use client";
 
-import { isGitLabProvider } from "@reviewrouter/shared/scm";
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   useCallback,
   useEffect,
@@ -99,7 +99,10 @@ export function GitLabRepositoryCatalogue({
           data.repositories.some(
             (repository) =>
               !repository ||
-              !isGitLabProvider(repository.provider) ||
+              !scmProviderCapability(
+                repository.provider,
+                "gatewayOnlyReview",
+              ) ||
               repository.sourceBaseUrl !== sourceBaseUrl ||
               typeof repository.externalRepositoryId !== "string" ||
               typeof repository.fullName !== "string" ||
