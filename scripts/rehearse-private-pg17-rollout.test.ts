@@ -1340,10 +1340,26 @@ describe("disposable dual-version rehearsal", () => {
         name !== "000204_gitlab_automatic_app_registration" &&
         name !== "000205_gitlab_review_evidence" &&
         name !== "000208_gitlab_project_transfer_fence" &&
+        name !== "000209_finding_pair_commitment" &&
+        name !== "000210_finding_pair_hold" &&
+        name !== "000211_finding_pair_hold_fence" &&
+        name !== "000212_review_run_snapshot_v6" &&
+        name !== "000213_review_run_gateway_v6_binding" &&
+        name !== "000214_review_run_snapshot_v6_nonpair" &&
+        name !== "000215_producer_finding_pair_profile" &&
+        name !== "000216_review_run_snapshot_v6_pair_capability" &&
+        name !== "000217_gitlab_workspace_avatar" &&
+        name !== "000218_gateway_v3_forward_fence" &&
+        name !== "000219_pair_route_attestation" &&
+        name !== "000220_review_run_snapshot_v7" &&
+        name !== "000221_review_run_gateway_v7_binding" &&
+        name !== "000222_gitlab_historical_review_evidence" &&
+        name !== "000223_gitlab_saved_observation_read" &&
+        name !== "000224_related_target_producer_profile" &&
         name !== "000207_gitlab_repository_retirement" &&
         name !== "000206_gitlab_admitted_publication_pause",
     );
-    expect(migrationNames).toHaveLength(217);
+    expect(migrationNames).toHaveLength(233);
     const legacyMigrationNames = currentMigrationNames.filter(
       (name) =>
         name !== "000155_usage_member_report_index" &&
@@ -1767,6 +1783,22 @@ describe("disposable dual-version rehearsal", () => {
       "000206_gitlab_admitted_publication_pause",
       "000207_gitlab_repository_retirement",
       "000208_gitlab_project_transfer_fence",
+      "000209_finding_pair_commitment",
+      "000210_finding_pair_hold",
+      "000211_finding_pair_hold_fence",
+      "000212_review_run_snapshot_v6",
+      "000213_review_run_gateway_v6_binding",
+      "000214_review_run_snapshot_v6_nonpair",
+      "000215_producer_finding_pair_profile",
+      "000216_review_run_snapshot_v6_pair_capability",
+      "000217_gitlab_workspace_avatar",
+      "000218_gateway_v3_forward_fence",
+      "000219_pair_route_attestation",
+      "000220_review_run_snapshot_v7",
+      "000221_review_run_gateway_v7_binding",
+      "000222_gitlab_historical_review_evidence",
+      "000223_gitlab_saved_observation_read",
+      "000224_related_target_producer_profile",
       "000150_skills_catalog_security",
       "000151_review_history",
       "000152_memory_automatic_source",
@@ -1939,6 +1971,22 @@ describe("disposable dual-version rehearsal", () => {
         "000206_gitlab_admitted_publication_pause",
         "000207_gitlab_repository_retirement",
         "000208_gitlab_project_transfer_fence",
+        "000209_finding_pair_commitment",
+        "000210_finding_pair_hold",
+        "000211_finding_pair_hold_fence",
+        "000212_review_run_snapshot_v6",
+        "000213_review_run_gateway_v6_binding",
+        "000214_review_run_snapshot_v6_nonpair",
+        "000215_producer_finding_pair_profile",
+        "000216_review_run_snapshot_v6_pair_capability",
+        "000217_gitlab_workspace_avatar",
+        "000218_gateway_v3_forward_fence",
+        "000219_pair_route_attestation",
+        "000220_review_run_snapshot_v7",
+        "000221_review_run_gateway_v7_binding",
+        "000222_gitlab_historical_review_evidence",
+        "000223_gitlab_saved_observation_read",
+        "000224_related_target_producer_profile",
       ].flatMap((migrationName) => [
         names.filter((name) => name !== migrationName),
         [...names, migrationName],
@@ -2156,6 +2204,22 @@ describe("disposable dual-version rehearsal", () => {
     "000206_gitlab_admitted_publication_pause",
     "000207_gitlab_repository_retirement",
     "000208_gitlab_project_transfer_fence",
+    "000209_finding_pair_commitment",
+    "000210_finding_pair_hold",
+    "000211_finding_pair_hold_fence",
+    "000212_review_run_snapshot_v6",
+    "000213_review_run_gateway_v6_binding",
+    "000214_review_run_snapshot_v6_nonpair",
+    "000215_producer_finding_pair_profile",
+    "000216_review_run_snapshot_v6_pair_capability",
+    "000217_gitlab_workspace_avatar",
+    "000218_gateway_v3_forward_fence",
+    "000219_pair_route_attestation",
+    "000220_review_run_snapshot_v7",
+    "000221_review_run_gateway_v7_binding",
+    "000222_gitlab_historical_review_evidence",
+    "000223_gitlab_saved_observation_read",
+    "000224_related_target_producer_profile",
   ])(
     "excludes %s only from the historical fixture and preserves current source bytes",
     (migration) => {
@@ -2287,6 +2351,22 @@ describe("disposable dual-version rehearsal", () => {
                 name !== "000204_gitlab_automatic_app_registration" &&
                 name !== "000205_gitlab_review_evidence" &&
                 name !== "000208_gitlab_project_transfer_fence" &&
+                name !== "000209_finding_pair_commitment" &&
+                name !== "000210_finding_pair_hold" &&
+                name !== "000211_finding_pair_hold_fence" &&
+                name !== "000212_review_run_snapshot_v6" &&
+                name !== "000213_review_run_gateway_v6_binding" &&
+                name !== "000214_review_run_snapshot_v6_nonpair" &&
+                name !== "000215_producer_finding_pair_profile" &&
+                name !== "000216_review_run_snapshot_v6_pair_capability" &&
+                name !== "000217_gitlab_workspace_avatar" &&
+                name !== "000218_gateway_v3_forward_fence" &&
+                name !== "000219_pair_route_attestation" &&
+                name !== "000220_review_run_snapshot_v7" &&
+                name !== "000221_review_run_gateway_v7_binding" &&
+                name !== "000222_gitlab_historical_review_evidence" &&
+                name !== "000223_gitlab_saved_observation_read" &&
+                name !== "000224_related_target_producer_profile" &&
                 name !== "000207_gitlab_repository_retirement" &&
                 name !== "000206_gitlab_admitted_publication_pause" &&
                 name !== "000155_usage_member_report_index" &&

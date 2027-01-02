@@ -106,6 +106,7 @@ describe("finding pair admission profile", () => {
       providerIndex: 1,
       providerVoteIdentityHash: "1".repeat(64),
       requestedModel: "model-2",
+      transport: { ...multi.reviewers[0]!.transport },
     });
     const config = JSON.parse(multi.configurationCanonicalJson);
     config.providers.push({ ...config.providers[0], model: "model-2" });
