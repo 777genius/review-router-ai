@@ -403,3 +403,119 @@ described in "Verification playbook". The deploy check uses
 
 Serial time ~9 days. Lane A/B/C can drop to ~6 days if the branch is
 rebaseable (no conflicts expected: disjoint files besides `scm/index.ts`).
+
+
+## Scope guard (avoid over-engineering)
+
+Do not:
+
+- build a plugin loader, DI container or dynamic provider registration — a
+  static `Record<ScmProvider, ScmProviderPort>` is enough;
+- add migrations or tables for the contract;
+- rename or split existing provider packages;
+- move code between apps just to "clean" it;
+- create an abstraction used by one caller;
+- change error strings, API DTO shapes or UI wording;
+- try to remove every provider comparison in tests or scripts.
+
+Do:
+
+- add three exported types (`ScmCapability`, `ScmProviderPort`, descriptor map)
+  and one resolver function;
+- convert only the 54 non-test hotspot files listed in Appendix A, in the
+  phases they belong to;
+- keep the adapter implementations thin wrappers around existing functions;
+- land one phase per PR, each self-contained and reviewable.
+
+Rule of thumb: if a phase implementation exceeds the estimated diff by more
+than about 30 %, stop and record why in the PR before continuing.
+
+## Step cards
+
+### Phase 0 — golden snapshots
+
+Steps:
+
+1. `git fetch origin main && git checkout -b refactor/scm-golden origin/main`.
+2. Run the baseline commands and paste the output summary in the PR body.
+3. Add the three snapshot test files listed in Appendix C1; use existing
+   exported functions only.
+4. Run `npx vitest run <three files>`. They must pass without any production
+   code change.
+5. Open PR `refactor/scm-golden`, mark the phase done in this plan.
+
+Acceptance: new tests pass on unmodified production code; full typecheck and
+architecture checks pass.
+
+### Phase 1 — contract and adapters
+
+Steps:
+
+1. `git checkout -b refactor/scm-provider-contract origin/main`.
+2. Create `packages/shared/src/scm/provider-port.ts` and export from
+   `packages/shared/src/scm/index.ts`.
+3. Implement `getScmProviderPort` in `apps/web/src/scm/provider-registry.ts`,
+   `apps/api/src/scm-provider-registry.ts`,
+   `apps/worker/src/scm-provider-registry.ts` (same shape, three apps).
+4. Wrap existing provider helpers in each adapter; no behavioural change.
+5. Add a `fake` provider in tests and run the contract suite.
+
+Acceptance: both adapters return the same values the golden tests expect.
+No file outside the new contract/adapters is touched in this PR.
+
+### Phase 2 — web conversion
+
+Steps:
+
+1. Pick one hotspot file, convert, run its test.
+2. Continue in the order of the Appendix A table (highest branch count first).
+3. Replace each `provider ===` with `port.capabilities.<flag>` resolved above
+   the JSX.
+4. After all files: `rg 'provider === "(gitlab|github)"' apps/web/src` returns
+   only provider adapters/descriptors.
+
+Acceptance: dashboard and repository tests pass; web typecheck and
+`architecture:web` pass.
+
+### Phase 3 — api + worker conversion
+
+Steps:
+
+1. Resolve the provider port once at the composition root.
+2. Pass `ScmProviderPort` to leaf functions instead of `provider: string`.
+3. Keep existing `switch` order and default errors in the adapter.
+4. Run api/worker unit suites and both stand E2E flows.
+
+Acceptance: no provider comparisons left in api/worker leaf modules
+outsides adapters; stand matrix passes.
+
+### Phase 4 — publication DRY
+
+Steps:
+
+1. Add `mapPublicationResult` with the same output fields.
+2. Replace the duplicated branches one function at a time.
+3. Verify golden publication summary snapshots still match byte-for-byte.
+4. Run review-publishing + statistics suites.
+
+Acceptance: duplicated switch sites removed from the three listed files; no
+snapshot change.
+
+### Phase 5 — guardrail and cleanup
+
+Steps:
+
+1. Add `scripts/check-scm-provider-boundaries.mjs` and call it from
+   `architecture:check` (new script: ~80 lines, no dependency).
+2. Allow-list the provider adapter files and tests.
+3. Delete unreachable helper branches.
+4. Close the plan with the final LOC/behaviour summary.
+
+Acceptance: `pnpm architecture:check` fails on a new `provider === "github"`
+in a non-adapter file; passes on main after conversion.
+
+## Final scope statement
+
+The single deliverable of this plan: `ScmProviderPort` exists, the 54 hotspot
+files use it, the guarded architecture rule enforces it, and adding a third
+provider is a new package plus a registry entry — nothing else.
