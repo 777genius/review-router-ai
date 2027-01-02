@@ -11,6 +11,13 @@ supported; account setup also revalidates the prior default control project.
 Both the published image and deployed exchange API must contain the release
 revision before claiming the integration is ready.
 
+Existing Basic includes, local template copies, `:v1` references and CLI
+contracts remain supported while their consumers are unknown. Do not delete
+the public template or redirect publisher exchange to Account Gateway during
+cleanup. Follow the [Basic inventory and migration runbook](../../ai-docs/operations/18-gitlab-basic-migration.md)
+before moving a project or retiring a contract. It includes an offline
+metadata-only inventory helper and the required single-handler transition.
+
 Build locally:
 
 ```bash

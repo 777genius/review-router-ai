@@ -4,6 +4,7 @@ export * from "./domain/canonical-review-publication-renderer";
 export * from "./domain/gitlab-review-publication-renderer";
 export * from "./domain/review-lifecycle-thread-state-witness";
 export * from "./domain/review-finding-marker";
+export * from "./domain/review-related-target-decisions";
 export * from "./domain/canonical-review-publication-json";
 export * from "./application/ports/review-publication-operation-planning-port";
 export * from "./application/ports/review-publication-ports";

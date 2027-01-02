@@ -136,12 +136,28 @@ export type ReviewActionV2ExecutionHandlerDependencies = CommonDependencies &
     evidence: ReturnTypeOfReviewEvidenceComposition;
     observations: ReviewObservationQueryPort;
     leaseSafety: ReviewActionV2LeaseSafetyPort;
+    /** Private rollout gate; absent in public production composition. */
+    relatedTargetFreshAttachment?: ReturnType<
+      typeof import("./review-related-target-fresh-attachment").createRelatedTargetFreshAttachment
+    >;
+    relatedTargetAdmission?: ReturnType<
+      typeof import("./review-related-target-admission").createRelatedTargetAdmission
+    >;
+
     finalizationFacts: ReviewActionV2FinalizationFactsPort;
     contextReplay: ReviewActionV2ContextReplayCoordinatorPort;
   }>;
 
 export type ReviewActionV2EvidenceHandlerDependencies = CommonDependencies &
   Readonly<{
+    /** Private staged readback; production must explicitly compose its guards. */
+    relatedTargetAcceptedReadback?: ReturnType<
+      typeof import("./review-related-target-fresh-attachment").createRelatedTargetAcceptedReadback
+    >;
+    /** Private stage; absent in all public production compositions. */
+    relatedTargetEvidenceGuard?: ReturnType<
+      typeof import("./review-related-target-evidence-guard").createRelatedTargetEvidenceGuard
+    >;
     evidence: ReturnTypeOfReviewEvidenceComposition;
     observations: ReviewObservationQueryPort;
     contextReplay: ReviewActionV2ContextReplayCoordinatorPort;

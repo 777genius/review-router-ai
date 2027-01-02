@@ -8,7 +8,7 @@ import {
 } from "../../../workspace-access/server";
 import {
   assertDashboardEntitlement,
-  loadDashboardRepository,
+  loadDashboardGitHubRepository,
 } from "../../../repository/server";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { PrismaCodexRotatingSetupReadiness } from "@reviewrouter/features-provider-setup/composition";
@@ -46,7 +46,7 @@ export async function checkProviderRepositorySecretClientAction(
     : providerSecretNamesForAuthMode(providerSetup.authMode);
 
   try {
-    const repository = await loadDashboardRepository({
+    const repository = await loadDashboardGitHubRepository({
       prisma,
       workspaceId,
       repositoryId,

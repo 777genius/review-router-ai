@@ -56,22 +56,27 @@ if (!hasH1Text(signIn.html, "Sign in to ReviewRouter")) {
   );
 }
 // The remote server's auth configuration is independent of this checker's env.
-// Require one of the two supported GitHub control states.
+// Require a configured sign-in option or its unavailable state.
 assertIncludesAny(
   signIn.html,
-  ["Continue with GitHub", "GitHub sign-in unavailable"],
-  "sign-in missing GitHub CTA or unavailable state",
+  [
+    "Continue with GitHub",
+    "Continue with GitLab",
+    "Sign-in is unavailable",
+    "available right now. Please try again later.",
+  ],
+  "sign-in missing provider action or unavailable state",
 );
 const signInError = await fetchHtml("/auth/signin?error=OAuthCallback");
 assertIncludes(
   signInError.html,
-  "Finish dashboard sign-in",
-  "sign-in error missing customer-facing title",
+  'role="alert"',
+  "sign-in error missing accessible feedback",
 );
-assertIncludes(
+assertIncludesAny(
   signInError.html,
-  "GitHub returned from the App installation",
-  "sign-in error missing customer-facing guidance",
+  ["Please try again.", "Sign-in is unavailable"],
+  "sign-in error missing recovery guidance",
 );
 
 const installUrls = uniqueMatches(

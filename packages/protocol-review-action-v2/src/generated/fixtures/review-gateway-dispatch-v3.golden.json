@@ -1,0 +1,27 @@
+{
+  "claim": {
+    "version": 3,
+    "authorizationId": "auth-1",
+    "producerReleaseId": "release-1",
+    "executionId": "exec-1",
+    "workSlotId": "slot-1",
+    "leaseId": "lease-1",
+    "fencingToken": "7",
+    "attemptOrdinal": 1,
+    "requestOrdinal": 2,
+    "reviewerId": "reviewer-1",
+    "allocationId": "allocation-1",
+    "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "staticPlanHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+    "reviewRevisionHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "routeIdentityHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "preparedManifestKey": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "providerRequestEnvelopeHash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "requestBytes": 512,
+    "maxOutputTokens": 1024,
+    "pairCommitmentHash": null
+  },
+  "preimage": "rr.gateway-dispatch.v3\u0000{\"allocationId\":\"allocation-1\",\"attemptOrdinal\":1,\"authorizationId\":\"auth-1\",\"executionId\":\"exec-1\",\"fencingToken\":\"7\",\"headSha\":\"cccccccccccccccccccccccccccccccccccccccc\",\"leaseId\":\"lease-1\",\"maxOutputTokens\":1024,\"pairCommitmentHash\":null,\"preparedManifestKey\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"producerReleaseId\":\"release-1\",\"providerRequestEnvelopeHash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"requestBytes\":512,\"requestOrdinal\":2,\"reviewRevisionHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"reviewerId\":\"reviewer-1\",\"routeIdentityHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"snapshotHash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"staticPlanHash\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"version\":3,\"workSlotId\":\"slot-1\"}",
+  "sha256": "ade413ee3fa392584b681e839be07019eca622392c87044874f1a0c2bc6b4a11"
+}

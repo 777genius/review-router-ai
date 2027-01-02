@@ -226,6 +226,7 @@ async function refreshSourceAccess(
         if (current.length !== 1) throw new Error("gitlab_connection_changed");
         const repositories = await tx.repositoryConnection.findMany({
           where: {
+            retiredAt: null,
             provider: "gitlab",
             sourceBaseUrl,
             externalRepositoryId: { in: [...permissions.keys()] },

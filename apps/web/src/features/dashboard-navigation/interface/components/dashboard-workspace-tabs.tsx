@@ -6,7 +6,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Tabs } from "@base-ui/react/tabs";
 import { Plus } from "lucide-react";
-import { SelectField } from "@reviewrouter/ui";
+import {
+  SelectField,
+  tabRailClassName,
+  tabRailItemClassName,
+} from "@reviewrouter/ui";
 import { ConnectSourceDialog } from "../../../source-connections/ui";
 import {
   GitHubAccountAvatar,
@@ -114,7 +118,7 @@ export function DashboardWorkspaceTabs({
           <Tabs.List
             aria-label="Workspace"
             activateOnFocus
-            className="flex shrink-0 items-stretch gap-1 border-b border-white/[0.10]"
+            className={`${tabRailClassName} shrink-0`}
           >
             {visibleItems.map((item) => {
               const href = dashboardClientNavigationHref(item.href);
@@ -139,14 +143,7 @@ export function DashboardWorkspaceTabs({
                       }
                     />
                   }
-                  className={({ active }) =>
-                    [
-                      "group relative -mb-px inline-flex rounded-t-lg min-h-12 shrink-0 items-center gap-2 border-b-2 px-3 pb-2.5 pt-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-200",
-                      active
-                        ? "border-cyan-300/80 bg-cyan-300/[0.09] text-cyan-50"
-                        : "border-transparent text-slate-300 hover:border-cyan-300/45",
-                    ].join(" ")
-                  }
+                  className={`group ${tabRailItemClassName}`}
                 >
                   <WorkspaceIcon item={item} />
                   <span className="grid text-left">
@@ -264,7 +261,7 @@ function WorkspaceIcon({
 }: {
   readonly item: DashboardWorkspaceTabItem | DashboardPendingWorkspaceTabItem;
 }): React.ReactElement {
-  return "gitLabOnly" in item && item.gitLabOnly ? (
+  return !item.avatarUrl && "gitLabOnly" in item && item.gitLabOnly ? (
     <SourceProviderLogo
       provider="gitlab"
       className={`h-4 w-4 ${workspaceAvatarMotionClass}`}
@@ -275,6 +272,11 @@ function WorkspaceIcon({
       login={item.label}
       size="sm"
       className={workspaceAvatarMotionClass}
+      fallback={
+        "gitLabOnly" in item && item.gitLabOnly ? (
+          <SourceProviderLogo provider="gitlab" className="h-4 w-4" />
+        ) : undefined
+      }
     />
   );
 }

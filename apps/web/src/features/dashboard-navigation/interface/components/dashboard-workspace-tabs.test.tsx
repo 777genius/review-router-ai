@@ -113,6 +113,91 @@ describe("Compact workspace dropdown", () => {
   });
 });
 
+it("shows the only workspace with its GitLab logo before its first installation", async () => {
+  render(
+    <WorkspaceSwitcher
+      part="tabs"
+      selectedWorkspaceId="namespace"
+      selectedSection="setup"
+      appInstallUrl={null}
+      pendingOrganizationInstallRequest={null}
+      workspaces={[
+        {
+          workspace: {
+            id: "namespace",
+            name: "r09",
+            slug: "gl-12f66bcac480140912dc65c5bfe0a8cc-7",
+            installations: [],
+            gitLabInstallations: [],
+            auditEvents: [],
+          },
+          repositoryCount: 0,
+          hasWorkspaceWideAccess: true,
+        },
+      ]}
+      fallbackUser={{ githubLogin: null, githubAvatarUrl: null }}
+    />,
+  );
+
+  const tab = screen.getByRole("tab", { name: /r09.*0 repos/, selected: true });
+  expect(tab.querySelector("img")?.getAttribute("src")).toBe(
+    "/service-icons/gitlab.svg",
+  );
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Workspace" }));
+  expect(
+    await screen.findByRole("option", { name: /r09.*0 repos/, selected: true }),
+  ).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Add workspace" })).toBeTruthy();
+});
+
+it("shows a GitLab namespace avatar and falls back to its logo if loading fails", () => {
+  render(
+    <WorkspaceSwitcher
+      part="tabs"
+      selectedWorkspaceId="namespace"
+      selectedSection="setup"
+      appInstallUrl={null}
+      pendingOrganizationInstallRequest={null}
+      fallbackUser={{ githubLogin: null, githubAvatarUrl: null }}
+      workspaces={[
+        {
+          workspace: {
+            id: "one",
+            name: "One",
+            slug: "one",
+            installations: [],
+            gitLabInstallations: [],
+            auditEvents: [],
+          },
+          repositoryCount: 0,
+          hasWorkspaceWideAccess: true,
+        },
+        {
+          workspace: {
+            id: "namespace",
+            name: "Team",
+            slug: "gl-9",
+            gitLabNamespaceAvatarUrl: "https://gitlab.com/team.png",
+            installations: [],
+            gitLabInstallations: [],
+            auditEvents: [],
+          },
+          repositoryCount: 0,
+          hasWorkspaceWideAccess: true,
+        },
+      ]}
+    />,
+  );
+  const tab = screen.getByRole("tab", { name: /Team.*0 repos/ });
+  const avatar = tab.querySelector("img")!;
+  expect(avatar.getAttribute("src")).toBe("https://gitlab.com/team.png");
+  fireEvent.error(avatar);
+  expect(tab.querySelector("img")?.getAttribute("src")).toBe(
+    "/service-icons/gitlab.svg",
+  );
+});
+
 describe("WorkspaceSwitcher pending organization links", () => {
   it.each([
     [

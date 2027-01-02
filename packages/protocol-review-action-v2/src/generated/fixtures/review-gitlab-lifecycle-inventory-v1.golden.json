@@ -1,0 +1,293 @@
+{
+  "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "cases": [
+    {
+      "name": "empty",
+      "input": {
+        "protocolVersion": 1,
+        "reviewedHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "commandLedgerWatermark": "0",
+        "targets": []
+      },
+      "expectedState": {
+        "commandLedgerWatermark": "0",
+        "complete": true,
+        "loadedForHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "targets": [],
+        "warnings": []
+      },
+      "expectedCanonicalJson": "{\"commandLedgerWatermark\":\"0\",\"complete\":true,\"loadedForHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"targets\":[],\"warnings\":[]}",
+      "expectedSha256": "e38fbebe8e525712001213ccba28bbddc9d7a70e8c3702a52eec78c5a0d3dd89"
+    },
+    {
+      "name": "current",
+      "input": {
+        "protocolVersion": 1,
+        "reviewedHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "commandLedgerWatermark": "0",
+        "targets": [
+          {
+            "targetId": "rrt_2886115fab7120eb",
+            "threadId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "markerFingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "threadStateHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "parentCommentId": "101",
+            "parentBodyHash": "2b1299b8afc0cabef093887652f710a0791cb5f3427abeade060cd6be928d409",
+            "parentCreatedAt": "2026-12-14T00:00:00.000Z",
+            "parentUpdatedAt": "2026-12-14T00:00:00.000Z",
+            "body": "**Major - Broken handling**\n\nThe error is ignored.\n\n<!-- review-router-finding:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc -->",
+            "threadCommentCount": 1,
+            "hasHumanReply": false,
+            "resolvable": true,
+            "isResolved": false,
+            "parentOwnedByIntegration": true,
+            "position": {
+              "oldPath": "src/old.ts",
+              "newPath": "src/new.ts",
+              "oldLine": null,
+              "newLine": 7,
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
+        ]
+      },
+      "expectedState": {
+        "commandLedgerWatermark": "0",
+        "complete": true,
+        "loadedForHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "targets": [
+          {
+            "targetId": "rrt_2886115fab7120eb",
+            "threadId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "trustedMarker": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "title": "Broken handling",
+            "message": "**Major - Broken handling**\n\nThe error is ignored.",
+            "severity": "major",
+            "originalPath": "src/old.ts",
+            "parentCommentUpdatedAt": "2026-12-14T00:00:00.000Z",
+            "threadCommentCount": 1,
+            "threadStateHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "disposition": "active",
+            "viewerCanResolve": true,
+            "currentPath": "src/new.ts",
+            "currentLine": 7
+          }
+        ],
+        "warnings": []
+      },
+      "expectedCanonicalJson": "{\"commandLedgerWatermark\":\"0\",\"complete\":true,\"loadedForHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"targets\":[{\"currentLine\":7,\"currentPath\":\"src/new.ts\",\"disposition\":\"active\",\"message\":\"**Major - Broken handling**\\n\\nThe error is ignored.\",\"originalPath\":\"src/old.ts\",\"parentCommentUpdatedAt\":\"2026-12-14T00:00:00.000Z\",\"severity\":\"major\",\"targetId\":\"rrt_2886115fab7120eb\",\"threadCommentCount\":1,\"threadId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"threadStateHash\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"title\":\"Broken handling\",\"trustedMarker\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"viewerCanResolve\":true}],\"warnings\":[]}",
+      "expectedSha256": "fdefb56dbee25f4e5378121d1a5cb159be2b6338845cf65c20e7ca0f662fb89b"
+    },
+    {
+      "name": "stale",
+      "input": {
+        "protocolVersion": 1,
+        "reviewedHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "commandLedgerWatermark": "0",
+        "targets": [
+          {
+            "targetId": "rrt_2886115fab7120eb",
+            "threadId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "markerFingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "threadStateHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "parentCommentId": "101",
+            "parentBodyHash": "2b1299b8afc0cabef093887652f710a0791cb5f3427abeade060cd6be928d409",
+            "parentCreatedAt": "2026-12-14T00:00:00.000Z",
+            "parentUpdatedAt": "2026-12-14T00:00:00.000Z",
+            "body": "**Major - Broken handling**\n\nThe error is ignored.\n\n<!-- review-router-finding:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc -->",
+            "threadCommentCount": 1,
+            "hasHumanReply": false,
+            "resolvable": true,
+            "isResolved": false,
+            "parentOwnedByIntegration": true,
+            "position": {
+              "oldPath": "src/old.ts",
+              "newPath": "src/new.ts",
+              "oldLine": null,
+              "newLine": 7,
+              "headSha": "9999999999999999999999999999999999999999"
+            }
+          }
+        ]
+      },
+      "expectedState": {
+        "commandLedgerWatermark": "0",
+        "complete": true,
+        "loadedForHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "targets": [
+          {
+            "targetId": "rrt_2886115fab7120eb",
+            "threadId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "trustedMarker": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "title": "Broken handling",
+            "message": "**Major - Broken handling**\n\nThe error is ignored.",
+            "severity": "major",
+            "originalPath": "src/old.ts",
+            "parentCommentUpdatedAt": "2026-12-14T00:00:00.000Z",
+            "threadCommentCount": 1,
+            "threadStateHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "disposition": "active",
+            "viewerCanResolve": true,
+            "currentPath": "src/new.ts",
+            "originalLine": 7
+          }
+        ],
+        "warnings": []
+      },
+      "expectedCanonicalJson": "{\"commandLedgerWatermark\":\"0\",\"complete\":true,\"loadedForHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"targets\":[{\"currentPath\":\"src/new.ts\",\"disposition\":\"active\",\"message\":\"**Major - Broken handling**\\n\\nThe error is ignored.\",\"originalLine\":7,\"originalPath\":\"src/old.ts\",\"parentCommentUpdatedAt\":\"2026-12-14T00:00:00.000Z\",\"severity\":\"major\",\"targetId\":\"rrt_2886115fab7120eb\",\"threadCommentCount\":1,\"threadId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"threadStateHash\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"title\":\"Broken handling\",\"trustedMarker\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"viewerCanResolve\":true}],\"warnings\":[]}",
+      "expectedSha256": "8f2c6e76da800a700d24a55df9ee539200a984429cc3be17556cfb897f319a81"
+    },
+    {
+      "name": "human",
+      "input": {
+        "protocolVersion": 1,
+        "reviewedHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "commandLedgerWatermark": "0",
+        "targets": [
+          {
+            "targetId": "rrt_2886115fab7120eb",
+            "threadId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "markerFingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "threadStateHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "parentCommentId": "101",
+            "parentBodyHash": "2b1299b8afc0cabef093887652f710a0791cb5f3427abeade060cd6be928d409",
+            "parentCreatedAt": "2026-12-14T00:00:00.000Z",
+            "parentUpdatedAt": "2026-12-14T00:00:00.000Z",
+            "body": "**Major - Broken handling**\n\nThe error is ignored.\n\n<!-- review-router-finding:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc -->",
+            "threadCommentCount": 2,
+            "hasHumanReply": true,
+            "resolvable": true,
+            "isResolved": false,
+            "parentOwnedByIntegration": true,
+            "position": {
+              "oldPath": "src/old.ts",
+              "newPath": "src/new.ts",
+              "oldLine": null,
+              "newLine": 7,
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
+        ]
+      },
+      "expectedState": {
+        "commandLedgerWatermark": "0",
+        "complete": true,
+        "loadedForHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "targets": [
+          {
+            "targetId": "rrt_2886115fab7120eb",
+            "threadId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "trustedMarker": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "title": "Broken handling",
+            "message": "**Major - Broken handling**\n\nThe error is ignored.",
+            "severity": "major",
+            "originalPath": "src/old.ts",
+            "parentCommentUpdatedAt": "2026-12-14T00:00:00.000Z",
+            "threadCommentCount": 2,
+            "threadStateHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "disposition": "human_reply",
+            "viewerCanResolve": true,
+            "currentPath": "src/new.ts",
+            "currentLine": 7
+          }
+        ],
+        "warnings": []
+      },
+      "expectedCanonicalJson": "{\"commandLedgerWatermark\":\"0\",\"complete\":true,\"loadedForHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"targets\":[{\"currentLine\":7,\"currentPath\":\"src/new.ts\",\"disposition\":\"human_reply\",\"message\":\"**Major - Broken handling**\\n\\nThe error is ignored.\",\"originalPath\":\"src/old.ts\",\"parentCommentUpdatedAt\":\"2026-12-14T00:00:00.000Z\",\"severity\":\"major\",\"targetId\":\"rrt_2886115fab7120eb\",\"threadCommentCount\":2,\"threadId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"threadStateHash\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"title\":\"Broken handling\",\"trustedMarker\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"viewerCanResolve\":true}],\"warnings\":[]}",
+      "expectedSha256": "3407325ee4c2db6118490329e5346959f406adddb75fef75dbb950fa7453ee99"
+    },
+    {
+      "name": "resolved",
+      "input": {
+        "protocolVersion": 1,
+        "reviewedHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "commandLedgerWatermark": "0",
+        "targets": [
+          {
+            "targetId": "rrt_2886115fab7120eb",
+            "threadId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "markerFingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "threadStateHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "parentCommentId": "101",
+            "parentBodyHash": "2b1299b8afc0cabef093887652f710a0791cb5f3427abeade060cd6be928d409",
+            "parentCreatedAt": "2026-12-14T00:00:00.000Z",
+            "parentUpdatedAt": "2026-12-14T00:00:00.000Z",
+            "body": "**Major - Broken handling**\n\nThe error is ignored.\n\n<!-- review-router-finding:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc -->",
+            "threadCommentCount": 1,
+            "hasHumanReply": false,
+            "resolvable": true,
+            "isResolved": true,
+            "parentOwnedByIntegration": true,
+            "position": {
+              "oldPath": "src/old.ts",
+              "newPath": "src/new.ts",
+              "oldLine": null,
+              "newLine": 7,
+              "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
+        ]
+      },
+      "expectedState": {
+        "commandLedgerWatermark": "0",
+        "complete": true,
+        "loadedForHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "targets": [],
+        "warnings": []
+      },
+      "expectedCanonicalJson": "{\"commandLedgerWatermark\":\"0\",\"complete\":true,\"loadedForHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"targets\":[],\"warnings\":[]}",
+      "expectedSha256": "e38fbebe8e525712001213ccba28bbddc9d7a70e8c3702a52eec78c5a0d3dd89"
+    },
+    {
+      "name": "missing_position",
+      "input": {
+        "protocolVersion": 1,
+        "reviewedHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "commandLedgerWatermark": "0",
+        "targets": [
+          {
+            "targetId": "rrt_2886115fab7120eb",
+            "threadId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "markerFingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "threadStateHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "parentCommentId": "101",
+            "parentBodyHash": "2b1299b8afc0cabef093887652f710a0791cb5f3427abeade060cd6be928d409",
+            "parentCreatedAt": "2026-12-14T00:00:00.000Z",
+            "parentUpdatedAt": "2026-12-14T00:00:00.000Z",
+            "body": "**Major - Broken handling**\n\nThe error is ignored.\n\n<!-- review-router-finding:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc -->",
+            "threadCommentCount": 1,
+            "hasHumanReply": false,
+            "resolvable": true,
+            "isResolved": false,
+            "parentOwnedByIntegration": true,
+            "position": null
+          }
+        ]
+      },
+      "expectedState": {
+        "commandLedgerWatermark": "0",
+        "complete": true,
+        "loadedForHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "targets": [
+          {
+            "targetId": "rrt_2886115fab7120eb",
+            "threadId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "trustedMarker": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "title": "Broken handling",
+            "message": "**Major - Broken handling**\n\nThe error is ignored.",
+            "severity": "major",
+            "originalPath": "unknown",
+            "parentCommentUpdatedAt": "2026-12-14T00:00:00.000Z",
+            "threadCommentCount": 1,
+            "threadStateHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "disposition": "active",
+            "viewerCanResolve": false
+          }
+        ],
+        "warnings": ["gitlab_review_position_unavailable"]
+      },
+      "expectedCanonicalJson": "{\"commandLedgerWatermark\":\"0\",\"complete\":true,\"loadedForHeadSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"targets\":[{\"disposition\":\"active\",\"message\":\"**Major - Broken handling**\\n\\nThe error is ignored.\",\"originalPath\":\"unknown\",\"parentCommentUpdatedAt\":\"2026-12-14T00:00:00.000Z\",\"severity\":\"major\",\"targetId\":\"rrt_2886115fab7120eb\",\"threadCommentCount\":1,\"threadId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"threadStateHash\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"title\":\"Broken handling\",\"trustedMarker\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"viewerCanResolve\":false}],\"warnings\":[\"gitlab_review_position_unavailable\"]}",
+      "expectedSha256": "d1521b48436d9293966607ba4cb90c351825fa2697ae06cfe8a9f265ee6f65d2"
+    }
+  ]
+}

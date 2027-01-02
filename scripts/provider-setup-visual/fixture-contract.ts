@@ -477,7 +477,7 @@ export const VISUAL_REPOSITORIES: Readonly<
     githubRepositoryId: null,
     setup: "none",
     memberPermission: "none",
-    // GitLab has no setup flow in scope; the dashboard shows the first step.
+    // Managed project with an unavailable publisher and an incompatible default.
     expected: {
       config: { status: "ready", authMode: "claude_code_oauth" },
       step: "setup_pr",
@@ -537,11 +537,15 @@ export const VISUAL_REPOSITORIES: Readonly<
 /** The GitLab group of the main workspace's GitLab project. */
 export const VISUAL_GITLAB = {
   installationId: "rr-visual-gitlab-main",
+  authorizationId: "rr-visual-gitlab-auth",
+  provisioningId: "cf7da910-2c80-4635-98e4-216402a6ac4d",
   workspace: "main",
   namespacePath: "rr-visual-group",
   externalProjectId: "960000000101",
 } as const satisfies Readonly<{
   installationId: string;
+  authorizationId: string;
+  provisioningId: string;
   workspace: VisualWorkspaceKey;
   namespacePath: string;
   externalProjectId: string;

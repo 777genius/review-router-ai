@@ -123,6 +123,7 @@ class RecordingSafetyDecisions implements ReviewSafetyDecisionResolverPort {
 async function admissionSetup(
   snapshots: ReviewRunRuntimeSnapshotPort,
   skillsSnapshots?: ReviewRunSkillsSnapshotPort,
+  enableGatewayV6Admission = false,
 ) {
   const kit = createReviewRunControlTestKit();
   const fixture = await provisionV2AuthorizationContext(kit);
@@ -135,6 +136,9 @@ async function admissionSetup(
     }),
   );
   const useCase = new ManageReviewRunAuthorizations({
+    ...(enableGatewayV6Admission
+      ? { enableGatewayV6Admission: true as const }
+      : {}),
     runtimeSnapshots: snapshots,
     ...(skillsSnapshots ? { skillsSnapshots } : {}),
     clock: kit.clock,
@@ -219,6 +223,47 @@ const claudeCapabilityRow = {
 };
 
 describe("ReviewRunAuthorization engine admission lanes", () => {
+  it("refuses V6 staging before writing or issuing a bearer", async () => {
+    const runtime = new FakeRuntimeSnapshots(() => {
+      throw new Error("capture must not run");
+    });
+    const { kit, fixture, useCase } = await admissionSetup(
+      runtime,
+      undefined,
+      true,
+    );
+    const issue = vi.spyOn(kit.tokens, "issue");
+    const create = vi.spyOn(
+      kit.store,
+      "createOrRestoreReviewRunAuthorizationAtomically",
+    );
+    const input = inputFor(fixture, {
+      providerVoteLanes: [codexLane],
+      authorizationTtlMs: 10_000,
+      maxAuthorizationLifetimeMs: 30_000,
+    });
+    expect(await useCase.authorizeReviewRun(input)).toMatchObject({
+      status: "denied",
+    });
+    expect(await useCase.authorizeReviewRun(input)).toMatchObject({
+      status: "denied",
+    });
+    expect(runtime.captures).toBe(0);
+    expect(create).not.toHaveBeenCalled();
+    expect(issue).not.toHaveBeenCalled();
+    vi.spyOn(kit.store, "findReviewRunAuthorizationById").mockResolvedValue({
+      runtimeSnapshotCanonicalJson: '{"snapshotVersion":6}',
+    } as never);
+    expect(
+      await useCase.renewReviewRunAuthorization({
+        authorizationId: "staged",
+        verifiedIdentity: fixture.verifiedIdentity,
+        renewalReplayKeyHash: hashC,
+        requestedTtlMs: 10000,
+      }),
+    ).toMatchObject({ status: "denied" });
+    expect(issue).not.toHaveBeenCalled();
+  });
   it("freezes Skills for restoration and renewal without reading the current source again", async () => {
     let capturedAdmissionId: string | undefined;
     const runtime = new FakeRuntimeSnapshots((input) => {

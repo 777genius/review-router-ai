@@ -121,6 +121,9 @@ export function generateReleaseManifest(input) {
     ...(verified.prDescriptionProfile === undefined
       ? {}
       : { prDescriptionProfile: verified.prDescriptionProfile }),
+    ...(verified.relatedTargetProfile === undefined
+      ? {}
+      : { relatedTargetProfile: verified.relatedTargetProfile }),
   });
   const bytes = canonicalJson(manifest);
   if (input.output) writeImmutable(input.output, bytes);

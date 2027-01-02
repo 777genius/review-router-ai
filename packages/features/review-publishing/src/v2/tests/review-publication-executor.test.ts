@@ -206,6 +206,57 @@ describe("protocol v2 publication executor", () => {
     `);
   });
 
+  it.each([
+    [ReviewV2ScmProvider.GitHub, ReviewPublicationKind.Summary],
+    [ReviewV2ScmProvider.GitHub, ReviewPublicationKind.PrDescription],
+    [ReviewV2ScmProvider.GitHub, ReviewPublicationKind.ThreadReply],
+    [ReviewV2ScmProvider.GitLab, ReviewPublicationKind.Summary],
+    [ReviewV2ScmProvider.GitLab, ReviewPublicationKind.SubmittedReview],
+    [ReviewV2ScmProvider.GitLab, ReviewPublicationKind.ThreadReply],
+  ])(
+    "recovers %s %s after process and claim owner change with the same external ID",
+    async (provider, publicationKind) => {
+      const fixture = await createFixture({
+        claimDurationMs: 1_000,
+        operations: [
+          {
+            ...operationPlan(),
+            publicationKind,
+            effectStrategy:
+              publicationKind === ReviewPublicationKind.ThreadReply ||
+              publicationKind === ReviewPublicationKind.SubmittedReview
+                ? ReviewPublicationEffectStrategy.AppendOnlyCanonicalReceipt
+                : ReviewPublicationEffectStrategy.MutableSingleton,
+          },
+        ],
+      });
+      const command = { ...executionCommand(), provider };
+      fixture.gateway.applyError = new ReviewV2ScmMutationError(
+        "scm_timeout",
+        ReviewV2ScmMutationFailureOutcome.EffectMayExist,
+        true,
+      );
+      await fixture.executor.execute(command);
+      expect(fixture.gateway.applyCalls).toBe(1);
+      fixture.clock.set(new Date(initialTime.getTime() + 1_001));
+      fixture.gateway.applyError = null;
+      fixture.gateway.pages = [
+        { objects: [gatewayObject("surviving-external-id")], nextCursor: null },
+      ];
+      const restarted = fixture.restartExecutor();
+      await expect(
+        restarted.execute({ ...command, ownerIdHash: hash("9") }),
+      ).resolves.toMatchObject({
+        status: ReviewV2PublicationExecutionStatus.Completed,
+      });
+      expect(fixture.gateway.applyCalls).toBe(1);
+      const recovered = await fixture.repository.findById("publication-1");
+      expect(recovered?.receipts[0]?.canonicalExternalObjectId).toBe(
+        "surviving-external-id",
+      );
+    },
+  );
+
   it("completes the publication lifecycle with explicit operation capabilities", async () => {
     const fixture = await createFixture();
 
@@ -2266,46 +2317,48 @@ async function createFixture(
     },
   };
   const effectGate = new MutableEffectGate();
-  const executor = new ExecuteReviewV2PublicationOperation(
-    {
-      digestUtf8: (value) =>
-        createHash("sha256").update(value, "utf8").digest("hex"),
-      attempts: repository,
-      application,
-      freshness,
-      compensation,
-      operationCapabilities: {
-        async issue({ capability }) {
-          return {
-            token: "test-signed-operation-capability",
-            capabilityId: capability.capabilityId,
-            signingKeyId: capability.capabilitySigningKeyId,
-            expiresAt: capability.effectReportUntil,
-          };
+  const restartExecutor = () =>
+    new ExecuteReviewV2PublicationOperation(
+      {
+        digestUtf8: (value) =>
+          createHash("sha256").update(value, "utf8").digest("hex"),
+        attempts: repository,
+        application,
+        freshness,
+        compensation,
+        operationCapabilities: {
+          async issue({ capability }) {
+            return {
+              token: "test-signed-operation-capability",
+              capabilityId: capability.capabilityId,
+              signingKeyId: capability.capabilitySigningKeyId,
+              expiresAt: capability.effectReportUntil,
+            };
+          },
         },
-      },
-      credentials,
-      capabilityIdentity: {
-        async activeSigningKeyId() {
-          return "test-signing-key";
+        credentials,
+        capabilityIdentity: {
+          async activeSigningKeyId() {
+            return "test-signing-key";
+          },
         },
+        effectGate,
+        clock,
       },
-      effectGate,
-      clock,
-    },
-    {
-      claimDurationMs: input.claimDurationMs ?? 60_000,
-      minimumMutationLeaseMs: Math.min(500, input.claimDurationMs ?? 60_000),
-      maxMarkerPages: 10,
-    },
-  );
+      {
+        claimDurationMs: input.claimDurationMs ?? 60_000,
+        minimumMutationLeaseMs: Math.min(500, input.claimDurationMs ?? 60_000),
+        maxMarkerPages: 10,
+      },
+    );
   return {
     application,
     clock,
     compensation,
     credentials,
     effectGate,
-    executor,
+    executor: restartExecutor(),
+    restartExecutor,
     freshness,
     gateway,
     permit,

@@ -19,6 +19,7 @@ import {
 import { accountLimitsScope } from "../../features/limits/public";
 import {
   AccountActionsMenu,
+  AccountIconActions,
   AccountLifecycleControls,
   OwnConnectionIdsContext,
   ownConnectionWorkspaceUse,
@@ -30,7 +31,12 @@ import {
 import type { useAccountLifecycleActivities } from "../hooks/use-account-lifecycle-activities";
 import { AccountIdentity } from "./account-identity";
 import { AccountConnectionWarning } from "./account-connection-warning";
-import { accountsGridColumns } from "../../application/accounts-grid";
+import { AccountMetadataLine } from "../../../account-metadata/ui";
+import {
+  ConnectionTableRow,
+  ConnectionsTable,
+  ConnectionsTableViewport,
+} from "./connections-table";
 import {
   accountsCopy,
   neverConnected,
@@ -278,231 +284,249 @@ export function PersonalAccountAccessView({
       {sourceFailure || sources.isError ? (
         <p role="status">{errorText(sourceFailure?.status ?? "unavailable")}</p>
       ) : null}
-      <div>
-        <div
-          className={`hidden gap-3 border-b border-cyan-200/15 py-2 text-xs uppercase tracking-wider text-slate-400 lg:grid ${accountsGridColumns}`}
-          aria-hidden="true"
-        >
-          <span>Account</span>
-          <span>{listing ? "Owner" : "Available in"}</span>
-          <span>Status</span>
-          <span />
-        </div>
-        <div className="divide-y divide-cyan-200/10">
-          {!inventory.length &&
-          !sourceFailure &&
-          !sources.isError &&
-          !listing ? (
-            <p className="py-4 text-sm text-slate-400">
-              No personal accounts on the loaded pages.
-            </p>
-          ) : null}
-          {inventory.map((id) => {
-            const source = sourcesById.get(id);
-            const account = managementById.get(id);
-            const accessSummary = summaryBySource.get(id);
-            const label = account?.label ?? source!.label;
-            const canAdd =
-              source?.state === "active" &&
-              source.profileId !== null &&
-              !source.sourceOperationPending &&
-              !lifecycleActivities.has(id);
-            const use = ownConnectionWorkspaceUse(
-              id,
-              overview,
-              accessSummary?.organizations.some(
-                (organization) =>
-                  organization.workspaceId === currentWorkspaceId,
-              ),
-            );
-            const notConnected = Boolean(account && neverConnected(account));
-            const usedRow = overview?.bySource.get(id);
-            const addHere = Boolean(
-              listing?.canAddHere && use === "not_added" && canAdd,
-            );
-            const status = connectionRowStatus({
-              account,
-              refreshFailed: sources.isError,
-              localAction: lifecycleActivities.get(id),
-              pendingChange: source?.sourceOperationPending,
-            });
-            return (
-              <article
-                key={id}
-                aria-label={label}
-                className={`grid min-w-0 items-center gap-3 py-4 ${accountsGridColumns}`}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-3">
-                    {bulk && source ? (
-                      <Checkbox
-                        aria-label={`Select ${label}`}
-                        checked={selected.some(
-                          (value) => value.sourceId === id,
-                        )}
-                        disabled={sharingDisabled || !canAdd}
-                        onChange={(event) =>
-                          setSelected((prior) =>
-                            event.target.checked
-                              ? [
-                                  ...prior,
-                                  {
-                                    sourceId: id,
-                                    metadataRevision: source.metadataRevision,
-                                  },
-                                ]
-                              : prior.filter((row) => row.sourceId !== id),
-                          )
-                        }
-                      />
-                    ) : null}
-                    <AccountIdentity
-                      label={label}
-                      {...(account
-                        ? {
-                            profileLabel: account.profileLabel,
-                            provider: account.provider,
-                            authKind: account.authKind,
-                            nativeCredential: account.nativeCredential,
-                            connection: account.connection,
-                            metadata: lifecycleActivities.has(id)
-                              ? {
-                                  status: "unknown" as const,
-                                  displayToken: "restricted",
-                                }
-                              : account.metadata,
+      <ConnectionsTableViewport label="Connection accounts">
+        {!inventory.length && !sourceFailure && !sources.isError && !listing ? (
+          <p className="py-4 text-sm text-slate-400">
+            No personal accounts on the loaded pages.
+          </p>
+        ) : null}
+        {inventory.length ? (
+          <ConnectionsTable label="Personal connections">
+            {inventory.map((id) => {
+              const source = sourcesById.get(id);
+              const account = managementById.get(id);
+              const accessSummary = summaryBySource.get(id);
+              const label = account?.label ?? source!.label;
+              const canAdd =
+                source?.state === "active" &&
+                source.profileId !== null &&
+                !source.sourceOperationPending &&
+                !lifecycleActivities.has(id);
+              const use = ownConnectionWorkspaceUse(
+                id,
+                overview,
+                accessSummary?.organizations.some(
+                  (organization) =>
+                    organization.workspaceId === currentWorkspaceId,
+                ),
+              );
+              const notConnected = Boolean(account && neverConnected(account));
+              const usedRow = overview?.bySource.get(id);
+              const addHere = Boolean(
+                listing?.canAddHere && use === "not_added" && canAdd,
+              );
+              const status = connectionRowStatus({
+                account,
+                refreshFailed: sources.isError,
+                localAction: lifecycleActivities.get(id),
+                pendingChange: source?.sourceOperationPending,
+              });
+              return (
+                <ConnectionTableRow
+                  key={id}
+                  label={label}
+                  account={
+                    <div className="flex items-center gap-3">
+                      {bulk && source ? (
+                        <Checkbox
+                          aria-label={`Select ${label}`}
+                          checked={selected.some(
+                            (value) => value.sourceId === id,
+                          )}
+                          disabled={sharingDisabled || !canAdd}
+                          onChange={(event) =>
+                            setSelected((prior) =>
+                              event.target.checked
+                                ? [
+                                    ...prior,
+                                    {
+                                      sourceId: id,
+                                      metadataRevision: source.metadataRevision,
+                                    },
+                                  ]
+                                : prior.filter((row) => row.sourceId !== id),
+                            )
                           }
-                        : {})}
-                    />
-                  </div>
-                  {usedRow ? <AccountUsageLine usage={usedRow.usage} /> : null}
-                  <AccountLimitsLine
-                    refresh={refreshAccountLimits}
-                    scope={
-                      limitsContext?.scope ??
-                      accountLimitsScope(bootstrap.scope)
-                    }
-                    context={limitsContext?.context ?? bootstrap.scope}
-                    connectionId={id}
-                    client={client}
-                    expectedDisplayToken={
-                      limitsContext?.projections?.get(id)?.displayToken
-                    }
-                    expectedStatus={limitsContext?.projections?.get(id)?.status}
-                    expectedFetchedAt={
-                      limitsContext?.projections?.get(id)?.fetchedAt
-                    }
-                    blocked={
-                      (limitsContext?.replacingBootstrap &&
-                        !limitsContext.allowed?.has(id)) ||
-                      limitsContext?.removed?.has(id) ||
-                      limitsContext?.denied ||
-                      lifecycleActivities.has(id) ||
-                      source?.sourceOperationPending ||
-                      account?.state === "tombstoned"
-                    }
-                  />
-                  <AccountConnectionWarning
-                    account={account}
-                    listed={managementRows}
-                    unsettled={sources.isError || lifecycleActivities.has(id)}
-                  />
-                  {source?.state === "disabled" ||
-                  account?.state === "tombstoned" ? (
-                    <p className="mt-2 text-xs text-slate-400">
-                      Retired accounts cannot reconnect. Connect a new account
-                      instead. Credential cleanup is not confirmed.
-                    </p>
-                  ) : null}
-                  {!source ? (
-                    <p className="mt-2 text-sm text-slate-400">
-                      Workspace access unavailable on the loaded source pages.
-                    </p>
-                  ) : null}
-                </div>
-                {listing ? (
-                  <AccountOwner
-                    account={{
-                      origin: "personal",
-                      owner: {
-                        kind: "personal",
-                        isViewer: true,
-                        handle: listing.viewer.login,
-                        avatarUrl: listing.viewer.avatarUrl,
-                      },
-                    }}
-                  />
-                ) : (
-                  <AccessSummaryChips
-                    summary={accessSummary}
-                    currentWorkspaceId={currentWorkspaceId}
-                  />
-                )}
-                <div className="text-sm text-slate-300">
-                  <AccountStatusLine {...status} />
-                  {listing && !notConnected ? (
-                    <WorkspaceUseLine use={use} />
-                  ) : null}
-                  {listing &&
-                  !notConnected &&
-                  use === "not_added" &&
-                  !listing.canAddHere ? (
-                    <span className="mt-1 block text-xs text-slate-400">
-                      {accountsCopy.addHereAdminsOnly}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  {usedRow?.readiness === "ready" &&
-                  usedRow.binding?.state === "active" &&
-                  !usedRow.binding.fencePending &&
-                  !lifecycleActivities.has(id) ? (
-                    <ChooseForReviewsLink workspaceId={currentWorkspaceId} />
-                  ) : null}
-                  {source ? (
-                    <WorkspaceAccess
-                      scope={bootstrap.scope}
-                      summary={accessSummary}
-                      source={source}
-                      api={api}
-                      disabled={sharingDisabled}
-                      pendingWorkspaces={pendingWorkspaces(source.sourceId)}
-                      canAdd={Boolean(canAdd)}
-                      share={(targets) =>
-                        share(targets, [
-                          {
-                            sourceId: source.sourceId,
-                            metadataRevision: source.metadataRevision,
-                          },
-                        ])
-                      }
-                      revoke={revoke}
-                      currentWorkspace={currentWorkspaceId ?? currentWorkspace}
-                      addToWorkspace={addHere}
-                      message={sourceMessages[source.sourceId]}
-                    />
-                  ) : null}
-                  {account ? (
-                    <AccountActionsMenu label={label}>
-                      {managementActions?.(account)}
-                      {currentWorkspaceId ? (
-                        <AccountLifecycleControls
-                          account={account}
-                          context={bootstrap.scope}
-                          workspaceId={currentWorkspaceId}
-                          client={client}
-                          api={accountLifecycleApi}
-                          accessSummary={summaryBySource.get(id)}
                         />
                       ) : null}
-                    </AccountActionsMenu>
-                  ) : null}
-                </div>
-                {account ? managementStatus?.(account) : null}
-              </article>
-            );
-          })}
-        </div>
+                      <AccountIdentity
+                        label={label}
+                        {...(account
+                          ? {
+                              profileLabel: account.profileLabel,
+                              provider: account.provider,
+                              authKind: account.authKind,
+                              nativeCredential: account.nativeCredential,
+                              connection: account.connection,
+                            }
+                          : {})}
+                      />
+                    </div>
+                  }
+                  details={
+                    <AccountMetadataLine
+                      metadata={
+                        lifecycleActivities.has(id)
+                          ? { status: "unknown", displayToken: "restricted" }
+                          : account?.metadata
+                      }
+                    />
+                  }
+                  limits={
+                    <>
+                      {usedRow ? (
+                        <AccountUsageLine usage={usedRow.usage} />
+                      ) : null}
+                      <AccountLimitsLine
+                        refresh={refreshAccountLimits}
+                        scope={
+                          limitsContext?.scope ??
+                          accountLimitsScope(bootstrap.scope)
+                        }
+                        context={limitsContext?.context ?? bootstrap.scope}
+                        connectionId={id}
+                        client={client}
+                        expectedDisplayToken={
+                          limitsContext?.projections?.get(id)?.displayToken
+                        }
+                        expectedStatus={
+                          limitsContext?.projections?.get(id)?.status
+                        }
+                        expectedFetchedAt={
+                          limitsContext?.projections?.get(id)?.fetchedAt
+                        }
+                        blocked={
+                          (limitsContext?.replacingBootstrap &&
+                            !limitsContext.allowed?.has(id)) ||
+                          limitsContext?.removed?.has(id) ||
+                          limitsContext?.denied ||
+                          lifecycleActivities.has(id) ||
+                          source?.sourceOperationPending ||
+                          account?.state === "tombstoned"
+                        }
+                      />
+                    </>
+                  }
+                  status={
+                    <>
+                      <AccountStatusLine {...status} />
+                      <AccountConnectionWarning
+                        account={account}
+                        listed={managementRows}
+                        unsettled={
+                          sources.isError || lifecycleActivities.has(id)
+                        }
+                      />
+                      {source?.state === "disabled" ||
+                      account?.state === "tombstoned" ? (
+                        <p className="mt-2 text-xs text-slate-400">
+                          Retired accounts cannot reconnect. Connect a new
+                          account instead. Credential cleanup is not confirmed.
+                        </p>
+                      ) : null}
+                      {!source ? (
+                        <p className="mt-2 text-sm text-slate-400">
+                          Workspace access unavailable on the loaded source
+                          pages.
+                        </p>
+                      ) : null}
+                      {account ? managementStatus?.(account) : null}
+                    </>
+                  }
+                  access={
+                    <>
+                      {listing ? (
+                        <AccountOwner
+                          account={{
+                            origin: "personal",
+                            owner: {
+                              kind: "personal",
+                              isViewer: true,
+                              handle: listing.viewer.login,
+                              avatarUrl: listing.viewer.avatarUrl,
+                            },
+                          }}
+                        />
+                      ) : (
+                        <AccessSummaryChips
+                          summary={accessSummary}
+                          currentWorkspaceId={currentWorkspaceId}
+                        />
+                      )}
+
+                      {listing && !notConnected ? (
+                        <WorkspaceUseLine use={use} />
+                      ) : null}
+                      {listing &&
+                      !notConnected &&
+                      use === "not_added" &&
+                      !listing.canAddHere ? (
+                        <span className="mt-1 block text-xs text-slate-400">
+                          {accountsCopy.addHereAdminsOnly}
+                        </span>
+                      ) : null}
+                    </>
+                  }
+                  actions={
+                    <>
+                      {usedRow?.readiness === "ready" &&
+                      usedRow.binding?.state === "active" &&
+                      !usedRow.binding.fencePending &&
+                      !lifecycleActivities.has(id) ? (
+                        <ChooseForReviewsLink
+                          compact
+                          workspaceId={currentWorkspaceId}
+                        />
+                      ) : null}
+                      {source ? (
+                        <WorkspaceAccess
+                          scope={bootstrap.scope}
+                          summary={accessSummary}
+                          source={source}
+                          api={api}
+                          disabled={sharingDisabled}
+                          pendingWorkspaces={pendingWorkspaces(source.sourceId)}
+                          canAdd={Boolean(canAdd)}
+                          share={(targets) =>
+                            share(targets, [
+                              {
+                                sourceId: source.sourceId,
+                                metadataRevision: source.metadataRevision,
+                              },
+                            ])
+                          }
+                          revoke={revoke}
+                          currentWorkspace={
+                            currentWorkspaceId ?? currentWorkspace
+                          }
+                          addToWorkspace={addHere}
+                          message={sourceMessages[source.sourceId]}
+                        />
+                      ) : null}
+                      {account ? (
+                        <AccountIconActions>
+                          {managementActions?.(account)}
+                          <AccountActionsMenu label={label}>
+                            {currentWorkspaceId ? (
+                              <AccountLifecycleControls
+                                account={account}
+                                context={bootstrap.scope}
+                                workspaceId={currentWorkspaceId}
+                                client={client}
+                                api={accountLifecycleApi}
+                                accessSummary={summaryBySource.get(id)}
+                              />
+                            ) : null}
+                          </AccountActionsMenu>
+                        </AccountIconActions>
+                      ) : null}
+                    </>
+                  }
+                />
+              );
+            })}
+          </ConnectionsTable>
+        ) : null}
         {listing ? (
           <OwnConnectionIdsContext.Provider value={listedIds}>
             {/* Workspace rows read their own limits scope, not the owner's. */}
@@ -517,7 +541,7 @@ export function PersonalAccountAccessView({
             </AccountLimitsReadContext.Provider>
           </OwnConnectionIdsContext.Provider>
         ) : null}
-      </div>
+      </ConnectionsTableViewport>
       {sources.hasNextPage ? (
         <Button
           variant="outline"

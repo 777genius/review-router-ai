@@ -118,7 +118,6 @@ export async function startGatewayCatalogFixture(
     if (!realm) return send(401, { error: "unauthorized" });
     const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
     if (await nativeVisibility?.handle(request, path, realm, send)) return;
-    if (await nativeOperations.handle(request, path, send)) return;
     const nativeAccount = nativeOperations
       .accounts()
       .find((row) => path === `/v1/accounts/${row.accountRef}`);
@@ -142,6 +141,48 @@ export async function startGatewayCatalogFixture(
         metadataRevision: 1,
         authorizationEpoch: 1,
       }));
+    const models = options.reviewerAccounts
+      ? ["gpt-5.5", "gpt-5.4"]
+      : [...VISUAL_GATEWAY_PROFILE.modelIds];
+    const qualified = models.map((modelId) => ({
+      modelId,
+      reasoning: { allowed: ["medium", "high", "xhigh"], default: "high" },
+      fast: null,
+      tools: { allowed: ["function"], default: "function" },
+    }));
+    if (
+      await nativeOperations.handle(request, path, send, (input) => {
+        if (!options.reviewerAccounts) return false;
+        const account = accountRows.find(
+          (row) => row.accountRef === input.accountRef,
+        );
+        if (!account) return false;
+        if (
+          account.ownerRef !== input.ownerRef ||
+          account.profileId !== input.profileId ||
+          account.authorizationEpoch !== input.expectedAuthorizationEpoch
+        ) {
+          send(403, { error: "binding_unavailable" });
+        } else if (input.forceRefresh && !failedModelRefresh) {
+          failedModelRefresh = true;
+          send(503, { error: "temporary_catalog_unavailable" });
+        } else {
+          send(200, {
+            status: "snapshot",
+            sourceId: account.profileId,
+            profileId: account.profileId,
+            physicalGeneration: "visual-physical-generation",
+            principalVersion: "visual-principal-version",
+            fetchedAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 300000).toISOString(),
+            admission: { unavailableFallback: "qualified_anchor" },
+            models: qualified,
+          });
+        }
+        return true;
+      })
+    )
+      return;
     const metadataRows = [...accountRows, ...nativeOperations.accounts()];
     if (
       options.accountMetadata &&
@@ -218,15 +259,6 @@ export async function startGatewayCatalogFixture(
         return send(400, { error: "invalid_metadata_request" });
       }
     }
-    const models = options.reviewerAccounts
-      ? ["gpt-5.5", "gpt-5.4"]
-      : [...VISUAL_GATEWAY_PROFILE.modelIds];
-    const qualified = models.map((modelId) => ({
-      modelId,
-      reasoning: { allowed: ["medium", "high", "xhigh"], default: "high" },
-      fast: null,
-      tools: { allowed: ["function"], default: "function" },
-    }));
     if (
       options.reviewerAccounts &&
       request.method === "POST" &&

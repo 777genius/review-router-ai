@@ -6,6 +6,8 @@ import {
   type ReviewOperationalSloThresholds,
   type ReviewProtocolLimits,
   type ReviewRunCompanionDispatchClaim,
+  type ProducerFindingPairProfile,
+  type ProducerRelatedTargetProfile,
 } from "@reviewrouter/features-review-run-control";
 import { PrismaReviewRunCompanionDispatchRepository } from "@reviewrouter/features-review-run-control/composition";
 import { ReviewInvocationLeasePurpose } from "@reviewrouter/features-review-executions";
@@ -47,16 +49,30 @@ export async function createReviewDispatchDatabaseFixture(
   prefix: string,
   options: {
     runtimeSnapshotCanonicalJson?: string;
+    schemaDigest?: string;
+    providerVoteIdentityHash?: string;
+    discoveryProviderKind?: "codex" | "ocr";
     modelDispatchProfile?: ReviewModelDispatchProfile;
+    findingPairProfile?: ProducerFindingPairProfile;
+    relatedTargetProfile?: ProducerRelatedTargetProfile;
+    lifecycleVerificationProfile?: {
+      extensionId: string;
+      descriptorDigest: string;
+    };
+    agentProfilesJson?: string;
+    reviewerPlanProfile?: { planVersion: 1 | 2; descriptorDigest: string };
     skipInitialLease?: boolean;
     deadlineAt?: Date;
     authorizationDeadlineAt?: Date;
     sourceRunId?: string;
     reviewRevisionHash?: string;
     githubRepositoryId?: bigint;
+    gitlabProjectId?: string;
+    findingPairHoldsEnabled?: true;
   } = {},
 ) {
-  const providerVoteIdentityHash = digest(`${prefix}-vote`);
+  const providerVoteIdentityHash =
+    options.providerVoteIdentityHash ?? digest(`${prefix}-vote`);
   const sourceRunId = options.sourceRunId ?? `${prefix}-run`;
   const reviewRevisionHash = options.reviewRevisionHash ?? digest("revision");
 
@@ -69,6 +85,9 @@ export async function createReviewDispatchDatabaseFixture(
   const prisma = createPrismaClient({ databaseUrl: databaseUrl, poolMax: 8 });
   const executions = new PrismaReviewExecutionStore(prisma);
   const repository = new PrismaReviewRunCompanionDispatchRepository(prisma, {
+    ...(options.findingPairHoldsEnabled
+      ? { findingPairHoldsEnabled: true as const }
+      : {}),
     lockSelection: async () => true,
     validateManifest(_authorization, slot, manifest) {
       if (
@@ -81,6 +100,11 @@ export async function createReviewDispatchDatabaseFixture(
   });
   const now = new Date();
   const deadline = options.deadlineAt ?? new Date(now.getTime() + 600_000);
+  const sourceProvider = options.gitlabProjectId ? "gitlab" : "github";
+  const sourceBaseUrl =
+    sourceProvider === "gitlab" ? "https://gitlab.com" : "https://github.com";
+  const externalRepositoryId =
+    options.gitlabProjectId ?? options.githubRepositoryId?.toString() ?? prefix;
   const workspaceId = `${prefix}-workspace`;
   const repositoryConnectionId = `${prefix}-repository`;
   const scmRepositoryIdentityId = `${prefix}-scm`;
@@ -121,11 +145,30 @@ export async function createReviewDispatchDatabaseFixture(
             ),
           }
         : {}),
+      ...(options.findingPairProfile
+        ? { findingPairProfile: { ...options.findingPairProfile } }
+        : {}),
+      ...(options.relatedTargetProfile
+        ? { relatedTargetProfile: { ...options.relatedTargetProfile } }
+        : {}),
+      ...(options.lifecycleVerificationProfile
+        ? {
+            lifecycleVerificationProfile: {
+              ...options.lifecycleVerificationProfile,
+            },
+          }
+        : {}),
+      ...(options.agentProfilesJson
+        ? { agentProfilesJson: options.agentProfilesJson }
+        : {}),
+      ...(options.reviewerPlanProfile
+        ? { reviewerPlanProfile: options.reviewerPlanProfile }
+        : {}),
       distributionKind: "public_reusable",
       actionCommitSha: "a".repeat(40),
       runtimeCommitSha: "b".repeat(40),
       runtimeEntrypointDigest: digest(prefix),
-      schemaDigest: digest(`${prefix}-schema`),
+      schemaDigest: options.schemaDigest ?? digest(`${prefix}-schema`),
       capabilityProfile: "exact_revision_v2",
       protocolLimitsProfileId: `${prefix}-limits`,
       operationalSloProfileId: `${prefix}-slo`,
@@ -136,9 +179,9 @@ export async function createReviewDispatchDatabaseFixture(
     await tx.scmRepositoryIdentity.create({
       data: {
         scmRepositoryIdentityId,
-        provider: "github",
-        normalizedSourceBaseUrl: "https://github.com",
-        externalRepositoryId: options.githubRepositoryId?.toString() ?? prefix,
+        provider: sourceProvider,
+        normalizedSourceBaseUrl: sourceBaseUrl,
+        externalRepositoryId,
         currentWorkspaceId: workspaceId,
         currentRepositoryConnectionId: repositoryConnectionId,
         createdAt: now,
@@ -149,9 +192,9 @@ export async function createReviewDispatchDatabaseFixture(
       data: {
         id: repositoryConnectionId,
         workspaceId,
-        provider: "github",
-        sourceBaseUrl: "https://github.com",
-        externalRepositoryId: options.githubRepositoryId?.toString() ?? prefix,
+        provider: sourceProvider,
+        sourceBaseUrl,
+        externalRepositoryId,
         ...(options.githubRepositoryId === undefined
           ? {}
           : { githubRepositoryId: options.githubRepositoryId }),
@@ -197,13 +240,13 @@ export async function createReviewDispatchDatabaseFixture(
       trustDomain: "trusted_managed",
       producerReleaseId: `${prefix}-release`,
       selectedProtocolVersion: "review_action_v2",
-      schemaDigest: digest(`${prefix}-schema`),
+      schemaDigest: options.schemaDigest ?? digest(`${prefix}-schema`),
       protocolLimitsProfileId: `${prefix}-limits`,
       operationalSloProfileId: `${prefix}-slo`,
       mutationEpoch: 1n,
       providerVoteLanes: [
         {
-          providerKind: "codex",
+          providerKind: options.discoveryProviderKind ?? "codex",
           providerVoteIdentityHash,
         },
       ],
@@ -266,7 +309,7 @@ export async function createReviewDispatchDatabaseFixture(
       workSlotId: "discovery",
       planOrdinal: 0,
       taskKind: "finding_discovery",
-      providerKind: "codex",
+      providerKind: options.discoveryProviderKind ?? "codex",
       providerVoteIdentityHash,
       shardKey: "discovery",
       required: true,

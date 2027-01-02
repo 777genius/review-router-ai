@@ -16,12 +16,14 @@ import {
   lifecycleVerificationContractV2,
   lifecycleVerificationDescriptorDigestV2,
   parseReviewModelDispatchProfile,
+  parseReviewModelDispatchCapability,
   selectReviewModelRoutePolicy,
   reviewModelDispatchContract,
   reviewModelDispatchCapacity128Contract,
   reviewModelDispatchNativeRetryContract,
   type LifecycleVerificationCapability,
   type ReviewModelDispatchCapability,
+  type ReviewModelDispatchProfile,
 } from "@reviewrouter/shared";
 import {
   captureContextToolsPlan,
@@ -55,10 +57,12 @@ import {
   supportsProducerReviewerPlans,
   getReviewRunGatewayAllocation,
   parseProducerReviewerPlanProfile,
+  parseProducerRelatedTargetProfile,
   type ReviewRunRuntimeSnapshotV3,
   type ReviewRunReviewerV4,
   type ReviewRunGatewayAllocation,
   parseReviewRunRuntimeSnapshot,
+  parseReviewRunAdmissionSnapshot,
   parseProducerPrDescriptionProfile,
   parseProducerLifecycleVerificationProfile,
   reviewAgentExecutionProviderKind,
@@ -78,6 +82,7 @@ import {
 } from "@reviewrouter/features-review-run-control";
 
 import { reviewRunGatewayMaxResponseBytes } from "./account-gateway-run-access";
+import { findingPairSnapshotMatchesProfile } from "./review-finding-pair-capability";
 import {
   captureOriginalHostedReviewBinding,
   confirmOriginalHostedReviewBindingForCompletion,
@@ -416,12 +421,26 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
         configuration.providers[0]?.authMode !== "claude_code_oauth")
     )
       return null;
+    // Related-target releases require the V4, lane-bound dispatch contract.
+    // Direct transports currently have no such contract and must not silently
+    // fall back to a legacy V3 snapshot.
+    if (
+      reviewerIndex === undefined &&
+      input.producerRelease.relatedTargetProfile != null &&
+      modelTransport !== "account_gateway"
+    )
+      return { captureDenied: "agent_profile_incompatible" };
     const selectedProviders = configuration.providers
       .map((provider, providerIndex) => ({ provider, providerIndex }))
       .filter(({ provider }) => provider.authMode === "codex_account_gateway");
-    // A single execution profile is owned by this admission. Multiple gateway
-    // profiles need a qualified shared allowance contract, not fresh invocations.
-    if (selectedProviders.length > 1 && reviewerIndex === undefined)
+    // A related-target release requires reviewer-scoped authority even with a
+    // single reviewer. Older single-reviewer releases retain their V3 snapshot.
+    if (
+      reviewerIndex === undefined &&
+      (selectedProviders.length > 1 ||
+        (selectedProviders.length === 1 &&
+          input.producerRelease.relatedTargetProfile != null))
+    )
       return this.captureMultiple(
         {
           ...input,
@@ -599,10 +618,20 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
       // same actionable configuration error, not a changed admission fact.
       if (binding.profileRef !== selected.provider.gatewayProfileRef)
         return { captureDenied: "gateway_profile_unapproved" };
-      const qualifiedProfile = qualifiedRelayPolicy?.profiles.find(
+      const qualifiedEntries = qualifiedRelayPolicy?.profiles.filter(
         (entry) =>
           entry.profile.profileId === selected.provider.gatewayProfileRef,
-      )?.profile;
+      );
+      // A configured relay can serve exactly one qualification per profile.
+      // An absent policy retains the legacy non-relay behavior.
+      if (qualifiedEntries && qualifiedEntries.length !== 1)
+        return { captureDenied: "gateway_profile_unapproved" };
+      const qualifiedEntry = qualifiedEntries?.[0];
+      // The relay rejects a run allowance above its qualified output bound.
+      // Check the same policy observation before admitting an unusable run.
+      if (qualifiedEntry && limits.tokens > qualifiedEntry.outputTokens)
+        return { captureDenied: "gateway_profile_unapproved" };
+      const qualifiedProfile = qualifiedEntry?.profile;
       const nativeContext = qualifiedProfile?.nativeContext;
       if (
         this.nativePolicySource &&
@@ -1101,13 +1130,81 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
       !reviewers.some((reviewer) => reviewer.agentProfile.agentKind === "ocr")
     )
       return { captureDenied: "agent_profile_incompatible" };
+    let modelDispatchCapabilities:
+      | Record<string, ReviewModelDispatchCapability>
+      | undefined;
+    if (input.producerRelease.relatedTargetProfile != null) {
+      if (!input.producerRelease.modelDispatchProfile)
+        return { captureDenied: "agent_profile_unavailable" };
+      const profile = parseReviewModelDispatchProfile(
+        input.producerRelease.modelDispatchProfile,
+      );
+      const capabilities = buildV4ModelDispatchCapabilities({
+        producer: first.producer,
+        effectivePolicyDigest: first.effectivePolicyDigest,
+        deadline: first.deadline,
+        configuration,
+        reviewers,
+        allocations: [...allocations.values()],
+        profile,
+      });
+      if (!capabilities) return { captureDenied: "agent_profile_unavailable" };
+      modelDispatchCapabilities = capabilities;
+    }
+    // The per-reviewer capture is V3 only as an internal building block and
+    // deliberately has no singular dispatch authority. Bind the primary
+    // lifecycle verifier to the final V4 lane, not to an interim route.
+    let primaryLifecycle = first.lifecycleVerificationCapability;
+    if (modelDispatchCapabilities && primaryLifecycle) {
+      const primaryDispatch =
+        modelDispatchCapabilities[reviewers[0]!.reviewerId]!;
+      const maxOutputTokens = Math.min(
+        primaryLifecycle.maxOutputTokens,
+        primaryDispatch.maxOutputTokens,
+      );
+      primaryLifecycle =
+        maxOutputTokens < lifecycleVerificationContract.minOutputTokensPerTarget
+          ? undefined
+          : {
+              extensionId: lifecycleVerificationContractV2.extensionId,
+              descriptorDigest: lifecycleVerificationDescriptorDigestV2,
+              executor: lifecycleVerificationContract.executor,
+              version: 2,
+              modelTransport: primaryDispatch.transport,
+              routeIdentityHash: primaryDispatch.routeIdentityHash,
+              protocol: primaryDispatch.wireProtocol,
+              providerIndex: primaryDispatch.providerIndex,
+              providerKind: reviewAgentExecutionProviderKind(
+                reviewers[0]!.agentProfile,
+              ),
+              model: primaryDispatch.model,
+              maxDispatches: lifecycleVerificationContract.maxPackets,
+              maxPromptBytes: Math.min(
+                primaryLifecycle.maxPromptBytes,
+                primaryDispatch.maxRequestBytes,
+              ),
+              maxResponseBytes: Math.min(
+                primaryLifecycle.maxResponseBytes,
+                primaryDispatch.maxResponseBytes,
+              ),
+              maxOutputTokens,
+              deadlineMs: primaryLifecycle.deadlineMs,
+              attemptBudget: 1,
+            };
+    }
     const {
+      lifecycleVerificationCapability: _lifecycle,
+      lifecycleVerificationUnavailableReason: _lifecycleReason,
+      modelDispatchCapability: _singularDispatch,
       snapshotVersion: _version,
       agent: _agent,
       agentProfileDigest: _profileDigest,
       gateway: _gateway,
       ...common
     } = first;
+    void _lifecycle;
+    void _lifecycleReason;
+    void _singularDispatch;
     void _version;
     void _agent;
     void _profileDigest;
@@ -1116,6 +1213,20 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
       return parseReviewRunRuntimeSnapshot(
         canonicalJson({
           ...common,
+          ...(primaryLifecycle
+            ? { lifecycleVerificationCapability: primaryLifecycle }
+            : {}),
+          ...(!primaryLifecycle && first.lifecycleVerificationUnavailableReason
+            ? {
+                lifecycleVerificationUnavailableReason:
+                  first.lifecycleVerificationUnavailableReason,
+              }
+            : !primaryLifecycle && first.lifecycleVerificationCapability
+              ? {
+                  lifecycleVerificationUnavailableReason:
+                    "verification_unavailable",
+                }
+              : {}),
           snapshotVersion: 4,
           ...(configuration.providerMode
             ? { providerMode: configuration.providerMode }
@@ -1125,6 +1236,7 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
           inlineMinAgreement: configuration.execution.inlineMinAgreement,
           reviewers,
           allocations: [...allocations.values()],
+          ...(modelDispatchCapabilities ? { modelDispatchCapabilities } : {}),
         }),
       );
     } catch {
@@ -1218,6 +1330,8 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
           runtimeCommitSha: true,
           agentProfilesJson: true,
           reviewerPlanProfile: true,
+          relatedTargetProfile: true,
+          modelDispatchProfile: true,
         },
       });
       if (
@@ -1231,6 +1345,34 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
         )
       )
         return false;
+      try {
+        const requiresDispatch = producer.relatedTargetProfile != null;
+        if (requiresDispatch !== (snapshot.modelDispatchCapabilities != null))
+          return false;
+        if (requiresDispatch) {
+          parseProducerRelatedTargetProfile(producer.relatedTargetProfile);
+          if (producer.modelDispatchProfile == null) return false;
+          const expected = buildV4ModelDispatchCapabilities({
+            producer: snapshot.producer,
+            effectivePolicyDigest: snapshot.effectivePolicyDigest,
+            deadline: snapshot.deadline,
+            configuration,
+            reviewers: snapshot.reviewers,
+            allocations: snapshot.allocations,
+            profile: parseReviewModelDispatchProfile(
+              producer.modelDispatchProfile,
+            ),
+          });
+          if (
+            !expected ||
+            canonicalJson(expected) !==
+              canonicalJson(snapshot.modelDispatchCapabilities)
+          )
+            return false;
+        }
+      } catch {
+        return false;
+      }
       const approved = parseReviewAgentProfiles(
         JSON.parse(producer.agentProfilesJson),
       );
@@ -1379,6 +1521,53 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
     }
   }
 
+  /** Staged checkout only: caller holds current-scope and allocation selection
+   * locks. Request-local native catalog qualification is checked separately.
+   * No remote calls and no replica-local admission cache are used here. */
+  async matchesStagedCheckout(
+    transaction: Prisma.TransactionClient,
+    input: {
+      snapshot: ReviewRunRuntimeSnapshot;
+      identity: VerifiedScmRunIdentity;
+      now: Date;
+    },
+  ): Promise<boolean> {
+    const original = input.snapshot;
+    if (original.snapshotVersion !== 4) return false;
+    try {
+      const current = await this.repositories.findRuntimeReviewConfiguration(
+        {
+          workspaceId: input.identity.workspaceId,
+          repositoryId: input.identity.repositoryConnectionId,
+        },
+        transaction,
+      );
+      if (
+        !current ||
+        current.version !== original.configurationVersion ||
+        current.workspaceVersion !== original.workspaceConfigurationVersion ||
+        current.repositoryVersion !== original.repositoryConfigurationVersion ||
+        current.source !== original.configurationSource ||
+        current.effectivePolicyDigest !== original.effectivePolicyDigest ||
+        canonicalJson(parseReviewConfigurationStrict(current.config)) !==
+          original.configurationCanonicalJson ||
+        !(await this.isLive(input, transaction))
+      )
+        return false;
+      for (const allocation of original.allocations)
+        if (
+          !(await this.isAllocationLive(
+            { ...input, allocationId: allocation.allocationId },
+            transaction,
+          ))
+        )
+          return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** Admission and saved-execution reads use the same lock order and private gate. */
   async lockGatewaySelection(
     transaction: Prisma.TransactionClient,
@@ -1415,7 +1604,7 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
   isAdmissionFresh(candidate: ReviewRunAuthorizationCandidate): boolean {
     if (!this.nativePolicySource) return true;
     try {
-      const snapshot = parseReviewRunRuntimeSnapshot(
+      const snapshot = parseReviewRunAdmissionSnapshot(
         candidate.runtimeSnapshotCanonicalJson,
       );
       if (!snapshot) return false;
@@ -1438,7 +1627,7 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
     transaction: Prisma.TransactionClient,
     candidate: ReviewRunAuthorizationCandidate,
   ): Promise<boolean> {
-    const original = parseReviewRunRuntimeSnapshot(
+    const original = parseReviewRunAdmissionSnapshot(
       candidate.runtimeSnapshotCanonicalJson,
     );
     if (!original) return false;
@@ -1520,6 +1709,33 @@ export class ProductionReviewRunRuntimeSnapshot implements ReviewRunRuntimeSnaps
       producer.runtimeCommitSha !== original.producer.runtimeCommitSha
     )
       return false;
+    // Capability-bearing V6 is staged only. Its policy must nevertheless be
+    // attested by the locked producer before any future admission can use it.
+    // This extra query is V6-only. Deployment still requires migration 000215
+    // before the new Prisma client: other producer reads use default selects.
+    const rawSnapshot: unknown = JSON.parse(
+      candidate.runtimeSnapshotCanonicalJson!,
+    );
+    if (
+      rawSnapshot &&
+      typeof rawSnapshot === "object" &&
+      Reflect.get(rawSnapshot, "snapshotVersion") === 6 &&
+      Object.hasOwn(rawSnapshot, "pairCapability")
+    ) {
+      const profiles = await transaction.$queryRaw<
+        readonly { findingPairProfile: unknown }[]
+      >`
+        SELECT "findingPairProfile" FROM "ProducerRelease"
+        WHERE "producerReleaseId" = ${candidate.producerReleaseId} FOR SHARE`;
+      if (
+        profiles.length !== 1 ||
+        !findingPairSnapshotMatchesProfile(
+          candidate.runtimeSnapshotCanonicalJson!,
+          profiles[0]!.findingPairProfile,
+        )
+      )
+        return false;
+    }
     const workspaceId = candidate.workspaceId;
     const targetKey = `repo:${candidate.repositoryConnectionId}`;
     const owned = await transaction.$queryRaw<readonly { id: string }[]>`
@@ -1703,6 +1919,97 @@ export function reviewRunGatewayAllocationPreparationIdentity(
     attemptId: digest("attempt", attempt),
     operationId: digest("prepare", attempt),
   };
+}
+
+/** Derive each immutable route from the captured reviewer and release profile. */
+export function buildV4ModelDispatchCapabilities(
+  input: Readonly<{
+    producer: ReviewRunRuntimeSnapshotV3["producer"];
+    effectivePolicyDigest: string;
+    deadline: string;
+    configuration: ReviewConfiguration;
+    reviewers: readonly ReviewRunReviewerV4[];
+    allocations: readonly ReviewRunGatewayAllocation[];
+    profile: ReviewModelDispatchProfile;
+  }>,
+): Record<string, ReviewModelDispatchCapability> | null {
+  const { profile } = input;
+  const capacity128 =
+    profile.policyVersion ===
+      reviewModelDispatchCapacity128Contract.policyVersion ||
+    profile.policyVersion ===
+      reviewModelDispatchNativeRetryContract.policyVersion;
+  const nativeRetry =
+    profile.policyVersion ===
+    reviewModelDispatchNativeRetryContract.policyVersion;
+  const result: Record<string, ReviewModelDispatchCapability> = {};
+  for (const reviewer of input.reviewers) {
+    const allocation = input.allocations.find(
+      (row) => row.allocationId === reviewer.transport.allocationId,
+    );
+    const provider = input.configuration.providers[reviewer.providerIndex];
+    const route = provider && selectReviewModelRoutePolicy(profile, [provider]);
+    if (!allocation || !route || route.transport !== "account_gateway")
+      return null;
+    const bound = {
+      version: 1,
+      kind: "review-model-dispatch-v4",
+      producer: input.producer,
+      effectivePolicyDigest: input.effectivePolicyDigest,
+      reviewerId: reviewer.reviewerId,
+      providerVoteIdentityHash: reviewer.providerVoteIdentityHash,
+      agentProfileDigest: reviewer.agentProfileDigest,
+      providerIndex: reviewer.providerIndex,
+      allocation,
+      modelDispatchDescriptorDigest: profile.descriptorDigest,
+      modelDispatchLimits: profile.limits,
+      transport: route.transport,
+      wireProtocol: route.wireProtocol,
+      outputTokenLimit: route.outputTokenLimit,
+      model: route.model,
+      deadline: input.deadline,
+    };
+    result[reviewer.reviewerId] = parseReviewModelDispatchCapability({
+      extensionId: reviewModelDispatchContract.extensionId,
+      version: 2,
+      ...(capacity128
+        ? {
+            capacityPolicy:
+              reviewModelDispatchCapacity128Contract.capacityPolicy,
+          }
+        : {}),
+      ...(nativeRetry
+        ? { retryPolicy: reviewModelDispatchNativeRetryContract.retryPolicy }
+        : {}),
+      routeIdentityHash: createHash("sha256")
+        .update(canonicalJson(bound))
+        .digest("hex"),
+      transport: "account_gateway",
+      wireProtocol: route.wireProtocol,
+      outputTokenLimit: route.outputTokenLimit,
+      providerIndex: reviewer.providerIndex,
+      model: route.model,
+      deadline: input.deadline,
+      maxRequests: Math.min(
+        profile.limits.maxRequests,
+        allocation.limits.requests,
+      ),
+      maxConcurrentRequests: 1,
+      maxRequestBytes: Math.min(
+        profile.limits.maxRequestBytes,
+        allocation.limits.requestBytes,
+      ),
+      maxResponseBytes: Math.min(
+        profile.limits.maxResponseBytes,
+        allocation.limits.outputBytes,
+      ),
+      maxOutputTokens: Math.min(
+        profile.limits.maxOutputTokens,
+        allocation.limits.tokens,
+      ),
+    });
+  }
+  return result;
 }
 
 async function captureTools(

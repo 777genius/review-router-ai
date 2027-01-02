@@ -17,7 +17,13 @@ describe("dashboard rotating setup readiness", () => {
     await expect(
       deriveDashboardProviderSetupReadiness({
         providerSetup: [rotatingConfigured],
-        repositories: [{ id: "repository_1", githubRepositoryId: 900001n }],
+        repositories: [
+          {
+            id: "repository_1",
+            provider: "github",
+            githubRepositoryId: 900001n,
+          },
+        ],
         workspaceId: "workspace_1",
         readiness,
       }),
@@ -38,11 +44,30 @@ describe("dashboard rotating setup readiness", () => {
     await expect(
       deriveDashboardProviderSetupReadiness({
         providerSetup: [rotatingConfigured],
-        repositories: [{ id: "repository_1", githubRepositoryId: 900001n }],
+        repositories: [
+          {
+            id: "repository_1",
+            provider: "github",
+            githubRepositoryId: 900001n,
+          },
+        ],
         workspaceId: "workspace_1",
         readiness,
       }),
     ).resolves.toEqual([{ ...rotatingConfigured, state: "stale_or_invalid" }]);
+  });
+
+  it("does not inspect GitHub activation evidence for a GitLab project", async () => {
+    const readiness = port();
+    await expect(
+      deriveDashboardProviderSetupReadiness({
+        providerSetup: [rotatingConfigured],
+        repositories: [{ id: "repository_1", provider: "gitlab" }],
+        workspaceId: "workspace_1",
+        readiness,
+      }),
+    ).resolves.toEqual([{ ...rotatingConfigured, state: "stale_or_invalid" }]);
+    expect(readiness.inspectReady).not.toHaveBeenCalled();
   });
 
   it("leaves generic provider setup behavior unchanged", async () => {
@@ -55,7 +80,13 @@ describe("dashboard rotating setup readiness", () => {
     await expect(
       deriveDashboardProviderSetupReadiness({
         providerSetup: [openRouter],
-        repositories: [{ id: "repository_1", githubRepositoryId: 900001n }],
+        repositories: [
+          {
+            id: "repository_1",
+            provider: "github",
+            githubRepositoryId: 900001n,
+          },
+        ],
         workspaceId: "workspace_1",
         readiness,
       }),

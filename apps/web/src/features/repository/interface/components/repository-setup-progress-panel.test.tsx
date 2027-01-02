@@ -214,6 +214,35 @@ describe("RepositorySetupProgressPanel", () => {
     expect(screen.getByText("Choose a provider above first.")).toBeTruthy();
   });
 
+  it("uses the provider picker as the next action for an installed workflow without a provider", () => {
+    render(
+      <RepositorySetupProgressPanel
+        actions={setupActions}
+        verificationNeeded={false}
+        providerRequired
+        workspaceId="workspace_1"
+        repositoryId="repo_1"
+        repositoryFullName="acme/repo"
+        selected
+        archived={false}
+        initialSetupStatus="configured"
+        initialSetupPullRequestUrl={null}
+        workflowCurrent
+        mutationsEnabled
+        initialStep="provider"
+        providerLine={<button type="button">Choose provider</button>}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Choose provider" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Choose a provider above first.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Enable review" })).toBeNull();
+    expect(
+      screen.queryByText("Add the credential the provider needs."),
+    ).toBeNull();
+  });
+
   it("keeps a committed setup PR actionable when its activity record is unavailable", async () => {
     window.history.replaceState(
       null,
@@ -623,6 +652,41 @@ describe("RepositorySetupProgressPanel", () => {
       confirm("repo_2");
     });
     expect(router.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not offer an update for a verified and compatible Gateway workflow", () => {
+    render(
+      <RepositorySetupProgressPanel
+        actions={setupActions}
+        verificationNeeded={false}
+        workspaceId="workspace_1"
+        repositoryId="repo_1"
+        repositoryFullName="777genius/example"
+        selected
+        archived={false}
+        initialSetupStatus="configured"
+        initialSetupPullRequestUrl={null}
+        workflowCurrent
+        mutationsEnabled
+        runtimeCompatibility="compatible"
+        initialStep="ready"
+        expectedProviderAuthModes={["codex_account_gateway"]}
+        gatewayReviewV2Readiness={{
+          status: "ready",
+          outcome: "restored",
+          scmRepositoryIdentityId: "scm_repo_1",
+          authorityVersion: 1,
+          authorityEpoch: "1",
+          actionCommitSha: "a".repeat(40),
+        }}
+      />,
+    );
+
+    expect(screen.getByText("4 of 4 - complete")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Create update PR" }),
+    ).toBeNull();
+    expect(screen.queryByText("Update review workflow")).toBeNull();
   });
 
   it("shows actual Gateway draining state despite cached complete progress", () => {

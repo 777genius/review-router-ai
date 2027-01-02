@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReviewModelOption } from "@reviewrouter/features-review-providers";
-import { Badge } from "@reviewrouter/ui";
+import { Badge, LinkButton } from "@reviewrouter/ui";
 import {
   managedKeyAuthModeOf,
   providerCreatorText,
@@ -14,6 +14,7 @@ import {
   type ProviderListUsage,
   type ProviderListView,
 } from "../../application/provider-list-model";
+import { getReadyGatewayAccounts } from "../../application/dashboard-provider-setup-readiness";
 import { ProviderAuthLogoFrame } from "../../../provider-catalog/ui";
 import { ManagedKeyRotationDialog } from "./managed-key-rotation-dialog";
 import {
@@ -45,6 +46,7 @@ export type ProviderListProps = Readonly<{
   agentProfileOptions: readonly GatewayAgentProfileOption[];
   /** Where Access rights are changed. */
   accessRightsHref: string;
+  accountsHref?: string;
 }>;
 
 const changesOff: ProviderListDecision = {
@@ -89,6 +91,15 @@ export function ProviderList(props: ProviderListProps): React.ReactElement {
     agentProfileOptions: props.agentProfileOptions,
   } as const;
   const add = mutationsEnabled ? view.add : changesOff;
+  const empty = view.rows.length === 0;
+  const accountsHref = props.accountsHref;
+  const accountsFirst =
+    empty &&
+    add.allowed &&
+    Boolean(accountsHref) &&
+    props.gatewayAccounts?.status === "ok" &&
+    props.gatewayAccounts.value.nextCursor === null &&
+    getReadyGatewayAccounts(props.gatewayAccounts).length === 0;
   const wideReasons = new Set(
     view.rows.flatMap((row) =>
       rowDecisions(row).flatMap((decision) =>
@@ -106,9 +117,9 @@ export function ProviderList(props: ProviderListProps): React.ReactElement {
               : `${view.rows.length} ${view.rows.length === 1 ? "provider" : "providers"}`}
           </p>
           <p className="max-w-2xl text-sm leading-6 text-slate-400">
-            Repositories without a provider of their own inherit the default.
-            Choose a provider and finish its connection and workflow setup from
-            each repository's row in Repositories.
+            {accountsFirst
+              ? "Connect a provider account in Accounts, then return here to choose its model and make it available for reviews."
+              : "Repositories without a provider of their own inherit the default. You can choose a different provider from the repository’s row in Repositories."}
           </p>
           {view.rows.length > 0 && !view.hasDefault ? (
             <p className="text-xs leading-5 text-amber-100/85">
@@ -149,12 +160,17 @@ export function ProviderList(props: ProviderListProps): React.ReactElement {
           ) : null}
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
+          {accountsFirst && accountsHref ? (
+            <LinkButton href={accountsHref} size="sm">
+              Go to Accounts
+            </LinkButton>
+          ) : null}
           <ProviderSetupDialog
             {...dialog}
             target={{ kind: "workspace" }}
             mode="add"
             triggerLabel="Add provider"
-            triggerVariant={view.rows.length === 0 ? "solid" : "outline"}
+            triggerVariant={empty && !accountsFirst ? "solid" : "outline"}
             triggerSize="sm"
             triggerClassName="rounded-xl"
             triggerDisabled={!add.allowed}
@@ -169,12 +185,7 @@ export function ProviderList(props: ProviderListProps): React.ReactElement {
         </div>
       </div>
 
-      {view.rows.length === 0 ? (
-        <p className="text-sm leading-6 text-slate-300">
-          Add a provider, then finish setup for the repositories that will use
-          it.
-        </p>
-      ) : (
+      {!empty ? (
         <ul className="grid divide-y divide-cyan-200/10">
           {view.rows.map((row) => (
             <ProviderListItem
@@ -185,7 +196,7 @@ export function ProviderList(props: ProviderListProps): React.ReactElement {
             />
           ))}
         </ul>
-      )}
+      ) : null}
     </section>
   );
 }

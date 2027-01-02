@@ -1,3 +1,4 @@
+import { presentGitLabReview } from "@reviewrouter/features-gitlab-integration";
 import {
   parseReviewConfiguration,
   parseReviewConfigurationStrict,
@@ -120,6 +121,127 @@ describe("GitLab repository readiness", () => {
         providerSecretCheckFailedRepositoryFullName: null,
       });
       expect(result?.state).toBe(state);
+    },
+  );
+
+  it.each([
+    ["active", "missing", false, "configuration_required", "attention"],
+    ["active", "incompatible", false, "provider_incompatible", "attention"],
+    ["active", "denied", true, "account_unavailable", "attention"],
+    [
+      "active",
+      "resave_required",
+      true,
+      "configuration_resave_required",
+      "attention",
+    ],
+    [
+      "active",
+      "unreachable",
+      true,
+      "configuration_status_unavailable",
+      "unverified",
+    ],
+    ["active", "available", false, "awaiting_first_review", "unverified"],
+    ["active", "available", true, "publication_confirmed", "ready"],
+    ["paused", "available", true, "reviews_paused", "attention"],
+    ["pending", "available", true, "admission_pending", "setting_up"],
+  ] as const)(
+    "projects managed setup %s with model %s and prior success %s consistently",
+    (gitLabReviewSetupStatus, model, verified, reason, state) => {
+      const profile = {
+        id: "openai-codex-oauth-responses-v1",
+        label: "Codex",
+        protocol: "openai-responses" as const,
+        models: ["gpt-5.6-sol"],
+      };
+      const gateway = parseReviewConfigurationStrict({
+        ...workspacePolicyFixture,
+        providers: [
+          {
+            ...workspacePolicyFixture.providers[0],
+            kind: "codex",
+            authMode: "codex_account_gateway",
+            model: "gpt-5.6-sol",
+            gatewayBindingId: "binding-1",
+            gatewayProfileRef: profile.id,
+          },
+        ],
+      });
+      const config =
+        model === "missing"
+          ? null
+          : model === "resave_required"
+            ? model
+            : model === "incompatible"
+              ? workspacePolicyFixture
+              : gateway;
+      const [result] = resolveDashboardRepositoryReadiness({
+        effectiveConfigs: new Map([["repo", config]]),
+        repositories: [
+          {
+            id: "repo",
+            fullName: "team/project",
+            provider: "gitlab",
+            selected: true,
+            archived: false,
+            setupStatus: "configured",
+            setupNeedsAttention: false,
+            installedWorkflowRequirement: null,
+            gitLabReviewSetupStatus,
+            gitLabReviewPresentation: presentGitLabReview({
+              setupStatus: gitLabReviewSetupStatus,
+              latestSuccess: verified
+                ? {
+                    url: "https://gitlab.example/team/project/-/merge_requests/1",
+                    confirmedAt: new Date(0),
+                    currentConfiguration: true,
+                    currentGeneration: true,
+                  }
+                : null,
+            }),
+          },
+        ],
+        health: [],
+        providerSetup: [],
+        hostedRepositories: [],
+        gatewayAccounts:
+          model === "unreachable"
+            ? { status: "unavailable" }
+            : {
+                status: "ok",
+                value: {
+                  profiles: [profile],
+                  nextCursor: null,
+                  accounts:
+                    model === "available"
+                      ? [
+                          {
+                            connectionId: "connection-1",
+                            label: "Codex",
+                            profileId: profile.id,
+                            profileLabel: profile.label,
+                            state: "active",
+                            gatewayRevision: 1,
+                            mirrorRevision: 1,
+                            binding: {
+                              id: "binding-1",
+                              revision: 1,
+                              state: "active",
+                              fencePending: false,
+                            },
+                          },
+                        ]
+                      : [],
+                },
+              },
+        gatewayReadiness: new Map(),
+        providerSecretCheckFailedRepositoryFullName: null,
+      });
+      expect(result).toMatchObject({
+        state,
+        repository: { gitLabReviewPresentation: { reason } },
+      });
     },
   );
 });

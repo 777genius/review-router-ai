@@ -404,6 +404,183 @@ describe("public Review Action v2 contract handoff", () => {
     },
   );
 
+  it("exports a related-target test contract but blocks an unattested release", async () => {
+    const fixture = createRepositories();
+    const sourceManifestPath = join(
+      fixture.saasRepo,
+      sourceDirectory,
+      "manifest.json",
+    );
+    const generated = JSON.parse(readFileSync(sourceManifestPath, "utf8"));
+    write(
+      sourceManifestPath,
+      canonicalJson({
+        ...generated,
+        auxiliaryExtensions: [
+          {
+            extensionId: "pr-description.v1",
+            canonicalizerDigest: "a".repeat(64),
+          },
+          {
+            extensionId: "related-target-context.v1",
+            canonicalizerDigest: "b".repeat(64),
+          },
+        ],
+      }),
+    );
+    git(fixture.saasRepo, ["add", sourceDirectory]);
+    git(fixture.saasRepo, [
+      "commit",
+      "-m",
+      "test: staged related-target contract",
+    ]);
+    fixture.saasHead = head(fixture.saasRepo);
+    await exportFixture(fixture, { write: true });
+    write(join(fixture.actionRepo, "dist/index.js"), "fresh bundle\n");
+    write(
+      join(fixture.actionRepo, "dist/context-gateway.js"),
+      "fresh context gateway\n",
+    );
+    writeContextGatewayReleaseMetadata(fixture.actionRepo);
+    git(fixture.actionRepo, [
+      "add",
+      PUBLIC_GENERATED_DIRECTORY,
+      "dist/index.js",
+      "dist/context-gateway.js",
+      PUBLIC_CONTEXT_GATEWAY_RELEASE_METADATA,
+    ]);
+    git(fixture.actionRepo, [
+      "commit",
+      "-m",
+      "test: staged related-target export",
+    ]);
+    expect(() =>
+      generateReleaseManifest({
+        actionRepo: fixture.actionRepo,
+        targetBranch,
+        expectedHead: head(fixture.actionRepo),
+        runtimeEntrypointPath: "dist/index.js",
+        contextGatewayEntrypointPath: "dist/context-gateway.js",
+        output: join(fixture.root, "related-target-release.json"),
+      }),
+    ).toThrow("related_target_release_not_attested");
+  });
+
+  it("qualifies and registers the exact related-target contract and native build", async () => {
+    const fixture = createRepositories();
+    const generatedDir = join(fixture.saasRepo, sourceDirectory);
+    rmSync(generatedDir, { recursive: true, force: true });
+    cpSync(
+      join(process.cwd(), "packages/protocol-review-action-v2/src/generated"),
+      generatedDir,
+      { recursive: true },
+    );
+    git(fixture.saasRepo, ["add", sourceDirectory]);
+    git(fixture.saasRepo, ["commit", "-m", "test: related target source"]);
+    fixture.saasHead = head(fixture.saasRepo);
+    await exportFixture(fixture, { write: true });
+    const binarySha256 = "d".repeat(64);
+    write(
+      join(fixture.actionRepo, "src/control-plane/review-agent-profiles.json"),
+      JSON.stringify([
+        {
+          profileRef: "ocr-related-target-v1",
+          agentKind: "ocr",
+          binarySha256,
+          packageVersion: "1.13.1-rr.7",
+          modelTransports: ["account_gateway"],
+          contextGateway: false,
+          cancellation: true,
+        },
+      ]),
+    );
+    const patchName = "0012-related-target-evidence.patch";
+    const patch = "test native patch\n";
+    const patchDigest = sha256Digest(patch);
+    write(join(fixture.actionRepo, "tools/ocr/patches", patchName), patch);
+    const buildPath = join(fixture.actionRepo, "tools/ocr/build.sh");
+    write(
+      buildPath,
+      "#!/bin/sh\nTOOLCHAIN=go1.26.10\nUPSTREAM_COMMIT=8eb83340a487b1150af00701b94f01af97e4b4d6 # pinned\nRELEASE_VERSION=1.13.1-rr.7\n# TestRelatedTargetComparisonsRoundTrip\n",
+    );
+    chmodSync(buildPath, 0o755);
+    const qualification = [
+      "upstream=alibaba/open-code-review",
+      "upstream_commit=8eb83340a487b1150af00701b94f01af97e4b4d6",
+      "patch_count=1",
+      `patch_digest_sha256=${sha256Digest(`${patchDigest}  ${patchName}\n`)}`,
+      "toolchain=go1.26.10",
+      "go_version=go1.26.10",
+      "outcome_schema_version=reviewrouter.ocr-outcome/v1",
+      "release_version=1.13.1-rr.7",
+      "build_flags=CGO_ENABLED=0 -trimpath -buildvcs=false -ldflags -X=main.Version=1.13.1-rr.7",
+      "binary=opencodereview",
+      `binary_sha256=${binarySha256}`,
+      `patch_sha256.${patchName}=${patchDigest}`,
+      "",
+    ].join("\n");
+    write(
+      join(
+        fixture.actionRepo,
+        "tools/ocr/qualifications/related-target-context-v1.manifest",
+      ),
+      qualification,
+    );
+    write(join(fixture.actionRepo, "dist/index.js"), "fresh bundle\n");
+    write(
+      join(fixture.actionRepo, "dist/context-gateway.js"),
+      "fresh context gateway\n",
+    );
+    writeContextGatewayReleaseMetadata(fixture.actionRepo, true);
+    git(fixture.actionRepo, [
+      "add",
+      PUBLIC_GENERATED_DIRECTORY,
+      "src/control-plane/review-agent-profiles.json",
+      "tools/ocr",
+      "dist/index.js",
+      "dist/context-gateway.js",
+      PUBLIC_CONTEXT_GATEWAY_RELEASE_METADATA,
+    ]);
+    git(fixture.actionRepo, ["commit", "-m", "test: qualified related target"]);
+    const output = join(fixture.root, "related-target-qualified.json");
+    const release = generateReleaseManifest({
+      actionRepo: fixture.actionRepo,
+      targetBranch,
+      expectedHead: head(fixture.actionRepo),
+      output,
+    });
+    expect(release.manifest.relatedTargetProfile).toMatchObject({
+      extensionId: "related-target-context.v1",
+      binarySha256,
+    });
+    expect(
+      checkReleaseManifest({
+        manifest: output,
+        saasRepo: fixture.saasRepo,
+        actionRepo: fixture.actionRepo,
+        sourceDirectory,
+      }).relatedTargetProfile,
+    ).toEqual(release.manifest.relatedTargetProfile);
+    write(
+      output,
+      canonicalJson({
+        ...release.manifest,
+        relatedTargetProfile: {
+          ...release.manifest.relatedTargetProfile,
+          binarySha256: "e".repeat(64),
+        },
+      }),
+    );
+    expect(() =>
+      checkReleaseManifest({
+        manifest: output,
+        saasRepo: fixture.saasRepo,
+        actionRepo: fixture.actionRepo,
+        sourceDirectory,
+      }),
+    ).toThrow();
+  });
+
   it("qualifies PR description approval from committed generated metadata and rejects a rewritten claim", async () => {
     const fixture = createRepositories();
     const profile = {

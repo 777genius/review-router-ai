@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { ResolveReviewSafetyPolicy } from "../application/use-cases/resolve-review-safety-policy";
+import { reviewSafetySelectorColumns } from "../infrastructure/prisma/prisma-review-run-control-mappers";
 import {
   PrismaReviewSafetyControlRepository,
   PrismaReviewSafetyQueryRepository,
@@ -9,6 +10,8 @@ import {
 import {
   ReviewSafetyCapability,
   ReviewSafetyDecisionKind,
+  ReviewProviderKind,
+  ReviewTaskKind,
 } from "../domain/review-run-control-types";
 
 const now = new Date("2026-11-05T12:00:00.000Z");
@@ -34,6 +37,12 @@ function transactionFixture(
     policyReadFails?: boolean;
     emergencyReadFails?: boolean;
     emergencyStopped?: boolean;
+    selectorRows?: {
+      policyId: string;
+      selectorOrdinal: number;
+      providerKind: string;
+      taskKind: string;
+    }[];
   } = {},
 ) {
   const events: string[] = [];
@@ -52,7 +61,7 @@ function transactionFixture(
   });
   const selectors = vi.fn(async () => {
     events.push("selectors");
-    return [];
+    return input.selectorRows ?? [];
   });
   const emergency = vi.fn(async () => {
     events.push("emergency");
@@ -91,6 +100,66 @@ function transactionFixture(
 }
 
 describe("transaction-scoped review safety reader", () => {
+  it("reads an explicit staged pair selector without broadening legacy selectors", async () => {
+    expect(() =>
+      reviewSafetySelectorColumns({
+        providerKind: ReviewProviderKind.Codex,
+        taskKind: ReviewTaskKind.FindingPairVerification,
+      }),
+    ).toThrow("review_pair_safety_selector_write_disabled");
+    const pairTarget = {
+      ...target,
+      providerTasks: [
+        {
+          providerKind: ReviewProviderKind.Codex,
+          taskKind: ReviewTaskKind.FindingPairVerification,
+        },
+      ],
+    };
+    const empty = transactionFixture();
+    expect(
+      (
+        await empty.resolver.resolveReviewSafetyPolicy({
+          decisionKind: ReviewSafetyDecisionKind.InvocationLeaseAdmission,
+          target: pairTarget,
+        })
+      ).effectAllowed,
+    ).toBe(false);
+    const staged = transactionFixture({
+      selectorRows: [
+        {
+          policyId: "policy-global",
+          selectorOrdinal: 0,
+          providerKind: "codex",
+          taskKind: "finding_pair_verification",
+        },
+      ],
+    });
+    expect(
+      (
+        await staged.resolver.resolveReviewSafetyPolicy({
+          decisionKind: ReviewSafetyDecisionKind.InvocationLeaseAdmission,
+          target: pairTarget,
+        })
+      ).effectAllowed,
+    ).toBe(true);
+    expect(
+      (
+        await staged.resolver.resolveReviewSafetyPolicy({
+          decisionKind: ReviewSafetyDecisionKind.InvocationLeaseAdmission,
+          target: {
+            ...target,
+            providerTasks: [
+              {
+                providerKind: ReviewProviderKind.Codex,
+                taskKind: ReviewTaskKind.FindingRevalidation,
+              },
+            ],
+          },
+        })
+      ).effectAllowed,
+    ).toBe(false);
+  });
   it("keeps the legacy Prisma constructor lazy", () => {
     const legacyRoot = new Proxy({} as PrismaClient, {
       get() {

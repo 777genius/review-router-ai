@@ -191,8 +191,9 @@ architecture:web`. Package change: its `typecheck` and tests. SQL, grants or
    `pnpm check:changed` covers the rest. Fix what they report before going on.
 2. **Merge without waiting.** `main` requires `Quality Gates` and `Dedicated
 Release Authority PG17 contract`. While they are still running, an approved PR
-   is merged with `gh pr merge --squash --admin`. Do not use this for a check
-   that has already failed: find the cause first.
+   is merged with the method chosen in "Merge method" below
+   (`gh pr merge --squash --admin` or `gh pr merge --merge --admin`). Do not use
+   this for a check that has already failed: find the cause first.
 3. **Ship from the verified commit.** `deploy/hetzner/release.sh all <full-sha>
 --apply` builds the image on the host from `git archive <sha>` and needs no CI
    and no registry. Prefer the merged `main` commit. Do not ship a commit with
@@ -216,6 +217,22 @@ of cases of `prisma-central-lifecycle-store.postgres.test.ts` in
 file without updating the list fails the job with a bare `AssertionError` and a
 file listing as the only output. Download the `rr-identity-actual-host-*`
 artifact (`native-results.json`, `native-phases.json`) for the real cause.
+
+## Merge method
+
+Owner decision of 2027-01-02: choose the merge method from the shape of the PR,
+not from one fixed default. All three merge methods stay enabled in the
+repository settings; GitHub has no single "default" method.
+
+- **Squash merge** (`gh pr merge --squash --admin`) is the default for ordinary
+  PRs: a focused change, a short commit list, no merge history inside the
+  branch. It keeps `main` readable as one commit per PR.
+- **Merge commit** (`gh pr merge --merge --admin`) is preferred for large
+  long-lived feature PRs where one squashed commit would hide which part of the
+  change landed when. Use it when the branch carries many commits across
+  subsystems (or already contains `main` merge commits) and preserving the
+  per-commit and per-merge history is worth the extra commits on `main`.
+- Do not rebase-merge a branch that already contains merge commits from `main`.
 
 ## Release Order
 
@@ -926,6 +943,29 @@ Use this order. Do not combine the steps into one blind configuration update:
    startup unless steps 5 and 6 are already true.
 8. After persisted intents dispatch and bind to OIDC runs correctly, enable
    `REVIEW_ROUTER_REVIEW_V2_INTENT_ADMISSION_REQUIRED=1` for the cohort.
+
+A transport-only bootstrap probe can check part of the dispatch path without
+first creating an intent; it does **not** satisfy step 6. Use a disposable
+repository and its scoped GitHub App installation, not a user token or a
+production installation. First
+pin the generated workflow to the exact qualified Action commit and inspect
+that commit's reusable workflow: its identity-validation step must reject
+`pr_number: "0"` before runtime checkout, authorization, and model execution.
+With ingress still disabled, submit one `workflow_dispatch` with a unique
+synthetic request ID, `pr_number: "0"`, and a syntactically valid synthetic
+40-character head SHA. Record the dispatch response's run ID and the exact
+default-branch workflow SHA. Verify that this same run resolves the intended
+reusable workflow SHA and stops at the identity-validation step, with no
+authorization or model call. If submission outcome is unknown, reconcile that
+run before any retry. If the pinned workflow's guard or ordering differs, do
+not use this probe.
+
+This negative probe establishes only the scoped dispatch and workflow run
+identity; its synthetic head does not prove the exact head of a real review
+dispatch. Step 6 remains open until that required evidence is obtained. The
+probe also does not prove review authorization, inference, publication, or
+release attestation. Complete steps 3–5 independently. Never treat a skipped
+job, an unrelated failure, or a run on another SHA as a successful probe.
 
 Dispatch recovery is deliberately asymmetric:
 

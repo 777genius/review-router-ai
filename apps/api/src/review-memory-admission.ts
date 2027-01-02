@@ -77,6 +77,7 @@ export function createReviewMemoryInputAdmission(
   observer?: MemoryAdmissionObserver,
 ): ReviewExecutionInputAdmissionPort {
   return {
+    stagedLockOrder: "shared_current_scope_v1",
     lock: async (transaction, command) => {
       if (!preparedMemoryHash(command.preparedManifestCanonicalJson)) return;
       await acquireCurrentScopeGuards(transaction, [

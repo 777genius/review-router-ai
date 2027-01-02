@@ -23,6 +23,8 @@ export function parseSnapshot(value: unknown): ProgressSnapshot {
     !validTerminalCounts(value.terminal, counts) ||
     !validCoverage(fileCoverage) ||
     !validOptionalSourceIdentity(value.sourceIdentity) ||
+    (value.publicationChecking !== undefined &&
+      (value.publicationChecking !== true || value.phase === "terminal")) ||
     (value.requiredCoverageComplete !== undefined &&
       (value.requiredCoverageComplete !== true || value.phase !== "terminal"))
   )

@@ -13,6 +13,7 @@ import {
   ReviewSafetyDecisionKind,
   ReviewSafetyPolicyScope,
   ReviewSafetyRolloutMode,
+  ReviewTaskKind,
   canonicalJson,
   cloneDate,
 } from "../../domain/review-run-control-types";
@@ -268,7 +269,14 @@ function selectorsMatch(
   target: ReviewSafetyResolutionTarget,
 ): boolean {
   if (policy.providerTaskSelectors.length === 0) {
-    return true;
+    // Pair verification requires an explicit selector at every applicable
+    // policy scope. The staged caller must include the pair task in its target;
+    // the resolver cannot infer a missing task. During rollout, append the
+    // pair selector to existing selectors rather than replacing them. Legacy
+    // task behavior is unchanged.
+    return !(target.providerTasks ?? []).some(
+      (entry) => entry.taskKind === ReviewTaskKind.FindingPairVerification,
+    );
   }
   const targets = target.providerTasks ?? [];
   return (

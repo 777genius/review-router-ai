@@ -7,6 +7,24 @@ import {
 const now = new Date("2026-08-12T12:00:00.000Z");
 
 describe("Review progress terminal policy", () => {
+  it("removes the checking flag when the confirmed outcome arrives", () => {
+    expect(
+      terminalSnapshot(
+        {
+          schemaVersion: 1,
+          publicationChecking: true,
+          counts: {
+            requiredCompleted: 0,
+            requiredTotal: 1,
+            requiredExhausted: 1,
+            requiredCancelled: 0,
+          },
+        },
+        "complete_with_gaps",
+        now,
+      ),
+    ).not.toHaveProperty("publicationChecking");
+  });
   it("preserves explicit settlement precedence", () => {
     expect(executionStateTerminal("completed", "succeeded", "complete")).toBe(
       "complete",

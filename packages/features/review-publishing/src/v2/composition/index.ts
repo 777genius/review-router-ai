@@ -163,7 +163,11 @@ class ConfiguredReviewPublicationCapabilityGate implements ReviewPublicationCapa
     }
   }
 }
-export { PrismaReviewThreadResolutionHistory } from "../infrastructure/prisma/prisma-review-thread-resolution-history";
+export {
+  PrismaReviewThreadResolutionHistory,
+  lockResolutionConnection,
+  readResolutionHistoryWithinTransaction,
+} from "../infrastructure/prisma/prisma-review-thread-resolution-history";
 export type {
   LegacyResolutionEntry,
   ResolutionWriterQuiescenceProof,
@@ -174,3 +178,8 @@ export * from "../infrastructure/github/github-review-publication-client";
 export * from "../infrastructure/gitlab/gitlab-review-publication-client";
 export { mapGitLabReviewCommentPosition } from "../infrastructure/gitlab/gitlab-diff-position";
 export type { GitLabDiff } from "../infrastructure/gitlab/gitlab-diff-position";
+
+export * from "../infrastructure/related-target/review-finding-pair-live-source";
+export * from "../infrastructure/related-target/review-related-target-context";
+
+export { extractUniqueReviewFindingFingerprint } from "../domain/review-finding-marker";

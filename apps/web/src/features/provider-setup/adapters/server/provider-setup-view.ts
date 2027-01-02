@@ -1,3 +1,4 @@
+import { assertDashboardScmRepositoryConfigMutationAllowed as assertDashboardRepositoryConfigMutationAllowed } from "../../../repository/server";
 import {
   savedProfileBindingIds,
   savedProviderProfileFacts,
@@ -27,6 +28,11 @@ import {
   canDashboardActorMutateRepository,
   type DashboardMutationActor,
 } from "../../../workspace-access/server";
+import {
+  loadDashboardRepository,
+  assertRepositoryConfigMutable,
+  assertGatewayReviewActorUnchanged,
+} from "../../../repository/server";
 import { dashboardProviderActor } from "./dashboard-provider-selections";
 import {
   productionPersonalAccounts,
@@ -135,7 +141,16 @@ export async function loadProviderSetupView(input: {
       async (repository) =>
         [
           repository.id,
-          admin ? "direct_config" : await githubCapability(actor, repository),
+          admin
+            ? "direct_config"
+            : repository.provider === "gitlab"
+              ? await gitlabCapability(
+                  prisma,
+                  workspaceId,
+                  actor,
+                  repository.id,
+                )
+              : await githubCapability(actor, repository),
         ] as const,
     ),
   );
@@ -207,6 +222,7 @@ export async function loadProviderSetupView(input: {
         id: repository.id,
         fullName: repository.fullName,
         capability: capabilities.get(repository.id) ?? null,
+        provider: repository.provider,
         ownSelection: policy?.providers?.[0] ?? null,
         ownSelections: policy?.providers ?? [],
         providerMode: reviewProviderModeOf(policy ?? {}),
@@ -259,4 +275,34 @@ async function githubCapability(
   }))
     ? "repo_manager"
     : null;
+}
+
+export async function gitlabCapability(
+  prisma: PrismaClient,
+  workspaceId: string,
+  actor: DashboardMutationActor,
+  repositoryId: string,
+): Promise<ProviderRepositoryCapability | null> {
+  try {
+    const repository = await loadDashboardRepository({
+      prisma,
+      workspaceId,
+      repositoryId,
+    });
+    assertRepositoryConfigMutable(repository);
+    const current = await assertDashboardRepositoryConfigMutationAllowed(
+      workspaceId,
+      repository,
+    );
+    // Opening the dialog establishes the first project grant. Compare the
+    // signed-in identity here, and any grant that was already established.
+    const { accessSource, ...identity } = current;
+    assertGatewayReviewActorUnchanged(
+      actor,
+      actor.accessSource || !accessSource ? current : identity,
+    );
+    return "direct_config";
+  } catch {
+    return null;
+  }
 }

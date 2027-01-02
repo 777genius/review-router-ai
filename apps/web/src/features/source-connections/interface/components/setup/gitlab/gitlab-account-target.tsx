@@ -1,5 +1,8 @@
 import { LinkButton } from "@reviewrouter/ui";
 
+export const gitLabNamespaceOwnerRequired =
+  "An owner of this GitLab namespace needs to connect ReviewRouter first. After that you can connect this project yourself.";
+
 export type Target = Readonly<{
   workspaceName: string;
   workspaceSlug: string;
@@ -63,8 +66,7 @@ export function GitLabTargetNotes({
         )
       ) : !target.canConnect ? (
         <p role="status" className="text-amber-100">
-          An Owner of the {target.workspaceName} group needs to connect
-          ReviewRouter first. After that you can connect this project yourself.
+          {gitLabNamespaceOwnerRequired}
         </p>
       ) : (
         <p>

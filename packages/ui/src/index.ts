@@ -6,6 +6,7 @@ export * from "./checkbox/index";
 export * from "./code-block/index";
 export * from "./dialog/index";
 export * from "./link-button/index";
+export { Popover as AnchoredPopover } from "@base-ui/react/popover";
 export * from "./radio-card/index";
 export * from "./select-field/index";
 export * from "./search-select-field/index";

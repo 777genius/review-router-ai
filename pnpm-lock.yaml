@@ -642,6 +642,10 @@ importers:
       '@reviewrouter/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+    devDependencies:
+      node-or-bun:
+        specifier: 0.3.1
+        version: 0.3.1
 
   packages/context-memory:
     dependencies:
@@ -1210,6 +1214,9 @@ importers:
       '@reviewrouter/platform-db':
         specifier: workspace:*
         version: link:../../platform/db
+      '@reviewrouter/shared':
+        specifier: workspace:*
+        version: link:../../shared
 
   packages/features/review-history:
     dependencies:
@@ -6381,6 +6388,10 @@ packages:
 
   node-or-bun@0.2.5:
     resolution: {integrity: sha512-oPk7oyOqj+5TUPVsmq9cpCBNobD/DEFiKHdhXyt9n0Ncr0cFcrQEO56dro8yK+DREog7mk4FULojIi8joTWp7w==}
+    engines: {bun: '>=1.4.3', node: ^24.18.0 || ^26.0.0}
+
+  node-or-bun@0.3.1:
+    resolution: {integrity: sha512-E4H4A1SyJqRmtVN+fi6P0jWr+Lcr9DSsR4shciwkcTZQdgbYrktmvZng14ncth37UT3mvLCAHcGPSbOvRXIGoA==}
     engines: {bun: '>=1.4.3', node: ^24.18.0 || ^26.0.0}
 
   non-error@0.1.0:
@@ -11987,6 +11998,8 @@ snapshots:
   node-or-bun@0.2.1: {}
 
   node-or-bun@0.2.5: {}
+
+  node-or-bun@0.3.1: {}
 
   non-error@0.1.0: {}
 

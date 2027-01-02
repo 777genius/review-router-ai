@@ -84,6 +84,13 @@ sign-in, account limits, and gateway-routed execution.
   `REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_POLICY` are set. The web and API need
   further `REVIEW_ROUTER_ACCOUNT_GATEWAY_*` settings that this guide does not
   document; set any of them only if you run a gateway yourself.
+- For managed reviews, match the Gateway grant to the selected profile and
+  relay limits. The API needs access to both model settings and run preparation.
+  ReviewRouter pins a six-hour authorization deadline, so configure the
+  corresponding Gateway grant with `maxRunMs: 21600000`. A shorter grant can
+  reject run preparation before inference even when sign-in and model discovery
+  succeed. Check Gateway usage alongside the review outcome. A published
+  partial summary alone does not establish that the model ran.
 - Gateway account sign-in requires that separate service. The guided install
   uses the repository's GitHub Secrets provider setup; its first live review
   still needs to be verified as described in the end-to-end guide.

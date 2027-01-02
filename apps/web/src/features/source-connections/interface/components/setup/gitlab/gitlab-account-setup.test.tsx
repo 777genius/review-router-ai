@@ -46,7 +46,10 @@ async function projectReady() {
 }
 describe("selected GitLab project setup", () => {
   it.each([
-    [{ ...target, canConnect: false, exists: false }, /needs to connect/],
+    [
+      { ...target, workspaceName: "Alice", canConnect: false, exists: false },
+      /An owner of this GitLab namespace needs to connect ReviewRouter first/,
+    ],
     [{ ...target, connectedByOther: true }, /Another person connected/],
   ])("blocks a connection that cannot succeed", async (blocked, message) => {
     vi.stubGlobal(
@@ -64,6 +67,25 @@ describe("selected GitLab project setup", () => {
     expect(
       screen.getByRole("button", { name: "Set up reviews" }),
     ).toHaveProperty("disabled", true);
+  });
+  it("explains namespace ownership when setup is refused after selection", async () => {
+    vi.stubGlobal(
+      "fetch",
+      setupFetch(
+        Response.json(
+          { error: { code: "gitlab_namespace_owner_required" } },
+          { status: 403 },
+        ),
+      ),
+    );
+    render(<GitLabAccountSetup {...props} />);
+    await projectReady();
+    fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+    expect(
+      await screen.findByText(
+        /An owner of this GitLab namespace needs to connect ReviewRouter first/,
+      ),
+    ).toBeTruthy();
   });
   it("sends only the selected project", async () => {
     const fetch = setupFetch(
@@ -128,14 +150,14 @@ describe("selected GitLab project setup", () => {
     render(<GitLabAccountSetup {...props} />);
     await projectReady();
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "ReviewRouter enables automatic reviews",
-    );
+    expect(
+      await screen.findByText(/review admission still needs confirmation/),
+    ).toBeTruthy();
   });
   it.each([
-    ["active", "GitLab review setup is active"],
-    ["paused", "GitLab reviews are paused"],
-    ["needs_attention", "GitLab review setup needs attention"],
+    ["active", "Model status unavailable"],
+    ["paused", "Reviews paused"],
+    ["needs_attention", "Setup needs attention"],
   ])("shows the scoped review status %s", async (status, message) => {
     vi.stubGlobal(
       "fetch",
@@ -162,6 +184,182 @@ describe("selected GitLab project setup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
     expect(await screen.findByText(message, { exact: false })).toBeTruthy();
   });
+  it("loads an existing project's readiness without repeating installation", async () => {
+    const reviewStatus = {
+      mode: "review_status",
+      status: "active",
+      presentation: {
+        label: "Ready for a review",
+        detail: "Open a merge request with the selected model.",
+        reason: "awaiting_first_review",
+      },
+    };
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "GET"
+        ? Response.json({
+            projectId: "42",
+            fullName: "team/project",
+            target,
+            reviewStatus,
+          })
+        : Response.json({ result: reviewStatus }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    render(<GitLabAccountSetup {...props} />);
+    expect(
+      await screen.findByText(/Open a merge request with the selected model/),
+    ).toBeTruthy();
+    const writes = fetch.mock.calls.filter(
+      ([, init]) => init?.method === "POST",
+    );
+    expect(writes).toHaveLength(0);
+    expect(
+      screen.queryByRole("link", { name: "Set up an AI provider" }),
+    ).toBeNull();
+  });
+  it("lets a project member reach settings while the editor checks permissions", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          projectId: "42",
+          fullName: "team/project",
+          target: { ...target, canManage: false },
+          reviewStatus: {
+            mode: "review_status",
+            status: "active",
+            repositoryId: "repo-42",
+            presentation: {
+              label: "Review configuration required",
+              detail: "Select an available model.",
+              reason: "configuration_required",
+            },
+          },
+        }),
+      ),
+    );
+    render(<GitLabAccountSetup {...props} />);
+    expect(await screen.findByText(/check access and choose/)).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "Review project settings" })
+        .getAttribute("href"),
+    ).toContain("repository_id=repo-42");
+  });
+  it.each([
+    ["https://gitlab.com/team/project/-/merge_requests/9", true],
+    ["https://other.example/team/project/-/merge_requests/9", false],
+    ["https://gitlab.com/team/other/-/merge_requests/9", false],
+  ] as const)(
+    "only links confirmed results for this GitLab project (%s)",
+    async (url, allowed) => {
+      const reviewStatus = {
+        mode: "review_status",
+        status: "active",
+        presentation: {
+          label: "Review verified",
+          detail: "Published.",
+          reason: "publication_confirmed",
+          latestSuccess: { url },
+        },
+      };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init?: RequestInit) =>
+          Response.json(
+            init?.method === "GET"
+              ? {
+                  projectId: "42",
+                  fullName: "team/project",
+                  target,
+                  reviewStatus,
+                }
+              : { result: reviewStatus },
+          ),
+        ),
+      );
+      render(<GitLabAccountSetup {...props} />);
+      await screen.findByText(/Review verified/);
+      expect(
+        screen
+          .queryByRole("link", { name: "Open last successful review" })
+          ?.getAttribute("href"),
+      ).toBe(allowed ? url : undefined);
+    },
+  );
+  it.each([
+    [
+      "awaiting_first_review",
+      "Open a merge request to verify the selected model.",
+      false,
+    ],
+    [
+      "provider_incompatible",
+      "Choose a compatible model for this project.",
+      true,
+    ],
+    [
+      "configuration_resave_required",
+      "Check the saved model in project settings.",
+      true,
+    ],
+    ["configuration_required", "Select a model for this project.", true],
+  ] as const)(
+    "uses the server’s next step for %s without offering a second provider",
+    async (reason, detail, repair) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init?: RequestInit) => {
+          if (init?.method === "GET")
+            return Response.json({
+              projectId: "42",
+              fullName: "team/project",
+              target,
+            });
+          if (
+            typeof init?.body === "string" &&
+            JSON.parse(init.body).operation === "check_status"
+          )
+            return Response.json({
+              result: {
+                mode: "review_status",
+                status: "active",
+                repositoryId: "repo-for-gitlab-instance",
+                presentation: {
+                  label: "Ready for a review",
+                  detail,
+                  reason,
+                },
+              },
+            });
+          return Response.json({
+            installationId: "install",
+            result: { mode: "protected_setup_ready" },
+          });
+        }),
+      );
+      render(<GitLabAccountSetup {...props} />);
+      await projectReady();
+      fireEvent.click(screen.getByRole("button", { name: "Set up reviews" }));
+      expect(await screen.findByText(new RegExp(detail))).toBeTruthy();
+      const settings = screen.queryByRole("link", {
+        name: "Review project settings",
+      });
+      if (repair) {
+        expect(settings?.getAttribute("href")).toBe(
+          `/dashboard?workspace=${target.workspaceSlug}&section=repositories&repository=team%2Fproject&repository_id=repo-for-gitlab-instance`,
+        );
+      } else {
+        expect(settings).toBeNull();
+      }
+      expect(
+        screen.queryByRole("link", { name: "Set up an AI provider" }),
+      ).toBeNull();
+      expect(
+        screen.queryByText("Reviews need an AI provider in this workspace."),
+      ).toBeNull();
+    },
+  );
   it("offers a scoped setup recheck when review readiness needs attention", async () => {
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === "GET")

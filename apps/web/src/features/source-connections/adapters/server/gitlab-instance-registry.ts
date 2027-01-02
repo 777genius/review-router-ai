@@ -68,7 +68,7 @@ export class PrismaGitLabInstanceRegistry implements GitLabInstanceRegistryPort 
     readonly userId: string;
   }): Promise<void> {
     await this.prisma.$transaction((tx) =>
-      claimInstance(tx, {
+      claimGitLabInstance(tx, {
         ...input,
         instanceId: gitLabInstanceId(input.baseUrl),
       }),
@@ -83,23 +83,61 @@ export class PrismaGitLabInstanceRegistry implements GitLabInstanceRegistryPort 
       gitLabInstanceAppSecretBinding(input),
     );
     await this.prisma.$transaction(async (tx) => {
-      await claimInstance(tx, { instanceId, baseUrl, userId: ownerUserId });
-      // A new application id has not been consented by an administrator yet.
-      await tx.gitLabInstanceApp.updateMany({
-        where: { instanceId, ownerUserId, clientId: { not: clientId } },
-        data: { isInstanceDefault: false },
+      await claimGitLabInstance(tx, {
+        instanceId,
+        baseUrl,
+        userId: ownerUserId,
       });
-      await tx.gitLabInstanceApp.upsert({
+      const attempt = await tx.gitLabInstanceRegistrationAttempt.findUnique({
         where: { instanceId_ownerUserId: { instanceId, ownerUserId } },
-        create: { instanceId, ownerUserId, clientId, encryptedClientSecret },
-        update: { clientId, encryptedClientSecret },
       });
+      const existing = await tx.gitLabInstanceApp.findUnique({
+        where: { instanceId_ownerUserId: { instanceId, ownerUserId } },
+      });
+      if (existing && existing.clientId !== clientId)
+        throw new Error(
+          "gitlab_instance_app_replacement_requires_confirmation",
+        );
+      // An ambiguous external write must be reconciled before saving an app.
+      if (
+        !existing &&
+        attempt &&
+        attempt.status !== "failed" &&
+        attempt.recoveredClientId !== clientId
+      )
+        throw new Error("gitlab_instance_app_registration_unknown");
+      if (existing) {
+        await tx.gitLabInstanceApp.update({
+          where: { id: existing.id },
+          data: { encryptedClientSecret },
+        });
+      } else {
+        await tx.gitLabInstanceApp.create({
+          data: {
+            instanceId,
+            ownerUserId,
+            clientId,
+            encryptedClientSecret,
+            ...(attempt?.recoveredClientId === clientId
+              ? {
+                  autoRegistered: true,
+                  expectedExternalUserId: attempt.externalUserId,
+                }
+              : {}),
+          },
+        });
+        if (attempt?.recoveredClientId === clientId)
+          await tx.gitLabInstanceRegistrationAttempt.update({
+            where: { id: attempt.id },
+            data: { status: "completed" },
+          });
+      }
     });
   }
 }
 
 /** Creates the registry row, within the per-user limit and unless disabled. */
-async function claimInstance(
+export async function claimGitLabInstance(
   tx: Prisma.TransactionClient,
   input: {
     readonly instanceId: string;

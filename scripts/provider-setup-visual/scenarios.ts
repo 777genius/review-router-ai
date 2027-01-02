@@ -359,11 +359,14 @@ export const VISUAL_SCENARIOS: readonly VisualScenario[] = [
     "Repository with rotating Codex (flag on)",
     "mainRotating",
   ),
-  stepperScenario(
-    "stepper-gitlab",
-    "GitLab project: no provider line, setup not available yet",
-    "mainGitLab",
-  ),
+  {
+    ...stepperScenario(
+      "stepper-gitlab",
+      "GitLab project with inherited workspace provider and review controls",
+      "mainGitLab",
+    ),
+    widths: DIALOG_WIDTHS,
+  },
   {
     id: "locked-repositories",
     title: "Access rights on: no default, one attached repository",

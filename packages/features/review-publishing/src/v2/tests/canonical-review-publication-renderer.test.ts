@@ -15,6 +15,7 @@ import {
   resolveReviewPublicationRenderPolicyVersion,
   renderCanonicalReviewPublication,
   renderCanonicalGitLabReviewPublication,
+  adaptCanonicalGitLabReviewPublication,
   canonicalReviewPublicationJson,
   type ReviewPublicationRenderingSource,
 } from "../index";
@@ -57,6 +58,47 @@ describe("published summary verdict", () => {
 });
 
 describe("canonical review publication renderer", () => {
+  it.each([
+    [ReviewPublicationProjectionCoverage.Completed, "Review complete"],
+    [ReviewPublicationProjectionCoverage.Completed, ""],
+    [
+      ReviewPublicationProjectionCoverage.Completed,
+      "/merge\n" + "日本語 🚀 é\n".repeat(500),
+    ],
+    [ReviewPublicationProjectionCoverage.Partial, "Review incomplete"],
+  ])(
+    "adapts the existing canonical %s result with stable UTF-8 bodies",
+    (coverage, summaryBody) => {
+      const input = {
+        coverage,
+        renderPolicyVersion:
+          CanonicalReviewPublicationRenderPolicyVersion.HiddenMarkersV3,
+        targetCommitId: "a".repeat(40),
+        occurrenceStates: [ReviewPublicationOccurrenceState.New],
+        source: source({ summaryBody }),
+      };
+      const rendered = renderCanonicalReviewPublication(input, primitives);
+      const adapted = adaptCanonicalGitLabReviewPublication(
+        {
+          rendered,
+          targetCommitId: input.targetCommitId,
+          inlineReviewChunks: input.source.inlineReviewChunks,
+        },
+        primitives,
+      );
+      expect(adapted).toEqual(
+        renderCanonicalGitLabReviewPublication(input, primitives),
+      );
+      expect(adapted.summary.bodyByteCount).toBe(
+        Buffer.byteLength(adapted.summary.body, "utf8"),
+      );
+      expect(adapted.summary.bodyHash).toBe(hash(adapted.summary.body));
+      expect(rendered).toEqual(
+        renderCanonicalReviewPublication(input, primitives),
+      );
+    },
+  );
+
   it("renders each GitLab finding as a separately reconciled, safe discussion", () => {
     const base = source({ summaryBody: "/approve\r\nPlease review" });
     const first = base.inlineReviewChunks[0]!;

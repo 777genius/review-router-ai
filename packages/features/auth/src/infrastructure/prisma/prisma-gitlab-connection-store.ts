@@ -276,6 +276,7 @@ export class PrismaGitLabConnectionStore implements GitLabConnectionStorePort {
               actor.userId,
               configuration,
               grant.instanceAdmin === true,
+              grant.externalUserId,
             );
           // A different GitLab user may take over the row only after the
           // owner explicitly disconnected the previous one.
@@ -730,6 +731,7 @@ async function applyInstanceAppRule(
   userId: string,
   configuration: GitLabConnectionConfiguration,
   instanceAdmin: boolean,
+  externalUserId: string,
 ): Promise<void> {
   const app = await tx.gitLabInstanceApp.findFirst({
     where: {
@@ -738,10 +740,22 @@ async function applyInstanceAppRule(
       instance: { baseUrl: configuration.sourceBaseUrl, disabledAt: null },
       OR: [{ ownerUserId: userId }, { isInstanceDefault: true }],
     },
-    select: { id: true, instanceId: true, ownerUserId: true },
+    select: {
+      id: true,
+      instanceId: true,
+      ownerUserId: true,
+      autoRegistered: true,
+      expectedExternalUserId: true,
+    },
   });
   if (app === null) throw new Error("gitlab_connection_intent_unavailable");
   if (app.ownerUserId !== userId) return;
+  if (app.autoRegistered) {
+    if (app.expectedExternalUserId !== externalUserId)
+      throw new Error("gitlab_connection_intent_unavailable");
+    // Personal automatic registrations remain personal even after admin reconnect.
+    return;
+  }
   // Two administrators finishing at once must not hit the one-default index.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`reviewrouter:gitlab:instance-default:v1:${app.instanceId}`}, 0))`;
   const otherDefault = await tx.gitLabInstanceApp.count({

@@ -292,6 +292,16 @@ describe.skipIf(!workerUrl || !adminUrl)(
       };
       const refused = { scanned: 1, updated: 0, failed: 1 };
       const sixHours = 6 * 60 * 60_000;
+      // An unavailable release leaves the old digest ready before any GitLab request.
+      release.inspect.mockRejectedValueOnce(
+        new Error("gitlab_runtime_release_unavailable"),
+      );
+      await expect(run()).resolves.toEqual(refused);
+      await expect(receipt()).resolves.toEqual(ready);
+      expect(fetchImpl).not.toHaveBeenCalled();
+      release.inspect.mockClear();
+      clock += sixHours;
+
       // Nobody may push: no claim, and no early retry.
       await expect(run()).resolves.toEqual(refused);
       await expect(receipt()).resolves.toEqual(ready);
@@ -444,11 +454,34 @@ describe.skipIf(!workerUrl || !adminUrl)(
         target: newImage,
       });
 
-      await expect(run()).resolves.toEqual({
+      fetchImpl.mockClear();
+      // A release can be revoked while the worker waits to recover the
+      // external commit. Its presence on GitLab alone must not make it ready.
+      release.inspect.mockRejectedValueOnce(
+        new Error("gitlab_runtime_release_unavailable"),
+      );
+      await expect(run()).resolves.toEqual(refused);
+      await expect(receipt()).resolves.toEqual({
+        ...ready,
+        state: "update_pending",
+        target: newImage,
+      });
+      expect(state.posts).toBe(1);
+      expect(fetchImpl).not.toHaveBeenCalled();
+      // Restart with updates disabled and a different default image. A pending
+      // claim must finish with its recorded target, even on a restarted worker.
+      const restarted = new GitLabManagedBranchUpdateSweep({
+        ...dependencies,
+        currentImage: image("3"),
+        projects: parseGitLabBranchUpdateProjects(undefined),
+      });
+      release.inspect.mockClear();
+      await expect(restarted.run(10)).resolves.toEqual({
         scanned: 1,
         updated: 1,
         failed: 0,
       });
+      expect(release.inspect).toHaveBeenCalledExactlyOnceWith(newImage);
       await expect(receipt()).resolves.toEqual({
         state: "ready",
         sha: newSha,

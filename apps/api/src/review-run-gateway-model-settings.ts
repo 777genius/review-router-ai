@@ -13,6 +13,7 @@ import {
   getReviewRunGatewayAllocation,
   getReviewRunReviewer,
   parseReviewRunRuntimeSnapshot,
+  parseReviewRunAdmissionSnapshot,
   type ReviewRunAuthorization,
 } from "@reviewrouter/features-review-run-control";
 import { parseReviewConfigurationStrict } from "@reviewrouter/features-review-config/review-configuration";
@@ -87,14 +88,79 @@ export function serializeSelectedGatewayModelSettings(
 }
 
 /** Read-only private adapter. Enrollment anchors and saved policy stay immutable. */
-export function createReviewRunGatewayModelSettingsReader(input: {
+type GatewayModelSettingsReaderInput = {
   readonly accounts: Pick<PrismaProviderAccountRepository, "findBinding">;
   readonly control: Pick<ConsumerControlClient, "get" | "readAccountModels"> &
     Partial<Pick<ConsumerControlClient, "readAccountModelsV2">>;
   readonly profiles: readonly c.Profile[];
   readonly nativePolicySource?: NativeGatewayRelayPolicySource | undefined;
   readonly operatorWorkspaceId?: string;
-}): ReadSelectedGatewayModelSettings {
+};
+
+export function createReviewRunGatewayModelSettingsReader(
+  input: GatewayModelSettingsReaderInput,
+): ReadSelectedGatewayModelSettings {
+  const read = createGatewayModelSettingsReaders(input);
+  return async (request) => (await read(request, false)).result;
+}
+
+/** Request-local evidence, not authorization or a reusable catalog cache. */
+export type QualifiedGatewayCatalogObservation = Readonly<{
+  authorizationId: string;
+  snapshotHash: string;
+  reviewerId: string;
+  accountRef: string;
+  profileRef: string;
+  sourceId: string;
+  authorizationEpoch: number;
+  model: string;
+  expiresAt: number;
+}>;
+
+/** Capture before acquiring DB locks. Check against locked server facts before use. */
+export function createQualifiedGatewayCatalogReader(
+  input: GatewayModelSettingsReaderInput,
+) {
+  const read = createGatewayModelSettingsReaders(input);
+  const issued = new WeakSet<QualifiedGatewayCatalogObservation>();
+  return Object.freeze({
+    async observe(request: Parameters<ReadSelectedGatewayModelSettings>[0]) {
+      const value = await read(request, true);
+      if (!value.observation)
+        throw new Error("gateway_model_settings_unavailable");
+      issued.add(value.observation);
+      return value.observation;
+    },
+    /** Caller supplies max(fresh database clock, application clock) while holding the relevant locks. */
+    matches(
+      observation: QualifiedGatewayCatalogObservation,
+      expected: Omit<QualifiedGatewayCatalogObservation, "expiresAt">,
+      now: number,
+    ): boolean {
+      return (
+        issued.has(observation) &&
+        Number.isFinite(now) &&
+        now < observation.expiresAt &&
+        (
+          [
+            "authorizationId",
+            "snapshotHash",
+            "reviewerId",
+            "accountRef",
+            "profileRef",
+            "sourceId",
+            "authorizationEpoch",
+            "model",
+          ] as const
+        ).every((key) => observation[key] === expected[key])
+      );
+    },
+  });
+}
+
+function createGatewayModelSettingsReaders(
+  input: GatewayModelSettingsReaderInput,
+) {
   const { accounts, control, operatorWorkspaceId } = input;
   const profiles = new Map(
     (input.nativePolicySource ? [] : input.profiles).map((profile) => [
@@ -102,16 +168,41 @@ export function createReviewRunGatewayModelSettingsReader(input: {
       c.profile.parse(profile),
     ]),
   );
-  return async ({
-    authorization,
-    signal,
-    executionAuthorizationEpoch,
-    reviewerId,
-  }) => {
+  return async (
+    {
+      authorization: requestAuthorization,
+      signal,
+      executionAuthorizationEpoch,
+      reviewerId,
+    }: Parameters<ReadSelectedGatewayModelSettings>[0],
+    qualified: boolean,
+  ): Promise<{
+    result: Awaited<ReturnType<ReadSelectedGatewayModelSettings>>;
+    observation?: QualifiedGatewayCatalogObservation;
+  }> => {
+    // Copy the fields read across awaits; callers may hold a mutable object.
+    // Leave the legacy reader untouched.
+    const authorization = qualified
+      ? {
+          ...requestAuthorization,
+          maxExpiresAt: new Date(requestAuthorization.maxExpiresAt.getTime()),
+        }
+      : requestAuthorization;
     const workspaceId = authorization.workspaceId;
-    const snapshot = parseReviewRunRuntimeSnapshot(
-      authorization.runtimeSnapshotCanonicalJson,
-    );
+    const snapshot = qualified
+      ? parseReviewRunAdmissionSnapshot(
+          authorization.runtimeSnapshotCanonicalJson,
+        )
+      : parseReviewRunRuntimeSnapshot(
+          authorization.runtimeSnapshotCanonicalJson,
+        );
+    if (
+      qualified &&
+      (!input.nativePolicySource ||
+        !reviewerId ||
+        snapshot?.snapshotVersion !== 4)
+    )
+      throw new Error("gateway_model_settings_unavailable");
     const reviewer =
       snapshot?.snapshotVersion === 4 && reviewerId !== undefined
         ? getReviewRunReviewer(snapshot, reviewerId)
@@ -262,11 +353,15 @@ export function createReviewRunGatewayModelSettingsReader(input: {
       profile.modelIds.includes(provider.model) &&
       (!nativeProfile ||
         nativeProfile.modelPolicy?.unavailableFallback === "qualified_anchor")
-    )
+    ) {
+      if (qualified) throw new Error("gateway_model_settings_unavailable");
       return {
-        authorizationEpoch: before.authorizationEpoch,
-        settings: undefined,
+        result: {
+          authorizationEpoch: before.authorizationEpoch,
+          settings: undefined,
+        },
       };
+    }
     if (
       models.status !== "snapshot" ||
       ("sourceId" in models ? models.sourceId : models.source) !==
@@ -300,6 +395,36 @@ export function createReviewRunGatewayModelSettingsReader(input: {
           )
     )
       throw new Error("gateway_model_settings_unavailable");
-    return { authorizationEpoch: before.authorizationEpoch, settings };
+    const result = { authorizationEpoch: before.authorizationEpoch, settings };
+    if (!qualified) return { result };
+    if (
+      !observation ||
+      !reviewerId ||
+      !discoverySource ||
+      !authorization.runtimeSnapshotCanonicalJson
+    )
+      throw new Error("gateway_model_settings_unavailable");
+    const expiresAt = Math.min(
+      Date.parse(models.expiresAt),
+      observation.expiresAt,
+    );
+    if (!Number.isFinite(expiresAt) || Date.now() >= expiresAt)
+      throw new Error("gateway_model_settings_unavailable");
+    return {
+      result,
+      observation: Object.freeze({
+        authorizationId: authorization.authorizationId,
+        snapshotHash: createHash("sha256")
+          .update(authorization.runtimeSnapshotCanonicalJson)
+          .digest("hex"),
+        reviewerId,
+        accountRef: gateway.permittedAccountRef,
+        profileRef: gateway.profileRef,
+        sourceId: discoverySource,
+        authorizationEpoch: before.authorizationEpoch,
+        model: provider.model,
+        expiresAt,
+      }),
+    };
   };
 }

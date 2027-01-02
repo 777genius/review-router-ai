@@ -154,6 +154,50 @@ describe("whole reviewer roster writes", () => {
     );
   });
 
+  it("rechecks the actor before reverting to an unconfigured workspace", async () => {
+    const { store, dependencies, save } = await fixture();
+    await store.saveNextVersions({
+      workspaceId: "w",
+      writes: [
+        {
+          target: { scope: "workspace", workspaceId: "w" },
+          policy: defaultWorkspaceReviewPolicy(),
+        },
+        {
+          target: { scope: "repository", workspaceId: "w", repositoryId: "r" },
+          policy: { schemaVersion: 4, providers: [selection("one")] },
+        },
+      ],
+    });
+    const validateUnconfigured = vi.fn(async () => {
+      throw new Error("dashboard_action_stale");
+    });
+    await expect(
+      clearRepositoryProviderSelections(
+        {
+          workspaceId: "w",
+          actor,
+          expectedWorkspaceVersion: 2,
+          repository: {
+            repositoryId: "r",
+            capability: "direct_config",
+            expectedVersion: 1,
+          },
+        },
+        {
+          ...dependencies,
+          validator: { ...dependencies.validator, validateUnconfigured },
+        },
+      ),
+    ).rejects.toThrow("dashboard_action_stale");
+    expect(validateUnconfigured).toHaveBeenCalledWith({
+      scope: "repository",
+      workspaceId: "w",
+      repositoryId: "r",
+    });
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("restores the entire inherited roster and keeps unrelated repository settings", async () => {
     const { store, dependencies } = await fixture();
     await setWorkspaceDefaultProviders(

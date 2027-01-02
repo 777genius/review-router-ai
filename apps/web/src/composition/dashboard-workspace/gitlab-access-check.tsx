@@ -59,7 +59,7 @@ export function GitLabAccessCheck({
     return failed ? (
       <p role="alert" className="mb-4 text-right text-sm text-amber-100">
         Could not check GitLab access. Reload to try again or{" "}
-        <a href="/account/repositories" className="underline">
+        <a href="/account/repositories?source=gitlab" className="underline">
           reconnect GitLab
         </a>
         .
@@ -67,7 +67,11 @@ export function GitLabAccessCheck({
     ) : null;
   if (state === "not_connected")
     return (
-      <LinkButton href="/account/repositories" variant="outline" size="sm">
+      <LinkButton
+        href="/account/repositories?source=gitlab"
+        variant="outline"
+        size="sm"
+      >
         Connect GitLab
       </LinkButton>
     );

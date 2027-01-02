@@ -194,6 +194,15 @@ export function prepareInvestigationShadowTerminalPayload(
   } catch {
     throw new Error("investigation_shadow_terminal_payload_invalid");
   }
+  // Investigation terminal certificates have no negotiated target hint.
+  if (
+    prepared.payload.normalizedFindings.some(
+      (finding) =>
+        Object.hasOwn(finding, "relatedTargetId") ||
+        Object.hasOwn(finding, "relatedTargetComparisons"),
+    )
+  )
+    throw new Error("investigation_shadow_terminal_payload_invalid");
   const normalizedCanonicalJson = new TextDecoder().decode(
     prepared.canonicalBytes,
   );

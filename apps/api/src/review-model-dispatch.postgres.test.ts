@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
 import { performance } from "node:perf_hooks";
 import Fastify from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +16,10 @@ import {
   type ReviewRunCompanionDispatchClaim,
   type ReviewRunCompanionDispatch,
 } from "@reviewrouter/features-review-run-control";
-import { PrismaReviewRunCompanionDispatchRepository } from "@reviewrouter/features-review-run-control/composition";
+import {
+  PrismaReviewRunCompanionDispatchRepository,
+  PrismaReviewFindingPairHoldRepository,
+} from "@reviewrouter/features-review-run-control/composition";
 import {
   reviewModelDispatchContract,
   reviewModelDispatchCapacity128Contract,
@@ -31,6 +35,13 @@ import {
 } from "@reviewrouter/shared";
 import { workspacePolicyFixture } from "../../../packages/features/review-config/src/tests/current-policy-fixture";
 import { createReviewDispatchDatabaseFixture } from "./test-support/review-dispatch-database-fixture";
+import { createReviewRunCompanionDispatchAdmission } from "./review-lifecycle-verification";
+import { normalizeProviderInvocationManifest } from "@reviewrouter/features-review-evidence";
+import {
+  providerInvocationManifestV1GoldenFixture,
+  providerInvocationManifestV2GoldenFixture,
+  providerInvocationManifestV3GoldenFixture,
+} from "@reviewrouter/protocol-review-action-v2";
 import { assertReviewModelDispatchEvidence } from "./review-model-dispatch-evidence";
 import {
   registerReviewModelDispatchRoutes,
@@ -101,6 +112,18 @@ describe("model dispatch claim failure diagnostics", () => {
         ),
         status: 409,
         code: "model_dispatch_profile_mismatch",
+        phase: "admission",
+      },
+      {
+        name: "related-target manifest rejection",
+        authorized: true,
+        authority: true,
+        invalidBody: false,
+        error: new ReviewRunCompanionDispatchFailure(
+          "related_target_manifest_required",
+        ),
+        status: 409,
+        code: "related_target_manifest_required",
         phase: "admission",
       },
       {
@@ -582,6 +605,10 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
     frozenCapacity128 = capacity128,
     nativeRetry = false,
     gatewayDeadline?: Date,
+    findingPairHoldsEnabled = false,
+    snapshotV4 = false,
+    reviewerKind: "codex" | "ocr" = "codex",
+    source: "github" | "gitlab" = "github",
   ): Promise<Fixture> {
     const prefix = `model-dispatch-test-${randomUUID()}`;
     const deadline = new Date(Date.now() + 600_000).toISOString();
@@ -640,7 +667,7 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
       limits,
     };
     const gateway = transport === "account_gateway";
-    const runtimeSnapshotCanonicalJson = canonicalJson({
+    let runtimeSnapshotCanonicalJson = canonicalJson({
       snapshotVersion: 3,
       configurationSource: "repository",
       configurationVersion: 1,
@@ -702,11 +729,70 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
           }
         : null,
     });
+    if (snapshotV4) {
+      if (!gateway) throw new Error("v4_gateway_required");
+      const legacy = JSON.parse(runtimeSnapshotCanonicalJson);
+      const {
+        agent,
+        agentProfileDigest,
+        gateway: oldGateway,
+        modelDispatchCapability,
+        ...common
+      } = legacy;
+      const { providerIndex: _providerIndex, ...allocation } = oldGateway;
+      void _providerIndex;
+      const configured = JSON.parse(legacy.configurationCanonicalJson)
+        .providers[0];
+      runtimeSnapshotCanonicalJson = canonicalJson({
+        ...common,
+        snapshotVersion: 4,
+        primaryReviewerId: "reviewer-0",
+        maxParallelReviewers: 1,
+        inlineMinAgreement: 1,
+        reviewers: [
+          {
+            reviewerId: "reviewer-0",
+            providerIndex: 0,
+            providerVoteIdentityHash: hash(`${prefix}-vote`),
+            required: true,
+            transport: {
+              kind: "account_gateway",
+              allocationId: "allocation-0",
+            },
+            requestedModel: configured.model,
+            reasoningEffort: configured.reasoningEffort,
+            agenticContext: configured.agenticContext,
+            fastMode: configured.fastMode,
+            agentProfile:
+              reviewerKind === "ocr"
+                ? {
+                    ...agent,
+                    profileRef: "ocr-qualified",
+                    agentKind: "ocr",
+                    contextGateway: false,
+                  }
+                : agent,
+            agentProfileDigest,
+            concurrencyGroupId: "allocation-0",
+            investigationGrant: null,
+          },
+        ],
+        allocations: [{ ...allocation, allocationId: "allocation-0" }],
+        modelDispatchCapabilities: { "reviewer-0": modelDispatchCapability },
+      });
+    }
     const result = {
       ...(await createReviewDispatchDatabaseFixture(databaseUrl!, prefix, {
         runtimeSnapshotCanonicalJson,
         modelDispatchProfile: profile,
+        discoveryProviderKind: reviewerKind,
+        ...(source === "gitlab"
+          ? { gitlabProjectId: `${prefix}-project` }
+          : {}),
         skipInitialLease: true,
+        ...(findingPairHoldsEnabled
+          ? { findingPairHoldsEnabled: true as const }
+          : {}),
         ...(nativeRetry ? { deadlineAt: new Date(deadline) } : {}),
         ...(gatewayDeadline
           ? { authorizationDeadlineAt: gatewayDeadline }
@@ -715,20 +801,39 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
       budget,
     };
     fixtures.push(result);
-    if (nativeRetry)
-      await result.prisma.reviewRunAuthorization.update({
-        where: { authorizationId: `${prefix}-auth` },
-        data: {
-          gatewayExecutionCanonicalJson: canonicalJson({
-            bindingVersion: 1,
-            operationId: "operation-1",
-            executionRef: "original-gateway-execution",
-            accountRef: "original-account",
-            authorizationEpoch: 1,
-            deadline: originalDeadline,
-          }),
-        },
+    if (snapshotV4) {
+      const dispose = result.dispose;
+      result.dispose = async () => {
+        await result.prisma.reviewRunGatewayAllocationExecution.updateMany({
+          where: { authorizationId: `${prefix}-auth` },
+          data: { cleanupCompletedAt: new Date() },
+        });
+        await dispose();
+      };
+    }
+    if (nativeRetry) {
+      const binding = canonicalJson({
+        bindingVersion: 1,
+        operationId: "operation-1",
+        executionRef: "original-gateway-execution",
+        accountRef: "original-account",
+        authorizationEpoch: 1,
+        deadline: originalDeadline,
       });
+      if (snapshotV4)
+        await result.prisma.reviewRunGatewayAllocationExecution.create({
+          data: {
+            authorizationId: `${prefix}-auth`,
+            allocationId: "allocation-0",
+            gatewayExecutionCanonicalJson: binding,
+          },
+        });
+      else
+        await result.prisma.reviewRunAuthorization.update({
+          where: { authorizationId: `${prefix}-auth` },
+          data: { gatewayExecutionCanonicalJson: binding },
+        });
+    }
     return result;
   }
   function claim(
@@ -791,6 +896,222 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
       data: { state: "exhausted" },
     });
   }
+
+  it("serializes a pair hold against ordinary dispatch and restores without another budget unit", async () => {
+    const f = await fixture(
+      1,
+      "runner_local_responses",
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    );
+    const base = await f.acquireClaim(0);
+    const dispatch = claim(base, f);
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    const result = await Promise.allSettled([
+      holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+      f.repository.claim(dispatch),
+    ]);
+    expect(result.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rows = await f.prisma.$queryRaw<
+      readonly { count: bigint }[]
+    >`SELECT COUNT(*) AS "count" FROM "ReviewFindingPairHoldV1" WHERE "authorizationId" = ${base.authorizationId}`;
+    const reserved = await f.prisma.reviewRunCompanionDispatchV1.count({
+      where: { authorizationId: base.authorizationId },
+    });
+    expect(Number(rows[0]!.count) + reserved).toBe(1);
+    if (Number(rows[0]!.count)) {
+      await expect(
+        holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+      ).resolves.toMatchObject({
+        status: "restored",
+        routeIdentityHash: f.budget.routeIdentityHash,
+      });
+      await expect(f.repository.claim(dispatch)).rejects.toMatchObject({
+        code: "model_dispatch_budget_exhausted",
+      });
+    } else {
+      await expect(
+        holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+      ).rejects.toThrow("finding_pair_hold_budget_exhausted");
+    }
+  });
+
+  it("reserves one unit for pair while retaining the remaining dispatch capacity", async () => {
+    const f = await fixture(
+      2,
+      "runner_local_responses",
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    );
+    const base = await f.acquireClaim(0);
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    await expect(
+      holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+    ).resolves.toMatchObject({
+      status: "created",
+    });
+    await finish(f, claim(base, f));
+    await expect(f.repository.claim(claim(base, f, 2))).rejects.toMatchObject({
+      code: "model_dispatch_budget_exhausted",
+    });
+  });
+
+  it("does not create a pair hold when ordinary dispatch has exhausted the budget", async () => {
+    const f = await fixture(
+      1,
+      "runner_local_responses",
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    );
+    const base = await f.acquireClaim(0);
+    await finish(f, claim(base, f));
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    await expect(
+      holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+    ).rejects.toThrow("finding_pair_hold_budget_exhausted");
+  });
+
+  it("fences an old gate-off ledger writer and keeps holds immutable", async () => {
+    const f = await fixture(1);
+    const base = await f.acquireClaim(0);
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    await holds.reserve({ authorizationId: base.authorizationId, ...f.scope });
+    await expect(f.repository.claim(claim(base, f))).rejects.toThrow(
+      "finding_pair_hold_budget_exhausted",
+    );
+    await expect(
+      f.prisma
+        .$executeRaw`UPDATE "ReviewFindingPairHoldV1" SET "routeIdentityHash" = ${"f".repeat(64)} WHERE "authorizationId" = ${base.authorizationId}`,
+    ).rejects.toThrow();
+    await expect(
+      f.prisma
+        .$executeRaw`DELETE FROM "ReviewFindingPairHoldV1" WHERE "authorizationId" = ${base.authorizationId}`,
+    ).rejects.toThrow();
+    expect(
+      await f.prisma.reviewRunCompanionDispatchV1.count({
+        where: { authorizationId: base.authorizationId },
+      }),
+    ).toBe(0);
+  });
+
+  it("serializes an old gate-off writer against hold creation", async () => {
+    const f = await fixture(1);
+    const base = await f.acquireClaim(0);
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    const result = await Promise.allSettled([
+      holds.reserve({ authorizationId: base.authorizationId, ...f.scope }),
+      f.repository.claim(claim(base, f)),
+    ]);
+    expect(result.filter((row) => row.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("enforces the fence for an old database role without hold or authorization privileges", async () => {
+    const f = await fixture(1);
+    const base = await f.acquireClaim(0);
+    const role = `pair_old_${randomUUID().replaceAll("-", "")}`;
+    await f.prisma.$executeRawUnsafe(`CREATE ROLE "${role}" NOLOGIN`);
+    try {
+      await f.prisma.$executeRawUnsafe(
+        `GRANT INSERT ON "ReviewRunCompanionDispatchV1" TO "${role}"`,
+      );
+      const insertOldWriter = () =>
+        f.prisma.$transaction(async (tx) => {
+          await tx.$executeRawUnsafe(`SET LOCAL ROLE "${role}"`);
+          return tx.$executeRaw`INSERT INTO "ReviewRunCompanionDispatchV1" ("authorizationId", "dispatchId", "role", "executionId", "workSlotId", "attemptOrdinal", "leaseId", "fencingToken", "preparedManifestKey", "providerRequestEnvelopeHash", "nativeRequestRef", "state", "claimedAt", "updatedAt", "retainUntil") VALUES (${base.authorizationId}, 'old-writer', 'lifecycle_verification', ${base.executionId}, ${base.workSlotId}, 1, ${base.leaseId}, ${base.fencingToken}, ${base.preparedManifestKey}, ${base.providerRequestEnvelopeHash}, 'old-request', 'dispatch_may_have_started', now(), now(), now() + interval '1 day')`;
+        });
+      await expect(insertOldWriter()).resolves.toBe(1);
+      await f.prisma.reviewRunCompanionDispatchV1.deleteMany({
+        where: { authorizationId: base.authorizationId },
+      });
+      const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+        enabled: true,
+        lockSelection: async () => true,
+      });
+      await holds.reserve({
+        authorizationId: base.authorizationId,
+        ...f.scope,
+      });
+      await expect(insertOldWriter()).rejects.toThrow(
+        "finding_pair_hold_budget_exhausted",
+      );
+    } finally {
+      await f.prisma.$executeRawUnsafe(`DROP OWNED BY "${role}"`);
+      await f.prisma.$executeRawUnsafe(`DROP ROLE "${role}"`);
+    }
+  });
+
+  it("rechecks revocation after the current-scope guard", async () => {
+    const f = await fixture(
+      1,
+      "runner_local_responses",
+      false,
+      false,
+      false,
+      undefined,
+      true,
+    );
+    const base = await f.acquireClaim(0);
+    const holds = new PrismaReviewFindingPairHoldRepository(f.prisma, {
+      enabled: true,
+      lockSelection: async () => true,
+    });
+    let unlock!: () => void;
+    let locked!: () => void;
+    const lockedPromise = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const unlockPromise = new Promise<void>((resolve) => {
+      unlock = resolve;
+    });
+    const revoke = f.prisma.$transaction(async (tx) => {
+      await acquireCurrentScopeGuards(tx, [
+        { scope: "global", mode: "exclusive" },
+      ]);
+      locked();
+      await unlockPromise;
+      await tx.reviewMutationAuthority.update({
+        where: {
+          scmRepositoryIdentityId_laneKind: {
+            scmRepositoryIdentityId: f.scope.scmRepositoryIdentityId,
+            laneKind: "hosted_reviewrouter_app",
+          },
+        },
+        data: { epoch: { increment: 1 } },
+      });
+    });
+    await lockedPromise;
+    const pending = holds.reserve({
+      authorizationId: base.authorizationId,
+      ...f.scope,
+    });
+    unlock();
+    await revoke;
+    await expect(pending).rejects.toThrow("finding_pair_hold_denied");
+  });
 
   it.each([false, true])(
     "serializes duplicate claims, preserves unknown fences and never refunds positively unpaid reservations (capacity128=%s)",
@@ -964,6 +1285,373 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
     ...claim(original, f, original.requestOrdinal! + 1),
     providerRequestEnvelopeHash: original.providerRequestEnvelopeHash,
     retryOfDispatchId: original.dispatchId,
+  });
+
+  it("binds V4 dispatch and a native no-effect retry to the original lane and allocation", async () => {
+    const f = await fixture(
+      4,
+      "account_gateway",
+      true,
+      true,
+      true,
+      undefined,
+      false,
+      true,
+    );
+    const base = await f.acquireClaim(0);
+    const original = claim(base, f);
+    const slotWhere = {
+      executionId_workSlotId: {
+        executionId: base.executionId,
+        workSlotId: base.workSlotId,
+      },
+    };
+    const slot = await f.prisma.reviewExecutionWorkSlotV2.findUniqueOrThrow({
+      where: slotWhere,
+    });
+    await f.prisma.reviewExecutionWorkSlotV2.update({
+      where: slotWhere,
+      data: { providerVoteIdentityHash: hash("foreign-lane") },
+    });
+    await expect(f.repository.claim(original)).rejects.toMatchObject({
+      code: "model_dispatch_profile_mismatch",
+    });
+    await f.prisma.reviewExecutionWorkSlotV2.update({
+      where: slotWhere,
+      data: { providerVoteIdentityHash: slot.providerVoteIdentityHash },
+    });
+    const reserved = await reservedNative(f, original);
+    await f.repository.recordNativeRejection(
+      original.authorizationId,
+      original.dispatchId,
+      nativeProof(reserved.dispatch.nativeRequestRef),
+    );
+    await f.repository.settleReceipt(
+      original.dispatchId,
+      reserved.receiptToken!,
+      nativeSettlement,
+    );
+    const next = successor(original, f);
+    const results = await Promise.all([
+      f.repository.claim(next),
+      f.repository.claim(next),
+    ]);
+    expect(results.map((row) => row.status).sort()).toEqual([
+      "claimed",
+      "restored",
+    ]);
+    await expect(
+      f.repository.claim({ ...next, forwardExisting: true }),
+    ).resolves.toMatchObject({ status: "claimed" });
+    await expect(
+      f.repository.claim({ ...next, forwardExisting: true }),
+    ).rejects.toMatchObject({ code: "model_dispatch_already_forwarded" });
+  });
+
+  it("does not retry an unknown V4 forward outcome", async () => {
+    const f = await fixture(
+      4,
+      "account_gateway",
+      true,
+      true,
+      true,
+      undefined,
+      false,
+      true,
+    );
+    const original = claim(await f.acquireClaim(0), f);
+    await reservedNative(f, original);
+    await f.repository.settle(
+      original.authorizationId,
+      original.dispatchId,
+      "effect_unknown",
+    );
+    await expect(
+      f.repository.claim(successor(original, f)),
+    ).rejects.toBeInstanceOf(ReviewRunCompanionDispatchFailure);
+    expect(
+      await f.prisma.reviewRunCompanionDispatchV1.count({
+        where: { authorizationId: original.authorizationId },
+      }),
+    ).toBe(1);
+  });
+
+  it("admits a GitHub V4 OCR discovery manifest without related-target context", async () => {
+    const f = await fixture(
+      4,
+      "account_gateway",
+      true,
+      true,
+      true,
+      undefined,
+      false,
+      true,
+      "ocr",
+    );
+    await f.prisma.producerRelease.update({
+      where: {
+        producerReleaseId: `${f.scope.repositoryConnectionId.replace(/-repository$/, "")}-release`,
+      },
+      data: { relatedTargetProfile: { fixture: true } },
+    });
+    const c = claim(await f.acquireClaim(0), f);
+    const legacy = normalizeProviderInvocationManifest({
+      ...providerInvocationManifestV1GoldenFixture.input,
+      taskKindSet: ["finding_discovery"],
+      providerKind: "ocr",
+      requestedModel: f.budget.model,
+    });
+    await f.prisma.reviewInvocationLeaseV2.update({
+      where: { leaseId: c.leaseId },
+      data: { preparedManifestCanonicalJson: canonicalJson(legacy) },
+    });
+    const admission = createReviewRunCompanionDispatchAdmission({
+      prisma: f.prisma,
+      lockSelection: async () => true,
+      verifyLease: async () => ({
+        capabilityId: c.leaseCapabilityId,
+        authorizationId: c.authorizationId,
+        mutationEpoch: c.capabilityMutationEpoch,
+        scopeHash: c.capabilityScopeHash,
+        executionId: c.executionId,
+        workSlotId: c.workSlotId,
+        leaseId: c.leaseId,
+        ownerIdHash: c.ownerIdHash,
+        providerInvocationKey: c.providerInvocationKey,
+        purpose: "provider_execution",
+        reviewRevisionHash: c.capabilityReviewRevisionHash,
+        ownershipExpiresAt: c.ownershipExpiresAt,
+      }),
+    });
+    await expect(
+      admission.claim(
+        {
+          authorizationId: c.authorizationId,
+          runtimeSnapshotCanonicalJson: f.snapshot,
+        } as ReviewRunAuthorization,
+        {
+          ...c,
+          fencingToken: c.fencingToken.toString(),
+          leaseCapability: "synthetic-lease",
+        },
+        c.providerRequestEnvelopeHash,
+      ),
+    ).resolves.toMatchObject({ status: "claimed" });
+  });
+
+  it.each(["ocr", "codex"] as const)(
+    "requires the %s related-target manifest for GitLab V4 R01",
+    async (reviewerKind) => {
+      const f = await fixture(
+        4,
+        "account_gateway",
+        true,
+        true,
+        true,
+        undefined,
+        false,
+        true,
+        reviewerKind,
+        "gitlab",
+      );
+      await f.prisma.producerRelease.update({
+        where: {
+          producerReleaseId: `${f.scope.repositoryConnectionId.replace(/-repository$/, "")}-release`,
+        },
+        data: { relatedTargetProfile: { fixture: true } },
+      });
+      const c = claim(await f.acquireClaim(0), f);
+      const legacy = normalizeProviderInvocationManifest({
+        ...providerInvocationManifestV1GoldenFixture.input,
+        taskKindSet: ["finding_discovery"],
+        providerKind: reviewerKind,
+        requestedModel: f.budget.model,
+      });
+      await f.prisma.reviewInvocationLeaseV2.update({
+        where: { leaseId: c.leaseId },
+        data: { preparedManifestCanonicalJson: canonicalJson(legacy) },
+      });
+      const admission = createReviewRunCompanionDispatchAdmission({
+        prisma: f.prisma,
+        lockSelection: async () => true,
+        verifyLease: async () => ({
+          capabilityId: c.leaseCapabilityId,
+          authorizationId: c.authorizationId,
+          mutationEpoch: c.capabilityMutationEpoch,
+          scopeHash: c.capabilityScopeHash,
+          executionId: c.executionId,
+          workSlotId: c.workSlotId,
+          leaseId: c.leaseId,
+          ownerIdHash: c.ownerIdHash,
+          providerInvocationKey: c.providerInvocationKey,
+          purpose: "provider_execution",
+          reviewRevisionHash: c.capabilityReviewRevisionHash,
+          ownershipExpiresAt: c.ownershipExpiresAt,
+        }),
+      });
+      await expect(
+        admission.claim(
+          {
+            authorizationId: c.authorizationId,
+            runtimeSnapshotCanonicalJson: f.snapshot,
+          } as ReviewRunAuthorization,
+          {
+            ...c,
+            fencingToken: c.fencingToken.toString(),
+            leaseCapability: "synthetic-lease",
+          },
+          c.providerRequestEnvelopeHash,
+        ),
+      ).rejects.toMatchObject({ code: "related_target_manifest_required" });
+      expect(
+        await f.prisma.reviewRunCompanionDispatchV1.count({
+          where: { authorizationId: c.authorizationId },
+        }),
+      ).toBe(0);
+      const related = normalizeProviderInvocationManifest({
+        ...(reviewerKind === "ocr"
+          ? providerInvocationManifestV2GoldenFixture.input
+          : providerInvocationManifestV3GoldenFixture.input),
+        requestedModel: f.budget.model,
+      });
+      await f.prisma.reviewInvocationLeaseV2.update({
+        where: { leaseId: c.leaseId },
+        data: { preparedManifestCanonicalJson: canonicalJson(related) },
+      });
+      await expect(
+        admission.claim(
+          {
+            authorizationId: c.authorizationId,
+            runtimeSnapshotCanonicalJson: f.snapshot,
+          } as ReviewRunAuthorization,
+          {
+            ...c,
+            fencingToken: c.fencingToken.toString(),
+            leaseCapability: "synthetic-lease",
+          },
+          c.providerRequestEnvelopeHash,
+        ),
+      ).resolves.toMatchObject({ status: "claimed" });
+    },
+  );
+
+  it("admits V4 HTTP claims through the saved lane and rejects a foreign route", async () => {
+    const f = await fixture(
+      4,
+      "account_gateway",
+      true,
+      true,
+      true,
+      undefined,
+      false,
+      true,
+    );
+    const c = claim(await f.acquireClaim(0), f);
+    const authorization = {
+      authorizationId: c.authorizationId,
+      runtimeSnapshotCanonicalJson: f.snapshot,
+    } as ReviewRunAuthorization;
+    const admission = new ClaimReviewRunCompanionDispatch(
+      f.repository,
+      async (token) => {
+        if (token !== "synthetic-lease-capability") throw new Error("invalid");
+        return {
+          capabilityId: c.leaseCapabilityId,
+          authorizationId: c.authorizationId,
+          mutationEpoch: c.capabilityMutationEpoch,
+          scopeHash: c.capabilityScopeHash,
+          executionId: c.executionId,
+          workSlotId: c.workSlotId,
+          leaseId: c.leaseId,
+          ownerIdHash: c.ownerIdHash,
+          providerInvocationKey: c.providerInvocationKey,
+          purpose: "provider_execution",
+          reviewRevisionHash: c.capabilityReviewRevisionHash,
+          ownershipExpiresAt: c.ownershipExpiresAt,
+        };
+      },
+    );
+    const app = Fastify({ logger: false });
+    await registerReviewModelDispatchRoutes(app, {
+      admission,
+      checkAuthority: async () => true,
+      authorizations: {
+        resolveReviewRunAuthorizationToken: async () => ({
+          status: ReviewRunAuthorizationTokenResolutionStatus.Valid,
+          authorization,
+        }),
+      },
+    });
+    const body = {
+      dispatchVersion: 2,
+      dispatchId: c.dispatchId,
+      executionId: c.executionId,
+      workSlotId: c.workSlotId,
+      attemptOrdinal: 1,
+      requestOrdinal: 1,
+      leaseId: c.leaseId,
+      leaseCapability: "synthetic-lease-capability",
+      fencingToken: c.fencingToken.toString(),
+      preparedManifestKey: c.preparedManifestKey,
+      routeIdentityHash: c.routeIdentityHash,
+      providerRequestEnvelopeHash: c.providerRequestEnvelopeHash,
+      requestBytes: c.requestBytes,
+      maxOutputTokens: c.maxOutputTokens,
+    };
+    const headers = {
+      authorization: "Bearer synthetic-run-authorization",
+      "content-type": "application/json",
+    };
+    try {
+      const denied = await app.inject({
+        method: "POST",
+        url: reviewModelDispatchContract.claimPath,
+        headers,
+        payload: { ...body, routeIdentityHash: hash("other-lane") },
+      });
+      expect(denied.statusCode).toBe(409);
+      expect(denied.json()).toEqual({
+        code: "model_dispatch_profile_mismatch",
+      });
+      const first = await app.inject({
+        method: "POST",
+        url: reviewModelDispatchContract.claimPath,
+        headers,
+        payload: body,
+      });
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toMatchObject({
+        status: "claimed",
+        receiptToken: expect.any(String),
+      });
+      const duplicate = await app.inject({
+        method: "POST",
+        url: reviewModelDispatchContract.claimPath,
+        headers,
+        payload: body,
+      });
+      expect(duplicate.json()).toMatchObject({ status: "restored" });
+      await f.repository.claim({ ...c, forwardExisting: true });
+      await f.repository.settle(c.authorizationId, c.dispatchId, "completed");
+      const settled = await app.inject({
+        method: "POST",
+        url: `${reviewModelDispatchContract.basePath}/${c.dispatchId}/settle`,
+        headers: {
+          [reviewModelDispatchContract.receiptHeader]:
+            first.json().receiptToken,
+        },
+        payload: completed(c, f),
+      });
+      expect(settled.statusCode).toBe(200);
+      expect(settled.json()).toMatchObject({
+        dispatch: { state: "completed" },
+      });
+      await expect(
+        f.repository.claim({ ...c, forwardExisting: true }),
+      ).rejects.toMatchObject({ code: "model_dispatch_already_forwarded" });
+    } finally {
+      await app.close();
+    }
   });
 
   it("preserves a prior paid turn and spends exactly one concurrent fresh native successor", async () => {
@@ -1918,66 +2606,94 @@ describeDatabase("durable V2 model dispatch with PostgreSQL", () => {
     ).toBe(1);
   });
 
-  it("requires one durable native forwarding transition and complete original receipts for evidence", async () => {
-    const f = await fixture(4, "account_gateway");
-    const base = await f.acquireClaim(0);
-    const c = claim(base, f);
-    await expect(
-      f.repository.claim({ ...c, forwardExisting: true }),
-    ).rejects.toMatchObject({ code: "model_dispatch_reservation_required" });
-    const reservation = await f.repository.claim(c);
-    await expect(
-      f.repository.claim({ ...c, forwardExisting: true }),
-    ).resolves.toMatchObject({ status: "claimed" });
-    await expect(
-      f.repository.claim({ ...c, forwardExisting: true }),
-    ).rejects.toMatchObject({ code: "model_dispatch_already_forwarded" });
-    await expect(
-      f.repository.settleReceipt(
+  it.each([false, true])(
+    "requires one durable native forwarding transition and complete original receipts for evidence (V4=%s)",
+    async (snapshotV4) => {
+      const f = await fixture(
+        4,
+        "account_gateway",
+        false,
+        false,
+        false,
+        undefined,
+        false,
+        snapshotV4,
+      );
+      const base = await f.acquireClaim(0);
+      const c = claim(base, f);
+      await expect(
+        f.repository.claim({ ...c, forwardExisting: true }),
+      ).rejects.toMatchObject({ code: "model_dispatch_reservation_required" });
+      const reservation = await f.repository.claim(c);
+      await expect(
+        f.repository.claim({ ...c, forwardExisting: true }),
+      ).resolves.toMatchObject({ status: "claimed" });
+      await expect(
+        f.repository.claim({ ...c, forwardExisting: true }),
+      ).rejects.toMatchObject({ code: "model_dispatch_already_forwarded" });
+      await expect(
+        f.repository.settleReceipt(
+          c.dispatchId,
+          reservation.receiptToken!,
+          completed(c, f),
+        ),
+      ).rejects.toMatchObject({ code: "model_dispatch_native_proof_required" });
+      await f.repository.settle(c.authorizationId, c.dispatchId, "completed");
+      const proof = {
+        prisma: f.prisma,
+        authorization: {
+          authorizationId: c.authorizationId,
+          runtimeSnapshotCanonicalJson: f.snapshot,
+        },
+        executionId: c.executionId,
+        workSlotId: c.workSlotId,
+        leaseId: c.leaseId,
+        fencingToken: c.fencingToken,
+        preparedManifestKey: c.preparedManifestKey,
+        providerRequestEnvelopeHash: c.providerRequestEnvelopeHash,
+        actualModel: f.budget.model,
+        role: "finding_discovery" as const,
+      };
+      await expect(assertReviewModelDispatchEvidence(proof)).rejects.toThrow();
+      await f.repository.settleReceipt(
         c.dispatchId,
         reservation.receiptToken!,
         completed(c, f),
-      ),
-    ).rejects.toMatchObject({ code: "model_dispatch_native_proof_required" });
-    await f.repository.settle(c.authorizationId, c.dispatchId, "completed");
-    const proof = {
-      prisma: f.prisma,
-      authorization: {
-        authorizationId: c.authorizationId,
-        runtimeSnapshotCanonicalJson: f.snapshot,
-      },
-      executionId: c.executionId,
-      workSlotId: c.workSlotId,
-      leaseId: c.leaseId,
-      fencingToken: c.fencingToken,
-      preparedManifestKey: c.preparedManifestKey,
-      providerRequestEnvelopeHash: c.providerRequestEnvelopeHash,
-      actualModel: f.budget.model,
-      role: "finding_discovery" as const,
-    };
-    await expect(assertReviewModelDispatchEvidence(proof)).rejects.toThrow();
-    await f.repository.settleReceipt(
-      c.dispatchId,
-      reservation.receiptToken!,
-      completed(c, f),
-    );
-    await expect(
-      assertReviewModelDispatchEvidence(proof),
-    ).resolves.toBeUndefined();
-    await expect(
-      assertReviewModelDispatchEvidence({
-        ...proof,
-        leaseId: "different-original-lease",
-      }),
-    ).rejects.toThrow();
-    const second = claim(base, f, 2);
-    await f.repository.claim(second);
-    await expect(assertReviewModelDispatchEvidence(proof)).rejects.toThrow();
-    await f.prisma.reviewRunCompanionDispatchV1.deleteMany({
-      where: { authorizationId: c.authorizationId },
-    });
-    await expect(assertReviewModelDispatchEvidence(proof)).rejects.toThrow();
-  });
+      );
+      await expect(
+        assertReviewModelDispatchEvidence(proof),
+      ).resolves.toBeUndefined();
+      if (snapshotV4) {
+        const lease = await f.prisma.reviewInvocationLeaseV2.findUniqueOrThrow({
+          where: { leaseId: c.leaseId },
+        });
+        await f.prisma.reviewInvocationLeaseV2.update({
+          where: { leaseId: c.leaseId },
+          data: { providerVoteIdentityHash: hash("different-lane") },
+        });
+        await expect(
+          assertReviewModelDispatchEvidence(proof),
+        ).rejects.toThrow();
+        await f.prisma.reviewInvocationLeaseV2.update({
+          where: { leaseId: c.leaseId },
+          data: { providerVoteIdentityHash: lease.providerVoteIdentityHash },
+        });
+      }
+      await expect(
+        assertReviewModelDispatchEvidence({
+          ...proof,
+          leaseId: "different-original-lease",
+        }),
+      ).rejects.toThrow();
+      const second = claim(base, f, 2);
+      await f.repository.claim(second);
+      await expect(assertReviewModelDispatchEvidence(proof)).rejects.toThrow();
+      await f.prisma.reviewRunCompanionDispatchV1.deleteMany({
+        where: { authorizationId: c.authorizationId },
+      });
+      await expect(assertReviewModelDispatchEvidence(proof)).rejects.toThrow();
+    },
+  );
 
   it("uses real HTTP receipt authority after expiry, without token reissue or claim authority", async () => {
     const f = await fixture();

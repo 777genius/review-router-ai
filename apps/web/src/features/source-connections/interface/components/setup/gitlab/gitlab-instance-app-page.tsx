@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
+import { GitLabPersonalAppForm } from "./gitlab-personal-app-form";
 import {
   GitLabInstanceError,
+  gitLabInstanceId,
   parseUserGitLabBaseUrl,
 } from "@reviewrouter/features-gitlab-integration";
 import { Button, CodeBlock, LinkButton, TextField } from "@reviewrouter/ui";
@@ -25,7 +27,20 @@ import { getDashboardSignedInActor } from "../../../../../workspace-access/serve
 import { getPrisma } from "../../../../../../platform/database/prisma";
 
 const notices: Readonly<Record<string, string>> = {
-  saved: "Application saved. Now authorize it below.",
+  saved:
+    "Application saved. Revoke the temporary token if you used one. Now authorize with the same GitLab account below.",
+  registration_existing:
+    "An approved application is already available. Authorize it below; no new application was created.",
+  registration_unknown:
+    "Registration may still be running or GitLab may have created the application. Do not create another. Check your applications below.",
+  registration_refused:
+    "GitLab refused registration. Correct the token or register an approved application manually.",
+  registration_token_invalid:
+    "Use a classic personal access token with api scope and an expiry date from a human account. Group, project, service account and fine-grained tokens cannot be used here.",
+  registration_manual_required:
+    "Check your applications in GitLab. If the application exists, restore its Application ID and Secret using the manual form below. Its secret is not returned by the application list.",
+  registration_absent:
+    "No matching application was found. The original request could still complete; another automatic registration remains blocked. Check GitLab and use manual recovery.",
   connected: "GitLab account connected.",
   declined: "GitLab consent was cancelled. Nothing changed.",
   disconnected: "Account access to this GitLab is disconnected.",
@@ -99,6 +114,21 @@ export async function GitLabInstanceAppPage({
     listGitLabInstanceConnections(actor.userId, baseUrl),
   ]);
 
+  const registration = baseUrl
+    ? await getPrisma().gitLabInstanceRegistrationAttempt.findUnique({
+        where: {
+          instanceId_ownerUserId: {
+            instanceId: gitLabInstanceId(baseUrl),
+            ownerUserId: actor.userId,
+          },
+        },
+        select: { status: true, recoveredClientId: true },
+      })
+    : null;
+  const uncertainRegistration =
+    registration !== null &&
+    !["completed", "failed"].includes(registration.status);
+
   return (
     <main className="mx-auto w-full max-w-2xl space-y-8 px-4 py-8">
       <header className="space-y-2">
@@ -159,6 +189,46 @@ export async function GitLabInstanceAppPage({
       ) : null}
       {baseUrl && method === "oauth" ? (
         <section className="space-y-4 border-t border-cyan-200/10 pt-6">
+          {!connections.some(
+            (connection) =>
+              connection.baseUrl === baseUrl && connection.authorizable,
+          ) ? (
+            <section className="space-y-3">
+              <h2 className="text-lg font-semibold text-cyan-50">
+                Create a personal OAuth application
+              </h2>
+              <p className="text-sm leading-6 text-slate-300">
+                Use a short-lived classic personal access token with api scope.
+                This grants broad access to your GitLab account. Group, project,
+                service account and fine-grained tokens are not supported. The
+                token is used only for this request; revoke it after
+                registration. You will separately authorize OAuth with the same
+                account.
+              </p>
+              {uncertainRegistration ? (
+                <p role="status" className="text-sm text-amber-100">
+                  {registration?.recoveredClientId
+                    ? `Verified Application ID ${registration.recoveredClientId}. Save its Secret below.`
+                    : notices.registration_unknown}
+                </p>
+              ) : null}
+              <GitLabPersonalAppForm
+                baseUrl={baseUrl}
+                allowCreate={!uncertainRegistration}
+              />
+              <a
+                href={`${baseUrl}/-/user_settings/applications`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm text-cyan-200"
+              >
+                Open your GitLab applications
+              </a>
+            </section>
+          ) : null}
+          <h2 className="text-lg font-semibold text-cyan-50">
+            Use an existing application
+          </h2>
           <p className="text-sm leading-6 text-slate-300 [overflow-wrap:anywhere]">
             On {baseUrl}, create an application (user, group or instance-wide).
             Keep “Confidential” checked, select the scopes api and read_api, and
@@ -185,6 +255,14 @@ export async function GitLabInstanceAppPage({
             <TextField
               label="Application ID"
               name="clientId"
+              defaultValue={
+                uncertainRegistration
+                  ? (registration?.recoveredClientId ?? "")
+                  : ""
+              }
+              readOnly={
+                uncertainRegistration && !!registration?.recoveredClientId
+              }
               required
               maxLength={256}
               autoComplete="off"
@@ -197,9 +275,16 @@ export async function GitLabInstanceAppPage({
               required
               maxLength={256}
               autoComplete="off"
-              hint="Stored encrypted and never shown again. Saving again replaces it."
+              hint="Stored encrypted and never shown again. An existing client ID cannot be replaced here."
             />
-            <Button type="submit">Save application</Button>
+            <Button
+              type="submit"
+              disabled={
+                uncertainRegistration && !registration?.recoveredClientId
+              }
+            >
+              Save application
+            </Button>
           </form>
         </section>
       ) : null}

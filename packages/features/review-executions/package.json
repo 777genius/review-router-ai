@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@prisma/client": "7.9.0",
-    "@reviewrouter/platform-db": "workspace:*"
+    "@reviewrouter/platform-db": "workspace:*",
+    "@reviewrouter/shared": "workspace:*"
   }
 }

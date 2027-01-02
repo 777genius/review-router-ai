@@ -72,9 +72,9 @@ pg.Client = class extends EventEmitter {
       let allowed;
       if (owner) allowed = f.reachableHelperOwner === name;
       else if (peer) allowed = f.peerMembership === name;
-      else if (wholeTable) allowed = f.tableAuthority === privilege;
+      else if (wholeTable) allowed = privilege === "SELECT" ? f.missingPermission !== name : f.tableAuthority === privilege;
       else {
-        allowed = !((["reviewrouter_api", "reviewrouter_worker"].includes(f.role) && name.includes("rr_gitlab_inventory_apply")) ||
+        allowed = !((["reviewrouter_api", "reviewrouter_worker"].includes(f.role) && (name.includes("rr_gitlab_inventory_apply") || name.includes("rr_gitlab_review_evidence") || name.includes("rr_gitlab_saved_observation_read"))) ||
           (f.role === "reviewrouter_web" && name === 'public."RepositoryConnection"') ||
           (f.role === "reviewrouter_api" && ((name === 'public."RepositoryConnection"' && privilege === "UPDATE") || name.includes("rr_installation_inventory_advance"))) ||
           (f.role === "reviewrouter_worker" && ((name === 'public."GitHubInstallation"' && privilege === "UPDATE") || name.includes("rr_removed_installation_unselect_repositories") || name.includes("rr_repository_webhook_apply"))));
@@ -170,8 +170,24 @@ describe("runtime capability verifier stdin contract", () => {
     const result = runCheck({}, "file");
     expect(result.status, result.stderr).toBe(0);
     expect(result.report?.currentPrivileges.status).toBe("pass");
-    expect(result.state).toEqual({ probes: 61, historyReads: 1, closed: true });
+    expect(result.state).toEqual({ probes: 66, historyReads: 1, closed: true });
   });
+
+  it.each(["reviewrouter_web", "reviewrouter_worker"] as const)(
+    "requires the existing SCM identity SELECT for %s",
+    (role) => {
+      const result = runCheck({
+        role,
+        missingPermission: 'public."ScmRepositoryIdentity"',
+      });
+      expect(result.report?.currentPrivileges.status).toBe("fail");
+      expect(result.report?.currentPrivileges.failures).toContainEqual({
+        code: "permission_missing",
+        capability: 'public."ScmRepositoryIdentity"',
+        privilege: "SELECT",
+      });
+    },
+  );
 
   it("matches the artifact emitted by the pinned TypeScript compiler", () => {
     const result = spawnSync(
@@ -183,9 +199,9 @@ describe("runtime capability verifier stdin contract", () => {
   }, 65_000);
 
   it.each([
-    ["reviewrouter_web", 10],
-    ["reviewrouter_worker", 61],
-    ["reviewrouter_api", 24],
+    ["reviewrouter_web", 17],
+    ["reviewrouter_worker", 66],
+    ["reviewrouter_api", 27],
     ["reviewrouter", 62],
   ] as const)(
     "accepts the adopted capabilities for %s from another working directory",
@@ -242,6 +258,51 @@ describe("runtime capability verifier stdin contract", () => {
   const repositoryWebhook =
     "public.rr_repository_webhook_apply(text,text,text,bigint,text,text,text,text,text,timestamp without time zone,boolean,timestamp without time zone,jsonb)";
   it.each([
+    [
+      {
+        role: "reviewrouter_web",
+        missingPermission:
+          "public.rr_gitlab_saved_observation_read(text,text,text,text)",
+      },
+      "permission_missing",
+    ],
+    [
+      {
+        role: "reviewrouter_api",
+        excessAuthority:
+          "public.rr_gitlab_saved_observation_read(text,text,text,text)",
+      },
+      "unexpected_authority",
+    ],
+    [
+      {
+        role: "reviewrouter_worker",
+        excessAuthority:
+          "public.rr_gitlab_saved_observation_read(text,text,text,text)",
+      },
+      "unexpected_authority",
+    ],
+    [
+      {
+        role: "reviewrouter_web",
+        missingPermission: "public.rr_gitlab_review_evidence_v2(text,text[])",
+      },
+      "permission_missing",
+    ],
+    [
+      {
+        role: "reviewrouter_api",
+        excessAuthority: "public.rr_gitlab_review_evidence_v2(text,text[])",
+      },
+      "unexpected_authority",
+    ],
+    [
+      {
+        role: "reviewrouter_worker",
+        excessAuthority: "public.rr_gitlab_review_evidence_v2(text,text[])",
+      },
+      "unexpected_authority",
+    ],
     [{ missingCapability: inventory }, "missing_capability"],
     [{ missingPermission: inventory }, "permission_missing"],
     [

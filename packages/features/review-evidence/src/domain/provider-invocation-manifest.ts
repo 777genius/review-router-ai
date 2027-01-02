@@ -151,6 +151,85 @@ export const providerInvocationManifestV1CanonicalizerDescriptor =
     }),
   });
 
+/** Versioned OCR-only context; V1 remains byte-for-byte unchanged. */
+export const providerInvocationManifestV2CanonicalizerDescriptor =
+  Object.freeze({
+    ...providerInvocationManifestV1CanonicalizerDescriptor,
+    canonicalizerId: "provider_invocation_manifest_v2",
+    typeName: "ProviderInvocationManifestV2",
+    manifestVersion: 2,
+    canonicalPreimageDomain: "rr.provider-invocation-manifest.v2\0",
+    fields: Object.freeze([
+      ...providerInvocationManifestV1CanonicalizerDescriptor.fields.map(
+        (field) =>
+          field.name === "manifestVersion"
+            ? Object.freeze({ ...field, value: 2 })
+            : field.name === "taskKindSet"
+              ? Object.freeze({
+                  ...field,
+                  values: Object.freeze([ReviewTaskKind.FindingDiscovery]),
+                  minItems: 1,
+                  maxItems: 1,
+                })
+              : field.name === "providerKind"
+                ? Object.freeze({
+                    ...field,
+                    values: Object.freeze([ReviewProviderKind.Ocr]),
+                  })
+                : field,
+      ),
+      Object.freeze({
+        name: "relatedTargetContextCanonicalJson",
+        kind: "bounded_string",
+        minLength: 2,
+        maxLength: 65536,
+        errorCode: "related_target_context_invalid",
+      }),
+    ]),
+    goldenVector: Object.freeze({
+      ...providerInvocationManifestV1CanonicalizerDescriptor.goldenVector,
+      input: Object.freeze({
+        ...providerInvocationManifestV1CanonicalizerDescriptor.goldenVector
+          .input,
+        manifestVersion: 2,
+        taskKindSet: Object.freeze([ReviewTaskKind.FindingDiscovery]),
+        providerKind: ReviewProviderKind.Ocr,
+        relatedTargetContextCanonicalJson: '{"version":1}',
+      }),
+    }),
+  });
+
+/** Codex-only related-target input; the OCR V2 descriptor remains unchanged. */
+export const providerInvocationManifestV3CanonicalizerDescriptor =
+  Object.freeze({
+    ...providerInvocationManifestV2CanonicalizerDescriptor,
+    canonicalizerId: "provider_invocation_manifest_v3",
+    typeName: "ProviderInvocationManifestV3",
+    manifestVersion: 3,
+    canonicalPreimageDomain: "rr.provider-invocation-manifest.v3\0",
+    fields: Object.freeze(
+      providerInvocationManifestV2CanonicalizerDescriptor.fields.map((field) =>
+        field.name === "manifestVersion"
+          ? Object.freeze({ ...field, value: 3 })
+          : field.name === "providerKind"
+            ? Object.freeze({
+                ...field,
+                values: Object.freeze([ReviewProviderKind.Codex]),
+              })
+            : field,
+      ),
+    ),
+    goldenVector: Object.freeze({
+      ...providerInvocationManifestV2CanonicalizerDescriptor.goldenVector,
+      input: Object.freeze({
+        ...providerInvocationManifestV2CanonicalizerDescriptor.goldenVector
+          .input,
+        manifestVersion: 3,
+        providerKind: ReviewProviderKind.Codex,
+      }),
+    }),
+  });
+
 /** Optional parent-stage language; the published review V1 descriptor is immutable. */
 export const prDescriptionInvocationManifestV1CanonicalizerDescriptor =
   Object.freeze({
@@ -225,7 +304,9 @@ export type ProviderRequestEnvelope = Readonly<{
 }>;
 
 export type ProviderInvocationManifest = Readonly<{
-  manifestVersion: typeof providerInvocationManifestVersion;
+  manifestVersion: typeof providerInvocationManifestVersion | 2 | 3;
+  /** Canonical opaque context; API validates witnesses and SCM before admission. */
+  relatedTargetContextCanonicalJson?: string;
   scopeHash: string;
   taskKindSet: readonly ReviewTaskKind[];
   providerKind: ReviewProviderKind;
@@ -313,6 +394,43 @@ export function normalizeProviderInvocationManifest(
   if (!isRecord(candidate)) {
     throw new Error("provider_invocation_manifest_invalid");
   }
+  if (candidate.manifestVersion === 2 || candidate.manifestVersion === 3) {
+    const version = candidate.manifestVersion;
+    if (
+      !Array.isArray(candidate.taskKindSet) ||
+      candidate.taskKindSet.length !== 1 ||
+      candidate.taskKindSet[0] !== ReviewTaskKind.FindingDiscovery ||
+      candidate.providerKind !==
+        (version === 2 ? ReviewProviderKind.Ocr : ReviewProviderKind.Codex)
+    )
+      throw new Error("related_target_manifest_scope_invalid");
+    const context = candidate.relatedTargetContextCanonicalJson;
+    if (typeof context !== "string" || utf8Bytes(context).byteLength > 65_536)
+      throw new Error("related_target_context_invalid");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(context);
+    } catch {
+      throw new Error("related_target_context_invalid");
+    }
+    if (
+      !isRecord(parsed) ||
+      stableJson(parsed as CanonicalJsonValue) !== context
+    )
+      throw new Error("related_target_context_invalid");
+    const { relatedTargetContextCanonicalJson: ignored, ...rawBase } =
+      candidate;
+    void ignored;
+    const base = normalizeProviderInvocationManifest({
+      ...rawBase,
+      manifestVersion: 1,
+    });
+    return Object.freeze({
+      ...base,
+      manifestVersion: version,
+      relatedTargetContextCanonicalJson: context,
+    });
+  }
   const fields = manifestDescriptor(candidate).fields;
   const fieldNames = new Set(fields.map((field) => field.name));
   const unknownField = Object.keys(candidate)
@@ -337,6 +455,16 @@ export function canonicalizeProviderInvocationManifest(
   candidate: unknown,
 ): Uint8Array {
   const manifest = normalizeProviderInvocationManifest(candidate);
+  if (manifest.manifestVersion === 2 || manifest.manifestVersion === 3) {
+    const values =
+      providerInvocationManifestV1CanonicalizerDescriptor.fields.map(
+        (field) => manifest[field.name as keyof ProviderInvocationManifest],
+      ) as CanonicalJsonValue[];
+    return utf8Bytes(
+      `rr.provider-invocation-manifest.v${manifest.manifestVersion}\0` +
+        stableJson([...values, manifest.relatedTargetContextCanonicalJson!]),
+    );
+  }
   const body = stableJson(
     providerInvocationManifestV1CanonicalizerDescriptor.fields.map(
       (field) => manifest[field.name as keyof ProviderInvocationManifest],
@@ -351,6 +479,9 @@ export function serializeProviderInvocationManifestCanonicalWireJson(
   candidate: unknown,
 ): string {
   const manifest = normalizeProviderInvocationManifest(candidate);
+  if (manifest.manifestVersion === 2 || manifest.manifestVersion === 3) {
+    return stableJson({ ...manifest } as unknown as CanonicalJsonValue);
+  }
   return stableJson(
     Object.fromEntries(
       providerInvocationManifestV1CanonicalizerDescriptor.fields.map(

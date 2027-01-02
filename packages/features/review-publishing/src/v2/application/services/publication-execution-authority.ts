@@ -21,16 +21,18 @@ import {
   type FreshnessAssessment,
 } from "./review-publication-execution-state";
 
-type PublicationExecutionAuthorityDependencies = {
-  readonly freshness: ReviewV2PublicationFreshnessPort;
-  readonly effectGate: ReviewV2PublicationEffectGatePort;
+type PublicationExecutionAuthorityDependencies<Provider extends string> = {
+  readonly freshness: ReviewV2PublicationFreshnessPort<Provider>;
+  readonly effectGate: ReviewV2PublicationEffectGatePort<Provider>;
   readonly renewClaim: ReviewV2PublicationApplicationPort["renewClaim"];
 };
 
 /** Fresh authority checks and durable lease renewal at each existing effect boundary. */
-export class PublicationExecutionAuthority {
+export class PublicationExecutionAuthority<
+  Provider extends string = ReviewV2ScmProvider,
+> {
   constructor(
-    private readonly dependencies: PublicationExecutionAuthorityDependencies,
+    private readonly dependencies: PublicationExecutionAuthorityDependencies<Provider>,
     private readonly policy: Pick<
       ReviewV2PublicationExecutorPolicy,
       "claimDurationMs" | "minimumMutationLeaseMs"
@@ -38,7 +40,7 @@ export class PublicationExecutionAuthority {
   ) {}
 
   async authorizeEffect(
-    provider: ReviewV2ScmProvider,
+    provider: Provider,
     permit: ReviewPublicationPermitIdentity,
     operation: ReviewPublicationOperation,
   ): Promise<ReviewV2PublicationEffectGateDecision> {
@@ -54,7 +56,7 @@ export class PublicationExecutionAuthority {
   }
 
   async renewForMutation(
-    command: ReviewV2PublicationExecutionCommand,
+    command: ReviewV2PublicationExecutionCommand<Provider>,
     claim: ReviewPublicationClaimTerm,
   ): Promise<
     | { readonly claim: ReviewPublicationClaimTerm }
@@ -83,7 +85,7 @@ export class PublicationExecutionAuthority {
   }
 
   async readFreshness(
-    provider: ReviewV2ScmProvider,
+    provider: Provider,
     permit: ReviewPublicationPermitIdentity,
   ): Promise<FreshnessAssessment> {
     try {

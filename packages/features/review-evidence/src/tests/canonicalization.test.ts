@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   ProviderExecutionProfile,
@@ -166,6 +167,55 @@ describe("review evidence canonicalization", () => {
     expect(
       Object.isFrozen(prepared.payload.normalizedFindings[0]?.evidence),
     ).toBe(true);
+  });
+
+  it("hashes the optional target hint without changing legacy payload bytes", () => {
+    const original = payload();
+    const legacy = prepareReviewObservationPayload(original);
+    expect(
+      createHash("sha256").update(legacy.canonicalBytes).digest("hex"),
+    ).toBe("53551bda0308092cdf9708876d21d4fbc2967fc818fec11cb701afb329ba5cc3");
+    const candidate = payload({
+      normalizedFindings: [
+        {
+          ...original.normalizedFindings[0]!,
+          relatedTargetId: "rrt_0123456789abcdef",
+        },
+      ],
+    });
+    const withHint = prepareReviewObservationPayload(candidate);
+    expect(new TextDecoder().decode(withHint.canonicalBytes)).toContain(
+      '"relatedTargetId":"rrt_0123456789abcdef"',
+    );
+    expect(
+      createHash("sha256").update(withHint.canonicalBytes).digest("hex"),
+    ).not.toBe(
+      createHash("sha256").update(legacy.canonicalBytes).digest("hex"),
+    );
+    expect(withHint.payload.normalizedFindings[0]?.relatedTargetId).toBe(
+      "rrt_0123456789abcdef",
+    );
+    for (const invalid of [
+      null,
+      undefined,
+      "",
+      "rrt_0123456789abcdeF",
+      "rrt_0123456789abcde",
+      "rrt_0123456789abcdef0",
+    ]) {
+      expect(() =>
+        prepareReviewObservationPayload(
+          payload({
+            normalizedFindings: [
+              {
+                ...original.normalizedFindings[0]!,
+                relatedTargetId: invalid,
+              } as never,
+            ],
+          }),
+        ),
+      ).toThrow("finding_related_target_id_invalid");
+    }
   });
 
   it("keeps severity and placement outside lineage candidate identity", () => {

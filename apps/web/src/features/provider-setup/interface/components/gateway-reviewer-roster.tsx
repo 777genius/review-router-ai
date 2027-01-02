@@ -304,7 +304,7 @@ export function GatewayReviewerRoster({
             : failed
                 .map(
                   (row) =>
-                    `${row.fullName}: ${row.reason ? providerSetupDenialText(row.reason) : dashboardErrorText(row.error ?? "dashboard_action_failed")}`,
+                    `${row.fullName || "Repository"}: ${row.reason ? providerSetupDenialText(row.reason) : dashboardErrorText(row.error ?? "dashboard_action_failed")}`,
                 )
                 .join(" "),
         );

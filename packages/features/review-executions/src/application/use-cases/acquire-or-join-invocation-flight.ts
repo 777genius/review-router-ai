@@ -21,6 +21,7 @@ import {
   ReviewInvocationLeaseAcquireStatus,
   type ReviewExecutionCommandPort,
   type ReviewExecutionQueryPort,
+  type ReviewExecutionLeaseInternalContext,
 } from "../ports/review-execution-ports";
 import type {
   AcquireOrJoinInvocationFlightInput,
@@ -55,6 +56,7 @@ export class AcquireOrJoinInvocationFlight {
 
   async execute(
     command: AcquireOrJoinInvocationFlightInput,
+    internal?: ReviewExecutionLeaseInternalContext,
   ): Promise<AcquireOrJoinInvocationFlightResult> {
     if (
       command.purpose !== ReviewInvocationLeasePurpose.ProviderExecution ||
@@ -119,7 +121,9 @@ export class AcquireOrJoinInvocationFlight {
         ) {
           // Exact retries recover their owner acknowledgement; the store checks
           // the complete request identity before restoring the original lease.
-          const replay = await this.commands.acquireLease(command);
+          const replay = await (internal
+            ? this.commands.acquireLease(command, internal)
+            : this.commands.acquireLease(command));
           if (
             replay.status ===
             ReviewInvocationLeaseAcquireStatus.IdempotencyConflict
@@ -127,6 +131,18 @@ export class AcquireOrJoinInvocationFlight {
             return {
               status: AcquireOrJoinInvocationFlightStatus.IdempotencyConflict,
             };
+          }
+          if (
+            internal &&
+            replay.status === ReviewInvocationLeaseAcquireStatus.InputStale
+          ) {
+            return { status: AcquireOrJoinInvocationFlightStatus.InputStale };
+          }
+          if (
+            internal &&
+            replay.status === ReviewInvocationLeaseAcquireStatus.Busy
+          ) {
+            return { status: AcquireOrJoinInvocationFlightStatus.Busy };
           }
           if (
             replay.status !== ReviewInvocationLeaseAcquireStatus.Restored ||
@@ -176,7 +192,9 @@ export class AcquireOrJoinInvocationFlight {
       }
       takeover ||= decision === InvocationFlightJoinDecisionStatus.Takeover;
 
-      const acquired = await this.commands.acquireLease(command);
+      const acquired = await (internal
+        ? this.commands.acquireLease(command, internal)
+        : this.commands.acquireLease(command));
       if (
         acquired.status === ReviewInvocationLeaseAcquireStatus.Acquired ||
         acquired.status === ReviewInvocationLeaseAcquireStatus.Restored

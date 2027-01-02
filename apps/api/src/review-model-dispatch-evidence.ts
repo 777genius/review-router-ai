@@ -17,7 +17,10 @@ import {
  * the ORIGINAL source authority. Proof never allocates or reopens a request. */
 export async function assertReviewModelDispatchEvidence(
   input: Readonly<{
-    prisma: Pick<PrismaClient, "reviewRunCompanionDispatchV1">;
+    prisma: Pick<
+      PrismaClient,
+      "reviewRunCompanionDispatchV1" | "reviewInvocationLeaseV2"
+    >;
     authorization: Pick<
       ReviewRunAuthorization,
       "authorizationId" | "runtimeSnapshotCanonicalJson"
@@ -32,9 +35,31 @@ export async function assertReviewModelDispatchEvidence(
     role: ReviewModelDispatchRole;
   }>,
 ) {
-  const budget = parseReviewRunRuntimeSnapshot(
+  const snapshot = parseReviewRunRuntimeSnapshot(
     input.authorization.runtimeSnapshotCanonicalJson,
-  )?.modelDispatchCapability;
+  );
+  let budget = snapshot?.modelDispatchCapability;
+  if (snapshot?.snapshotVersion === 4 && snapshot.modelDispatchCapabilities) {
+    const lease = await input.prisma.reviewInvocationLeaseV2.findUnique({
+      where: { leaseId: input.leaseId },
+    });
+    if (
+      !lease ||
+      lease.authorizationId !== input.authorization.authorizationId ||
+      lease.executionId !== input.executionId ||
+      lease.workSlotId !== input.workSlotId ||
+      lease.fencingToken !== input.fencingToken ||
+      lease.preparedManifestKey !== input.preparedManifestKey
+    )
+      invalid();
+    const reviewers = snapshot.reviewers.filter(
+      (reviewer) =>
+        reviewer.providerVoteIdentityHash === lease.providerVoteIdentityHash,
+    );
+    if (reviewers.length !== 1) invalid();
+    budget = snapshot.modelDispatchCapabilities[reviewers[0]!.reviewerId];
+    if (!budget) invalid();
+  }
   if (!budget) return;
   const rows = await input.prisma.reviewRunCompanionDispatchV1.findMany({
     where: {

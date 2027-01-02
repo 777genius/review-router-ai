@@ -189,7 +189,15 @@ async function promoteSettledExecution(
     executionId,
     promotable.progress,
   );
-  if (!publicationOutcome) return false;
+  if (!publicationOutcome) {
+    if (execution.state !== "partial") return false;
+    return scheduleIncompletePublicationChecking(
+      transaction,
+      executionId,
+      promotable,
+      now,
+    );
+  }
   // Only a completed, published review can still end either way; every other
   // outcome is decided without reading the projection.
   const summaryVerdict =
@@ -225,6 +233,73 @@ async function promoteSettledExecution(
       },
     ),
     terminalOutcome,
+    now,
+  });
+  return true;
+}
+
+/** Schedule only a fixed status; leave the uncertain publication untouched. */
+async function scheduleIncompletePublicationChecking(
+  transaction: Prisma.TransactionClient,
+  executionId: string,
+  current: NonNullable<Awaited<ReturnType<typeof loadPromotableProgress>>>,
+  now: Date,
+): Promise<boolean> {
+  const snapshot = current.progress.snapshotJson;
+  if (
+    !isJsonObject(snapshot) ||
+    snapshot.schemaVersion !== 1 ||
+    snapshot.publicationChecking === true
+  )
+    return false;
+  const process = await transaction.reviewCompletionProcess.findUnique({
+    where: { executionId },
+    select: { publicationAttemptId: true },
+  });
+  if (!process?.publicationAttemptId) return false;
+  const attempt = await transaction.reviewPublicationAttemptV2.findUnique({
+    where: { publicationAttemptId: process.publicationAttemptId },
+    select: { executionId: true, generation: true, reviewedHeadSha: true },
+  });
+  if (
+    !attempt ||
+    attempt.executionId !== executionId ||
+    attempt.generation !== current.progress.generation ||
+    attempt.reviewedHeadSha !== current.progress.headSha
+  )
+    return false;
+  const pending = await transaction.reviewPublicationOperationV2.count({
+    where: {
+      publicationAttemptId: process.publicationAttemptId,
+      required: true,
+      state: {
+        in: [
+          ReviewPublicationOperationStateV2.in_flight,
+          ReviewPublicationOperationStateV2.reconciling,
+          ReviewPublicationOperationStateV2.terminal_unknown,
+        ],
+      },
+    },
+  });
+  if (!pending) return false;
+  const next = {
+    ...snapshot,
+    publicationChecking: true,
+    updatedAt: now.toISOString(),
+  } as Prisma.InputJsonObject;
+  const desiredVersion = current.publication.desiredVersion + 1n;
+  await transaction.reviewExecutionProgressV1.update({
+    where: { executionId },
+    data: {
+      snapshotJson: next,
+      snapshotHash: hashProgressSnapshot(next),
+      desiredVersion,
+      updatedAt: now,
+    },
+  });
+  await persistTerminalPublicationSchedule(transaction, {
+    scope: current.scope,
+    desiredVersion,
     now,
   });
   return true;
@@ -330,7 +405,12 @@ export async function scanPromotionCandidates(
   const assembling = await prisma.reviewExecutionProgressV1.findMany({
     where: {
       executionId: { in: posted.map((scope) => scope.activeExecutionId) },
-      phase: ReviewProgressPhaseV1.assembling,
+      phase: {
+        in: [
+          ReviewProgressPhaseV1.assembling,
+          ReviewProgressPhaseV1.publishing,
+        ],
+      },
       terminalOutcome: null,
     },
     orderBy: { executionId: "asc" },
@@ -380,7 +460,10 @@ async function persistTerminalExecutionProgress(
 /** Schedule the terminal publication after its progress snapshot is stored. */
 async function persistTerminalPublicationSchedule(
   transaction: Prisma.TransactionClient,
-  input: Parameters<typeof persistTerminalPromotion>[1],
+  input: Pick<
+    Parameters<typeof persistTerminalPromotion>[1],
+    "scope" | "desiredVersion" | "now"
+  >,
 ): Promise<void> {
   await transaction.reviewProgressPublicationV1.update({
     where: {

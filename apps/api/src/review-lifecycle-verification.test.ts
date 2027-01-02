@@ -14,6 +14,7 @@ import {
   ReviewTaskKind as EvidenceTaskKind,
 } from "@reviewrouter/features-review-evidence";
 import { providerInvocationManifestV1GoldenFixture } from "@reviewrouter/protocol-review-action-v2";
+import pairV3Golden from "../../../packages/features/review-executions/src/tests/fixtures/finding-pair-manifest-v3.golden.json";
 import {
   lifecycleVerificationContract,
   lifecycleVerificationDescriptorDigest,
@@ -28,6 +29,7 @@ import {
   assertLifecycleVerificationManifest,
   assertLifecycleVerificationObservation,
   assertLifecycleVerificationPreparedPlan,
+  assertLifecycleVerificationV3ProjectionPolicy,
   assertLifecycleVerificationAssignmentManifest,
   lifecycleVerificationCapabilityHash,
   lifecycleVerificationOutputSchemaHash,
@@ -192,6 +194,102 @@ it("keeps legacy lifecycle manifests compatible while invalid enabled profiles c
     expect(() =>
       assertLifecycleVerificationWorkSlots(authorization(), [forged]),
     ).toThrow();
+});
+it("validates the complete V3 pair manifest before reusing lifecycle policy", () => {
+  const v3 = structuredClone(pairV3Golden.manifest);
+  const lifecycleSlot = { ...slot, workSlotId: "slot-lifecycle" };
+  const slots = [
+    {
+      ...slot,
+      workSlotId: "slot-discovery",
+      taskKind: ReviewTaskKind.FindingDiscovery,
+      required: true,
+    },
+    lifecycleSlot,
+    {
+      ...slot,
+      workSlotId: "slot-pair",
+      taskKind: "finding_pair_verification" as ReviewTaskKind,
+    },
+  ];
+  v3.lifecyclePlan.capabilityHash =
+    lifecycleVerificationCapabilityHash(capability);
+  v3.lifecyclePlan.descriptorDigest = lifecycleVerificationDescriptorDigest;
+  v3.lifecyclePlan.participantRoster[0]!.providerVoteIdentityHash =
+    slot.providerVoteIdentityHash;
+  const assignmentV3 = v3.lifecyclePlan.assignments[0]!;
+  const prepared = normalizeProviderInvocationManifest({
+    ...manifest,
+    contextManifestHash: assignmentV3.packetHash,
+    lifecycleTargetSetHash: assignmentV3.lifecycleTargetSetHash,
+    liveLifecycleStateHash: assignmentV3.liveLifecycleStateHash,
+  });
+  const check = (
+    candidate: unknown,
+    workSlotId = lifecycleSlot.workSlotId,
+    invocation = prepared,
+  ) =>
+    assertLifecycleVerificationV3ProjectionPolicy(
+      authorization(),
+      slots,
+      candidate,
+      workSlotId,
+      invocation,
+    );
+  expect(() => check(v3)).not.toThrow();
+  expect(() =>
+    assertLifecycleVerificationPreparedPlan(
+      authorization(),
+      v3,
+      lifecycleSlot,
+      prepared,
+    ),
+  ).toThrow();
+  expect(() => check({ ...v3, manifestVersion: 2 })).toThrow();
+  expect(() => check({ ...v3, unexpected: true })).toThrow();
+  expect(() =>
+    check({ ...v3, pairPlan: { ...v3.pairPlan, targets: [] } }),
+  ).toThrow();
+  expect(() =>
+    check({
+      ...v3,
+      lifecyclePlan: { ...v3.lifecyclePlan, capabilityHash: "0".repeat(64) },
+    }),
+  ).toThrow();
+  expect(() => check(v3, "slot-pair")).toThrow();
+  expect(() =>
+    assertLifecycleVerificationV3ProjectionPolicy(
+      authorization(),
+      [...slots, slots[0]!],
+      v3,
+      lifecycleSlot.workSlotId,
+      prepared,
+    ),
+  ).toThrow();
+  expect(() =>
+    assertLifecycleVerificationV3ProjectionPolicy(
+      authorization(),
+      [slots[0]!, slots[1]!, { ...slots[2]!, required: true }],
+      v3,
+      lifecycleSlot.workSlotId,
+      prepared,
+    ),
+  ).toThrow();
+  expect(() =>
+    check(v3, lifecycleSlot.workSlotId, {
+      ...prepared,
+      contextManifestHash: "0".repeat(64),
+    }),
+  ).toThrow();
+  expect(() =>
+    assertLifecycleVerificationV3ProjectionPolicy(
+      authorization({ approved: false }),
+      slots,
+      v3,
+      lifecycleSlot.workSlotId,
+      prepared,
+    ),
+  ).toThrow();
 });
 it("binds purpose, saved model, immutable profile, target state, packet, and declared roster", () => {
   expect(() =>

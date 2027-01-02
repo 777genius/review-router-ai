@@ -1,5 +1,8 @@
+import { readGitHubAppPrivateKey } from "@reviewrouter/platform-config";
 import {
   parseProducerPrDescriptionProfile,
+  parseProducerRelatedTargetProfile,
+  assertRelatedTargetProfileAgents,
   parseProducerLifecycleVerificationProfile,
   parseProducerContextToolsProfile,
   parseReviewAgentProfiles,
@@ -394,6 +397,7 @@ async function main() {
           runtime,
           workspace.id,
           workspaceEmergencyTransition,
+          parseReviewV2ExpectedEmergencyVersion(parsed),
         ),
       );
       return;
@@ -411,6 +415,7 @@ async function main() {
           runtime,
           target,
           repositoryEmergencyTransition,
+          parseReviewV2ExpectedEmergencyVersion(parsed),
         ),
       );
       return;
@@ -731,36 +736,47 @@ export async function updateGlobalEmergencyControl(
   return result;
 }
 
-async function updateRepositoryEmergencyControl(
-  runtime: ReturnType<typeof composeReviewActionV2SafetyControlRuntime>,
+export async function updateRepositoryEmergencyControl(
+  runtime: GlobalEmergencyControlRuntime,
   target: Awaited<ReturnType<typeof resolveRepositoryTarget>>,
   transition: {
     readonly stopped: boolean;
     readonly reason: string;
   },
+  expectedVersion?: number,
 ) {
   const scope = repositorySafetyScope(target);
   const existing =
     await runtime.repositories.safetyControls.findReviewSafetyEmergencyControl(
       scope,
     );
+  if (expectedVersion !== undefined && existing?.version !== expectedVersion) {
+    throw new Error("review_v2_repository_emergency_control_version_conflict");
+  }
   const result =
     await runtime.runControl.safetyControls.setReviewSafetyEmergencyStop({
-      expectedVersion: existing?.version ?? 0,
+      expectedVersion: expectedVersion ?? existing?.version ?? 0,
       scope,
       ...transition,
       updatedBy: "review-v2-operator",
     });
+  if (
+    expectedVersion !== undefined &&
+    result.status === ReviewSafetyControlWriteStatus.Conflict
+  ) {
+    throw new Error("review_v2_repository_emergency_control_version_conflict");
+  }
   return { repository: target.repository.fullName, ...result };
 }
 
-async function updateWorkspaceEmergencyControl(
-  runtime: ReturnType<typeof composeReviewActionV2SafetyControlRuntime>,
+export async function updateWorkspaceEmergencyControl(
+  runtime: GlobalEmergencyControlRuntime,
   workspaceId: string,
   transition: {
     readonly stopped: boolean;
     readonly reason: string;
   },
+  expectedVersion?: number,
 ) {
   const scope = {
     scope: ReviewSafetyPolicyScope.Workspace,
@@ -770,13 +786,22 @@ async function updateWorkspaceEmergencyControl(
     await runtime.repositories.safetyControls.findReviewSafetyEmergencyControl(
       scope,
     );
+  if (expectedVersion !== undefined && existing?.version !== expectedVersion) {
+    throw new Error("review_v2_workspace_emergency_control_version_conflict");
+  }
   const result =
     await runtime.runControl.safetyControls.setReviewSafetyEmergencyStop({
-      expectedVersion: existing?.version ?? 0,
+      expectedVersion: expectedVersion ?? existing?.version ?? 0,
       scope,
       ...transition,
       updatedBy: "review-v2-operator",
     });
+  if (
+    expectedVersion !== undefined &&
+    result.status === ReviewSafetyControlWriteStatus.Conflict
+  ) {
+    throw new Error("review_v2_workspace_emergency_control_version_conflict");
+  }
   return { workspaceId, ...result };
 }
 
@@ -1216,8 +1241,12 @@ export function inspectEnvironment(
   env: Readonly<Record<string, string | undefined>>,
 ) {
   const missing = requiredRuntimeEnv.filter((name) => !env[name]?.trim());
-  if (!readPrivateKey(env)) missing.push("GITHUB_APP_PRIVATE_KEY");
   const invalid: string[] = [];
+  try {
+    if (!readPrivateKey(env)?.trim()) missing.push("GITHUB_APP_PRIVATE_KEY");
+  } catch {
+    invalid.push("GITHUB_APP_PRIVATE_KEY_FILE");
+  }
   const registry = env[reviewRunProducerReleaseAttestationsEnv];
   const registryFile = env[reviewRunProducerReleaseAttestationsFileEnv];
   if (!registry?.trim() && !registryFile?.trim()) {
@@ -1370,7 +1399,9 @@ function requiredEnv(
 
 function readPrivateKey(env: Readonly<Record<string, string | undefined>>) {
   return (
-    env.GITHUB_APP_PRIVATE_KEY?.trim() || env.GITHUB_APP_PRIVATE_KEY_B64?.trim()
+    env.GITHUB_APP_PRIVATE_KEY?.trim() ||
+    env.GITHUB_APP_PRIVATE_KEY_B64?.trim() ||
+    readGitHubAppPrivateKey(env)
   );
 }
 
@@ -1417,6 +1448,7 @@ export function parseReviewV2ReleaseBundleCandidate(
   const hasReviewerPlanProfile = Object.hasOwn(input, "reviewerPlanProfile");
   const hasContextToolsProfile = Object.hasOwn(input, "contextToolsProfile");
   const hasPrDescriptionProfile = Object.hasOwn(input, "prDescriptionProfile");
+  const hasRelatedTargetProfile = Object.hasOwn(input, "relatedTargetProfile");
   const hasLifecycleVerificationProfile = Object.hasOwn(
     input,
     "lifecycleVerificationProfile",
@@ -1429,6 +1461,7 @@ export function parseReviewV2ReleaseBundleCandidate(
       ...(hasReviewerPlanProfile ? ["reviewerPlanProfile"] : []),
       ...(hasContextToolsProfile ? ["contextToolsProfile"] : []),
       ...(hasPrDescriptionProfile ? ["prDescriptionProfile"] : []),
+      ...(hasRelatedTargetProfile ? ["relatedTargetProfile"] : []),
       ...(hasLifecycleVerificationProfile
         ? ["lifecycleVerificationProfile"]
         : []),
@@ -1484,6 +1517,12 @@ export function parseReviewV2ReleaseBundleCandidate(
         };
 
   const agentProfiles = parseReviewAgentProfiles(input.agentProfiles);
+  const relatedTargetProfile =
+    hasRelatedTargetProfile && input.relatedTargetProfile !== null
+      ? parseProducerRelatedTargetProfile(input.relatedTargetProfile)
+      : null;
+  if (relatedTargetProfile)
+    assertRelatedTargetProfileAgents(relatedTargetProfile, agentProfiles);
   const modelDispatchProfile = hasModelDispatchProfile
     ? parseReviewModelDispatchProfile(input.modelDispatchProfile)
     : null;
@@ -1516,6 +1555,7 @@ export function parseReviewV2ReleaseBundleCandidate(
                 ),
         }
       : {}),
+    ...(hasRelatedTargetProfile ? { relatedTargetProfile } : {}),
     ...(hasPrDescriptionProfile
       ? {
           prDescriptionProfile:
@@ -1643,10 +1683,10 @@ function printUsage() {
     `  emergency global open|stop --confirm global [--expected-version N]\n`,
   );
   process.stdout.write(
-    `  emergency workspace open|stop --workspace WORKSPACE_ID --confirm WORKSPACE_ID\n`,
+    `  emergency workspace open|stop --workspace WORKSPACE_ID --confirm WORKSPACE_ID [--expected-version N]\n`,
   );
   process.stdout.write(
-    `  emergency repository open|stop --repo OWNER/REPO --confirm OWNER/REPO\n`,
+    `  emergency repository open|stop --repo OWNER/REPO --confirm OWNER/REPO [--expected-version N]\n`,
   );
   process.stdout.write(
     `  investigation rollout-status --repo OWNER/REPO --release RELEASE_ID --provider codex|claude\n`,

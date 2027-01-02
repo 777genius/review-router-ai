@@ -4,6 +4,7 @@ import { accountLifecycleApi } from "../../adapters/outbound-http/account-lifecy
 import {
   AccountLifecycleControls,
   AccountActionsMenu,
+  AccountIconActions,
   AccountMenuItem,
   accountMenuItemClass,
   useAccountMenuReturnFocus,
@@ -53,34 +54,38 @@ export function AccountRowMenu({
   );
   const binding = account.binding;
   return (
-    <AccountActionsMenu label={account.label}>
-      {managed && managementActions ? managementActions(managed) : null}
-      <AccountLifecycleControls
-        account={account}
-        context={lifecycleContext}
-        workspaceId={workspaceId ?? ""}
-        client={client}
-        api={accountLifecycleApi}
-        usage={account.usage}
-      />
-      {canDetach &&
-      binding?.state === "active" &&
-      account.allowedActions?.includes("detach") ? (
-        <DetachMenuItem
-          select={(returnFocus) =>
-            selectDetach({
-              label: account.label,
-              ownerKind: connectionOwnerKind(account),
-              request: {
-                bindingId: binding.id,
-                expectedBindingRevision: binding.revision,
-              },
-              returnFocus,
-            })
-          }
+    <>
+      <AccountIconActions>
+        {managed && managementActions ? managementActions(managed) : null}
+      </AccountIconActions>
+      <AccountActionsMenu label={account.label}>
+        <AccountLifecycleControls
+          account={account}
+          context={lifecycleContext}
+          workspaceId={workspaceId ?? ""}
+          client={client}
+          api={accountLifecycleApi}
+          usage={account.usage}
         />
-      ) : null}
-    </AccountActionsMenu>
+        {canDetach &&
+        binding?.state === "active" &&
+        account.allowedActions?.includes("detach") ? (
+          <DetachMenuItem
+            select={(returnFocus) =>
+              selectDetach({
+                label: account.label,
+                ownerKind: connectionOwnerKind(account),
+                request: {
+                  bindingId: binding.id,
+                  expectedBindingRevision: binding.revision,
+                },
+                returnFocus,
+              })
+            }
+          />
+        ) : null}
+      </AccountActionsMenu>
+    </>
   );
 }
 

@@ -702,7 +702,7 @@ describe.skipIf(!adminUrl)(
           ready();
           await held;
         });
-        let writer: Promise<void> | undefined;
+        let writer: ReturnType<typeof save> | undefined;
         let admission: ReturnType<typeof claim> | undefined;
         try {
           await acquired;

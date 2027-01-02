@@ -34,6 +34,7 @@ export async function createConnectionTestDatabase(adminUrl: string) {
       );
       CREATE INDEX "GitHubInstallation_fixture_0_idx" ON "GitHubInstallation" ("workspaceId", "status");
       CREATE TABLE "RepositoryConnection" (
+        "retiredAt" timestamp(3),
         "id" TEXT NOT NULL PRIMARY KEY,
         "workspaceId" TEXT NOT NULL REFERENCES "Workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE,
         "provider" "ScmProvider" NOT NULL DEFAULT 'github',

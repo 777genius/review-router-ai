@@ -96,6 +96,7 @@ export function createDashboardWorkspaceSummaryLoader(dependencies: {
       id: true,
       name: true,
       slug: true,
+      gitLabNamespaceAvatarUrl: true,
       installations: {
         orderBy: { updatedAt: "desc" },
         take: 3,
@@ -212,6 +213,7 @@ export function createDashboardWorkspaceSummaryLoader(dependencies: {
             id: workspace.id,
             name: workspace.name,
             slug: workspace.slug,
+            gitLabNamespaceAvatarUrl: workspace.gitLabNamespaceAvatarUrl,
             installations: workspace.installations
               .filter(
                 (installation) =>

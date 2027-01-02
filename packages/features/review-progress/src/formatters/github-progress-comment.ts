@@ -73,9 +73,11 @@ export function formatGithubProgressComment(
           ),
         ]),
     formatGithubProgressStateMarker(snapshot),
-    ...(snapshot.phase === "terminal"
-      ? terminalLines(snapshot)
-      : runningLines(snapshot, snapshot.phase)),
+    ...(snapshot.publicationChecking === true && snapshot.phase !== "terminal"
+      ? ["**Review incomplete.** Publication status is not yet confirmed."]
+      : snapshot.phase === "terminal"
+        ? terminalLines(snapshot)
+        : runningLines(snapshot, snapshot.phase)),
   ].join("\n");
 }
 

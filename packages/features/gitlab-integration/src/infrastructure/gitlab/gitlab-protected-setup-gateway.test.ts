@@ -92,6 +92,60 @@ const input = {
   runtimeImage: image,
 };
 describe("protected GitLab setup preflight", () => {
+  it.each([false, true])(
+    "preflights a project with 1,200 unrelated branches and managed-name conflict=%s",
+    async (hasConflict) => {
+      const f = fixture();
+      const names = Array.from({ length: 1200 }, (_, n) => `feature-${n}`);
+      names.push("reviewrouter/managed-not-a-generated-name");
+      if (hasConflict) names.push(`reviewrouter/managed-${"a".repeat(32)}`);
+      f.fetchImpl.mockImplementation(async (url) => {
+        const request = new URL(String(url));
+        expect(request.pathname).toBe(
+          "/api/v4/projects/42/repository/branches",
+        );
+        const { searchParams } = request;
+        const regex = searchParams.get("regex");
+        const matching = regex
+          ? names.filter((name) => new RegExp(regex, "u").test(name))
+          : names;
+        const limit = Number(searchParams.get("per_page") ?? "20");
+        const offset = (Number(searchParams.get("page") ?? "1") - 1) * limit;
+        return Response.json(
+          matching.slice(offset, offset + limit).map((name) => ({ name })),
+        );
+      });
+      const preflight = f.gateway.assertNoUnclaimedManagedBranch("42");
+      if (hasConflict)
+        await expect(preflight).rejects.toThrow("gitlab_branch_conflict");
+      else await expect(preflight).resolves.toBeUndefined();
+      expect(f.fetchImpl).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("rejects multiple matches when GitLab returns them on one page", async () => {
+    const f = fixture();
+    f.fetchImpl.mockResolvedValueOnce(
+      Response.json([
+        { name: `reviewrouter/managed-${"a".repeat(32)}` },
+        { name: `reviewrouter/managed-${"b".repeat(32)}` },
+      ]),
+    );
+    await expect(
+      f.gateway.assertNoUnclaimedManagedBranch("42"),
+    ).rejects.toThrow("gitlab_branch_conflict");
+  });
+
+  it.each([{ name: null }, { name: "main" }])(
+    "fails closed on malformed or unfiltered branch data: %j",
+    async (row) => {
+      const f = fixture();
+      f.fetchImpl.mockResolvedValueOnce(Response.json([row]));
+      await expect(
+        f.gateway.assertNoUnclaimedManagedBranch("42"),
+      ).rejects.toThrow("gitlab_project_setup_repair_required");
+    },
+  );
   it("checks a standalone managed configuration without altering the project's existing jobs", async () => {
     const f = fixture({ content: "deploy:\n  script: echo deploy\n" });
     await expect(

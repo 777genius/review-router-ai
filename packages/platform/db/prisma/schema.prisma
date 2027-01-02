@@ -48,6 +48,7 @@ model Workspace {
   id                          String                       @id @default(cuid())
   slug                        String                       @unique
   name                        String
+  gitLabNamespaceAvatarUrl    String?
   reviewDraftPullRequests     Boolean                      @default(true)
   reviewSchedulingPauses      ReviewSchedulingPause[]
   // Access rights: only owners and admins manage provider profiles and selections.
@@ -125,6 +126,7 @@ model User {
   createdProviderProfiles         WorkspaceProviderProfile[]
   gitlabInstances GitLabInstance[]
   gitlabInstanceApps GitLabInstanceApp[]
+  gitlabInstanceRegistrationAttempts GitLabInstanceRegistrationAttempt[]
 
   @@index([githubLogin])
 }
@@ -426,6 +428,7 @@ model GitLabInstance {
   disabledAt      DateTime?           @db.Timestamptz(3)
   createdBy       User                @relation(fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   apps            GitLabInstanceApp[]
+  registrationAttempts GitLabInstanceRegistrationAttempt[]
 }
 
 // An OAuth application on that instance. The secret is write-only in the UI.
@@ -437,6 +440,8 @@ model GitLabInstanceApp {
   clientId              String         @db.VarChar(256)
   encryptedClientSecret String
   isInstanceDefault     Boolean        @default(false)
+  autoRegistered        Boolean        @default(false)
+  expectedExternalUserId String?        @db.VarChar(256)
   createdAt             DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime       @updatedAt @db.Timestamptz(3)
   instance              GitLabInstance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -446,6 +451,22 @@ model GitLabInstanceApp {
 
   @@unique([instanceId, ownerUserId])
   @@index([ownerUserId])
+}
+
+// A durable single-writer reservation. An uncertain external effect never expires.
+model GitLabInstanceRegistrationAttempt {
+  id                 String   @id
+  instanceId         String
+  ownerUserId        String
+  externalUserId     String   @db.VarChar(256)
+  recoveredClientId  String?  @db.VarChar(256)
+  instance           GitLabInstance @relation(fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner              User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  status             String   @db.VarChar(16)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([instanceId, ownerUserId])
 }
 
 model GitLabUserAuthorization {
@@ -663,6 +684,7 @@ model GitLabInstallation {
 }
 
 model RepositoryConnection {
+  retiredAt                            DateTime?
   resolutionGuards                     ReviewThreadResolutionGuardV1[]
   reviewSkillBindings                  ReviewSkillBinding[]
   reviewSkillSource                    ReviewSkillRepositorySource?
@@ -720,8 +742,8 @@ model RepositoryConnection {
   providerApiKeyLinks          ProviderApiKeyRepositoryLink[]
   providerProfiles             WorkspaceProviderProfile[]
 
-  @@unique([provider, externalRepositoryId, sourceBaseUrl])
-  @@unique([workspaceId, provider, fullName, sourceBaseUrl])
+  // The two current-only unique indexes live in migration 000207.
+
   @@unique([id, workspaceId])
   @@unique([id, workspaceId, scmRepositoryIdentityId])
   @@index([installationId])
@@ -1455,7 +1477,9 @@ model ProducerRelease {
   reviewerPlanProfile                    Json?
   contextToolsProfile                    Json?
   prDescriptionProfile                   Json?
+  relatedTargetProfile                   Json?
   lifecycleVerificationProfile           Json?
+  findingPairProfile                      Json?
   modelDispatchProfile                   Json?
   agentProfilesJson                      String?
   producerReleaseId                      String                     @id
@@ -1561,6 +1585,8 @@ model ReviewSafetyEmergencyControl {
 }
 
 model ReviewRunAuthorization {
+  gatewayV3ForwardFences                                  ReviewGatewayV3ForwardFence[]
+  findingPairHold                                         ReviewFindingPairHoldV1?
   gatewayAllocationExecutions                             ReviewRunGatewayAllocationExecution[]
   authorizationId                                         String                                @id
   version                                                 Int                                   @default(1)
@@ -1603,6 +1629,14 @@ model ReviewRunAuthorization {
   @@unique([workspaceId, repositoryConnectionId, scmRepositoryIdentityId, sourceRunId, sourceRunAttempt, protocolOfferHash])
   @@index([repositoryConnectionId, pullRequestNumber, state, expiresAt])
   @@index([producerReleaseId, state])
+}
+
+model ReviewFindingPairHoldV1 {
+  authorizationId   String                 @id
+  routeIdentityHash String
+  snapshotHash      String
+  createdAt         DateTime               @default(now())
+  authorization     ReviewRunAuthorization @relation(fields: [authorizationId], references: [authorizationId], onDelete: Cascade)
 }
 
 model ReviewRunGatewayAllocationExecution {
@@ -2035,6 +2069,8 @@ model ReviewProgressInstallationBudgetV1 {
 }
 
 model ReviewExecutionWorkSlotV2 {
+  gatewayV3ForwardFences   ReviewGatewayV3ForwardFence[]
+  findingPairCommitment    ReviewFindingPairCommitmentV1?
   executionId              String
   workSlotId               String
   planOrdinal              Int
@@ -2792,6 +2828,44 @@ model ReviewExecutionObservationRefV2 {
 
   @@unique([executionId, workSlotId])
   @@index([observationId])
+}
+
+// Reserved for the opt-in post-discovery verifier. No provider dispatch is
+// enabled by this table; each committed pair set is write-once per work slot.
+model ReviewFindingPairCommitmentV1 {
+  workSlot                 ReviewExecutionWorkSlotV2 @relation(fields: [executionId, workSlotId], references: [executionId, workSlotId], onDelete: Cascade)
+  executionId              String
+  workSlotId               String
+  authorizationId          String
+  leaseId                  String
+  fencingToken             BigInt
+  commitmentHash           String
+  commitmentCanonicalJson  String   @db.Text
+  createdAt                DateTime @default(now())
+  retainUntil              DateTime
+
+  @@id([executionId, workSlotId])
+  @@index([authorizationId, executionId])
+  @@index([retainUntil])
+}
+
+// Internal transactional CAS only; it grants no admission or model dispatch.
+model ReviewGatewayV3ForwardFence {
+  authorizationId    String
+  executionId        String
+  workSlotId         String
+  attemptOrdinal     Int
+  requestOrdinal     Int
+  dispatchId         String
+  claimCanonicalJson String                 @db.Text
+  state              String                 @default("reserved")
+  createdAt          DateTime               @default(now())
+  forwardStartedAt   DateTime?
+  authorization      ReviewRunAuthorization @relation(fields: [authorizationId], references: [authorizationId], onDelete: Cascade, onUpdate: NoAction)
+  workSlot           ReviewExecutionWorkSlotV2 @relation(fields: [executionId, workSlotId], references: [executionId, workSlotId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([executionId, workSlotId, attemptOrdinal, requestOrdinal])
+  @@unique([authorizationId, dispatchId])
 }
 
 model ReviewInvestigation {
@@ -4009,6 +4083,7 @@ enum ReviewTaskKindV2 {
   pr_description
   finding_discovery
   lifecycle_revalidation
+  finding_pair_verification
   code_review
   finding_revalidation
   conflict_review

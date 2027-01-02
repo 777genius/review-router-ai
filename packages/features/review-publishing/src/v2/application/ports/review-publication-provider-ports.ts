@@ -1,5 +1,6 @@
 import {
   ReviewPublicationReceiptStatus,
+  type ReviewPublicationKind,
   type ReviewPublicationPermitIdentity,
   type ReviewPublicationOperation,
   type ReviewPublicationOperationCapabilityFacts,
@@ -37,8 +38,12 @@ export type ReviewV2ProviderPublicationClientSession = {
 };
 
 /** Production implementations may hold a token internally but never return it. */
-export interface ReviewV2ProviderCredentialPort {
-  readonly provider: ReviewV2ScmProvider;
+export interface ReviewV2ProviderCredentialPort<
+  Provider extends string = ReviewV2ScmProvider,
+> {
+  readonly provider: Provider;
+  /** Extension adapters must declare their actual operation support. */
+  readonly supportedPublicationKinds?: readonly ReviewPublicationKind[];
   acquireClient(input: {
     readonly purpose: ReviewV2ScmCredentialPurpose;
     readonly permit: ReviewPublicationPermitIdentity;

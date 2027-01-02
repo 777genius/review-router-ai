@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AccountConnectionView } from "../../../provider-catalog/public";
 import {
@@ -399,6 +399,36 @@ it("searchable account models skip disabled choices during keyboard selection", 
   fireEvent.keyDown(input, { key: "ArrowDown" });
   fireEvent.keyDown(input, { key: "Enter" });
   expect(onModelChange).toHaveBeenCalledExactlyOnceWith("available/model");
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
+
+it("keeps model focus on selection and closes suggestions when moving to catalog controls", () => {
+  const onModelChange = vi.fn();
+  render(
+    <ProviderModelPicker
+      model=""
+      onModelChange={onModelChange}
+      modelChoice="catalog"
+      allowCustomModel={false}
+      disabled={false}
+      modelOptions={[
+        { provider: "openrouter", value: "vendor/model", label: "Model A" },
+      ]}
+      status={<button type="button">Refresh models</button>}
+    />,
+  );
+  const input = screen.getByRole("combobox", { name: "Model" });
+  act(() => input.focus());
+  const option = screen.getByRole("option", { name: "Model A" });
+  fireEvent.mouseDown(option);
+  fireEvent.click(option);
+  expect(onModelChange).toHaveBeenCalledExactlyOnceWith("vendor/model");
+  expect(document.activeElement).toBe(input);
+  expect(screen.queryByRole("listbox")).toBeNull();
+
+  fireEvent.click(input);
+  const refresh = screen.getByRole("button", { name: "Refresh models" });
+  fireEvent.blur(input, { relatedTarget: refresh });
   expect(screen.queryByRole("listbox")).toBeNull();
 });
 

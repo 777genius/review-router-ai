@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   ReviewTaskKind,
+  ReviewProviderKind,
+  normalizeProviderInvocationManifest,
+  buildProviderInvocationIdentity,
   AcceptReviewObservation,
   AcceptReviewObservationRejectionReason,
   AcceptReviewObservationStatus,
@@ -26,7 +29,14 @@ import {
   SequentialReviewObservationIdentityPort,
 } from "../testing";
 import { PruneReviewEvidence } from "../application/use-cases/prune-review-evidence";
-import { attemptFacts, dayMs, hash, nowMs, payload } from "./fixtures";
+import {
+  attemptFacts,
+  dayMs,
+  hash,
+  nowMs,
+  payload,
+  manifest,
+} from "./fixtures";
 
 describe("AcceptReviewObservation", () => {
   it("accepts one immutable redacted success and retries idempotently", async () => {
@@ -67,6 +77,84 @@ describe("AcceptReviewObservation", () => {
       "password=[REDACTED]",
     );
     expect(first.observation?.evidenceWriteSafetyDecisionHash).toBe(hash("f"));
+  });
+
+  it("rejects unnegotiated target hints before persistence", async () => {
+    const fixture = setup();
+    fixture.attempts.put(attemptFacts());
+    const original = payload();
+    await expect(
+      fixture.useCase.execute(
+        command({
+          payload: payload({
+            normalizedFindings: [
+              {
+                ...original.normalizedFindings[0]!,
+                relatedTargetId: "rrt_0123456789abcdef",
+              },
+            ],
+          }),
+        }),
+      ),
+    ).rejects.toThrow("finding_related_target_id_not_enabled");
+    expect(fixture.store.all()).toHaveLength(0);
+  });
+
+  it("requires private V2 verification before storing the full finding", async () => {
+    const fixture = setup();
+    const v2 = normalizeProviderInvocationManifest({
+      ...manifest({
+        providerKind: ReviewProviderKind.Ocr,
+        taskKindSet: [ReviewTaskKind.FindingDiscovery],
+      }),
+      manifestVersion: 2,
+      relatedTargetContextCanonicalJson: '{"targets":[],"version":1}',
+    });
+    const identity = await buildProviderInvocationIdentity(
+      new NodeSha256DigestAdapter(),
+      { manifest: v2, providerVoteIdentityHash: hash("c") },
+    );
+    fixture.attempts.put(
+      attemptFacts({
+        manifest: v2,
+        manifestKey: identity.manifestKey,
+        providerInvocationKey: identity.providerInvocationKey,
+      }),
+    );
+    const original = payload();
+    const supplied = command({
+      actualModel: v2.requestedModel,
+      payload: payload({
+        normalizedFindings: [
+          {
+            ...original.normalizedFindings[0]!,
+            relatedTargetComparisons: [
+              { targetId: "rrt_0123456789abcdef", verdict: "uncertain" },
+            ],
+          },
+        ],
+      }),
+    });
+    await expect(fixture.useCase.execute(supplied)).rejects.toThrow(
+      "finding_related_target_context_not_authorized",
+    );
+    await expect(
+      fixture.useCase.execute(supplied, {
+        verifyRelatedTargetEvidence: async () => false,
+      }),
+    ).rejects.toThrow("finding_related_target_context_not_authorized");
+    expect(fixture.store.all()).toHaveLength(0);
+    const result = await fixture.useCase.execute(supplied, {
+      verifyRelatedTargetEvidence: async () => true,
+    });
+    expect(result.status).toBe(AcceptReviewObservationStatus.Accepted);
+    expect(result.observation?.payload.normalizedFindings[0]?.suggestion).toBe(
+      original.normalizedFindings[0]?.suggestion,
+    );
+    expect(
+      result.observation?.payload.normalizedFindings[0]
+        ?.relatedTargetComparisons,
+    ).toEqual([{ targetId: "rrt_0123456789abcdef", verdict: "uncertain" }]);
   });
 
   it.each([

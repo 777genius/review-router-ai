@@ -26,6 +26,7 @@ export class GitLabRepositoryIdentitySynchronizer {
       throw new Error("gitlab_repository_identity_limit_invalid");
     const rows = await this.prisma.repositoryConnection.findMany({
       where: {
+        retiredAt: null,
         id: { gt: this.after },
         provider: "gitlab",
         sourceBaseUrl: { in: await this.instances.baseUrls() },

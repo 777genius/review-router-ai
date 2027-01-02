@@ -512,6 +512,90 @@ describe("application database release-authority isolation", () => {
 });
 
 describe("canonical exclusive release migration caller", () => {
+  it("restricts the v2 GitLab evidence projection to web", () => {
+    const grants = runtimeGrantSql(
+      resolveReleaseMigrationConfiguration(environment()),
+    );
+    const blocks = grants.match(
+      /DO \$gitlab_instance_registry_acl\$[\s\S]*?\$gitlab_instance_registry_acl\$;/gu,
+    );
+    expect(blocks).toHaveLength(3);
+    for (const block of blocks ?? [])
+      expect(block).toContain(
+        "REVOKE ALL ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[])",
+      );
+    expect(
+      blocks?.filter((block) =>
+        block.includes(
+          "GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[])",
+        ),
+      ).length,
+    ).toBe(1);
+    expect(
+      blocks?.find((block) =>
+        block.includes(
+          "GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[])",
+        ),
+      ),
+    ).toContain("reviewrouter_web");
+  });
+  it("grants read-only hold access to runtime and insertion only to API", () => {
+    const grants = runtimeGrantSql(
+      resolveReleaseMigrationConfiguration(environment()),
+    );
+    const blocks = grants.match(
+      /DO \$finding_pair_hold_acl\$[\s\S]*?\$finding_pair_hold_acl\$;/gu,
+    );
+    expect(blocks).toHaveLength(3);
+    for (const block of blocks ?? []) {
+      expect(block).toContain(
+        'GRANT SELECT ON TABLE public."ReviewFindingPairHoldV1"',
+      );
+      expect(block).not.toMatch(/GRANT[^;]*(?:UPDATE|DELETE)/u);
+    }
+    expect(
+      blocks?.filter((block) =>
+        block.includes(
+          'GRANT INSERT ON TABLE public."ReviewFindingPairHoldV1"',
+        ),
+      ),
+    ).toHaveLength(1);
+    expect(
+      blocks?.find((block) =>
+        block.includes(
+          'GRANT INSERT ON TABLE public."ReviewFindingPairHoldV1"',
+        ),
+      ),
+    ).toContain("reviewrouter_api");
+  });
+  it("keeps pair commitments append-only for API and inaccessible to other runtime roles", () => {
+    const configuration = resolveReleaseMigrationConfiguration(environment());
+    const grants = runtimeGrantSql(configuration);
+    const blocks = grants.match(
+      /DO \$finding_pair_commitment_acl\$[\s\S]*?\$finding_pair_commitment_acl\$;/gu,
+    );
+    expect(blocks).toHaveLength(3);
+    for (const block of blocks ?? []) {
+      expect(block).toContain(
+        'REVOKE ALL ON TABLE public."ReviewFindingPairCommitmentV1"',
+      );
+      expect(block).not.toMatch(/GRANT[^;]*(?:UPDATE|DELETE)/u);
+    }
+    expect(
+      blocks?.filter((block) =>
+        block.includes(
+          'GRANT SELECT, INSERT ON TABLE public."ReviewFindingPairCommitmentV1"',
+        ),
+      ),
+    ).toHaveLength(1);
+    expect(
+      blocks?.find((block) =>
+        block.includes(
+          'GRANT SELECT, INSERT ON TABLE public."ReviewFindingPairCommitmentV1"',
+        ),
+      ),
+    ).toContain("reviewrouter_api");
+  });
   it("denies every installation and repository webhook helper in closed gate paths", () => {
     const configuration = resolveReleaseMigrationConfiguration(environment());
     const gate = runtimeAclGateStatements(configuration);

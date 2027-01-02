@@ -21,9 +21,9 @@ function repository(selected = true) {
 
 describe("PrismaGitLabRepositoryRegistry", () => {
   it("looks up the exact provider, verified issuer and immutable project ID", async () => {
-    const findUnique = vi.fn().mockResolvedValue(repository());
+    const findFirst = vi.fn().mockResolvedValue(repository());
     const registry = new PrismaGitLabRepositoryRegistry({
-      repositoryConnection: { findUnique },
+      repositoryConnection: { findFirst },
       gitLabProjectProvisioning: {
         findUnique: vi.fn().mockResolvedValue(null),
       },
@@ -41,23 +41,22 @@ describe("PrismaGitLabRepositoryRegistry", () => {
       selected: true,
       installationStatus: "active",
     });
-    expect(findUnique).toHaveBeenCalledWith(
+    expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          provider_externalRepositoryId_sourceBaseUrl: {
-            provider: "gitlab",
-            externalRepositoryId: "101",
-            sourceBaseUrl: "https://gitlab.com",
-          },
+          retiredAt: null,
+          provider: "gitlab",
+          externalRepositoryId: "101",
+          sourceBaseUrl: "https://gitlab.com",
         },
       }),
     );
   });
 
   it("does not admit the same project ID from a different GitLab issuer", async () => {
-    const findUnique = vi.fn().mockResolvedValue(null);
+    const findFirst = vi.fn().mockResolvedValue(null);
     const registry = new PrismaGitLabRepositoryRegistry({
-      repositoryConnection: { findUnique },
+      repositoryConnection: { findFirst },
       gitLabProjectProvisioning: {
         findUnique: vi.fn().mockResolvedValue(null),
       },
@@ -68,23 +67,22 @@ describe("PrismaGitLabRepositoryRegistry", () => {
         sourceBaseUrl: "https://gitlab.example",
       }),
     ).resolves.toBeNull();
-    expect(findUnique).toHaveBeenCalledWith(
+    expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          provider_externalRepositoryId_sourceBaseUrl: {
-            provider: "gitlab",
-            externalRepositoryId: "101",
-            sourceBaseUrl: "https://gitlab.example",
-          },
+          retiredAt: null,
+          provider: "gitlab",
+          externalRepositoryId: "101",
+          sourceBaseUrl: "https://gitlab.example",
         },
       }),
     );
   });
 
   it("returns a deselected database record so static fallback cannot override its denial", async () => {
-    const findUnique = vi.fn().mockResolvedValue(repository(false));
+    const findFirst = vi.fn().mockResolvedValue(repository(false));
     const registry = new PrismaGitLabRepositoryRegistry({
-      repositoryConnection: { findUnique },
+      repositoryConnection: { findFirst },
       gitLabProjectProvisioning: {
         findUnique: vi.fn().mockResolvedValue(null),
       },
@@ -99,7 +97,7 @@ describe("PrismaGitLabRepositoryRegistry", () => {
 
   it("returns null only when no database record exists", async () => {
     const registry = new PrismaGitLabRepositoryRegistry({
-      repositoryConnection: { findUnique: vi.fn().mockResolvedValue(null) },
+      repositoryConnection: { findFirst: vi.fn().mockResolvedValue(null) },
       gitLabProjectProvisioning: {
         findUnique: vi.fn().mockResolvedValue(null),
       },
@@ -118,7 +116,7 @@ describe("PrismaGitLabRepositoryRegistry", () => {
     ]) {
       const registry = new PrismaGitLabRepositoryRegistry({
         repositoryConnection: {
-          findUnique: vi.fn().mockResolvedValue(repository()),
+          findFirst: vi.fn().mockResolvedValue(repository()),
         },
         gitLabProjectProvisioning: {
           findUnique: vi.fn().mockResolvedValue(setup),
@@ -133,7 +131,7 @@ describe("PrismaGitLabRepositoryRegistry", () => {
   it("requires a live job token for a completed managed setup", async () => {
     const registry = new PrismaGitLabRepositoryRegistry({
       repositoryConnection: {
-        findUnique: vi.fn().mockResolvedValue(repository()),
+        findFirst: vi.fn().mockResolvedValue(repository()),
       },
       gitLabProjectProvisioning: {
         findUnique: vi.fn().mockResolvedValue({
@@ -154,7 +152,7 @@ describe("PrismaGitLabRepositoryRegistry", () => {
 
   it("does not fall back to static configuration for a pending managed project", async () => {
     const registry = new PrismaGitLabRepositoryRegistry({
-      repositoryConnection: { findUnique: vi.fn().mockResolvedValue(null) },
+      repositoryConnection: { findFirst: vi.fn().mockResolvedValue(null) },
       gitLabProjectProvisioning: {
         findUnique: vi.fn().mockResolvedValue({
           workspaceId: "workspace_1",

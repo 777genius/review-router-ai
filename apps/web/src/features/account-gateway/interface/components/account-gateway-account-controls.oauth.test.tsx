@@ -502,7 +502,7 @@ test("the engine's own list shows plain statuses, never internal states or fence
   ];
   const view = await mount();
   const rowOf = (label: string) =>
-    screen.getByText(label).closest(".py-4") as HTMLElement;
+    screen.getByText(label).closest("tr") as HTMLElement;
   await screen.findByText("Waiting use");
   expect(rowOf("Waiting use").textContent).toContain("Confirming change");
   expect(rowOf("Waiting use").textContent).toContain(accountsCopy.usedHere);
@@ -553,8 +553,7 @@ test("removal from the engine's own list reports the result in plain words", asy
 test("a failed reread marks kept rows as not refreshed until a reread succeeds", async () => {
   page.accounts = [{ ...row("active"), label: "Kept row" }];
   await mount();
-  const rowOf = () =>
-    screen.getByText("Kept row").closest(".py-4") as HTMLElement;
+  const rowOf = () => screen.getByText("Kept row").closest("tr") as HTMLElement;
   expect(rowOf().textContent).toContain("Ready");
   vi.mocked(listGatewayAccounts).mockResolvedValueOnce({
     status: "unavailable",
@@ -1704,7 +1703,7 @@ test("OAuth rows hide API-key reconnect and become selectable only after an acti
   await screen.findByText("Waiting for completion");
   const oauthRow = screen
     .getByText("Workspace Codex")
-    .closest("div.flex-wrap")! as HTMLElement;
+    .closest("tr")! as HTMLElement;
   expect(
     within(oauthRow).queryByRole("button", { name: "Update API key" }),
   ).toBeNull();
@@ -1826,7 +1825,7 @@ test("OAuth reconnect reuses the ordinary handoff and original account revisions
   });
   const rowElement = screen
     .getByText("Workspace Codex")
-    .closest(".py-4") as HTMLElement;
+    .closest("tr") as HTMLElement;
   expect(within(rowElement).getByText("Waiting for completion")).toBeTruthy();
   expect(submitGatewayApiKey).not.toHaveBeenCalled();
   assertNoCapability();
@@ -1834,7 +1833,7 @@ test("OAuth reconnect reuses the ordinary handoff and original account revisions
   await mount();
   const restoredRow = screen
     .getByText("Workspace Codex")
-    .closest(".py-4") as HTMLElement;
+    .closest("tr") as HTMLElement;
   expect(
     await within(restoredRow).findByText("Waiting for completion"),
   ).toBeTruthy();
@@ -1866,7 +1865,7 @@ test("a closed tab can explicitly recover the original reconnect without a new s
   expect(readGatewayOperation).not.toHaveBeenCalled();
   const recoveredAccount = screen
     .getByText("Workspace Codex")
-    .closest(".py-4") as HTMLElement;
+    .closest("tr") as HTMLElement;
   fireEvent.click(
     await within(recoveredAccount).findByRole("button", {
       name: "Check sign-in status",
@@ -1877,7 +1876,7 @@ test("a closed tab can explicitly recover the original reconnect without a new s
   );
   const rowElement = screen
     .getByText("Workspace Codex")
-    .closest(".py-4") as HTMLElement;
+    .closest("tr") as HTMLElement;
   expect(
     await within(rowElement).findByText("Waiting for completion"),
   ).toBeTruthy();
@@ -1928,7 +1927,7 @@ test("a completed device sign-in is checked against its original reconnect after
   await mount();
   const account = screen
     .getByText("Workspace Codex")
-    .closest(".py-4") as HTMLElement;
+    .closest("tr") as HTMLElement;
   fireEvent.click(
     await within(account).findByRole("button", {
       name: "Check sign-in status",

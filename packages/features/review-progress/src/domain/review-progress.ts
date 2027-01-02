@@ -101,6 +101,8 @@ export type ProgressSnapshot = {
    * comment then counts only the parts the review needed.
    */
   readonly requiredCoverageComplete?: true | undefined;
+  /** An incomplete execution whose publication is still being reconciled. */
+  readonly publicationChecking?: true | undefined;
 };
 
 export type ComputeProgressSnapshotInput = {

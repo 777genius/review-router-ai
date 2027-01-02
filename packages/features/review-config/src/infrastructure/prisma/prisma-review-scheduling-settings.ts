@@ -12,10 +12,12 @@ export class PrismaReviewSchedulingSettings {
     readonly workspaceId: string;
     readonly repositoryId?: string;
     readonly paused: boolean;
+    readonly expectedVersion?: number;
+    readonly expectedRepositoryUpdatedAt?: Date;
     readonly actor: string;
     readonly auditMetadata: Readonly<Record<string, unknown>>;
-  }): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+  }): Promise<bigint> {
+    return this.prisma.$transaction(async (tx) => {
       await acquireReviewSchedulingGuard(tx, input.workspaceId, "write");
       const workspace = await tx.workspace.findUnique({
         where: { id: input.workspaceId },
@@ -26,10 +28,32 @@ export class PrismaReviewSchedulingSettings {
       if (input.repositoryId) {
         const repository = await tx.repositoryConnection.findFirst({
           where: { id: input.repositoryId, workspaceId: input.workspaceId },
-          select: { id: true },
+          select: { id: true, updatedAt: true },
         });
         if (!repository) throw new Error("repository_not_found");
+        if (
+          input.expectedRepositoryUpdatedAt &&
+          repository.updatedAt.getTime() !==
+            input.expectedRepositoryUpdatedAt.getTime()
+        )
+          throw new Error("dashboard_action_stale");
       }
+      const current = await tx.reviewSchedulingPause.findUnique({
+        where: {
+          workspaceId_scopeKey: {
+            workspaceId: input.workspaceId,
+            scopeKey: input.repositoryId
+              ? `repo:${input.repositoryId}`
+              : "workspace",
+          },
+        },
+        select: { revision: true },
+      });
+      if (
+        input.expectedVersion !== undefined &&
+        (current?.revision ?? 0n) !== BigInt(input.expectedVersion)
+      )
+        throw new Error("dashboard_action_stale");
       const changed = await tx.reviewSchedulingPause.updateMany({
         where: { workspaceId: input.workspaceId, scopeKey: "workspace" },
         data: {
@@ -50,8 +74,9 @@ export class PrismaReviewSchedulingSettings {
             scopeKey,
             repositoryConnectionId: input.repositoryId,
             paused: input.paused,
+            revision: 1n,
           },
-          update: { paused: input.paused },
+          update: { paused: input.paused, revision: { increment: 1 } },
         });
       }
       await tx.auditEvent.create({
@@ -69,6 +94,7 @@ export class PrismaReviewSchedulingSettings {
           }) as Prisma.InputJsonObject,
         },
       });
+      return (current?.revision ?? 0n) + 1n;
     });
   }
 }

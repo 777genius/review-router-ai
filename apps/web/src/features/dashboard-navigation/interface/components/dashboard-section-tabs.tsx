@@ -6,7 +6,11 @@ import { useRouter } from "next/navigation";
 
 import { Tabs } from "@base-ui/react/tabs";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { SelectField } from "@reviewrouter/ui";
+import {
+  SelectField,
+  tabRailClassName,
+  tabRailItemClassName,
+} from "@reviewrouter/ui";
 import {
   Activity,
   Brain,
@@ -77,17 +81,14 @@ export function ProvidersHubNav({
 }): React.ReactElement {
   const { startNavigation } = useNavigationFeedback();
   return (
-    <nav
-      aria-label="Providers"
-      className="flex gap-1 border-b border-cyan-200/15"
-    >
+    <nav aria-label="Providers" className={`${tabRailClassName} flex-wrap`}>
       {[
         {
           section: "providers",
           label: "Review providers",
           href: providersHref,
         },
-        { section: "setup", label: "Connections", href: connectionsHref },
+        { section: "setup", label: "Accounts", href: connectionsHref },
       ].map((item) => {
         const href = dashboardClientNavigationHref(item.href);
         const active = selectedSection === item.section;
@@ -99,12 +100,7 @@ export function ProvidersHubNav({
             data-navigation-feedback="ignore"
             onNavigate={() => startNavigation(href)}
             aria-current={active ? "page" : undefined}
-            className={[
-              "-mb-px min-h-11 border-b-2 px-3 py-2 text-sm font-semibold transition-colors",
-              active
-                ? "border-cyan-300 text-cyan-50"
-                : "border-transparent text-slate-400 hover:border-cyan-200/30 hover:text-cyan-100",
-            ].join(" ")}
+            className={tabRailItemClassName}
           >
             {item.label}
           </Link>

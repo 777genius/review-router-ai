@@ -9,7 +9,7 @@ import type { ProviderSetupAssignmentResult } from "./provider-setup-action-resu
 export function sourceDescription(option: ProviderSourceOption): string {
   switch (option.credentialKind) {
     case "gateway_binding":
-      return "An account connected in Connections. The credential stays on the server; nothing is added to GitHub.";
+      return "An account connected in Accounts. The credential stays on the server; nothing is added to GitHub.";
     case "managed_api_key":
       return option.managedKey?.uploaded
         ? "ReviewRouter installs the saved key in each repository."

@@ -73,7 +73,7 @@ BEGIN
     ('public.rr_gitlab_inventory_rename(jsonb,timestamp without time zone,text,text,text,text)', '6085439efdd9b503b7f7607e17a2b394029ece6fe99028c22d3e5f3dd6a102db'),
     ('public.rr_gitlab_project_suspend(jsonb,timestamp without time zone)', '4415659248522962d4f8fa3fab5765fc43c4820d2ac5298706b38f5edb013f41'),
     ('public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text)', 'e37a74fd435643e3657f3804cdbd9f1fa5a5d1239fbd30173c49eac43cb648ab'),
-    ('public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text)', '115d66edd6065596da0a332eb19c87c9d2d5445f21b8cfa53595e1a12ea9feb6'),
+    ('public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text)', '157370fd8d8fb1dc3d77e4bfd41e68c4d220878dd3c6e5c38d356586fe060659'),
     ('public.rr_gitlab_activation_publisher_ready(jsonb)', 'aeb38931be926f7b542b29b30f43556860b148ca4061b1634ced543c7fb01b6f'),
     ('public.rr_gitlab_rotation_candidates(text,integer)', '3f9039ddf2943a54b7fb70a72546c1a90a24ab2e25ac8bf6eac084e8b24dedf3'),
     ('public.rr_gitlab_rotation_candidates(text,integer,text)', '83bad1ed73b5f098a6877eb4fe6a178ac91e439166a42623a805461bcf0ac4db'),

@@ -286,21 +286,7 @@ export function RepositoryLiveSearch({
           ) : null}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:flex sm:items-start">
-          <SelectField
-            label="Repository source"
-            labelClassName={toolbarLabelClass}
-            value={provider}
-            options={[
-              { value: "all", label: "All sources" },
-              { value: "github", label: "GitHub" },
-              { value: "gitlab", label: "GitLab" },
-            ]}
-            onValueChange={(value) => {
-              setProvider(readRepositoryProviderFilter(value));
-              setPendingRepositoryId(null);
-            }}
-          />
+        <div className="flex items-start">
           <SelectField
             label="Repository filter"
             labelClassName={toolbarLabelClass}

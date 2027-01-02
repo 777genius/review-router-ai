@@ -3,7 +3,10 @@
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { hasH1Text } from "./lib/server-rendered-heading.ts";
-import { isGitHubAuthConfigured } from "../apps/web/src/features/auth/application/auth-env.ts";
+import {
+  isGitHubAuthConfigured,
+  isGitLabAuthConfigured,
+} from "../apps/web/src/features/auth/application/auth-env.ts";
 
 const repoCodexCommandFragment =
   "Copy and run the complete command generated there";
@@ -16,9 +19,10 @@ const landingHeroText = "Full control and security";
 // A dashboard visit without configured auth, or with a live session but no
 // usable owner, streams a redirect to the landing page.
 const signedOutHomeRedirect = "NEXT_REDIRECT;replace;/;307;";
-const githubSignInText = isGitHubAuthConfigured(process.env)
-  ? "Continue with GitHub"
-  : "GitHub sign-in unavailable";
+const signInActions = [
+  ...(isGitHubAuthConfigured() ? ["Continue with GitHub"] : []),
+  ...(isGitLabAuthConfigured() ? ["Continue with GitLab"] : []),
+];
 
 const pages = [
   [
@@ -27,11 +31,17 @@ const pages = [
   ],
   [
     "/auth/signin",
-    ["Sign in to ReviewRouter", githubSignInText, "No secrets stored here"],
+    [
+      "Sign in to ReviewRouter",
+      ...(signInActions.length ? signInActions : ["Sign-in is unavailable"]),
+    ],
   ],
   [
     "/auth/signin?error=OAuthCallback",
-    ["Finish dashboard sign-in", "GitHub returned from the App installation"],
+    [
+      'role="alert"',
+      signInActions.length ? "Please try again." : "Sign-in is unavailable",
+    ],
   ],
   ["/dashboard", []],
   ["/setup", ["Set up ReviewRouter", "Already installed? Sign in"]],

@@ -261,7 +261,7 @@ export class GitLabCurrentReviewRevision {
         AND ((i."state" = 'awaiting_authorization' AND i."authorizationId" IS NULL AND i."executionId" IS NULL
           AND i."resolutionDeadlineAt" > clock_timestamp())
           OR (i."state" = 'dispatched' AND i."authorizationId" = a."authorizationId"))
-        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ANY(${baseUrls}) AND p."accountId" IS NOT NULL
+        AND r."retiredAt" IS NULL AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ANY(${baseUrls}) AND p."accountId" IS NOT NULL
         AND a."state" = 'active' AND a."expiresAt" > clock_timestamp() AND a."maxExpiresAt" > clock_timestamp()
       ORDER BY a."createdAt" DESC, a."authorizationId" ASC LIMIT 1
     `;

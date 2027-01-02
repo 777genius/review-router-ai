@@ -108,6 +108,15 @@ an optional runner tag that pins the review job to it. See
 
 ### Access token (Basic setup)
 
+Existing Basic installations use project CI credentials. Workspace AI settings
+do not establish their model access or funding source. Moving to protected
+managed review requires fresh owner consent and a project-by-project switch;
+pausing ReviewRouter alone does not disable the Basic CI job. Existing public
+templates and CLI contracts remain available while consumers are unverified.
+See the [inventory and migration procedure](../ai-docs/operations/18-gitlab-basic-migration.md)
+for checks, shared group variables and recovery. Live migration acceptance is
+not established by the presence of implementation or unit tests.
+
 - **Needs:** a workspace you administer; an access token that can configure the
   selected projects, used only for the setup request and not stored; a separate
   project or group token limited to those projects, saved in GitLab CI/CD

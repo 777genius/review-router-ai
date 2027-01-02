@@ -547,6 +547,22 @@ export const reviewActionV2TransportContract = Object.freeze({
             [200, 202],
             commonReadErrors,
           ],
+          [
+            "review_related_target_context_issue_v1",
+            "/api/action/v2/review-related-target-context/issue",
+            10_000,
+            32_768,
+            [200],
+            commonReadErrors,
+          ],
+          [
+            "review_related_target_evidence_readback_v1",
+            "/api/action/v2/review-related-target-evidence/readback",
+            10_000,
+            131_072,
+            [200],
+            commonReadErrors,
+          ],
         ] as const
       ).map(
         ([

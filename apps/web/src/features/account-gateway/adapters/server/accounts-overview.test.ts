@@ -308,3 +308,35 @@ test("does not let the optional remote deadline bypass a held mandatory session 
     vi.useRealTimers();
   }
 });
+
+test("reports a safe stage when account inventory fails", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const overview = createAccountsOverview({
+      prisma: {
+        $queryRaw: async () => {
+          throw new Error("secret-token private-id");
+        },
+      } as unknown as PrismaClient,
+      cursorSecret: "test-cursor-secret",
+      gateway: {
+        get: async () => {
+          throw new Error("unused");
+        },
+      },
+      profiles: [],
+      authorize: async () => ({ workspaceId: workspace, userId: viewer }),
+      visibleRepositoryIds: async () => null,
+      ownerRef: () => "unused",
+    });
+    expect(await overview.list()).toEqual({ status: "unavailable" });
+    expect(warn).toHaveBeenCalledWith("account_overview_unavailable", {
+      stage: "inventory",
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(
+      /secret-token|private-id|workspace-x|user-viewer/,
+    );
+  } finally {
+    warn.mockRestore();
+  }
+});

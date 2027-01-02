@@ -19,7 +19,9 @@ import {
   parseProducerContextToolsProfile,
   parseProducerReviewerPlanProfile,
   parseProducerPrDescriptionProfile,
+  parseProducerRelatedTargetProfile,
   parseProducerLifecycleVerificationProfile,
+  parseProducerFindingPairProfile,
   reviewInvestigationCapabilityV1,
 } from "../../domain/producer-release";
 import { parseReviewAgentProfiles } from "../../domain/review-agent-profile";
@@ -79,7 +81,9 @@ export function producerReleaseToDomain(
     contextToolsProfile,
     reviewerPlanProfile,
     prDescriptionProfile,
+    relatedTargetProfile,
     lifecycleVerificationProfile,
+    findingPairProfile,
     modelDispatchProfile,
     ...release
   } = row;
@@ -109,6 +113,12 @@ export function producerReleaseToDomain(
           prDescriptionProfile:
             parseProducerPrDescriptionProfile(prDescriptionProfile),
         }),
+    ...(relatedTargetProfile == null
+      ? {}
+      : {
+          relatedTargetProfile:
+            parseProducerRelatedTargetProfile(relatedTargetProfile),
+        }),
     ...(lifecycleVerificationProfile == null
       ? {}
       : {
@@ -116,6 +126,12 @@ export function producerReleaseToDomain(
             parseProducerLifecycleVerificationProfile(
               lifecycleVerificationProfile,
             ),
+        }),
+    ...(findingPairProfile == null
+      ? {}
+      : {
+          findingPairProfile:
+            parseProducerFindingPairProfile(findingPairProfile),
         }),
     agentProfiles:
       agentProfilesJson === null
@@ -511,6 +527,8 @@ function reviewTaskKindToDomain(value: string): ReviewTaskKind {
       return ReviewTaskKind.CodeReview;
     case "finding_revalidation":
       return ReviewTaskKind.FindingRevalidation;
+    case "finding_pair_verification":
+      return ReviewTaskKind.FindingPairVerification;
     case "conflict_review":
       return ReviewTaskKind.ConflictReview;
     case "pr_description":
@@ -536,6 +554,9 @@ function reviewTaskKindToPersistence(
       return "conflict_review";
     case ReviewTaskKind.PrDescription:
       return "pr_description";
+    case ReviewTaskKind.FindingPairVerification:
+      // Readers must roll out before any pair selector is persisted.
+      throw new Error("review_pair_safety_selector_write_disabled");
   }
 }
 

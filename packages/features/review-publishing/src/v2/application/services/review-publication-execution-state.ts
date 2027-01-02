@@ -484,7 +484,7 @@ export function assertPolicy(policy: ReviewV2PublicationExecutorPolicy): void {
 }
 
 export function assertCommand(
-  command: ReviewV2PublicationExecutionCommand,
+  command: ReviewV2PublicationExecutionCommand<string>,
 ): void {
   assertIdentifier(
     command.publicationAttemptId,

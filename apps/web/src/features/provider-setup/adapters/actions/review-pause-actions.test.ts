@@ -4,9 +4,18 @@ const mocks = vi.hoisted(() => ({
   repository: vi.fn(),
   find: vi.fn(),
   save: vi.fn(),
+  mutable: vi.fn(),
+  unchanged: vi.fn(),
 }));
 vi.mock("../../../../platform/database/prisma", () => ({
   getPrisma: () => ({ repositoryConnection: { findFirst: mocks.find } }),
+}));
+vi.mock("../../../repository/server", () => ({
+  loadDashboardRepository: mocks.find,
+  assertDashboardScmRepositoryConfigMutationAllowed: mocks.repository,
+  assertRepositoryConfigMutable: mocks.mutable,
+  assertDashboardRepositoryBindingUnchanged: vi.fn(),
+  assertGatewayReviewActorUnchanged: mocks.unchanged,
 }));
 vi.mock("../../../workspace-access/server", () => ({
   assertDashboardMutationAllowed: mocks.workspace,
@@ -50,13 +59,14 @@ describe("review pause server action", () => {
     const result = await saveReviewPauseClientAction(form(true));
     expect(result.params).toHaveProperty("error");
     expect(mocks.find).toHaveBeenCalledWith({
-      where: { id: "repository-a", workspaceId: "workspace-a" },
-      include: { installation: true },
+      prisma: expect.anything(),
+      workspaceId: "workspace-a",
+      repositoryId: "repository-a",
     });
     expect(mocks.save).not.toHaveBeenCalled();
   });
   it("does not accept a foreign repository outside the requested workspace", async () => {
-    mocks.find.mockResolvedValue(null);
+    mocks.find.mockRejectedValue(new Error("repository_not_found"));
     const result = await saveReviewPauseClientAction(form(true));
     expect(result.params.error).toBe("repository_not_found");
     expect(mocks.repository).not.toHaveBeenCalled();
@@ -105,4 +115,45 @@ describe("review pause server action", () => {
       });
     },
   );
+  it("pauses GitLab through the same config gate and returns its saved revision", async () => {
+    const updatedAt = new Date("2026-12-26");
+    mocks.find.mockResolvedValue({
+      id: "repository-a",
+      provider: "gitlab",
+      updatedAt,
+      gitlabInstallationId: "installation-a",
+    });
+    mocks.save.mockResolvedValue(4n);
+    const data = form(true);
+    data.set("expectedVersion", "3");
+    expect((await saveReviewPauseClientAction(data)).params).toMatchObject({
+      notice: "review_pause_saved",
+      version: "4",
+    });
+    expect(mocks.repository).toHaveBeenCalledTimes(2);
+    expect(mocks.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        repositoryId: "repository-a",
+        expectedVersion: 3,
+        expectedRepositoryUpdatedAt: updatedAt,
+        paused: true,
+      }),
+    );
+  });
+  it("does not write after the live authority is revoked during the action", async () => {
+    mocks.repository
+      .mockResolvedValueOnce({ actor: "gitlab:owner" })
+      .mockRejectedValueOnce(new Error("repository_mutation_forbidden"));
+    expect((await saveReviewPauseClientAction(form(true))).params.error).toBe(
+      "repository_mutation_forbidden",
+    );
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+  it("returns an optimistic conflict without claiming pause was saved", async () => {
+    mocks.save.mockRejectedValue(new Error("dashboard_action_stale"));
+    expect((await saveReviewPauseClientAction(form())).params).toHaveProperty(
+      "error",
+      "dashboard_action_stale",
+    );
+  });
 });

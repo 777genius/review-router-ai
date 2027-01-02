@@ -122,7 +122,9 @@ export function AccountGatewayRowActions({
         />
       ) : null}
       {!personal && account.binding?.state !== "active" ? (
-        <AccountMenuItem>
+        <AccountMenuItem
+          iconAction={{ kind: "add", label: "Add to this workspace" }}
+        >
           <Button
             variant="ghost"
             size="sm"

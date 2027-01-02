@@ -9,6 +9,7 @@ import {
 } from "@reviewrouter/features-review-evidence";
 import {
   ReviewTaskKind,
+  validateReviewAssignmentManifest,
   type ReviewWorkSlotPlan,
 } from "@reviewrouter/features-review-executions";
 import {
@@ -89,7 +90,7 @@ function primary(authorization: Authorization) {
     const route =
       snapshot.snapshotVersion === 3
         ? snapshot.modelDispatchCapability
-        : undefined;
+        : snapshot.modelDispatchCapabilities?.[snapshot.primaryReviewerId];
     requireFact(
       route &&
         capability.descriptorDigest ===
@@ -400,6 +401,75 @@ export function assertLifecycleVerificationPreparedPlan(
   );
 }
 
+/** V3 is a separate, closed admission gate. Its caller must additionally
+ * authenticate the run/lease and verify the persisted plan hash under locks.
+ * Validate the complete V3 first, then reuse the V2 lifecycle policy on a
+ * local projection only; never persist or sign the projected V2 object. */
+export function assertLifecycleVerificationV3ProjectionPolicy(
+  authorization: Authorization,
+  slots: readonly Slot[],
+  assignmentManifest: unknown,
+  workSlotId: string,
+  manifest: ProviderInvocationManifest,
+): void {
+  const snapshot = parseReviewRunRuntimeSnapshot(
+    authorization.runtimeSnapshotCanonicalJson,
+  );
+  requireFact(
+    snapshot?.lifecycleVerificationCapability,
+    "lifecycle_verification_capture_required",
+  );
+  let parsed: ReturnType<typeof validateReviewAssignmentManifest>;
+  try {
+    parsed = validateReviewAssignmentManifest(
+      assignmentManifest,
+      slots.map((slot) => slot.workSlotId),
+    );
+  } catch {
+    return requireFact(false, "lifecycle_verification_v3_manifest_invalid");
+  }
+  requireFact(
+    parsed.manifestVersion === 3,
+    "lifecycle_verification_v3_manifest_required",
+  );
+  requireFact(
+    new Set(slots.map((slot) => slot.workSlotId)).size === slots.length,
+    "lifecycle_verification_v3_slot_invalid",
+  );
+  const pairSlots = slots.filter(
+    (slot) => String(slot.taskKind) === "finding_pair_verification",
+  );
+  requireFact(
+    pairSlots.length === 1 &&
+      pairSlots[0]?.workSlotId === parsed.pairPlan?.assignment.workSlotId &&
+      !pairSlots[0]?.required &&
+      pairSlots[0]?.attemptBudget === 1,
+    "lifecycle_verification_v3_pair_slot_invalid",
+  );
+  const selected = slots.filter((slot) => slot.workSlotId === workSlotId);
+  requireFact(
+    selected.length === 1 &&
+      selected[0]?.taskKind === ReviewTaskKind.LifecycleRevalidation,
+    "lifecycle_verification_v3_slot_invalid",
+  );
+  const lifecycleProjection = {
+    manifestVersion: 2,
+    assignments: parsed.assignments,
+    lifecyclePlan: parsed.lifecyclePlan,
+  };
+  assertLifecycleVerificationAssignmentManifest(
+    authorization,
+    slots,
+    lifecycleProjection,
+  );
+  assertLifecycleVerificationPreparedPlan(
+    authorization,
+    lifecycleProjection,
+    selected[0]!,
+    manifest,
+  );
+}
+
 /** Reuse callers pass the persisted ORIGINAL source authorization and lease.
  * Missing/pruned proof makes reuse ineligible; it never reopens dispatch. */
 export async function assertReviewRunCompanionDispatchEvidence(
@@ -462,6 +532,7 @@ export function createReviewRunCompanionDispatchAdmission(
     lockSelection(
       transaction: Prisma.TransactionClient,
       authorization: ReviewRunAuthorization,
+      routeIdentityHash?: string,
     ): Promise<boolean>;
   }>,
 ) {
@@ -478,16 +549,42 @@ export function createReviewRunCompanionDispatchAdmission(
           const snapshot = parseReviewRunRuntimeSnapshot(
             authorization.runtimeSnapshotCanonicalJson,
           );
+          if (
+            snapshot?.snapshotVersion === 4 &&
+            snapshot.modelDispatchCapabilities &&
+            timing.relatedTargetRequired &&
+            slot.taskKind === ReviewTaskKind.FindingDiscovery
+          )
+            requireFact(
+              (slot.providerKind === "ocr" && manifest.manifestVersion === 2) ||
+                (slot.providerKind === "codex" &&
+                  manifest.manifestVersion === 3),
+              "related_target_manifest_required",
+            );
+          const reviewer =
+            snapshot?.snapshotVersion === 4
+              ? snapshot.reviewers.find(
+                  (row) =>
+                    row.providerVoteIdentityHash ===
+                    slot.providerVoteIdentityHash,
+                )
+              : undefined;
           const route =
             snapshot?.snapshotVersion === 3
               ? snapshot.modelDispatchCapability
-              : undefined;
-          if (snapshot?.snapshotVersion === 3 && route) {
+              : reviewer && snapshot?.snapshotVersion === 4
+                ? snapshot.modelDispatchCapabilities?.[reviewer.reviewerId]
+                : undefined;
+          const agent =
+            snapshot?.snapshotVersion === 3
+              ? snapshot.agent
+              : reviewer?.agentProfile;
+          if (snapshot && route && agent) {
             requireFact(
               manifest.requestedModel === route.model &&
                 String(manifest.providerKind) === String(slot.providerKind) &&
                 String(slot.providerKind) ===
-                  String(reviewAgentExecutionProviderKind(snapshot!.agent)) &&
+                  String(reviewAgentExecutionProviderKind(agent)) &&
                 manifest.taskKindSet.length === 1 &&
                 String(manifest.taskKindSet[0]) === slot.taskKind,
               "model_dispatch_manifest_route_mismatch",

@@ -202,7 +202,7 @@ export function useAccountGatewayOperations({
     if (!ready || nonces.length >= 8) {
       setMessage(
         ready && embedded
-          ? "Too many recent connection requests in this tab. Hide old results in Connections, then try again."
+          ? "Too many recent connection requests in this tab. Hide old results in Accounts, then try again."
           : "Check recent connections or hide old results before starting another.",
       );
       return null;

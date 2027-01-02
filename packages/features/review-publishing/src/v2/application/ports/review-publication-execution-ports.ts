@@ -82,9 +82,11 @@ export type ReviewV2PublicationFreshnessRead =
     };
 
 /** Reads live SCM revision, lifecycle, and command-ledger facts as one snapshot. */
-export interface ReviewV2PublicationFreshnessPort {
+export interface ReviewV2PublicationFreshnessPort<
+  Provider extends string = ReviewV2ScmProvider,
+> {
   read(
-    provider: ReviewV2ScmProvider,
+    provider: Provider,
     permit: ReviewPublicationPermitIdentity,
   ): Promise<ReviewV2PublicationFreshnessRead>;
 }
@@ -222,9 +224,11 @@ export interface ReviewV2OperationCapabilityVerifierPort {
 }
 
 /** Acquires an adapter-bound gateway. No raw SCM credential crosses this port. */
-export interface ReviewV2ScmCredentialAcquisitionPort {
+export interface ReviewV2ScmCredentialAcquisitionPort<
+  Provider extends string = ReviewV2ScmProvider,
+> {
   acquire(input: {
-    readonly provider: ReviewV2ScmProvider;
+    readonly provider: Provider;
     readonly purpose: ReviewV2ScmCredentialPurpose;
     readonly permit: ReviewPublicationPermitIdentity;
     readonly operation: ReviewPublicationOperation;
@@ -244,9 +248,11 @@ export enum ReviewV2PublicationEffectGateDecision {
   Unavailable = "unavailable",
 }
 
-export interface ReviewV2PublicationEffectGatePort {
+export interface ReviewV2PublicationEffectGatePort<
+  Provider extends string = ReviewV2ScmProvider,
+> {
   authorize(input: {
-    readonly provider: ReviewV2ScmProvider;
+    readonly provider: Provider;
     readonly permit: ReviewPublicationPermitIdentity;
     readonly operation: ReviewPublicationOperation;
   }): Promise<ReviewV2PublicationEffectGateDecision>;
@@ -256,17 +262,19 @@ export interface ReviewV2PublicationClockPort {
   now(): Date;
 }
 
-export type ReviewV2PublicationExecutorDependencies = {
+export type ReviewV2PublicationExecutorDependencies<
+  Provider extends string = ReviewV2ScmProvider,
+> = {
   /** SHA-256 over UTF-8; composition supplies the implementation for durable identities. */
   readonly digestUtf8: (value: string) => string;
   readonly attempts: ReviewPublicationAttemptQueryPort;
   readonly application: ReviewV2PublicationApplicationPort;
-  readonly freshness: ReviewV2PublicationFreshnessPort;
+  readonly freshness: ReviewV2PublicationFreshnessPort<Provider>;
   readonly compensation: ReviewV2PublicationCompensationPolicyPort;
   readonly operationCapabilities: ReviewV2OperationCapabilityIssuerPort;
-  readonly credentials: ReviewV2ScmCredentialAcquisitionPort;
+  readonly credentials: ReviewV2ScmCredentialAcquisitionPort<Provider>;
   readonly capabilityIdentity: ReviewV2PublicationCapabilityIdentityPort;
-  readonly effectGate: ReviewV2PublicationEffectGatePort;
+  readonly effectGate: ReviewV2PublicationEffectGatePort<Provider>;
   readonly clock: ReviewV2PublicationClockPort;
 };
 
@@ -276,10 +284,12 @@ export type ReviewV2PublicationExecutorPolicy = {
   readonly maxMarkerPages: number;
 };
 
-export type ReviewV2PublicationExecutionCommand = {
+export type ReviewV2PublicationExecutionCommand<
+  Provider extends string = ReviewV2ScmProvider,
+> = {
   readonly publicationAttemptId: string;
   readonly publicationOperationId: string;
-  readonly provider: ReviewV2ScmProvider;
+  readonly provider: Provider;
   readonly ownerIdHash: string;
 };
 

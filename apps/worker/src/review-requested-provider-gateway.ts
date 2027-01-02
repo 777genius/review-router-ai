@@ -14,16 +14,32 @@ type ProviderGateway = ReviewRequestedDispatchGatewayPort & {
 export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGatewayPort {
   readonly preparationWaitMs = 30_000;
   constructor(
-    private readonly prisma: Pick<PrismaClient, "repositoryConnection">,
+    private readonly prisma: Pick<
+      PrismaClient,
+      "repositoryConnection" | "scmRepositoryIdentity"
+    >,
     private readonly github: ProviderGateway,
-    private readonly gitlab: ProviderGateway,
+    private readonly gitlab?: ProviderGateway,
   ) {}
 
   async prepare(input: {
     readonly intent: ReviewRequestedIntent;
     readonly signal?: AbortSignal;
   }) {
-    return (await this.resolve(input)).prepare(input);
+    const gateway = await this.resolve(input);
+    const prepared = await gateway.prepare(input);
+    return {
+      submit: async (signal?: AbortSignal) => {
+        // Preparation can await remote work. Recheck the durable route before
+        // the caller's single, effect-bearing submission; never switch SCM.
+        if (
+          (await this.resolve({ ...input, ...(signal ? { signal } : {}) })) !==
+          gateway
+        )
+          throw new Error("review_requested_dispatch_repository_unavailable");
+        return prepared.submit(signal);
+      },
+    };
   }
   async findByRequestIdentity(input: {
     readonly intent: ReviewRequestedIntent;
@@ -61,9 +77,14 @@ export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGa
     readonly intent: ReviewRequestedIntent;
     readonly signal?: AbortSignal;
   }) {
-    return (await this.provider(input)) === "github"
-      ? this.github
-      : this.gitlab;
+    switch (await this.provider(input)) {
+      case "github":
+        return this.github;
+      case "gitlab":
+        if (!this.gitlab)
+          throw new Error("review_requested_dispatch_provider_unavailable");
+        return this.gitlab;
+    }
   }
 
   async provider(input: {
@@ -77,14 +98,36 @@ export class ReviewRequestedProviderGateway implements ReviewRequestedDispatchGa
         workspaceId: true,
         scmRepositoryIdentityId: true,
         provider: true,
+        sourceBaseUrl: true,
+        externalRepositoryId: true,
+        selected: true,
+        archived: true,
       },
     });
     input.signal?.throwIfAborted();
     if (
       !repository ||
+      !repository.selected ||
+      repository.archived ||
       repository.workspaceId !== input.intent.workspaceId ||
       repository.scmRepositoryIdentityId !==
         input.intent.scmRepositoryIdentityId
+    )
+      throw new Error("review_requested_dispatch_repository_unavailable");
+    const identity = await this.prisma.scmRepositoryIdentity.findUnique({
+      where: { scmRepositoryIdentityId: input.intent.scmRepositoryIdentityId },
+    });
+    input.signal?.throwIfAborted();
+    if (
+      !identity ||
+      !identity.boundAt ||
+      identity.unboundAt ||
+      identity.currentWorkspaceId !== input.intent.workspaceId ||
+      identity.currentRepositoryConnectionId !==
+        input.intent.repositoryConnectionId ||
+      identity.provider !== repository.provider ||
+      identity.normalizedSourceBaseUrl !== repository.sourceBaseUrl ||
+      identity.externalRepositoryId !== repository.externalRepositoryId
     )
       throw new Error("review_requested_dispatch_repository_unavailable");
     if (repository.provider === "github") return "github";

@@ -204,7 +204,9 @@ export function createServerOwnedReviewActionV2AdmissionFacts(
     dependencies.providerVoteLanes.some(
       (lane) => !isSha256(lane.providerVoteIdentityHash),
     ) ||
-    (dependencies.requestedIntentRequired === true &&
+    ((dependencies.requestedIntentRequired === true ||
+      (dependencies.requestedIntentAdmission !== undefined &&
+        dependencies.requestedIntents !== undefined)) &&
       (typeof dependencies.requestedIntentAdmission?.evaluate !== "function" ||
         typeof dependencies.clock?.now !== "function" ||
         typeof dependencies.requestedIntents
@@ -215,12 +217,22 @@ export function createServerOwnedReviewActionV2AdmissionFacts(
   return {
     async resolve(input) {
       const repositoryName = splitRepositoryFullName(input.repository.fullName);
+      const runIdentity = {
+        repositoryConnectionId: input.repository.repositoryId,
+        sourceRunId: input.claims.run_id,
+        sourceRunAttempt: input.claims.run_attempt,
+      };
+      // Dispatch can be enabled while existing workflows still run without an
+      // intent. Every run that has a bound intent must pass its size policy.
+      const checkRequestedIntent =
+        dependencies.requestedIntentRequired === true ||
+        (dependencies.requestedIntentAdmission !== undefined &&
+          (await dependencies.requestedIntents?.findByRepositorySourceRunIdentity(
+            runIdentity,
+          )) != null);
       let admissionDecisionHash: string | null = null;
       let boundRenewalIntent: ReviewRequestedIntent | null = null;
-      if (
-        dependencies.requestedIntentRequired === true &&
-        input.renewalAuthorization
-      ) {
+      if (checkRequestedIntent && input.renewalAuthorization) {
         if (
           input.renewalAuthorization.workspaceId !==
             input.repository.workspaceId ||
@@ -240,11 +252,7 @@ export function createServerOwnedReviewActionV2AdmissionFacts(
         }
         const intent =
           await dependencies.requestedIntents!.findByRepositorySourceRunIdentity(
-            {
-              repositoryConnectionId: input.repository.repositoryId,
-              sourceRunId: input.claims.run_id,
-              sourceRunAttempt: input.claims.run_attempt,
-            },
+            runIdentity,
           );
         if (intent?.state === ReviewRequestedIntentState.Dispatched) {
           if (
@@ -264,10 +272,7 @@ export function createServerOwnedReviewActionV2AdmissionFacts(
           admissionDecisionHash = intent.admission.decisionHash;
         }
       }
-      if (
-        dependencies.requestedIntentRequired === true &&
-        !boundRenewalIntent
-      ) {
+      if (checkRequestedIntent && !boundRenewalIntent) {
         if (
           !/^[1-9][0-9]*$/.test(input.claims.run_id) ||
           !/^[1-9][0-9]*$/.test(input.claims.run_attempt) ||
@@ -312,36 +317,35 @@ export function createServerOwnedReviewActionV2AdmissionFacts(
       }
       const requestedIntent = dependencies.requestedIntents
         ? await dependencies.requestedIntents.findByRepositorySourceRunIdentity(
-            {
-              repositoryConnectionId: input.repository.repositoryId,
-              sourceRunId: input.claims.run_id,
-              sourceRunAttempt: input.claims.run_attempt,
-            },
+            runIdentity,
           )
         : null;
       if (
-        dependencies.requestedIntentRequired === true &&
-        (!requestedIntent ||
-          (boundRenewalIntent
-            ? !matchesBoundRenewalIntent(
-                requestedIntent,
-                input.renewalAuthorization!,
-                input,
-              ) ||
-              requestedIntent.requestId !== boundRenewalIntent.requestId ||
-              requestedIntent.executionId !== boundRenewalIntent.executionId
-            : requestedIntent.state !==
-              ReviewRequestedIntentState.AwaitingAuthorization) ||
-          requestedIntent.admission.state !==
-            ReviewRequestAdmissionState.Admitted ||
-          requestedIntent.admission.decisionHash !== admissionDecisionHash ||
-          requestedIntent.workspaceId !== input.repository.workspaceId ||
-          requestedIntent.repositoryConnectionId !==
-            input.repository.repositoryId ||
-          requestedIntent.scmRepositoryIdentityId !==
-            input.scmRepositoryIdentityId ||
-          requestedIntent.sourceRunId !== input.claims.run_id ||
-          requestedIntent.sourceRunAttempt !== input.claims.run_attempt)
+        (!checkRequestedIntent &&
+          dependencies.requestedIntentAdmission &&
+          requestedIntent) ||
+        (checkRequestedIntent &&
+          (!requestedIntent ||
+            (boundRenewalIntent
+              ? !matchesBoundRenewalIntent(
+                  requestedIntent,
+                  input.renewalAuthorization!,
+                  input,
+                ) ||
+                requestedIntent.requestId !== boundRenewalIntent.requestId ||
+                requestedIntent.executionId !== boundRenewalIntent.executionId
+              : requestedIntent.state !==
+                ReviewRequestedIntentState.AwaitingAuthorization) ||
+            requestedIntent.admission.state !==
+              ReviewRequestAdmissionState.Admitted ||
+            requestedIntent.admission.decisionHash !== admissionDecisionHash ||
+            requestedIntent.workspaceId !== input.repository.workspaceId ||
+            requestedIntent.repositoryConnectionId !==
+              input.repository.repositoryId ||
+            requestedIntent.scmRepositoryIdentityId !==
+              input.scmRepositoryIdentityId ||
+            requestedIntent.sourceRunId !== input.claims.run_id ||
+            requestedIntent.sourceRunAttempt !== input.claims.run_attempt))
       ) {
         throw routeFailure(
           403,
@@ -449,14 +453,10 @@ export function createServerOwnedReviewActionV2AdmissionFacts(
       if (attestation.status !== ProducerReleaseAttestationStatus.Attested) {
         throw producerReleaseAttestationFailure(attestation.status);
       }
-      if (dependencies.requestedIntentRequired === true) {
+      if (checkRequestedIntent) {
         const current =
           await dependencies.requestedIntents!.findByRepositorySourceRunIdentity(
-            {
-              repositoryConnectionId: input.repository.repositoryId,
-              sourceRunId: input.claims.run_id,
-              sourceRunAttempt: input.claims.run_attempt,
-            },
+            runIdentity,
           );
         if (
           !current ||

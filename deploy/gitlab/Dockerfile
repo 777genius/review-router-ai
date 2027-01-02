@@ -1,3 +1,21 @@
+FROM --platform=$BUILDPLATFORM golang:1.26.10-bookworm AS managed-ocr
+
+ARG TARGETARCH
+WORKDIR /engine
+COPY .gitlab-review-engine/tools/ocr/ ./tools/ocr/
+RUN set -eu; \
+    mkdir -p /out/lib; \
+    case "$TARGETARCH" in \
+      amd64) \
+        GOOS=linux GOARCH=amd64 tools/ocr/build.sh --out /out/ocr; \
+        cmp tools/ocr/qualifications/related-target-context-v1.manifest /out/ocr/MANIFEST; \
+        (cd /out/ocr && sha256sum -c opencodereview.sha256); \
+        install -o root -g root -m 0555 /out/ocr/opencodereview /out/lib/reviewrouter-managed-ocr \
+        ;; \
+      arm64) ;; \
+      *) echo "Unsupported target architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac
+
 FROM node:26.11.1-bookworm-slim AS review-engine
 
 WORKDIR /engine
@@ -69,6 +87,7 @@ RUN set -eu; \
   chmod 0555 /usr/local/lib/reviewrouter-codex
 
 COPY --from=builder /build/reviewrouter-gitlab-review.mjs /usr/local/lib/reviewrouter-gitlab-review.mjs
+COPY --from=managed-ocr /out/lib/ /usr/local/lib/
 COPY --from=review-engine /out/reviewrouter-gitlab-engine.cjs /usr/local/lib/reviewrouter-gitlab-engine.cjs
 COPY --from=review-engine /engine/dist/context-gateway.js /usr/local/lib/context-gateway.js
 COPY --from=review-engine /engine/dist/context-gateway.release.json /usr/local/lib/context-gateway.release.json

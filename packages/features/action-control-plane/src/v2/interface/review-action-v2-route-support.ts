@@ -322,6 +322,25 @@ export function registerReviewActionV2Operation<
     async (request, reply) => {
       const body = request.body as { schemaDigest?: unknown } | null;
       const slot = reviewActionV2SchemaSlot(body?.schemaDigest);
+      // Historical schema slots cannot name newly negotiated operations.
+      // Refuse them before invoking their strict parser (which throws for an
+      // unknown operation), and do not invoke the handler or read private data.
+      if (
+        slot &&
+        !slot.reviewActionV2Operations.some(
+          (item) => item.operationId === operationId,
+        )
+      ) {
+        return reply.code(403).send(
+          createReviewActionV2ErrorResponse({
+            operationId,
+            requestId: dependencies.createRequestId(),
+            serverTime: (await dependencies.readServerTime()).toISOString(),
+            errorCode: ReviewActionV2ProtocolErrorCode.CapabilityDisabled,
+            issues: ["capability_disabled"],
+          }),
+        );
+      }
       const parse =
         slot?.parseReviewActionV2Request ?? parseReviewActionV2Request;
       const errorResponse =

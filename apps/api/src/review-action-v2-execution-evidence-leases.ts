@@ -11,6 +11,7 @@ import { ReviewRunAuthorizationState } from "@reviewrouter/features-review-run-c
 import {
   canonicalizeReviewActionV2RequestForSlot,
   ReviewActionV2OperationId,
+  reviewActionV2PublishedSchemaDigest,
   ReviewActionV2ProtocolErrorCode,
   type ReviewInvocationLeaseAcquireRequest,
   type ReviewInvocationLeaseReleaseRequest,
@@ -95,12 +96,16 @@ export async function acquireLease(
       ReviewActionV2ProtocolErrorCode.NotFound,
       "work_slot_missing",
     );
-  const { scopeHash } = await validatePreparedManifest(
+  const allowRelatedTarget =
+    Boolean(d.relatedTargetAdmission) &&
+    authorization.schemaDigest === reviewActionV2PublishedSchemaDigest;
+  const { scopeHash, manifest } = await validatePreparedManifest(
     request,
     authorization,
     slot,
     d,
     snapshot.execution.assignmentManifestCanonicalJson,
+    allowRelatedTarget,
   );
   const safety = await d.leaseSafety.resolve({
     authorization,
@@ -114,6 +119,45 @@ export async function acquireLease(
       ReviewActionV2ProtocolErrorCode.Forbidden,
       "lease_safety_rejected",
     );
+  let internal:
+    | import("@reviewrouter/features-review-executions").ReviewExecutionLeaseInternalContext
+    | undefined;
+  if (manifest.manifestVersion === 2 || manifest.manifestVersion === 3) {
+    if (
+      !allowRelatedTarget ||
+      !d.relatedTargetAdmission ||
+      request.relatedTargetSemanticPreimage === undefined ||
+      request.relatedTargetRuleText === undefined
+    )
+      throw failure(
+        403,
+        ReviewActionV2ProtocolErrorCode.Forbidden,
+        "related_target_admission_unavailable",
+      );
+    internal = await d.relatedTargetAdmission({
+      bearer: request.authorizationToken,
+      executionId: request.executionId,
+      workSlotId: request.workSlotId,
+      manifestCanonicalJson: request.manifestCanonicalJson,
+      manifestKey: request.manifestKey,
+      providerInvocationKey: request.providerInvocationKey,
+      providerVoteIdentityHash: request.providerVoteIdentityHash,
+      requestId: request.acquireRequestId,
+      ownerIdHash: request.ownerIdHash,
+      semanticPreimage: request.relatedTargetSemanticPreimage,
+      ruleText: request.relatedTargetRuleText,
+      leaseSafetyDecisionHash: safety.decisionHash,
+    });
+  } else if (
+    request.relatedTargetSemanticPreimage !== undefined ||
+    request.relatedTargetRuleText !== undefined
+  ) {
+    throw failure(
+      422,
+      ReviewActionV2ProtocolErrorCode.InvariantViolation,
+      "related_target_manifest_required",
+    );
+  }
   const limits = await executionLimits(authorization, d);
   const identity = await d.capabilities.prepareIdentity();
   const now = d.now();
@@ -128,51 +172,54 @@ export async function acquireLease(
       ReviewActionV2ProtocolErrorCode.ResourceGone,
       "lease_authorization_deadline_invalid",
     );
-  const result = await d.executions.invocationFlights.execute({
-    scope: executionScope,
-    executionId: request.executionId,
-    workSlotId: request.workSlotId,
-    purpose,
-    providerInvocationKey: request.providerInvocationKey,
-    preparedManifestCanonicalJson: request.manifestCanonicalJson,
-    preparedManifestKey: request.manifestKey,
-    providerVoteIdentityHash: request.providerVoteIdentityHash,
-    leaseId: d.nextId("lease"),
-    attemptId: d.nextId("attempt"),
-    sourceObservationId: null,
-    acquireRequestIdHash: await d.digest.digestUtf8(request.acquireRequestId),
-    acquireRequestHash: await d.digest.digestUtf8(
-      canonicalizeReviewActionV2RequestForSlot(
-        ReviewActionV2OperationId.ReviewInvocationLeaseAcquire,
-        request,
-      ),
-    ),
-    ownerIdHash: request.ownerIdHash,
-    leaseCapabilityId: identity.capabilityId,
-    capabilitySigningKeyId: identity.signingKeyId,
-    leaseSafetyDecisionHash: safety.decisionHash,
-    now,
-    expiresAt: minDate(
-      add(
-        now,
-        Math.min(
-          limits.maxLeaseDurationMs,
-          d.timing.initialLeaseDurationMs,
-          slot.taskKind === ReviewTaskKind.PrDescription
-            ? 60_000
-            : Number.POSITIVE_INFINITY,
+  const result = await d.executions.invocationFlights.execute(
+    {
+      scope: executionScope,
+      executionId: request.executionId,
+      workSlotId: request.workSlotId,
+      purpose,
+      providerInvocationKey: request.providerInvocationKey,
+      preparedManifestCanonicalJson: request.manifestCanonicalJson,
+      preparedManifestKey: request.manifestKey,
+      providerVoteIdentityHash: request.providerVoteIdentityHash,
+      leaseId: d.nextId("lease"),
+      attemptId: d.nextId("attempt"),
+      sourceObservationId: null,
+      acquireRequestIdHash: await d.digest.digestUtf8(request.acquireRequestId),
+      acquireRequestHash: await d.digest.digestUtf8(
+        canonicalizeReviewActionV2RequestForSlot(
+          ReviewActionV2OperationId.ReviewInvocationLeaseAcquire,
+          request,
         ),
       ),
+      ownerIdHash: request.ownerIdHash,
+      leaseCapabilityId: identity.capabilityId,
+      capabilitySigningKeyId: identity.signingKeyId,
+      leaseSafetyDecisionHash: safety.decisionHash,
+      now,
+      expiresAt: minDate(
+        add(
+          now,
+          Math.min(
+            limits.maxLeaseDurationMs,
+            d.timing.initialLeaseDurationMs,
+            slot.taskKind === ReviewTaskKind.PrDescription
+              ? 60_000
+              : Number.POSITIVE_INFINITY,
+          ),
+        ),
+        notAfter,
+      ),
+      resultReportUntil: minDate(
+        add(now, limits.maxResultReportDurationMs),
+        notAfter,
+      ),
       notAfter,
-    ),
-    resultReportUntil: minDate(
-      add(now, limits.maxResultReportDurationMs),
-      notAfter,
-    ),
-    notAfter,
-    retainUntil: add(now, d.timing.retentionDurationMs),
-    limits,
-  });
+      retainUntil: add(now, d.timing.retentionDurationMs),
+      limits,
+    },
+    internal,
+  );
   if (
     result.status !== AcquireOrJoinInvocationFlightStatus.OwnerAcquired &&
     result.status !== AcquireOrJoinInvocationFlightStatus.OwnerRestored &&

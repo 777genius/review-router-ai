@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Button, Dialog } from "@reviewrouter/ui";
+import * as Tooltip from "@radix-ui/react-tooltip";
+import { FolderPlus, Users } from "lucide-react";
 import { GitHubAccountAvatar } from "../../../site-chrome/ui";
 import { ChooseForReviewsLink } from "../../features/lifecycle/ui";
 import { accountsCopy } from "../../application/accounts-copy";
@@ -155,6 +157,28 @@ export function WorkspaceAccess({
             grant.remoteFenceDelivery === "remote_pending"),
       ),
   );
+  const accessLabel = addToWorkspace
+    ? accountsCopy.addHere
+    : accountsCopy.access;
+  const accessTrigger = (
+    <Dialog.Trigger
+      render={
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          className="size-10 min-h-10 rounded-lg p-0"
+        />
+      }
+      aria-label={`${accessLabel}: ${source.label}`}
+    >
+      {addToWorkspace ? (
+        <FolderPlus aria-hidden="true" className="size-4" />
+      ) : (
+        <Users aria-hidden="true" className="size-4" />
+      )}
+    </Dialog.Trigger>
+  );
   return (
     <Dialog.Root
       open={open}
@@ -166,12 +190,31 @@ export function WorkspaceAccess({
         }
       }}
     >
-      <Dialog.Trigger
-        render={<Button variant="outline" size="sm" disabled={disabled} />}
-        aria-label={`${addToWorkspace ? accountsCopy.addHere : accountsCopy.access}: ${source.label}`}
-      >
-        {addToWorkspace ? accountsCopy.addHere : accountsCopy.access}
-      </Dialog.Trigger>
+      <Tooltip.Provider delayDuration={180}>
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <span
+              className="inline-flex"
+              tabIndex={disabled ? 0 : undefined}
+              aria-label={
+                disabled ? `${accessLabel}: temporarily unavailable` : undefined
+              }
+            >
+              {accessTrigger}
+            </span>
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Content
+              sideOffset={8}
+              className="z-[80] rounded-lg border border-cyan-200/20 bg-[var(--rr-surface-menu)] px-3 py-2 text-xs text-slate-200 shadow-lg"
+            >
+              {disabled
+                ? `${accessLabel}: temporarily unavailable`
+                : accessLabel}
+            </Tooltip.Content>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      </Tooltip.Provider>
       <Dialog.Portal>
         <Dialog.Backdrop />
         <Dialog.Popup initialFocus={closeRef} className="w-[min(92vw,44rem)]">

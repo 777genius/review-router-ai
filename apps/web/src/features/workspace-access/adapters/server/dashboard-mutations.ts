@@ -1,10 +1,11 @@
-import { App } from "@octokit/app";
-import { githubAppTestTransport } from "./github-app-test-transport";
+import type {
+  GitLabMutationRepository,
+  GitLabMutationDependencies,
+} from "./gitlab-repository-mutation-access";
 import {
   assertWorkspaceMutationAllowed,
   PrismaWorkspaceAccessRepository,
 } from "@reviewrouter/features-auth";
-import { requireGitHubAppPrivateKey } from "@reviewrouter/platform-config";
 import {
   repositoryPermissionAllowsCapability,
   repositoryPermissionAllowsRepoManagement,
@@ -148,25 +149,49 @@ export async function assertDashboardRepositoryRecoveryAllowed(
 
 export async function assertDashboardRepositoryConfigMutationAllowed(
   workspaceId: string,
-  repository: {
-    readonly id?: string;
-    readonly owner: string;
-    readonly name: string;
-    readonly githubRepositoryId: bigint | string | number;
-    readonly installation: {
-      readonly githubInstallationId: bigint | string | number;
-    };
-  },
+  repository:
+    | {
+        readonly provider?: "github";
+        readonly id?: string;
+        readonly owner: string;
+        readonly name: string;
+        readonly githubRepositoryId: bigint | string | number;
+        readonly installation: {
+          readonly githubInstallationId: bigint | string | number;
+        };
+      }
+    | GitLabMutationRepository,
+  gitlabDependencies?: GitLabMutationDependencies,
 ): Promise<DashboardMutationActor> {
   const actor = await readDashboardMutationActor();
 
   try {
-    await assertWorkspaceMutationAllowedForActor(workspaceId, actor);
+    await assertWorkspaceMutationAllowedForActor(
+      workspaceId,
+      actor,
+      !(repository.provider === "gitlab"),
+    );
     return withWorkspaceAdminAccess(actor);
   } catch (error) {
     if (!isWorkspaceMutationForbidden(error)) {
       throw error;
     }
+  }
+
+  if (repository.provider === "gitlab") {
+    if (!gitlabDependencies) throw new Error("repository_mutation_forbidden");
+    const { assertGitLabRepositoryMutationAccess } =
+      await import("./gitlab-repository-mutation-access");
+    const access = await assertGitLabRepositoryMutationAccess(
+      {
+        workspaceId,
+        actor,
+        repository,
+        capability: "direct_config",
+      },
+      gitlabDependencies,
+    );
+    return withRepositoryAccess(actor, access);
   }
 
   const repositoryAccess = await assertRepositoryPermissionForActor({
@@ -231,7 +256,11 @@ export function dashboardMutationAccessAuditMetadata(
   return {
     accessSource: source.source,
     accessCapability: source.capability,
-    ...(source.permission ? { githubPermission: source.permission } : {}),
+    ...(source.scmProvider === "gitlab"
+      ? { scmProvider: "gitlab", scmPermission: source.permission }
+      : source.permission
+        ? { githubPermission: source.permission }
+        : {}),
     ...(source.roleName ? { githubRoleName: source.roleName } : {}),
   };
 }
@@ -262,6 +291,7 @@ export async function canDashboardActorConfigureRepository(input: {
 async function assertWorkspaceMutationAllowedForActor(
   workspaceId: string,
   actor: DashboardMutationActor,
+  allowLocalOverride = true,
 ): Promise<void> {
   await assertWorkspaceMutationAllowed(
     {
@@ -269,7 +299,9 @@ async function assertWorkspaceMutationAllowedForActor(
       userId: actor.userId,
       githubUserId: actor.githubUserId ?? "",
       githubLogin: actor.githubLogin ?? "",
-      localAdminGithubLogins: dashboardLocalAdminGithubLogins(actor),
+      localAdminGithubLogins: allowLocalOverride
+        ? dashboardLocalAdminGithubLogins(actor)
+        : [],
     },
     {
       workspaceAccess: new PrismaWorkspaceAccessRepository(getPrisma()),
@@ -476,78 +508,6 @@ export async function assertDashboardWorkspaceAdminMutationAllowed(
   return assertDashboardWorkspaceAdminAllowed(workspaceId);
 }
 
-export async function createGitHubAppInstallationOctokit(
-  githubInstallationId: string,
-) {
-  const appId = requiredEnv("GITHUB_APP_ID");
-  const app = new App({
-    appId,
-    privateKey: requireGitHubAppPrivateKey(),
-    ...githubAppTestTransport(),
-  });
-
-  return app.getInstallationOctokit(Number(githubInstallationId));
-}
-
-type GitHubAppInstallationAuthentication = Readonly<{
-  token?: unknown;
-  permissions?: Readonly<Record<string, unknown>>;
-  repositoryIds?: readonly unknown[];
-}>;
-
-/**
- * Mints uncached authority for the setup secret write. This is intentionally
- * separate from the broad dashboard installation Octokit factory above: a
- * setup PUT must never inherit all repositories or all installation grants.
- */
-export async function mintFreshGitHubAppRepositorySecretWriteToken(input: {
-  readonly githubInstallationId: string;
-  readonly githubRepositoryId: string;
-}): Promise<string> {
-  const installationId = parsePositiveSafeGitHubId(
-    input.githubInstallationId,
-    "github_installation_id_invalid",
-  );
-  const repositoryId = parsePositiveSafeGitHubId(
-    input.githubRepositoryId,
-    "github_repository_id_invalid",
-  );
-  const app = new App({
-    appId: requiredEnv("GITHUB_APP_ID"),
-    privateKey: requireGitHubAppPrivateKey(),
-  });
-  const authentication = (await app.octokit.auth({
-    type: "installation",
-    installationId,
-    repositoryIds: [repositoryId],
-    permissions: { secrets: "write" },
-    refresh: true,
-  })) as GitHubAppInstallationAuthentication;
-
-  if (typeof authentication.token !== "string" || !authentication.token) {
-    throw new Error("setup_secret_token_invalid_response");
-  }
-  if (
-    authentication.repositoryIds?.length !== 1 ||
-    authentication.repositoryIds[0] !== repositoryId
-  ) {
-    throw new Error("setup_secret_token_repository_scope_mismatch");
-  }
-  const permissions = authentication.permissions;
-  if (
-    !permissions ||
-    permissions.secrets !== "write" ||
-    Object.entries(permissions).some(
-      ([name, access]) =>
-        name !== "secrets" && !(name === "metadata" && access === "read"),
-    )
-  ) {
-    throw new Error("setup_secret_token_permissions_mismatch");
-  }
-
-  return authentication.token;
-}
-
 export async function createGitHubUserOctokit(
   actor: DashboardMutationActor,
 ): Promise<GitHubRequester> {
@@ -570,17 +530,8 @@ export async function createGitHubUserOctokit(
   return new GitHubUserTokenRequester(token.accessToken);
 }
 
-function requiredEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`missing_env:${name}`);
-  }
-  return value;
-}
-
-function parsePositiveSafeGitHubId(value: string, error: string): number {
-  if (!/^[1-9][0-9]*$/u.test(value)) throw new Error(error);
-  const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed)) throw new Error(error);
-  return parsed;
-}
+import { createGitHubAppInstallationOctokit } from "./github-installation-client";
+export {
+  createGitHubAppInstallationOctokit,
+  mintFreshGitHubAppRepositorySecretWriteToken,
+} from "./github-installation-client";

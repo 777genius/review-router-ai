@@ -451,6 +451,7 @@ function Controls({
         nonces={shownNonces}
         targets={reconnectTargets}
         recoveries={recoveries}
+        operationStates={operationStates}
         renderOperation={renderOperation}
         recover={recoverSignIn}
       />

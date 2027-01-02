@@ -1,14 +1,14 @@
 {
   "contractSourceVersion": 1,
   "protocolVersion": "2",
-  "schemaDigest": "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
-  "goldenFixtureDigest": "25cbbf9c205d69c8bb9f32d074ce4df8d81a77a3fce070383abbd282245a6b9f",
-  "canonicalizerDigest": "bf61d04d42e158b26e4b651b62700b10212496487d7e20ac6e705272dc1d6a5f",
+  "schemaDigest": "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
+  "goldenFixtureDigest": "9244dbe095b68dcb60d5549c78adc59f0855c5934351ad2fc2040e79ef709d0f",
+  "canonicalizerDigest": "43432cc1904f3783267863844d8f7a422a7d1966a0aeafc2040e4d69e35c9023",
   "extensions": [
     {
       "extensionId": "review-investigation-shadow.v1",
-      "schemaDigest": "0a53623b20bfbef7dbe222dea7aed44ae3237d2f0c7facb72bb99086ef9bc5f2",
-      "canonicalizerDigest": "ccaf3515f1c04bc31ba1bcf7084d414221f61cb4b24b440a4ecad121ccdaa378",
+      "schemaDigest": "c3c2422c60adefad0af84efc5835085d589a83f15b7c4790e8b68649e4001216",
+      "canonicalizerDigest": "e6f37c49fb4fded26950df165f65d26799df3a36cd0bb54373a25fef5f064e8f",
       "operationIds": [
         "review_investigation_open_v2",
         "review_investigation_lease_acquire",
@@ -24,6 +24,14 @@
     {
       "extensionId": "pr-description.v1",
       "canonicalizerDigest": "aa043184eb0a1a0cf230d8fbb03c6a63a05b950c82c0107bee7d2533c386eed0"
+    },
+    {
+      "extensionId": "related-target-context.v1",
+      "canonicalizerDigest": "40f941006fd64cf3d74a802ae3e64ec16143fcd7763e3d02b85ffbdd8c32d4cc"
+    },
+    {
+      "extensionId": "related-target-codex-context.v1",
+      "canonicalizerDigest": "7322d652bf9990ba939b0e0efd997a74f92eca279203a9fdf91d01b7b95c00f0"
     }
   ],
   "canonicalizerGoldenFixtureDigest": "9f638db73ec3696da7f3aa842ed10b7cf7c466986dfbd45b1a602e3b08d75c57",
@@ -2824,6 +2832,146 @@
       "defaultTimeoutMs": 5000,
       "bodyLimitBytes": 32768,
       "successStatuses": [200, 202],
+      "statusMapping": [
+        {
+          "errorCode": "invalid_request",
+          "retryClass": "never",
+          "httpStatus": 400
+        },
+        {
+          "errorCode": "invalid_authentication",
+          "retryClass": "never",
+          "httpStatus": 401
+        },
+        {
+          "errorCode": "forbidden",
+          "retryClass": "never",
+          "httpStatus": 403
+        },
+        {
+          "errorCode": "capability_disabled",
+          "retryClass": "never",
+          "httpStatus": 403
+        },
+        {
+          "errorCode": "not_found",
+          "retryClass": "never",
+          "httpStatus": 404
+        },
+        {
+          "errorCode": "resource_gone",
+          "retryClass": "never",
+          "httpStatus": 410
+        },
+        {
+          "errorCode": "stale_precondition",
+          "retryClass": "never",
+          "httpStatus": 412
+        },
+        {
+          "errorCode": "limit_exceeded",
+          "retryClass": "never",
+          "httpStatus": 413
+        },
+        {
+          "errorCode": "capacity_limited",
+          "retryClass": "same_request",
+          "httpStatus": 429
+        },
+        {
+          "errorCode": "service_unavailable",
+          "retryClass": "read_only",
+          "httpStatus": 503
+        }
+      ]
+    },
+    {
+      "operationId": "review_related_target_context_issue_v1",
+      "boundedContext": "review_executions",
+      "method": "POST",
+      "path": "/api/action/v2/review-related-target-context/issue",
+      "callerAuthority": "run_authorization",
+      "mutability": "read",
+      "naturalIdempotencyPreimage": [
+        "authorization_id",
+        "execution_id",
+        "work_slot_id"
+      ],
+      "semanticRetryClass": "read_only",
+      "transportAudience": "review_action_v2",
+      "defaultTimeoutMs": 10000,
+      "bodyLimitBytes": 32768,
+      "successStatuses": [200],
+      "statusMapping": [
+        {
+          "errorCode": "invalid_request",
+          "retryClass": "never",
+          "httpStatus": 400
+        },
+        {
+          "errorCode": "invalid_authentication",
+          "retryClass": "never",
+          "httpStatus": 401
+        },
+        {
+          "errorCode": "forbidden",
+          "retryClass": "never",
+          "httpStatus": 403
+        },
+        {
+          "errorCode": "capability_disabled",
+          "retryClass": "never",
+          "httpStatus": 403
+        },
+        {
+          "errorCode": "not_found",
+          "retryClass": "never",
+          "httpStatus": 404
+        },
+        {
+          "errorCode": "resource_gone",
+          "retryClass": "never",
+          "httpStatus": 410
+        },
+        {
+          "errorCode": "stale_precondition",
+          "retryClass": "never",
+          "httpStatus": 412
+        },
+        {
+          "errorCode": "limit_exceeded",
+          "retryClass": "never",
+          "httpStatus": 413
+        },
+        {
+          "errorCode": "capacity_limited",
+          "retryClass": "same_request",
+          "httpStatus": 429
+        },
+        {
+          "errorCode": "service_unavailable",
+          "retryClass": "read_only",
+          "httpStatus": 503
+        }
+      ]
+    },
+    {
+      "operationId": "review_related_target_evidence_readback_v1",
+      "boundedContext": "review_evidence",
+      "method": "POST",
+      "path": "/api/action/v2/review-related-target-evidence/readback",
+      "callerAuthority": "run_authorization",
+      "mutability": "read",
+      "naturalIdempotencyPreimage": [
+        "execution_id",
+        "work_slot_id",
+        "provider_invocation_key"
+      ],
+      "semanticRetryClass": "read_only",
+      "transportAudience": "review_action_v2",
+      "defaultTimeoutMs": 10000,
+      "bodyLimitBytes": 131072,
+      "successStatuses": [200],
       "statusMapping": [
         {
           "errorCode": "invalid_request",

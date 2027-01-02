@@ -10,6 +10,8 @@ import { AccountLimitsLine } from "../../features/limits/ui";
 import type { accountLimitsScope } from "../../features/limits/public";
 import {
   ChooseForReviewsLink,
+  AccountIconActions,
+  AccountMenuItem,
   bindingWorkspaceUse,
   WorkspaceUseLine,
   accountMenuItemClass,
@@ -24,6 +26,8 @@ import type {
   AccountsBootstrap,
 } from "../../application/account-views";
 import type { useAccountLifecycleActivities } from "../hooks/use-account-lifecycle-activities";
+import { AccountMetadataLine } from "../../../account-metadata/ui";
+import { ConnectionTableRow, ConnectionsTable } from "./connections-table";
 import { AccountIdentity } from "./account-identity";
 import { AccountStatusLine } from "./account-status-icon";
 
@@ -60,21 +64,21 @@ export function AccountGatewayOwnInventory({
   readonly renderStatus: (account: AccountView) => ReactNode;
   readonly detach: (account: AccountView) => void;
 }): React.ReactElement {
-  return (
-    <div className="divide-y divide-cyan-200/10">
-      {!accounts.length ? (
-        <p className="py-4 text-sm text-slate-400">
-          {personal
-            ? "No personal accounts on this page."
-            : "No workspace accounts on this page."}
-        </p>
-      ) : null}
+  return !accounts.length ? (
+    <p className="py-4 text-sm text-slate-400">
+      {personal
+        ? "No personal accounts on this page."
+        : "No workspace accounts on this page."}
+    </p>
+  ) : (
+    <ConnectionsTable
+      label={personal ? "Personal connections" : "Workspace connections"}
+    >
       {accounts.map((account) => (
-        <div
+        <ConnectionTableRow
           key={account.connectionId}
-          className="flex flex-wrap items-center justify-between gap-4 py-4"
-        >
-          <div className="min-w-0">
+          label={account.label}
+          account={
             <AccountIdentity
               label={account.label}
               profileLabel={account.profileLabel}
@@ -82,12 +86,18 @@ export function AccountGatewayOwnInventory({
               authKind={account.authKind}
               nativeCredential={account.nativeCredential}
               connection={account.connection}
+            />
+          }
+          details={
+            <AccountMetadataLine
               metadata={
                 lifecycleActivities.has(account.connectionId)
                   ? { status: "unknown", displayToken: "restricted" }
                   : account.metadata
               }
             />
+          }
+          limits={
             <AccountLimitsLine
               refresh={refreshAccountLimits}
               scope={limitsScope}
@@ -124,7 +134,9 @@ export function AccountGatewayOwnInventory({
                 account.state === "tombstoned"
               }
             />
-            <div className="mt-2 text-sm text-slate-300">
+          }
+          status={
+            <>
               <AccountStatusLine
                 {...connectionRowStatus({
                   account,
@@ -134,47 +146,57 @@ export function AccountGatewayOwnInventory({
                   pendingChange: account.binding?.fencePending,
                 })}
               />
-              {personal || neverConnected(account) ? null : (
-                <WorkspaceUseLine use={bindingWorkspaceUse(account.binding)} />
-              )}
-            </div>
-            <AccountConnectionWarning
-              account={account}
-              listed={accounts}
-              unsettled={
-                pageFailed || lifecycleActivities.has(account.connectionId)
-              }
-            />
-          </div>
-          <div className="space-y-2">
-            {!personal &&
-            account.binding?.state === "active" &&
-            !account.binding.fencePending ? (
-              <ChooseForReviewsLink workspaceId={workspaceId} />
-            ) : null}
-            {renderActions(account)}
-            {/* A host list (renderAccounts) owns removal from the
-                workspace for its rows; only this own list offers it. */}
-            {!personal && account.binding?.state === "active" ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className={accountMenuItemClass}
-                disabled={disabled}
-                title={
-                  disabled
-                    ? "Wait for the current refresh to finish."
-                    : undefined
+              <AccountConnectionWarning
+                account={account}
+                listed={accounts}
+                unsettled={
+                  pageFailed || lifecycleActivities.has(account.connectionId)
                 }
-                onClick={() => detach(account)}
-              >
-                {accountsCopy.detach}
-              </Button>
-            ) : null}
-          </div>
-          {renderStatus(account)}
-        </div>
+              />
+              {renderStatus(account)}
+            </>
+          }
+          access={
+            personal || neverConnected(account) ? null : (
+              <WorkspaceUseLine use={bindingWorkspaceUse(account.binding)} />
+            )
+          }
+          actions={
+            <>
+              {!personal &&
+              account.binding?.state === "active" &&
+              !account.binding.fencePending ? (
+                <ChooseForReviewsLink compact workspaceId={workspaceId} />
+              ) : null}
+              <AccountIconActions>
+                {renderActions(account)}
+                {/* A host list (renderAccounts) owns removal from the
+                workspace for its rows; only this own list offers it. */}
+                {!personal && account.binding?.state === "active" ? (
+                  <AccountMenuItem
+                    iconAction={{ kind: "remove", label: accountsCopy.detach }}
+                  >
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={accountMenuItemClass}
+                      disabled={disabled}
+                      title={
+                        disabled
+                          ? "Wait for the current refresh to finish."
+                          : undefined
+                      }
+                      onClick={() => detach(account)}
+                    >
+                      {accountsCopy.detach}
+                    </Button>
+                  </AccountMenuItem>
+                ) : null}
+              </AccountIconActions>
+            </>
+          }
+        />
       ))}
-    </div>
+    </ConnectionsTable>
   );
 }

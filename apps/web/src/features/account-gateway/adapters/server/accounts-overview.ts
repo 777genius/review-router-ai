@@ -172,6 +172,13 @@ export function createAccountsOverview(input: {
       request: { afterBindingId?: string; limit?: number } = {},
     ): Promise<AccountsResult<AccountsPage>> {
       const enrichment = createAccountInventoryEnrichment();
+      let stage:
+        | "authorize"
+        | "inventory"
+        | "projection"
+        | "enrichment"
+        | "reauthorize"
+        | "revalidate" = "authorize";
       try {
         const who = await input.authorize();
         const limit = request.limit ?? 25;
@@ -200,7 +207,9 @@ export function createAccountsOverview(input: {
           // The authenticated boundary is a position, not a live row. Revoke,
           // role loss or deletion must not strand authorized later pages.
         }
+        stage = "inventory";
         const candidates = await read(who, undefined, after, limit + 1);
+        stage = "projection";
         const scanned = candidates.slice(0, limit);
         const qualified = await input
           .loadProfiles?.(enrichment.read)
@@ -416,6 +425,7 @@ export function createAccountsOverview(input: {
             if (facts) account.usage = facts;
           }
         }
+        stage = "enrichment";
         const limited = input.limits
           ? await input.limits.page(pendingAccounts, {
               deadlineAt: enrichment.deadlineAt,
@@ -428,6 +438,7 @@ export function createAccountsOverview(input: {
               signal: enrichment.signal,
             })
           : limited;
+        stage = "reauthorize";
         const current = await input.authorize();
         if (
           current.userId !== who.userId ||
@@ -438,6 +449,7 @@ export function createAccountsOverview(input: {
         // Authorization is repeated after all remote reads with one revalidation
         // query, compared per row: current donor role and exact binding lifetime,
         // not just session.
+        stage = "revalidate";
         const liveRows = projections.length
           ? await read(
               who,
@@ -497,6 +509,7 @@ export function createAccountsOverview(input: {
           error.code === "workspace_forbidden"
         )
           return { status: "denied" };
+        console.warn("account_overview_unavailable", { stage });
         return { status: "unavailable" };
       } finally {
         enrichment.close();

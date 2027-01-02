@@ -31,22 +31,14 @@ const allowed: Readonly<
   token_created: "installing",
 };
 
-export type GitLabReusablePublisher = Readonly<{
-  attemptId: string;
-  accountId: string;
-  tokenId: string;
-  installationId: string;
-  phase: "completed" | "suspended";
-  /** Present only when this same project was renamed on GitLab. */
-  recordedFullName?: string | undefined;
-}>;
-export type GitLabPublisherRotationIdentity = GitLabPublisherResumeIdentity &
-  Readonly<{
-    attemptId: string;
-    accountId: string;
-    tokenId: string;
-    installationId: string;
-  }>;
+import type {
+  GitLabReusablePublisher,
+  GitLabPublisherRotationIdentity,
+} from "@reviewrouter/features-gitlab-integration";
+export type {
+  GitLabReusablePublisher,
+  GitLabPublisherRotationIdentity,
+} from "@reviewrouter/features-gitlab-integration";
 type PermissionReceipt = Readonly<{ id: string; version: string }>;
 export interface GitLabPublisherResumeJournal {
   capturePermissionReceipt(
@@ -351,13 +343,12 @@ export class PrismaGitLabPublisherJournal
       !row.tokenId
     )
       throw new Error("gitlab_project_setup_existing_or_repair_required");
-    const stored = await this.prisma.repositoryConnection.findUnique({
+    const stored = await this.prisma.repositoryConnection.findFirst({
       where: {
-        provider_externalRepositoryId_sourceBaseUrl: {
-          provider: "gitlab",
-          externalRepositoryId: input.projectId,
-          sourceBaseUrl: this.sourceBaseUrl,
-        },
+        retiredAt: null,
+        provider: "gitlab",
+        externalRepositoryId: input.projectId,
+        sourceBaseUrl: this.sourceBaseUrl,
       },
       select: {
         fullName: true,

@@ -1,4 +1,5 @@
 export * from "./domain/review-run-control-types";
+export * from "./domain/review-finding-pair-commitment";
 export * from "./domain/producer-release";
 export * from "./domain/review-agent-profile";
 export * from "./domain/scm-repository-identity";
@@ -6,6 +7,9 @@ export * from "./domain/review-mutation-authority";
 export * from "./domain/review-mutation-authority-proof";
 export * from "./domain/review-run-authorization";
 export * from "./domain/review-run-runtime-snapshot";
+export * from "./domain/review-run-runtime-snapshot-v6";
+export * from "./domain/review-run-runtime-snapshot-v7";
+export * from "./domain/related-target-release-attestation";
 export * from "./domain/native-provider-context";
 export * from "./domain/review-run-reviewer-identity";
 export * from "./application/ports/review-run-runtime-snapshot-port";

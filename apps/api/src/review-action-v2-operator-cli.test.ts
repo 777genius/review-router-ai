@@ -38,6 +38,8 @@ import {
   resolveImmutableRegistryProfileId,
   serializeOperatorCliJson,
   updateGlobalEmergencyControl,
+  updateRepositoryEmergencyControl,
+  updateWorkspaceEmergencyControl,
 } from "./review-action-v2-operator-cli";
 
 describe("review action v2 operator CLI", () => {
@@ -133,6 +135,37 @@ describe("review action v2 operator CLI", () => {
     expect(JSON.stringify(result)).not.toContain(credential);
     const directory = mkdtempSync(join(tmpdir(), "producer-cli-"));
     try {
+      const keyPath = join(directory, "key.pem");
+      writeFileSync(keyPath, "private-file-marker");
+      delete environment.GITHUB_APP_PRIVATE_KEY;
+      environment.GITHUB_APP_PRIVATE_KEY_FILE = keyPath;
+      expect(inspectEnvironment(environment).missing).not.toContain(
+        "GITHUB_APP_PRIVATE_KEY",
+      );
+      expect(JSON.stringify(inspectEnvironment(environment))).not.toContain(
+        "private-file-marker",
+      );
+      environment.GITHUB_APP_PRIVATE_KEY_FILE = join(directory, "missing-key");
+      expect(inspectEnvironment(environment).invalid).toContain(
+        "GITHUB_APP_PRIVATE_KEY_FILE",
+      );
+      environment.GITHUB_APP_PRIVATE_KEY_FILE = directory;
+      expect(inspectEnvironment(environment).invalid).toContain(
+        "GITHUB_APP_PRIVATE_KEY_FILE",
+      );
+      expect(JSON.stringify(inspectEnvironment(environment))).not.toContain(
+        directory,
+      );
+      environment.GITHUB_APP_PRIVATE_KEY_B64 = "existing-b64";
+      expect(inspectEnvironment(environment).invalid).not.toContain(
+        "GITHUB_APP_PRIVATE_KEY_FILE",
+      );
+      delete environment.GITHUB_APP_PRIVATE_KEY_B64;
+      delete environment.GITHUB_APP_PRIVATE_KEY_FILE;
+      expect(inspectEnvironment(environment).missing).toContain(
+        "GITHUB_APP_PRIVATE_KEY",
+      );
+      environment.GITHUB_APP_PRIVATE_KEY = "private-key";
       const path = join(directory, "registry.json");
       writeFileSync(path, "[]");
       delete environment.REVIEW_ROUTER_REVIEW_V2_PRODUCER_RELEASE_ATTESTATIONS_JSON;
@@ -360,6 +393,124 @@ describe("review action v2 operator CLI", () => {
         }),
       ).toThrow();
     }
+  });
+
+  it("binds related-target approval to an approved OCR binary", () => {
+    const binarySha256 = "a".repeat(64);
+    const agentProfiles = [
+      {
+        profileRef: "ocr-related",
+        agentKind: "ocr",
+        binarySha256,
+        packageVersion: "1.13.1-rr.7",
+        modelTransports: ["account_gateway"],
+        contextGateway: false,
+        cancellation: true,
+      },
+    ];
+    const relatedTargetProfile = {
+      extensionId: "related-target-context.v1",
+      canonicalizerDigest: "b".repeat(64),
+      binarySha256,
+    };
+    const candidate = {
+      ...releaseCandidate(),
+      agentProfiles,
+      relatedTargetProfile,
+    };
+    expect(parseReviewV2ReleaseBundleCandidate(candidate)).toEqual(candidate);
+    expect(() =>
+      parseReviewV2ReleaseBundleCandidate({
+        ...candidate,
+        relatedTargetProfile: {
+          ...relatedTargetProfile,
+          binarySha256: "c".repeat(64),
+        },
+      }),
+    ).toThrow("related_target_ocr_agent_not_attested");
+    expect(() =>
+      parseReviewV2ReleaseBundleCandidate({
+        ...candidate,
+        relatedTargetProfile: { ...relatedTargetProfile, extra: true },
+      }),
+    ).toThrow();
+    expect(
+      parseReviewV2ReleaseBundleCandidate({
+        ...candidate,
+        relatedTargetProfile: null,
+      }).relatedTargetProfile,
+    ).toBeNull();
+  });
+
+  it("binds each V2 related-target entry to its exact release agent", () => {
+    const codex = {
+      profileRef: "codex-managed",
+      agentKind: "codex",
+      binarySha256: "a".repeat(64),
+      packageVersion: "0.147.0",
+      modelTransports: ["account_gateway"],
+      contextGateway: true,
+      cancellation: true,
+    };
+    const ocr = {
+      profileRef: "ocr-managed",
+      agentKind: "ocr",
+      binarySha256: "b".repeat(64),
+      packageVersion: "1.13.1-rr.7",
+      modelTransports: ["account_gateway"],
+      contextGateway: false,
+      cancellation: true,
+    };
+    const relatedTargetProfile = {
+      version: 2,
+      agents: [
+        {
+          agentKind: "codex",
+          profileRef: codex.profileRef,
+          binarySha256: codex.binarySha256,
+          packageVersion: codex.packageVersion,
+          capabilityContract: "codex-related-target.v1",
+          capabilityDigest: "d".repeat(64),
+          manifestVersion: 3,
+          manifestExtensionId: "related-target-codex-context.v1",
+          manifestCanonicalizerDigest: "c".repeat(64),
+        },
+        {
+          agentKind: "ocr",
+          profileRef: ocr.profileRef,
+          binarySha256: ocr.binarySha256,
+          packageVersion: ocr.packageVersion,
+          capabilityContract: "ocr-related-target.v1",
+          capabilityDigest: "e".repeat(64),
+          manifestVersion: 2,
+          manifestExtensionId: "related-target-context.v1",
+          manifestCanonicalizerDigest: "f".repeat(64),
+        },
+      ],
+    };
+    const candidate = {
+      ...releaseCandidate(),
+      agentProfiles: [codex, ocr],
+      relatedTargetProfile,
+    };
+    expect(
+      parseReviewV2ReleaseBundleCandidate(candidate).relatedTargetProfile,
+    ).toEqual(relatedTargetProfile);
+    expect(() =>
+      parseReviewV2ReleaseBundleCandidate({
+        ...candidate,
+        agentProfiles: [{ ...codex, packageVersion: "0.148.0" }, ocr],
+      }),
+    ).toThrow("related_target_agent_not_attested");
+    expect(() =>
+      parseReviewV2ReleaseBundleCandidate({
+        ...candidate,
+        relatedTargetProfile: {
+          ...relatedTargetProfile,
+          agents: [...relatedTargetProfile.agents].reverse(),
+        },
+      }),
+    ).toThrow();
   });
 
   it("binds optional lifecycle approval without granting caller model settings", () => {
@@ -628,6 +779,87 @@ describe("review action v2 operator CLI", () => {
     expect(f.current()).toMatchObject({ version: 5, stopped: false });
   });
 
+  it.each(["workspace", "repository"] as const)(
+    "protects the %s emergency control against stale and racing operators",
+    async (kind) => {
+      const scope =
+        kind === "workspace"
+          ? {
+              scope: ReviewSafetyPolicyScope.Workspace,
+              workspaceId: "workspace",
+            }
+          : {
+              scope: ReviewSafetyPolicyScope.Repository,
+              workspaceId: "workspace",
+              repositoryConnectionId: "connection",
+              scmRepositoryIdentityId: "identity",
+            };
+      const target = {
+        repository: { fullName: "owner/repo" },
+        identity: {
+          currentWorkspaceId: "workspace",
+          currentRepositoryConnectionId: "connection",
+          scmRepositoryIdentityId: "identity",
+        },
+      } as unknown as Parameters<typeof updateRepositoryEmergencyControl>[1];
+      const apply = (
+        f: ReturnType<typeof globalEmergencyFixture>,
+        version?: number,
+      ) =>
+        kind === "workspace"
+          ? updateWorkspaceEmergencyControl(
+              f.runtime,
+              "workspace",
+              { stopped: false, reason: "open" },
+              version,
+            )
+          : updateRepositoryEmergencyControl(
+              f.runtime,
+              target,
+              { stopped: false, reason: "open" },
+              version,
+            );
+      const stale = globalEmergencyFixture(2);
+      await expect(apply(stale, 1)).rejects.toThrow(
+        `review_v2_${kind}_emergency_control_version_conflict`,
+      );
+      expect(stale.read).toHaveBeenCalledWith(scope);
+      expect(stale.write).not.toHaveBeenCalled();
+      const concurrent = globalEmergencyFixture(1, true);
+      await expect(apply(concurrent, 1)).rejects.toThrow(
+        `review_v2_${kind}_emergency_control_version_conflict`,
+      );
+      expect(concurrent.write).toHaveBeenCalledWith(
+        expect.objectContaining({ scope, expectedVersion: 1 }),
+      );
+      expect(concurrent.current()).toMatchObject({ version: 2, stopped: true });
+      const exact = globalEmergencyFixture(3);
+      expect((await apply(exact, 3)).status).toBe(
+        ReviewSafetyControlWriteStatus.Updated,
+      );
+      expect(exact.write).toHaveBeenCalledWith(
+        expect.objectContaining({ scope, expectedVersion: 3 }),
+      );
+      const missing = globalEmergencyFixture(0);
+      missing.read.mockResolvedValue(null as never);
+      await expect(apply(missing, 1)).rejects.toThrow(
+        `review_v2_${kind}_emergency_control_version_conflict`,
+      );
+      expect(missing.write).not.toHaveBeenCalled();
+      await apply(missing);
+      expect(missing.write).toHaveBeenCalledWith(
+        expect.objectContaining({ scope, expectedVersion: 0 }),
+      );
+      const legacy = globalEmergencyFixture(4);
+      expect((await apply(legacy)).status).toBe(
+        ReviewSafetyControlWriteStatus.Updated,
+      );
+      expect(legacy.write).toHaveBeenCalledWith(
+        expect.objectContaining({ scope, expectedVersion: 4 }),
+      );
+    },
+  );
+
   it("maps only explicit repository emergency transitions", () => {
     expect(
       reviewV2RepositoryEmergencyTransitionForCommand(
@@ -723,13 +955,15 @@ function globalEmergencyFixture(version: number, changeBeforeWrite = false) {
     };
     return { status: ReviewSafetyControlWriteStatus.Updated, control: current };
   });
+  const read = vi.fn(async () => ({ ...current }));
   return {
     current: () => current,
     write,
+    read,
     runtime: {
       repositories: {
         safetyControls: {
-          findReviewSafetyEmergencyControl: async () => ({ ...current }),
+          findReviewSafetyEmergencyControl: read,
         },
       },
       runControl: { safetyControls: { setReviewSafetyEmergencyStop: write } },

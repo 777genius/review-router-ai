@@ -100,6 +100,37 @@ describe("GitLab publication lifecycle inventory", () => {
       status: "unavailable",
     });
   });
+  it("bounds the combined streamed bytes across discussion pages", async () => {
+    const huge = "x".repeat(700_000);
+    const makeThread = (id: string, offset: number) => ({
+      id,
+      notes: [0, 1, 2].map((index) => ({
+        ...note,
+        id: offset + index,
+        body: huge,
+      })),
+    });
+    const readHead = vi.fn(async () => head);
+    const fetchImpl = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith("/user")) return Response.json({ id: 57 });
+      if (String(url).endsWith("&page=2"))
+        return Response.json([makeThread("d".repeat(40), 200)]);
+      return Response.json([makeThread("e".repeat(40), 100)], {
+        headers: { "x-next-page": "2" },
+      });
+    });
+    const adapter = new GitLabReviewPublicationLifecycleAdapter({
+      resolveTarget: async () => target,
+      resolveCurrentHead: readHead,
+      instance: gitLabDotCom(fetchImpl as typeof fetch),
+    });
+    await expect(adapter.resolve(scope)).resolves.toEqual({
+      status: "unavailable",
+    });
+    expect(readHead).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
   it("treats inaccessible custody as unavailable rather than a missing MR", async () => {
     const adapter = new GitLabReviewPublicationLifecycleAdapter({
       resolveTarget: async () => null,
@@ -184,7 +215,7 @@ describe("GitLab publication lifecycle inventory", () => {
     expect(JSON.stringify(result.observations)).not.toContain("private reply");
     expect(JSON.stringify(result.observations)).not.toContain(target.token);
   });
-  it("treats system activity in a bot discussion as relevant interaction", async () => {
+  it("retains system activity without treating it as a human reply", async () => {
     const system = {
       ...note,
       id: 102,
@@ -195,7 +226,9 @@ describe("GitLab publication lifecycle inventory", () => {
       first: [{ ...discussion, notes: [note, system] }],
     }).adapter.resolveForReview(scope);
     if (result.status !== "available") throw new Error();
-    expect(result.observations[0]?.hasHumanReply).toBe(true);
+    expect(result.observations[0]?.hasHumanReply).toBe(false);
+    expect(result.observations[0]?.threadCommentCount).toBe(2);
+    expect(result.targets[0]?.hasRelevantInteractionAfterParent).toBe(true);
   });
   it("ignores a human copying the bot marker and records a human reply as interaction", async () => {
     const human = { ...note, id: 102, author: { id: 88, username: "human" } };

@@ -39,6 +39,7 @@ import {
   ReviewRunAuthorizationUseCaseStatus,
   ReviewTrustDomain,
   type VerifiedScmRunIdentity,
+  type ReviewRunAuthorization,
 } from "@reviewrouter/features-review-run-control";
 import { createReviewRunControlTestKit } from "../../../packages/features/review-run-control/src/testing/review-run-control-test-kit";
 import { provisionV2AuthorizationContext } from "../../../packages/features/review-run-control/src/tests/fixtures";
@@ -358,6 +359,517 @@ describe("multi-reviewer immutable capture", () => {
       },
     };
   }
+  it("binds V4 lifecycle V2 to the primary reviewer dispatch without a singular capability", async () => {
+    const input = {
+      ...multiInput(),
+      providerVoteLanes: [
+        {
+          providerKind: ReviewProviderKind.Ocr,
+          providerVoteIdentityHash: "b".repeat(64),
+        },
+      ],
+    };
+    const source = new ProductionReviewRunRuntimeSnapshot(
+      {} as PrismaClient,
+      {
+        profiles: [
+          {
+            profileRef: gatewayProfileRef,
+            limits: {
+              requests: 9,
+              concurrency: 1,
+              requestBytes: 64000,
+              outputBytes: 20000,
+              tokens: 2048,
+            },
+          },
+        ],
+      },
+      undefined,
+      false,
+      "codex-default",
+      false,
+      {
+        profiles: [
+          {
+            profile: {
+              profileId: gatewayProfileRef,
+              protocol: "openai-responses",
+              authKinds: ["oauth"],
+              modelIds: ["mimo-v2-pro"],
+            },
+            outputTokens: 2048,
+          },
+        ],
+        ingressBytes: 32000,
+        requestTimeoutMs: 30000,
+      },
+    );
+    const captured = await source.capture(
+      {
+        ...input,
+        producerRelease: {
+          ...input.producerRelease,
+          relatedTargetProfile: {
+            extensionId: "related-target-context.v1",
+            canonicalizerDigest: "f".repeat(64),
+            binarySha256: ocrProfile.binarySha256,
+          },
+          modelDispatchProfile: {
+            ...unifiedDispatchProfile,
+            defaultAgentProfileRefs: {
+              ...unifiedDispatchProfile.defaultAgentProfileRefs,
+              account_gateway: ocrProfile.profileRef,
+            },
+          },
+          lifecycleVerificationProfile: {
+            extensionId: "lifecycle-verification.v1",
+            descriptorDigest: lifecycleVerificationDescriptorDigest,
+          },
+        },
+      },
+      readerFor(gatewayPolicyJson({ agentProfileRef: ocrProfile.profileRef })),
+    );
+    expect(captured).toMatchObject({
+      snapshotVersion: 4,
+      lifecycleVerificationCapability: {
+        extensionId: "lifecycle-verification.v2",
+      },
+    });
+    if (
+      !captured ||
+      "captureDenied" in captured ||
+      captured.snapshotVersion !== 4
+    )
+      throw new Error("v4_required");
+    expect(captured).not.toHaveProperty("modelDispatchCapability");
+    const primary =
+      captured.modelDispatchCapabilities![captured.primaryReviewerId]!;
+    expect(captured.lifecycleVerificationCapability).toMatchObject({
+      routeIdentityHash: primary.routeIdentityHash,
+      providerIndex: primary.providerIndex,
+      model: primary.model,
+    });
+    const { assertLifecycleVerificationWorkSlots } =
+      await import("./review-lifecycle-verification");
+    const { ReviewExecutionProviderKind, ReviewTaskKind } =
+      await import("@reviewrouter/features-review-executions");
+    const vote = captured.reviewers[0]!.providerVoteIdentityHash;
+    expect(() =>
+      assertLifecycleVerificationWorkSlots(
+        {
+          runtimeSnapshotCanonicalJson: canonicalJson(captured),
+          providerVoteLanes: [
+            {
+              providerKind: ReviewProviderKind.Ocr,
+              providerVoteIdentityHash: vote,
+            },
+          ],
+        },
+        [
+          {
+            workSlotId: "lifecycle",
+            taskKind: ReviewTaskKind.LifecycleRevalidation,
+            providerKind: ReviewExecutionProviderKind.Ocr,
+            providerVoteIdentityHash: vote,
+            attemptBudget: 1,
+            required: false,
+          },
+        ],
+      ),
+    ).not.toThrow();
+    const { createGitLabReviewRunGatewayRuntimeConfig } =
+      await import("./review-run-gateway-checkout");
+    const {
+      relatedTargetContextExtensionV1,
+      reviewActionV2PublishedSchemaDigest,
+    } = await import("@reviewrouter/protocol-review-action-v2");
+    const { lifecycleVerificationContract } =
+      await import("@reviewrouter/shared");
+    const {
+      ReviewRunAuthorizationTokenResolutionStatus,
+      reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey,
+    } = await import("@reviewrouter/features-review-run-control");
+    const authorization = {
+      ...identity,
+      authorizationId: "capture-checkout-auth",
+      version: 1,
+      maxExpiresAt: new Date(captured.deadline),
+      runtimeSnapshotCanonicalJson: canonicalJson(captured),
+    } as ReviewRunAuthorization;
+    const checkout = createGitLabReviewRunGatewayRuntimeConfig({
+      authorizations: {
+        resolveReviewRunAuthorizationToken: async () => ({
+          status: ReviewRunAuthorizationTokenResolutionStatus.Valid,
+          authorization,
+        }),
+      },
+      bindings: {
+        read: async () => ({ status: "live", binding: null }),
+        attach: async () => ({ status: "denied" }),
+      },
+      confirmAuthority: async () => true,
+      resolveRepository: async () => ({
+        projectId: "456",
+        repositoryConnectionId,
+        scmRepositoryIdentityId: identity.scmRepositoryIdentityId,
+      }),
+      readRelatedTargetRequirement: async () => true,
+      readRelatedTargetCapability: async () => ({
+        ...relatedTargetContextExtensionV1,
+        schemaDigest: reviewActionV2PublishedSchemaDigest,
+        producerReleaseId: captured.producer.producerReleaseId,
+        binarySha256: ocrProfile.binarySha256,
+      }),
+      readSelectedModelSettings: async () => ({
+        authorizationEpoch: 1,
+        settings: {
+          model: primary.model,
+          reasoning: { allowed: ["high"], default: "high" },
+        },
+      }),
+      maxInFlight: 4,
+      timeoutMs: 30000,
+    });
+    const issued = await checkout.issue(
+      "fixture-parent-token",
+      new AbortController().signal,
+    );
+    expect(
+      JSON.parse(
+        issued.runtimeEnv[
+          lifecycleVerificationContract.capabilityRuntimeEnvKey
+        ]!,
+      ),
+    ).toEqual(captured.lifecycleVerificationCapability);
+    expect(
+      JSON.parse(
+        issued.runtimeEnv[reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey]!,
+      ),
+    ).toEqual(captured.modelDispatchCapabilities);
+    expect(parseReviewRunRuntimeSnapshot(canonicalJson(captured))).toEqual(
+      captured,
+    );
+    expect(() =>
+      parseReviewRunRuntimeSnapshot(
+        canonicalJson({
+          ...captured,
+          lifecycleVerificationCapability: {
+            ...captured.lifecycleVerificationCapability!,
+            routeIdentityHash: "0".repeat(64),
+          },
+        }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parseReviewRunRuntimeSnapshot(
+        canonicalJson({ ...captured, modelDispatchCapability: primary }),
+      ),
+    ).toThrow();
+  });
+
+  it.each([false, true])(
+    "binds multi-reviewer lifecycle to the exact primary lane (mixed=%s)",
+    async (mixed) => {
+      const base = multiConfiguration(2);
+      const configuration = parseReviewConfigurationStrict({
+        ...base,
+        providers: base.providers.map((provider, index) => ({
+          ...provider,
+          agentProfileRef:
+            mixed && index === 1
+              ? codexDefaultProfile.profileRef
+              : ocrProfile.profileRef,
+        })),
+      });
+      const source = new ProductionReviewRunRuntimeSnapshot(
+        {} as PrismaClient,
+        {
+          profiles: [
+            {
+              profileRef: gatewayProfileRef,
+              limits: {
+                requests: 9,
+                concurrency: 2,
+                requestBytes: 64000,
+                outputBytes: 20000,
+                tokens: 2048,
+              },
+            },
+          ],
+        },
+        undefined,
+        false,
+        "codex-default",
+        false,
+        {
+          profiles: [
+            {
+              profile: {
+                profileId: gatewayProfileRef,
+                protocol: "openai-responses",
+                authKinds: ["oauth"],
+                modelIds: ["mimo-model-0", "mimo-model-1"],
+              },
+              outputTokens: 2048,
+            },
+          ],
+          ingressBytes: 32000,
+          requestTimeoutMs: 30000,
+        },
+      );
+      const input = multiInput();
+      const captured = await source.capture(
+        {
+          ...input,
+          providerVoteLanes: [
+            {
+              providerKind: ReviewProviderKind.Ocr,
+              providerVoteIdentityHash: "b".repeat(64),
+            },
+            ...(mixed
+              ? [
+                  {
+                    providerKind: ReviewProviderKind.Codex,
+                    providerVoteIdentityHash: "a".repeat(64),
+                  },
+                ]
+              : []),
+          ],
+          producerRelease: {
+            ...input.producerRelease,
+            relatedTargetProfile: {
+              extensionId: "related-target-context.v1",
+              canonicalizerDigest: "f".repeat(64),
+              binarySha256: ocrProfile.binarySha256,
+            },
+            modelDispatchProfile: {
+              ...unifiedDispatchProfile,
+              defaultAgentProfileRefs: {
+                ...unifiedDispatchProfile.defaultAgentProfileRefs,
+                account_gateway: ocrProfile.profileRef,
+              },
+            },
+            lifecycleVerificationProfile: {
+              extensionId: "lifecycle-verification.v1",
+              descriptorDigest: lifecycleVerificationDescriptorDigest,
+            },
+          },
+        },
+        readerFor(canonicalJson(configuration)),
+      );
+      expect(captured).toMatchObject({
+        snapshotVersion: 4,
+        reviewers: [
+          { agentProfile: { agentKind: "ocr" } },
+          { agentProfile: { agentKind: mixed ? "codex" : "ocr" } },
+        ],
+        lifecycleVerificationCapability: {
+          extensionId: "lifecycle-verification.v2",
+        },
+      });
+      if (
+        !captured ||
+        "captureDenied" in captured ||
+        captured.snapshotVersion !== 4
+      )
+        throw new Error("v4_required");
+      const primary =
+        captured.modelDispatchCapabilities![captured.primaryReviewerId]!;
+      const other =
+        captured.modelDispatchCapabilities![captured.reviewers[1]!.reviewerId]!;
+      expect(captured.lifecycleVerificationCapability).toMatchObject({
+        routeIdentityHash: primary.routeIdentityHash,
+      });
+      expect(() =>
+        parseReviewRunRuntimeSnapshot(
+          canonicalJson({
+            ...captured,
+            lifecycleVerificationCapability: {
+              ...captured.lifecycleVerificationCapability!,
+              routeIdentityHash: other.routeIdentityHash,
+            },
+          }),
+        ),
+      ).toThrow();
+      expect(parseReviewRunRuntimeSnapshot(canonicalJson(captured))).toEqual(
+        captured,
+      );
+      // Public V3 remains single-provider; only internal V4 validation sees a multi-provider configuration.
+      const {
+        reviewers,
+        allocations,
+        primaryReviewerId,
+        maxParallelReviewers,
+        inlineMinAgreement,
+        modelDispatchCapabilities,
+        lifecycleVerificationCapability,
+        ...common
+      } = captured;
+      const { allocationId, ...gateway } = allocations[0]!;
+      void primaryReviewerId;
+      void maxParallelReviewers;
+      void inlineMinAgreement;
+      void modelDispatchCapabilities;
+      void lifecycleVerificationCapability;
+      void allocationId;
+      expect(() =>
+        parseReviewRunRuntimeSnapshot(
+          canonicalJson({
+            ...common,
+            snapshotVersion: 3,
+            agent: reviewers[0]!.agentProfile,
+            agentProfileDigest: reviewers[0]!.agentProfileDigest,
+            gateway: { ...gateway, providerIndex: 0 },
+            modelDispatchCapability: primary,
+          }),
+        ),
+      ).toThrow();
+    },
+  );
+
+  it("captures one reviewer as V4 only for a related-target release", async () => {
+    const base = multiInput();
+    const input = {
+      ...base,
+      providerVoteLanes: [
+        {
+          providerKind: ReviewProviderKind.Ocr,
+          providerVoteIdentityHash: "b".repeat(64),
+        },
+      ],
+    };
+    const reader = readerFor(
+      gatewayPolicyJson({ agentProfileRef: ocrProfile.profileRef }),
+    );
+    const legacy = await snapshotSource().capture(input, reader);
+    expect(legacy).toMatchObject({ snapshotVersion: 3 });
+    const relatedTargetProfile = {
+      extensionId: "related-target-context.v1" as const,
+      canonicalizerDigest: "f".repeat(64),
+      binarySha256: ocrProfile.binarySha256,
+    };
+    const modelDispatchProfile = {
+      ...unifiedDispatchProfile,
+      defaultAgentProfileRefs: {
+        ...unifiedDispatchProfile.defaultAgentProfileRefs,
+        account_gateway: ocrProfile.profileRef,
+      },
+    };
+    const source = snapshotSource();
+    const captured = await source.capture(
+      {
+        ...input,
+        producerRelease: {
+          ...input.producerRelease,
+          relatedTargetProfile,
+          modelDispatchProfile,
+        },
+      },
+      reader,
+    );
+    expect(captured).toMatchObject({
+      snapshotVersion: 4,
+      reviewers: [{ providerIndex: 0, agentProfile: { agentKind: "ocr" } }],
+      maxParallelReviewers: 1,
+    });
+    if (
+      !captured ||
+      "captureDenied" in captured ||
+      captured.snapshotVersion !== 4
+    )
+      throw new Error("r01_v4_capture_required");
+    const [reviewer] = captured.reviewers;
+    expect(
+      captured.modelDispatchCapabilities?.[reviewer!.reviewerId],
+    ).toMatchObject({
+      providerIndex: 0,
+      model: reviewer!.requestedModel,
+      transport: "account_gateway",
+    });
+    const release = {
+      ...input.producerRelease,
+      state: "registered",
+      agentProfilesJson: canonicalJson(agentProfiles),
+      relatedTargetProfile,
+      modelDispatchProfile,
+    };
+    const liveReader = {
+      ...reader,
+      producerRelease: { findUnique: async () => release },
+    } as unknown as NonNullable<Parameters<typeof source.isLive>[1]>;
+    expect(
+      await source.isLive(
+        { snapshot: captured, identity, now: new Date() },
+        liveReader,
+      ),
+    ).toBe(true);
+    const tampered = structuredClone(captured);
+    const cap = tampered.modelDispatchCapabilities![reviewer!.reviewerId]!;
+    const changed = {
+      ...tampered,
+      modelDispatchCapabilities: {
+        ...tampered.modelDispatchCapabilities,
+        [reviewer!.reviewerId]: { ...cap, routeIdentityHash: "0".repeat(64) },
+      },
+    };
+    expect(
+      await source.isLive(
+        { snapshot: changed, identity, now: new Date() },
+        liveReader,
+      ),
+    ).toBe(false);
+  });
+  it("captures a distinct attested dispatch route for every R01 reviewer", async () => {
+    const input = multiInput();
+    const result = await snapshotSource().capture(
+      {
+        ...input,
+        providerVoteLanes: [
+          {
+            providerKind: ReviewProviderKind.Ocr,
+            providerVoteIdentityHash: "b".repeat(64),
+          },
+        ],
+        producerRelease: {
+          ...input.producerRelease,
+          agentProfiles: parseReviewAgentProfiles([
+            codexDefaultProfile,
+            providerApiOnlyProfile,
+            { ...ocrProfile, reviewSkillsVersion: 1 },
+          ]),
+          relatedTargetProfile: {
+            extensionId: "related-target-context.v1",
+            canonicalizerDigest: "f".repeat(64),
+            binarySha256: ocrProfile.binarySha256,
+          },
+          modelDispatchProfile: {
+            ...unifiedDispatchProfile,
+            defaultAgentProfileRefs: {
+              ...unifiedDispatchProfile.defaultAgentProfileRefs,
+              account_gateway: ocrProfile.profileRef,
+            },
+          },
+        },
+      },
+      readerFor(canonicalJson(multiConfiguration())),
+    );
+    if (!result || "captureDenied" in result || result.snapshotVersion !== 4)
+      throw new Error("r01_v4_capture_required");
+    const map = result.modelDispatchCapabilities;
+    expect(map && Object.keys(map).sort()).toEqual(
+      result.reviewers.map((row) => row.reviewerId).sort(),
+    );
+    expect(
+      new Set(Object.values(map!).map((cap) => cap.routeIdentityHash)).size,
+    ).toBe(2);
+    for (const reviewer of result.reviewers)
+      expect(map![reviewer.reviewerId]).toMatchObject({
+        providerIndex: reviewer.providerIndex,
+        model: reviewer.requestedModel,
+        transport: "account_gateway",
+      });
+  });
   it("captures two exact models/settings under one shared finite allocation", async () => {
     const config = multiConfiguration();
     const result = await snapshotSource().capture(
@@ -937,7 +1449,7 @@ describe("one prepared route for discovery and verification", () => {
                 concurrency: 1,
                 requestBytes: 64000,
                 outputBytes: 20000,
-                tokens: 4096,
+                tokens: Math.min(2048, options.outputTokens ?? 2048),
               },
             },
           ],
@@ -1014,11 +1526,9 @@ describe("one prepared route for discovery and verification", () => {
     });
 
     it.each([
-      ["wrong profile", { qualifiedProfileId: "foreign-profile" }],
       ["wrong protocol", { protocol: "chat-completions" }],
       ["wrong authentication kind", { authKinds: ["oauth"] }],
       ["missing authentication declaration", { authKinds: [] }],
-      ["missing qualification", { qualificationCount: 0 }],
       ["insufficient output bound", { outputTokens: 1023 }],
     ] as const)(
       "keeps discovery but no verifier for %s",
@@ -1033,17 +1543,18 @@ describe("one prepared route for discovery and verification", () => {
       },
     );
 
-    it("does not choose between duplicate qualifications", async () => {
-      const captured = await captureDynamic({ qualificationCount: 2 });
-      expect(captured).not.toHaveProperty("captureDenied");
-      expect(captured).toHaveProperty(
-        "lifecycleVerificationUnavailableReason",
-        version === 1
-          ? "verification_configuration_invalid"
-          : "verification_unavailable",
-      );
-      expect(captured).not.toHaveProperty("lifecycleVerificationCapability");
-    });
+    it.each([
+      { qualifiedProfileId: "foreign-profile" },
+      { qualificationCount: 0 },
+      { qualificationCount: 2 },
+    ])(
+      "rejects a missing or ambiguous relay qualification",
+      async (options) => {
+        expect(await captureDynamic(options)).toEqual({
+          captureDenied: "gateway_profile_unapproved",
+        });
+      },
+    );
   });
 
   it.each([
@@ -1721,6 +2232,24 @@ describe("direct OpenRouter admission", () => {
         parseReviewConfigurationStrict(config),
       ),
     });
+    // A newer related-target release must never silently select legacy V3
+    // direct execution, while the old direct release above remains valid.
+    await expect(
+      snapshotSource().capture(
+        {
+          ...input,
+          producerRelease: {
+            ...input.producerRelease,
+            relatedTargetProfile: {
+              extensionId: "related-target-context.v1" as const,
+              canonicalizerDigest: "f".repeat(64),
+              binarySha256: directCodexProfile.binarySha256,
+            },
+          },
+        },
+        readerFor(canonicalJson(parseReviewConfigurationStrict(config))),
+      ),
+    ).resolves.toEqual({ captureDenied: "agent_profile_incompatible" });
     expect(() =>
       parseReviewConfigurationStrict({
         ...config,
@@ -1760,7 +2289,7 @@ describe("lifecycle verification capture", () => {
       outputTokens: 2048,
     },
   ];
-  function source(qualification = qualified) {
+  function source(qualification = qualified, runTokens?: number) {
     return new ProductionReviewRunRuntimeSnapshot(
       {} as PrismaClient,
       {
@@ -1772,7 +2301,9 @@ describe("lifecycle verification capture", () => {
               concurrency: 1,
               requestBytes: 64000,
               outputBytes: 20000,
-              tokens: 4096,
+              tokens:
+                runTokens ??
+                Math.min(2048, qualification[0]?.outputTokens ?? 2048),
             },
           },
         ],
@@ -1784,6 +2315,30 @@ describe("lifecycle verification capture", () => {
       { profiles: qualification, ingressBytes: 32000, requestTimeoutMs: 30000 },
     );
   }
+  it.each([[], [qualified[0]!, qualified[0]!]])(
+    "rejects an absent or duplicate static relay profile",
+    async (...qualification) => {
+      expect(
+        await source(qualification).capture(
+          captureInput(),
+          readerFor(gatewayPolicyJson({})),
+        ),
+      ).toEqual({ captureDenied: "gateway_profile_unapproved" });
+    },
+  );
+  it("rejects an allowance above the static relay output bound before admission", async () => {
+    const reader = readerFor(gatewayPolicyJson({}));
+    expect(
+      await source(qualified, 2049).capture(captureInput(), reader),
+    ).toEqual({
+      captureDenied: "gateway_profile_unapproved",
+    });
+    expect(
+      await source(qualified, 2048).capture(captureInput(), reader),
+    ).toMatchObject({
+      gateway: { limits: { tokens: 2048 } },
+    });
+  });
   it("captures the saved model and lower qualified bounds without partitioning R", async () => {
     const captured = await source().capture(
       {
@@ -1866,7 +2421,7 @@ describe("lifecycle verification capture", () => {
                 concurrency: 1,
                 requestBytes: 64000,
                 outputBytes: 20000,
-                tokens: 4096,
+                tokens: 2048,
               },
             },
           ],
@@ -1924,7 +2479,6 @@ describe("lifecycle verification capture", () => {
       );
     });
     it.each([
-      ["wrong profile", { qualifiedProfileId: "foreign-profile" }],
       ["wrong protocol", { protocol: "chat-completions" }],
       ["wrong authentication kind", { authKinds: ["oauth"] }],
       ["missing authentication declaration", { authKinds: [] }],
@@ -1988,7 +2542,6 @@ describe("lifecycle verification capture", () => {
         qualified,
         "verification_configuration_invalid",
       ],
-      [profile, [], "verification_unavailable"],
       [
         profile,
         [{ ...qualified[0]!, outputTokens: 1023 }],
@@ -2053,7 +2606,16 @@ describe("server scoped Gateway request ceilings", () => {
       "codex-default",
       false,
       {
-        profiles: [],
+        profiles: [
+          {
+            profile: {
+              profileId: gatewayProfileRef,
+              protocol: "openai-responses",
+              modelIds: ["mimo-v2-pro"],
+            },
+            outputTokens: 4096,
+          },
+        ],
         ingressBytes: 98304,
         requestTimeoutMs: 60000,
         requestCaps: rules,
@@ -2497,11 +3059,53 @@ describe("native discovery admission ownership", () => {
       unavailable() {
         observation = undefined;
       },
-      refresh() {
-        observation = { policy, expiresAt: now + 30_000 };
+      refresh(outputTokens = 4096, profileCount = 1) {
+        observation = {
+          policy: {
+            ...policy,
+            profiles: Array.from({ length: profileCount }, () => ({
+              ...policy.profiles[0]!,
+              outputTokens,
+            })),
+          },
+          expiresAt: now + 30_000,
+        };
       },
     };
   }
+
+  it.each([0, 2])(
+    "rejects %i native qualifications after refresh",
+    async (profileCount) => {
+      const f = fixture();
+      await f.capture("admission-before-refresh");
+      f.at(30_000);
+      f.refresh(4096, profileCount);
+      expect(
+        await f.runtime.capture({
+          ...captureInput(),
+          admissionId: "admission-after-refresh",
+        }),
+      ).toEqual({ captureDenied: "gateway_profile_unapproved" });
+    },
+  );
+
+  it("checks the refreshed native output bound before admitting a new run", async () => {
+    const f = fixture();
+    const first = await f.capture("admission-before-refresh");
+    f.at(30_000);
+    f.refresh(127);
+    expect(f.runtime.isAdmissionFresh(first)).toBe(false);
+    expect(
+      await f.runtime.capture({
+        ...captureInput(),
+        admissionId: "admission-after-refresh",
+      }),
+    ).toEqual({ captureDenied: "gateway_profile_unapproved" });
+    f.refresh(128);
+    const recovered = await f.capture("admission-after-recovery");
+    expect(f.runtime.isAdmissionFresh(recovered)).toBe(true);
+  });
 
   it("pins concurrent candidates to their own observation and never revives an old candidate with an identical catalog", async () => {
     const f = fixture();

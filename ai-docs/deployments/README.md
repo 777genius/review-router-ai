@@ -1,6 +1,8 @@
 # Deployment tasks
 
-[Automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md) — pending Web rollout and verification.
+[Managed SCM reviews and self-managed GitLab registration](2026-12-26-scm-managed-reviews.md) — implementation and live E2E qualification in progress; production pending.
+
+[Automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md) — Web revision installed; automatic collection and browser verification pending.
 
 [SEO guides and GA4 landing measurement](2026-12-27-seo-ga4.md) — historical consent-based record; consent steps superseded by [automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md).
 
@@ -411,6 +413,8 @@ User-declined legacy Statistics/DL backfill, separate GitLab, owner-SKIPPED Anth
 The final NVIDIA profile/API configuration window ungated at `2026-11-15T01:50:12.132Z` (admission 142.293 seconds/full 106.377 seconds). Catalog/capabilities expose the old seven plus NVIDIA; API policy preserves its old three/defaults plus NVIDIA. Service config `49ba7d0e…`, bootstrap `b3f0c8f4…`; same signed image/source/FILE 66, no migration, production NVIDIA account or model call. [Full recovery/availability evidence](2026-11-14-producer-registry-file.md#final-nvidia-availability-and-native-98-recovery) records the refused 128-vs-640 candidate, premature proxy restoration and real outage, native 98's 64-receipt count-cap repair, all retained state and rollback limitation. The bounded PR 35 semantic reply and complete Usage stands remain the live model qualification; no production inference is claimed.
 
 ## Task index
+
+[GitLab repository transfer](2026-12-27-gitlab-repository-transfer.md) - R05, migrations 000207 and 000208 and optional operator cutover. Staging `pending`, production `pending`.
 
 [Progress comment removal](2026-12-20-progress-comment-removal.md) - a finished review deletes the GitHub progress comment; failed or cancelled reviews get a separate outcome notice. Worker-only ordinary rollout; staging `pending`; production `installed` (RR `2372422a`, 2026-12-20), feature acceptance unverified. No migration or configuration.
 

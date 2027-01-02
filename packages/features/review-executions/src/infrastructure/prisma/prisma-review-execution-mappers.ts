@@ -29,6 +29,7 @@ import {
   ReviewObservationAttachmentKind,
   ReviewTaskKind,
   ReviewWorkSlotState,
+  validateReviewAssignmentManifest,
   type FinalizedReviewProjectionArtifact,
   type ReviewExecution,
   type ReviewExecutionObservationRef,
@@ -206,7 +207,33 @@ export function streamToDomain(record: StreamRecord): ReviewExecutionStream {
 export function executionToDomain(
   record: ExecutionRecord,
   workSlots: readonly WorkSlotRecord[],
+  options?: Readonly<{ allowStagedPairV3: true }>,
 ): ReviewExecution {
+  const allowPair =
+    options?.allowStagedPairV3 === true &&
+    record.assignmentManifestVersion === 3;
+  if (record.assignmentManifestVersion === 3 && !allowPair)
+    throw new Error("review_execution_pair_v3_not_enabled");
+  if (options?.allowStagedPairV3 && !allowPair)
+    throw new Error("review_execution_pair_v3_required");
+  if (allowPair) {
+    const manifest = validateReviewAssignmentManifest(
+      record.assignmentManifestJson,
+      workSlots.map((slot) => slot.workSlotId),
+    );
+    const pairSlots = workSlots.filter(
+      (slot) => slot.taskKind === PrismaTaskKind.finding_pair_verification,
+    );
+    if (
+      manifest.manifestVersion !== 3 ||
+      !manifest.pairPlan ||
+      pairSlots.length !== 1 ||
+      pairSlots[0]?.workSlotId !== manifest.pairPlan.assignment.workSlotId ||
+      pairSlots[0]?.required ||
+      pairSlots[0]?.attemptBudget !== 1
+    )
+      throw new Error("review_execution_pair_v3_invalid");
+  }
   return {
     executionId: record.executionId,
     historyRootRequestId: record.historyRootRequestId,
@@ -229,7 +256,8 @@ export function executionToDomain(
     planHash: record.planHash,
     assignmentManifestVersion:
       record.assignmentManifestVersion === 1 ||
-      record.assignmentManifestVersion === 2
+      record.assignmentManifestVersion === 2 ||
+      (allowPair && record.assignmentManifestVersion === 3)
         ? record.assignmentManifestVersion
         : null,
     assignmentManifestHash: record.assignmentManifestHash,
@@ -240,7 +268,9 @@ export function executionToDomain(
     protocolLimitsProfileId: record.protocolLimitsProfileId,
     sourceRunId: record.sourceRunId,
     sourceRunAttempt: record.sourceRunAttempt,
-    workSlots: Object.freeze(workSlots.map(workSlotToDomain)),
+    workSlots: Object.freeze(
+      workSlots.map((slot) => workSlotToDomain(slot, allowPair)),
+    ),
     finalizedArtifactId: record.finalizedArtifactId,
     supersededByExecutionId: record.supersededByExecutionId,
     createdAt: new Date(record.createdAt),
@@ -253,6 +283,15 @@ export function executionToDomain(
     executionDeadlineAt: new Date(record.executionDeadlineAt),
     retainUntil: new Date(record.retainUntil),
   };
+}
+
+/** Only use after the caller has validated the complete frozen V3 plan and
+ * current V7 authority under the same transaction. This grants no admission. */
+export function stagedPairExecutionV3ToDomain(
+  record: ExecutionRecord,
+  slots: readonly WorkSlotRecord[],
+): ReviewExecution {
+  return executionToDomain(record, slots, { allowStagedPairV3: true });
 }
 
 export function leaseToDomain(record: LeaseRecord): ReviewInvocationLease {
@@ -734,6 +773,8 @@ export function taskKindToPrisma(value: ReviewTaskKind): PrismaTaskKind {
       return PrismaTaskKind.finding_discovery;
     case ReviewTaskKind.LifecycleRevalidation:
       return PrismaTaskKind.lifecycle_revalidation;
+    case ReviewTaskKind.FindingPairVerification:
+      throw new Error("review_pair_verification_not_enabled");
   }
 }
 
@@ -791,10 +832,13 @@ export function coverageStateToPrisma(
   }
 }
 
-function workSlotToDomain(record: WorkSlotRecord): ReviewWorkSlot {
+function workSlotToDomain(
+  record: WorkSlotRecord,
+  allowPair = false,
+): ReviewWorkSlot {
   return {
     workSlotId: record.workSlotId,
-    taskKind: taskKindFromPrisma(record.taskKind),
+    taskKind: taskKindFromPrisma(record.taskKind, allowPair),
     providerKind: providerKindFromPrisma(record.providerKind),
     providerVoteIdentityHash: record.providerVoteIdentityHash,
     shardKey: record.shardKey,
@@ -943,7 +987,10 @@ function providerKindFromPrisma(
   }
 }
 
-function taskKindFromPrisma(value: PrismaTaskKind): ReviewTaskKind {
+function taskKindFromPrisma(
+  value: PrismaTaskKind,
+  allowPair = false,
+): ReviewTaskKind {
   switch (value) {
     case PrismaTaskKind.pr_description:
       return ReviewTaskKind.PrDescription;
@@ -951,6 +998,9 @@ function taskKindFromPrisma(value: PrismaTaskKind): ReviewTaskKind {
       return ReviewTaskKind.FindingDiscovery;
     case PrismaTaskKind.lifecycle_revalidation:
       return ReviewTaskKind.LifecycleRevalidation;
+    case PrismaTaskKind.finding_pair_verification:
+      if (allowPair) return ReviewTaskKind.FindingPairVerification;
+      throw new Error("review_execution_task_kind_not_supported");
     case PrismaTaskKind.code_review:
     case PrismaTaskKind.finding_revalidation:
     case PrismaTaskKind.conflict_review:

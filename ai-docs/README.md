@@ -10,6 +10,8 @@ Proposed central identity integration: [Unified Identity login and separate SCM 
 
 Current GitLab account onboarding work: [GitLab account connections and provider-neutral onboarding](./plans/2026-12-13-gitlab-account-connections.md) — token-free user UX, separate consent/custody and review authority, staged qualification.
 
+The [GitHub and GitLab onboarding and managed reviews plan](./plans/2026-12-26-scm-onboarding-and-managed-reviews.md) covers effective AI settings, repository permissions, self-managed OAuth registration, Basic migration, and end-to-end checks before final CI.
+
 Planning review evidence: [Identity integration review record](./plans/2026-11-26-unified-identity-review.md).
 
 Product ideas: [PR assessments and explanation workflow](./product/11-pr-assessment-and-explainer-ideas.md) — scope alignment, avoidable complexity, deterministic evidence, model-quality evaluation and Martian Explainer references. Recorded for evaluation; not an accepted implementation plan.

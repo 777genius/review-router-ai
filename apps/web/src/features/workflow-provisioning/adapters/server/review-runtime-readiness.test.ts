@@ -310,6 +310,7 @@ describe("dashboard registered runtime source", () => {
   );
   const env = {
     REVIEW_ROUTER_ACTION_REF: `777genius/review-router@${current}`,
+    REVIEW_ROUTER_ACCOUNT_GATEWAY_ACTION_REF: `777genius/review-router@${current}`,
     REVIEW_ROUTER_CODEX_ROTATING_ACTION_REF: `777genius/review-router@${current}`,
     REVIEW_ROUTER_HOSTED_POOL_ACTION_TAG: "v1.99.0",
     REVIEW_ROUTER_HOSTED_POOL_ACTION_SHA: current,
@@ -388,6 +389,7 @@ describe("dashboard registered runtime source", () => {
     });
     expect(available?.get(current)?.provisioningTransports).toEqual([
       "runner_local_anthropic",
+      "account_gateway",
     ]);
     expect(
       installedReviewRuntimeCompatibility({

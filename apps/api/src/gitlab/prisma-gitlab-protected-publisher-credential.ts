@@ -50,7 +50,7 @@ export class PrismaGitLabProtectedPublisherCredentialReader {
         AND a."baseSha" = i."baseSha" AND a."mergeBaseSha" = i."mergeBaseSha"
       WHERE i."requestId" = ${input.requestId} AND i."supersededByRequestId" IS NULL
         AND i."sourceRunId" ~ '^[1-9][0-9]*$' AND i."headSha" ~ '^[a-f0-9]{40}$' AND i."pullRequestNumber" > 0
-        AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${input.sourceBaseUrl} AND r."selected" AND NOT r."archived"
+        AND r."retiredAt" IS NULL AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${input.sourceBaseUrl} AND r."selected" AND NOT r."archived"
         AND g."status" = 'active' AND p."phase" = 'completed' AND p."accountId" = ${input.accountId}
         AND u."status" = 'active' AND u."scope" = 'api' AND u."sourceBaseUrl" = r."sourceBaseUrl"
         AND u."accessTokenExpiresAt" > clock_timestamp() AND c."expiresAt" > clock_timestamp()

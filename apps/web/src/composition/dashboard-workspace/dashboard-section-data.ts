@@ -1,5 +1,6 @@
 import {
   inspectConfiguredRuntimeMigrationTarget,
+  resolveWorkflowPublicApiUrl,
   readDashboardRuntimeReleases,
 } from "../../features/workflow-provisioning/server";
 import {
@@ -65,6 +66,8 @@ import type { ProviderListView } from "../../features/provider-setup/public";
 import { loadHostedPoolDashboardView } from "../../features/hosted-account-pool/server";
 import type { DashboardWorkspaceSummary } from "../../features/source-connections/public";
 import { dashboardProviderProfiles } from "../../features/provider-catalog/server";
+import { presentGitLabReview } from "../../features/source-connections/public";
+import { readGitLabReviewEvidence } from "../../features/source-connections/server";
 import {
   type DashboardWorkspaceData,
   repositoryEffectiveConfigs,
@@ -166,15 +169,17 @@ export async function loadDashboardSectionData(
     : repositories.filter((repository) =>
         repositoryAccess.repositoryIds.has(repository.id),
       );
-  const visibleRepositories = needsReadiness
-    ? await projectGitLabManagedRepositoryStatus(
-        prisma,
-        workspace.id,
-        allowedRepositories,
-        readSupportedGitLabRuntimeImages(process.env),
-        signedInActor?.userId ?? null,
-      )
-    : allowedRepositories;
+  const visibleRepositories: DashboardWorkspaceData["repositories"] =
+    needsReadiness
+      ? await projectGitLabManagedRepositoryStatus(
+          prisma,
+          workspace.id,
+          allowedRepositories,
+          readSupportedGitLabRuntimeImages(process.env),
+          signedInActor?.userId ?? null,
+          resolveWorkflowPublicApiUrl(),
+        )
+      : allowedRepositories;
   const visibleRepositoryIds = new Set(
     visibleRepositories.map((repository) => repository.id),
   );
@@ -325,6 +330,37 @@ export async function loadDashboardSectionData(
       })
     : new Map<string, GatewayReviewV2RepositoryReadiness>();
 
+  const gitLabEvidence =
+    needsReadiness && policies
+      ? await readGitLabReviewEvidence({
+          prisma,
+          workspaceId: workspace.id,
+          repositories: visibleRepositories,
+          configurations: policies.repositories,
+        }).catch(() => null)
+      : new Map();
+  const presentedRepositories = visibleRepositories.map((repository) => {
+    if (
+      repository.provider !== "gitlab" ||
+      !("gitLabReviewSetupStatus" in repository)
+    )
+      return repository;
+    const status = repository.gitLabReviewSetupStatus;
+    if (!status) return repository;
+    const evidence = gitLabEvidence?.get(repository.id);
+    return {
+      ...repository,
+      gitLabReviewPresentation: presentGitLabReview({
+        setupStatus: status,
+        setupIssue: repository.gitLabReviewPresentation?.setupIssue,
+        configurationReady: undefined,
+        latestSuccess: evidence?.latestSuccess,
+        latestRun: evidence?.latestRun,
+        evidenceUnavailable: gitLabEvidence === null,
+      }),
+    };
+  });
+
   const auditEvents =
     section === "diagnostics" && hasWorkspaceWideAccess
       ? ((
@@ -392,7 +428,7 @@ export async function loadDashboardSectionData(
         : hasWorkspaceWideAccess
           ? repositories.length
           : visibleRepositories.length,
-    repositories: visibleRepositories,
+    repositories: presentedRepositories,
     provisioning,
     providerSetup,
     gatewayReadiness,

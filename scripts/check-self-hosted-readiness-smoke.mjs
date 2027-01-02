@@ -144,6 +144,7 @@ const baseEnv = {
     producerReleaseAttestations,
   REVIEW_ROUTER_REVIEW_V2_PROVIDER_VOTE_LANES_JSON: JSON.stringify([
     { providerKind: "codex", providerVoteIdentityHash: "6".repeat(64) },
+    { providerKind: "ocr", providerVoteIdentityHash: "a".repeat(64) },
   ]),
   REVIEW_ROUTER_REVIEW_V2_PROJECTION_POLICY_VERSION:
     "review-projection-policy.v5-t0",

@@ -7,6 +7,8 @@ import {
   parseLifecycleVerificationReleaseProfile,
 } from "./review-lifecycle-release-profile.ts";
 import { bindModelDispatchReleaseProfile } from "./review-model-dispatch-release-profile.ts";
+import { relatedTargetContextExtensionV1 } from "../../packages/protocol-review-action-v2/src/generated/provider-invocation-manifest-v2.ts";
+import { relatedTargetCodexContextExtensionV1 } from "../../packages/protocol-review-action-v2/src/generated/provider-invocation-manifest-v3.ts";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { posix as posixPath } from "node:path";
@@ -273,18 +275,57 @@ export function parseProtocolGenerationManifest(raw) {
     );
   }
   let prDescriptionProfile;
+  let relatedTargetProfile;
+  let relatedTargetCodexProfile;
   if (Object.hasOwn(value, "auxiliaryExtensions")) {
     const extensions = value.auxiliaryExtensions;
-    if (!Array.isArray(extensions) || extensions.length > 1) {
+    if (!Array.isArray(extensions) || extensions.length > 3) {
       throw new Error(
         "manifest.json.auxiliaryExtensions must be a bounded extension array",
       );
     }
-    if (extensions.length === 1) {
-      prDescriptionProfile = parsePrDescriptionReleaseProfile(
-        extensions[0],
-        "manifest.json.auxiliaryExtensions[0]",
-      );
+    for (const [index, extension] of extensions.entries()) {
+      const label = `manifest.json.auxiliaryExtensions[${index}]`;
+      if (extension?.extensionId === "pr-description.v1") {
+        if (prDescriptionProfile !== undefined)
+          throw new Error(`${label} is duplicated`);
+        prDescriptionProfile = parsePrDescriptionReleaseProfile(
+          extension,
+          label,
+        );
+      } else if (extension?.extensionId === "related-target-context.v1") {
+        if (relatedTargetProfile !== undefined)
+          throw new Error(`${label} is duplicated`);
+        assertExactKeys(
+          extension,
+          ["extensionId", "canonicalizerDigest"],
+          label,
+        );
+        relatedTargetProfile = Object.freeze({
+          extensionId: extension.extensionId,
+          canonicalizerDigest: assertSha256Digest(
+            extension.canonicalizerDigest,
+            `${label}.canonicalizerDigest`,
+          ),
+        });
+      } else if (extension?.extensionId === "related-target-codex-context.v1") {
+        if (relatedTargetCodexProfile !== undefined)
+          throw new Error(`${label} is duplicated`);
+        assertExactKeys(
+          extension,
+          ["extensionId", "canonicalizerDigest"],
+          label,
+        );
+        relatedTargetCodexProfile = Object.freeze({
+          extensionId: extension.extensionId,
+          canonicalizerDigest: assertSha256Digest(
+            extension.canonicalizerDigest,
+            `${label}.canonicalizerDigest`,
+          ),
+        });
+      } else {
+        throw new Error(`${label}.extensionId is unsupported`);
+      }
     }
   }
   const reviewerPlanProfile = Object.hasOwn(value, "reviewerPlanProfile")
@@ -311,6 +352,10 @@ export function parseProtocolGenerationManifest(raw) {
     ...(contextToolsProfile === undefined ? {} : { contextToolsProfile }),
     ...(reviewerPlanProfile === undefined ? {} : { reviewerPlanProfile }),
     ...(prDescriptionProfile === undefined ? {} : { prDescriptionProfile }),
+    ...(relatedTargetProfile === undefined ? {} : { relatedTargetProfile }),
+    ...(relatedTargetCodexProfile === undefined
+      ? {}
+      : { relatedTargetCodexProfile }),
     protocolVersion: value.protocolVersion,
     schemaDigest: value.schemaDigest,
     goldenFixtureDigest: value.goldenFixtureDigest,
@@ -441,6 +486,15 @@ export function buildReleaseManifest(input) {
             "prDescriptionProfile",
           ),
         }),
+    ...(input.relatedTargetProfile === undefined
+      ? {}
+      : {
+          relatedTargetProfile: bindRelatedTargetReleaseProfile(
+            input.relatedTargetProfile,
+            input.agentProfiles,
+            handoff.generatedFileDigests,
+          ),
+        }),
     releaseManifestVersion:
       contextGateway.metadataVersion ===
       CONTEXT_GATEWAY_RELEASE_METADATA_VERSION
@@ -540,6 +594,9 @@ export function parseReleaseManifest(raw) {
         : []),
       ...(Object.hasOwn(value, "prDescriptionProfile")
         ? ["prDescriptionProfile"]
+        : []),
+      ...(Object.hasOwn(value, "relatedTargetProfile")
+        ? ["relatedTargetProfile"]
         : []),
       ...(investigation
         ? [
@@ -643,6 +700,15 @@ export function parseReleaseManifest(raw) {
           ),
         }
       : {}),
+    ...(Object.hasOwn(value, "relatedTargetProfile")
+      ? {
+          relatedTargetProfile: bindRelatedTargetReleaseProfile(
+            value.relatedTargetProfile,
+            value.agentProfiles,
+            handoff.generatedFileDigests,
+          ),
+        }
+      : {}),
     releaseManifestVersion: value.releaseManifestVersion,
     distributionKind: value.distributionKind,
     saasSourceCommit: handoff.saasSourceCommit,
@@ -739,6 +805,9 @@ export function buildReleaseRegistrationCandidateFields(input) {
     ...(manifest.prDescriptionProfile == null
       ? {}
       : { prDescriptionProfile: manifest.prDescriptionProfile }),
+    ...(manifest.relatedTargetProfile == null
+      ? {}
+      : { relatedTargetProfile: manifest.relatedTargetProfile }),
     distributionKind: "public_reusable",
     agentProfiles: manifest.agentProfiles ?? null,
     actionCommitSha: manifest.actionCommitSha,
@@ -775,6 +844,151 @@ function parseContextToolsReleaseProfile(value, label) {
   return Object.freeze({
     extensionId: value.extensionId,
     descriptorDigest: value.descriptorDigest,
+  });
+}
+
+/** Binds metadata to generated bytes; native binary qualification is checked separately. */
+export function bindRelatedTargetReleaseProfile(
+  value,
+  agentProfiles,
+  generatedFileDigests,
+) {
+  const label = "relatedTargetProfile";
+  if (value && typeof value === "object" && value.version === 2) {
+    assertExactKeys(value, ["version", "agents"], label);
+    if (
+      !Array.isArray(value.agents) ||
+      value.agents.length < 1 ||
+      value.agents.length > 16 ||
+      !Array.isArray(agentProfiles)
+    )
+      throw new Error("related_target_release_profile_invalid");
+    const required = [
+      "review-related-target-capability-digests.ts",
+      "schemas/review_related_target_context_issue_v1.schema.json",
+      "schemas/review_related_target_evidence_readback_v1.schema.json",
+    ];
+    if (value.agents.some((agent) => agent?.agentKind === "ocr"))
+      required.push(
+        "provider-invocation-manifest-v2.ts",
+        "review-ocr-related-context-rule.ts",
+      );
+    if (value.agents.some((agent) => agent?.agentKind === "codex"))
+      required.push(
+        "provider-invocation-manifest-v3.ts",
+        "review-codex-related-output-schema.ts",
+      );
+    if (
+      !generatedFileDigests ||
+      required.some(
+        (file) => !/^[a-f0-9]{64}$/.test(generatedFileDigests[file] ?? ""),
+      )
+    )
+      throw new Error("related_target_release_generated_contract_missing");
+    let previous = "";
+    const agents = value.agents.map((agent) => {
+      assertExactKeys(
+        agent,
+        [
+          "agentKind",
+          "profileRef",
+          "binarySha256",
+          "packageVersion",
+          "capabilityContract",
+          "capabilityDigest",
+          "manifestVersion",
+          "manifestExtensionId",
+          "manifestCanonicalizerDigest",
+        ],
+        label,
+      );
+      if (
+        (agent.agentKind !== "ocr" && agent.agentKind !== "codex") ||
+        typeof agent.profileRef !== "string" ||
+        !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(agent.profileRef) ||
+        typeof agent.packageVersion !== "string" ||
+        !/^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$/.test(
+          agent.packageVersion,
+        ) ||
+        agent.capabilityContract !== `${agent.agentKind}-related-target.v1` ||
+        agent.manifestVersion !== (agent.agentKind === "ocr" ? 2 : 3) ||
+        agent.manifestExtensionId !==
+          (agent.agentKind === "ocr"
+            ? relatedTargetContextExtensionV1.extensionId
+            : relatedTargetCodexContextExtensionV1.extensionId) ||
+        agent.manifestCanonicalizerDigest !==
+          (agent.agentKind === "ocr"
+            ? relatedTargetContextExtensionV1.canonicalizerDigest
+            : relatedTargetCodexContextExtensionV1.canonicalizerDigest)
+      )
+        throw new Error("related_target_release_agent_invalid");
+      const key = `${agent.agentKind}\0${agent.profileRef}`;
+      if (key <= previous)
+        throw new Error("related_target_release_agents_not_canonical");
+      previous = key;
+      assertSha256Digest(agent.binarySha256, `${label}.binarySha256`);
+      const file =
+        agent.agentKind === "ocr"
+          ? "review-ocr-related-context-rule.ts"
+          : "review-codex-related-output-schema.ts";
+      if (agent.capabilityDigest !== generatedFileDigests[file])
+        throw new Error("related_target_release_capability_digest_mismatch");
+      if (
+        agentProfiles.filter(
+          (profile) =>
+            profile?.agentKind === agent.agentKind &&
+            profile.profileRef === agent.profileRef &&
+            profile.binarySha256 === agent.binarySha256 &&
+            profile.packageVersion === agent.packageVersion,
+        ).length !== 1
+      )
+        throw new Error("related_target_release_binary_not_attested");
+      return Object.freeze({ ...agent });
+    });
+    return Object.freeze({ version: 2, agents: Object.freeze(agents) });
+  }
+  assertExactKeys(
+    value,
+    ["extensionId", "canonicalizerDigest", "binarySha256"],
+    label,
+  );
+  if (
+    value.extensionId !== relatedTargetContextExtensionV1.extensionId ||
+    value.canonicalizerDigest !==
+      relatedTargetContextExtensionV1.canonicalizerDigest
+  )
+    throw new Error("related_target_release_profile_invalid");
+  const binarySha256 = assertSha256Digest(
+    value.binarySha256,
+    `${label}.binarySha256`,
+  );
+  const required = [
+    "provider-invocation-manifest-v2.ts",
+    "review-ocr-related-context-rule.ts",
+    "schemas/review_related_target_context_issue_v1.schema.json",
+    "schemas/review_related_target_evidence_readback_v1.schema.json",
+  ];
+  if (
+    !generatedFileDigests ||
+    required.some(
+      (file) => !/^[a-f0-9]{64}$/.test(generatedFileDigests[file] ?? ""),
+    )
+  )
+    throw new Error("related_target_release_generated_contract_missing");
+  if (
+    !Array.isArray(agentProfiles) ||
+    agentProfiles.filter(
+      (profile) =>
+        profile &&
+        profile.agentKind === "ocr" &&
+        profile.binarySha256 === binarySha256,
+    ).length !== 1
+  )
+    throw new Error("related_target_release_binary_not_attested");
+  return Object.freeze({
+    extensionId: value.extensionId,
+    canonicalizerDigest: value.canonicalizerDigest,
+    binarySha256,
   });
 }
 

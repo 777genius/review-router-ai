@@ -1,97 +1,144 @@
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import {
   gitLabInstanceId,
+  gitLabWebhookInstanceId,
   resolveGitLabRuntimeImages,
+  supportedGitLabRuntimeImagesForSource,
+  type GitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
+import { gitLabWebhookConfigurationDigest } from "@reviewrouter/features-auth/gitlab-connection";
 import type { PrismaRepositoryConnectionRepository } from "@reviewrouter/features-repositories";
 import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
+import {
+  presentGitLabReview,
+  type GitLabReviewPresentation,
+  type GitLabReviewSetupStatus,
+} from "../../features/source-connections/public";
+import {
+  resolveGitLabReviewSetupStatus,
+  type GitLabReviewSetupFacts,
+} from "../../features/source-connections/server";
 
 type Repository = Awaited<
   ReturnType<PrismaRepositoryConnectionRepository["listWorkspaceRepositories"]>
 >[number];
 
-/** Images the worker accepts, or null when this process has no runtime image.
- * Invalid bindings support nothing, because reviews cannot be authorized. */
+export type GitLabRepositoryReviewFacts = Readonly<{
+  gitLabConnectedByViewer?: boolean;
+  gitLabInstanceId?: string;
+  gitLabReviewSetupStatus?: GitLabReviewSetupStatus;
+  gitLabReviewPresentation?: GitLabReviewPresentation;
+}>;
+
+/** Invalid bindings admit no image; an absent runtime is not readiness proof. */
 export function readSupportedGitLabRuntimeImages(
   env: Readonly<Record<string, string | undefined>>,
-): ReadonlySet<string> | null {
+): GitLabRuntimeImages | null {
   const current = env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE?.trim();
   if (!current) return null;
   try {
     return resolveGitLabRuntimeImages({
       current,
       rawBindings: env.REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
-    }).supported;
+    });
   } catch {
-    return new Set();
+    return { current, supported: new Set(), selfManaged: new Set() };
   }
 }
 
-/** Show the same managed-publisher admission state that the CI registry uses. */
+type Facts = GitLabReviewSetupFacts &
+  Readonly<{
+    repositoryId: string;
+    userId: string;
+    authorizationId: string;
+    webhookConfigDigest: string | null;
+  }>;
+
+/** One batch, limited to already authorized projects. No SCM or model calls. */
 export async function projectGitLabManagedRepositoryStatus(
-  prisma: Pick<PrismaClient, "gitLabProjectProvisioning">,
+  prisma: Pick<PrismaClient, "$queryRaw">,
   workspaceId: string,
   repositories: readonly Repository[],
-  supportedRuntimeImages: ReadonlySet<string> | null,
+  runtimeImages: GitLabRuntimeImages | null,
   viewerUserId: string | null = null,
-): Promise<
-  readonly (Repository & {
-    readonly gitLabConnectedByViewer?: boolean;
-    readonly gitLabInstanceId?: string;
-  })[]
-> {
+  apiBaseUrl?: string,
+): Promise<readonly (Repository & GitLabRepositoryReviewFacts)[]> {
   const gitLab = repositories.filter(
     (repository) => repository.provider === "gitlab",
   );
   if (gitLab.length === 0) return repositories;
-  // Project ids repeat across instances.
-  const key = (sourceBaseUrl: string, projectId: string) =>
-    `${sourceBaseUrl}\n${projectId}`;
-  const receipts = await prisma.gitLabProjectProvisioning.findMany({
-    where: {
-      workspaceId,
-      sourceBaseUrl: {
-        in: [...new Set(gitLab.map((item) => item.sourceBaseUrl))],
-      },
-      projectId: { in: gitLab.map((item) => item.externalRepositoryId) },
-    },
-    select: {
-      sourceBaseUrl: true,
-      projectId: true,
-      phase: true,
-      managedBranchState: true,
-      managedBranchRuntimeImage: true,
-      userId: true,
-    },
-  });
-  const byProject = new Map(
-    receipts.map((receipt) => [
-      key(receipt.sourceBaseUrl, receipt.projectId),
-      receipt,
-    ]),
-  );
+  let facts: readonly Facts[];
+  try {
+    facts = await prisma.$queryRaw<Facts[]>`
+      SELECT r."id" AS "repositoryId", p."userId", p."authorizationId", p."phase",
+        r."selected", r."archived", (g."status"::text = 'active') AS "installationActive", (u."status" IN ('active', 'refreshing') AND u."scope" = 'api') AS "authorizationActive",
+        (p."webhookVerifiedAt" IS NOT NULL AND NOT p."webhookCreatePending") AS "webhookReady", p."webhookConfigDigest",
+        (p."managedBranchState" IS NULL OR p."managedBranchState" = 'ready') AS "managedBranchReady", p."managedBranchRuntimeImage",
+        EXISTS (SELECT 1 FROM "GitLabProjectPublisherCredential" c WHERE c."provisioningId" = p."id"
+          AND c."accountId" = p."accountId" AND c."tokenId" = p."tokenId" AND c."expiresAt" > clock_timestamp()) AS "publisherReady",
+        EXISTS (SELECT 1 FROM "ReviewSchedulingPause" s WHERE s."workspaceId" = r."workspaceId" AND s."scopeKey" = 'workspace') AS sentinel,
+        EXISTS (SELECT 1 FROM "ReviewSchedulingPause" s WHERE s."workspaceId" = r."workspaceId"
+          AND (s."scopeKey" = 'workspace' OR s."repositoryConnectionId" = r."id") AND s."paused") AS paused,
+        (SELECT a."mode"::text FROM "ReviewMutationAuthority" a WHERE a."scmRepositoryIdentityId" = r."scmRepositoryIdentityId"
+          AND a."laneKind"::text = 'hosted_reviewrouter_app') AS mode
+      FROM "RepositoryConnection" r
+      JOIN "GitLabInstallation" g ON g."id" = r."gitlabInstallationId" AND g."workspaceId" = r."workspaceId" AND g."sourceBaseUrl" = r."sourceBaseUrl"
+      JOIN "GitLabProjectProvisioning" p ON p."projectId" = r."externalRepositoryId" AND p."workspaceId" = r."workspaceId" AND p."sourceBaseUrl" = r."sourceBaseUrl"
+      JOIN "GitLabUserAuthorization" u ON u."id" = p."authorizationId" AND u."userId" = p."userId" AND u."sourceBaseUrl" = r."sourceBaseUrl"
+      WHERE r."workspaceId" = ${workspaceId} AND r."retiredAt" IS NULL AND r."provider"::text = 'gitlab' AND r."id" = ANY(${gitLab.map((repository) => repository.id)}::text[])
+    `;
+  } catch {
+    return repositories.map((repository) =>
+      repository.provider !== "gitlab"
+        ? repository
+        : {
+            ...repository,
+            gitLabReviewSetupStatus: "unknown" as const,
+            gitLabReviewPresentation: presentGitLabReview({
+              setupStatus: "unknown",
+            }),
+          },
+    );
+  }
+  const byRepository = new Map(facts.map((fact) => [fact.repositoryId, fact]));
   return repositories.map((repository) => {
     if (repository.provider !== "gitlab") return repository;
-    const receipt = byProject.get(
-      key(repository.sourceBaseUrl, repository.externalRepositoryId),
+    const fact = byRepository.get(repository.id);
+    // Manual Basic projects have no protected-install receipt.
+    if (!fact) return repository;
+    const webhookReady =
+      fact.webhookReady &&
+      apiBaseUrl !== undefined &&
+      fact.webhookConfigDigest ===
+        gitLabWebhookConfigurationDigest({
+          projectId: repository.externalRepositoryId,
+          instanceId: gitLabWebhookInstanceId(repository.sourceBaseUrl),
+          apiBaseUrl,
+          workspaceId,
+          userId: fact.userId,
+          authorizationId: fact.authorizationId,
+        });
+    const { status, issue } = resolveGitLabReviewSetupStatus(
+      { ...fact, webhookReady },
+      runtimeImages
+        ? supportedGitLabRuntimeImagesForSource(
+            runtimeImages,
+            repository.sourceBaseUrl,
+          )
+        : new Set(),
     );
-    const userInstance = repository.sourceBaseUrl !== gitLabDotComBaseUrl;
-    // Basic setup on a user instance has no receipt: nothing to continue.
-    if (userInstance && !receipt) return repository;
-    const blocked =
-      receipt !== undefined &&
-      (receipt.phase !== "completed" ||
-        (receipt.managedBranchState !== null &&
-          receipt.managedBranchState !== "ready") ||
-        (supportedRuntimeImages !== null &&
-          receipt.managedBranchRuntimeImage !== null &&
-          !supportedRuntimeImages.has(receipt.managedBranchRuntimeImage)));
     return {
       ...repository,
-      ...(blocked ? { setupStatus: "needs_attention" as const } : {}),
-      gitLabConnectedByViewer:
-        receipt !== undefined && receipt.userId === viewerUserId,
-      ...(userInstance
+      ...(status === "needs_attention"
+        ? { setupStatus: "needs_attention" as const }
+        : {}),
+      gitLabConnectedByViewer: fact.userId === viewerUserId,
+      gitLabReviewSetupStatus: status,
+      gitLabReviewPresentation: presentGitLabReview({
+        setupStatus: status,
+        setupIssue: issue,
+      }),
+      ...(repository.sourceBaseUrl !== gitLabDotComBaseUrl
         ? { gitLabInstanceId: gitLabInstanceId(repository.sourceBaseUrl) }
         : {}),
     };

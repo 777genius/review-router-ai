@@ -290,6 +290,15 @@ export async function resetFixtureRows(prisma: PrismaClient): Promise<void> {
       ],
     },
   });
+  await prisma.gitLabProjectProvisioning.deleteMany({
+    where: {
+      id: VISUAL_GITLAB.provisioningId,
+      workspaceId: VISUAL_WORKSPACES.main.id,
+    },
+  });
+  await prisma.gitLabUserAuthorization.deleteMany({
+    where: { id: VISUAL_GITLAB.authorizationId, userId: VISUAL_USERS.owner.id },
+  });
   await prisma.workspace.deleteMany({ where: { id: { in: workspaceIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
 }
@@ -375,12 +384,48 @@ async function seedWorkspaces(prisma: PrismaClient): Promise<void> {
       },
     });
   }
+  // Managed connection facts only. No real OAuth or publisher credentials are
+  // seeded, so the project must not claim to have a verified publication.
+  const owner = VISUAL_USERS.owner.id;
+  const grant = await prisma.gitLabUserAuthorization.create({
+    data: {
+      id: VISUAL_GITLAB.authorizationId,
+      userId: owner,
+      sourceBaseUrl: "https://gitlab.com",
+      clientId: "visual-test-only",
+      externalUserId: "960000000103",
+      login: "visual-owner",
+      scope: "api",
+      status: "active",
+      encryptedAccessToken: "fixture-only",
+      encryptedRefreshToken: "fixture-only",
+      accessTokenExpiresAt: new Date(Date.now() + 3600000),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  });
+  await prisma.gitLabProjectProvisioning.create({
+    data: {
+      id: VISUAL_GITLAB.provisioningId,
+      authorizationId: grant.id,
+      authorizationRevision: grant.revision,
+      userId: owner,
+      workspaceId: VISUAL_WORKSPACES.main.id,
+      projectId: VISUAL_GITLAB.externalProjectId,
+      username:
+        "reviewrouter_" + VISUAL_GITLAB.provisioningId.replaceAll("-", ""),
+      phase: "completed",
+      accountId: "960000000104",
+      tokenId: "960000000105",
+    },
+  });
   await prisma.gitLabInstallation.create({
     data: {
       id: VISUAL_GITLAB.installationId,
+      installedByUserId: owner,
       workspaceId: VISUAL_WORKSPACES[VISUAL_GITLAB.workspace].id,
-      namespacePath: VISUAL_GITLAB.namespacePath,
-      sourceKind: "group",
+      namespacePath: visualRepositoryFullName(VISUAL_REPOSITORIES.mainGitLab),
+      sourceKind: "project",
       status: "active",
       selectedProjects: 1,
       lastInstalledAt: new Date(),

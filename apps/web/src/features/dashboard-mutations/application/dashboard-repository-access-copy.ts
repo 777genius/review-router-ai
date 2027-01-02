@@ -2,7 +2,7 @@ type RepositoryAccessPresentation = {
   readonly badge: string;
   readonly title: string;
   readonly body: string;
-  readonly reconnect: boolean;
+  readonly githubConsentLabel?: "Connect GitHub" | "Reconnect GitHub";
   readonly canRefresh: boolean;
   readonly tone: "accent" | "warning";
   readonly actionUrl?: string;
@@ -13,7 +13,6 @@ const repositoryAccessSetupIssue: RepositoryAccessPresentation = {
   badge: "Setup needs attention",
   title: "GitHub repository access is unavailable.",
   body: "ReviewRouter needs a setup fix before it can check your GitHub access. Contact support to restore repository discovery.",
-  reconnect: false,
   canRefresh: false,
   tone: "warning",
   actionUrl: "/support",
@@ -33,9 +32,9 @@ export function repositoryAccessPresentation(
   if (status === "token_missing")
     return {
       badge: "GitHub connection needed",
-      title: "Reconnect GitHub to show repositories you can manage.",
-      body: "Reconnect GitHub so ReviewRouter can check which connected repositories you have permission to manage.",
-      reconnect: true,
+      title: "Allow ReviewRouter to check your GitHub permissions.",
+      body: "Approve access so ReviewRouter can tell which connected repositories you can manage.",
+      githubConsentLabel: "Connect GitHub",
       canRefresh: false,
       tone: "warning",
     };
@@ -50,7 +49,7 @@ export function repositoryAccessPresentation(
       badge: "GitHub reconnection needed",
       title: "Reconnect GitHub to restore repository access.",
       body: "Your GitHub connection can no longer be used to check repository access. Reconnect GitHub to continue.",
-      reconnect: true,
+      githubConsentLabel: "Reconnect GitHub",
       canRefresh: false,
       tone: "warning",
     };
@@ -59,7 +58,6 @@ export function repositoryAccessPresentation(
       badge: "GitHub access",
       title: "GitHub repository access could not be refreshed.",
       body: "Try refreshing access again shortly.",
-      reconnect: false,
       canRefresh: true,
       tone: "warning",
     };
@@ -68,7 +66,6 @@ export function repositoryAccessPresentation(
         badge: "No repositories found",
         title: "No connected repositories found.",
         body: "Connect GitHub repositories, then return to the dashboard to finish setup. GitLab projects are connected from the repositories page.",
-        reconnect: false,
         canRefresh: true,
         tone: "accent",
       }
@@ -76,7 +73,6 @@ export function repositoryAccessPresentation(
         badge: "GitHub access",
         title: "Repository access follows your GitHub permissions.",
         body: "Only connected repositories where you have write, maintain, or admin access are shown.",
-        reconnect: false,
         canRefresh: true,
         tone: "accent",
       };

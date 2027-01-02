@@ -1,7 +1,7 @@
 import { LinkButton, type ButtonProps } from "@reviewrouter/ui";
 import { SourceProviderLabel } from "../../../provider-catalog/ui";
 
-export const gitLabConnectHref = "/account/repositories";
+export const gitLabConnectHref = "/account/repositories?source=gitlab";
 
 export function GitLabConnectButton({
   label = "Connect GitLab",

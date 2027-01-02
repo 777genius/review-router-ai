@@ -178,6 +178,13 @@ export async function qualifyReliabilityUi(input: {
   checks.push(
     "reliability: an existing unshared workspace returns the actual Next not-found boundary without another workspace's usage",
   );
+  // The preceding usage checks intentionally leave the actor as a member.
+  // Basic setup requires a workspace admin; elevate only after those checks.
+  const adminGrant = await admin.query(
+    'UPDATE "WorkspaceMember" SET role=\'admin\' WHERE "workspaceId"=$1 AND "userId"=$2',
+    [main.id, input.actorId],
+  );
+  assert.equal(adminGrant.rowCount, 1);
   await qualifyGitLabCredentialForm(input);
 }
 
@@ -187,6 +194,7 @@ async function qualifyGitLabCredentialForm(
   const { page, appUrl, main, snapshot, checks } = input;
   const installationToken = "glpat-browser-install-fixture";
   const reviewToken = "glpat-browser-project-review-fixture";
+  const instanceUrl = "https://gitlab.example.com";
   const calls: string[] = [];
   const handler = async (route: Route) => {
     const path = new URL(route.request().url()).pathname;
@@ -194,13 +202,14 @@ async function qualifyGitLabCredentialForm(
     calls.push(path);
     if (path.endsWith("/discover")) {
       assert.equal(body.token, installationToken);
+      assert.equal(body.sourceUrl, `${instanceUrl}/fixture/team`);
       assert.equal(body.reviewToken, undefined);
       await route.fulfill({
         json: {
           source: {
             inputPath: "fixture/team",
             resolvedKind: "group",
-            baseUrl: "https://gitlab.com",
+            baseUrl: instanceUrl,
             parentGroupPath: "fixture",
           },
           projects: [
@@ -209,8 +218,7 @@ async function qualifyGitLabCredentialForm(
               fullName: "fixture/team/representative-repository",
               name: "representative-repository",
               defaultBranch: "main",
-              webUrl:
-                "https://gitlab.com/fixture/team/representative-repository",
+              webUrl: `${instanceUrl}/fixture/team/representative-repository`,
               visibility: "private",
               archived: false,
             },
@@ -219,6 +227,7 @@ async function qualifyGitLabCredentialForm(
       });
     } else if (path.endsWith("/install")) {
       assert.equal(body.token, installationToken);
+      assert.equal(body.sourceUrl, `${instanceUrl}/fixture/team`);
       assert.equal(body.reviewToken, reviewToken);
       assert.deepEqual(body.selectedProjectIds, ["101"]);
       await route.fulfill({
@@ -253,13 +262,18 @@ async function qualifyGitLabCredentialForm(
   };
   await page.route("**/api/dashboard/gitlab/**", handler);
   try {
-    await page.goto(`${appUrl}/setup/gitlab?workspaceId=${main.id}`, {
+    const query = new URLSearchParams({
+      url: instanceUrl,
+      method: "token",
+      workspaceId: main.id,
+    });
+    await page.goto(`${appUrl}/setup/gitlab/instance?${query}`, {
       waitUntil: "domcontentloaded",
       timeout: 180_000,
     });
     await page
-      .getByLabel("Paste your GitLab group or project URL")
-      .fill("https://gitlab.com/fixture/team");
+      .getByLabel("Group or project URL or path", { exact: true })
+      .fill(`${instanceUrl}/fixture/team`);
     await page
       .getByLabel("GitLab access token", { exact: true })
       .fill(installationToken);
