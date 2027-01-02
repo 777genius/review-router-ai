@@ -1,3 +1,4 @@
+export * from "./provider-port";
 export * from "./gitlab-instance";
 export const scmProviders = ["github", "gitlab"] as const;
 
