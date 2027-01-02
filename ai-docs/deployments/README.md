@@ -1,6 +1,6 @@
 # Deployment tasks
 
-[Managed SCM reviews and self-managed GitLab registration](2026-12-26-scm-managed-reviews.md) — implementation and live E2E qualification in progress; production pending.
+[Managed SCM reviews and self-managed GitLab registration](2026-12-26-scm-managed-reviews.md) — deployed on production `ec4bbfd08` (2027-01-02); live E2E qualification continues on the stands.
 
 [Automatic marketing analytics](2026-12-28-automatic-marketing-analytics.md) — Web revision installed; automatic collection and browser verification pending.
 
