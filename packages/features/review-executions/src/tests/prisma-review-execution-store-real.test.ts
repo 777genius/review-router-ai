@@ -3747,6 +3747,7 @@ async function createHarness(
       modelDispatchProfile: true,
       reviewerPlanProfile: true,
       findingPairProfile: true,
+      relatedTargetProfile: true,
     },
     data: {
       producerReleaseId,

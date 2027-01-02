@@ -13,6 +13,13 @@ export type ReviewStatus = {
   >;
 };
 
+function hasControlCharacter(value: string): boolean {
+  return [...value].some((character) => {
+    const code = character.codePointAt(0) ?? 0;
+    return code < 0x20 || code === 0x7f;
+  });
+}
+
 export function parseReviewStatus(value: unknown): ReviewStatus | null {
   if (
     value &&
@@ -74,8 +81,7 @@ export function parseReviewStatus(value: unknown): ReviewStatus | null {
     typeof value.repositoryId === "string" &&
     value.repositoryId.length > 0 &&
     value.repositoryId.length <= 256 &&
-    // eslint-disable-next-line no-control-regex -- Reject control characters in repository IDs.
-    !/[\u0000-\u001f\u007f]/u.test(value.repositoryId)
+    !hasControlCharacter(value.repositoryId)
       ? { repositoryId: value.repositoryId }
       : {}),
     ...(success &&
