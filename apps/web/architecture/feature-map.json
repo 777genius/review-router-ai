@@ -470,6 +470,12 @@
       "kind": "module",
       "target": "src/features/source-connections/adapters/server/gitlab-saved-observation-projection.ts"
     },
+    "src/composition/scm-provider-registry.ts": {
+      "feature": null,
+      "sub": null,
+      "kind": "composition",
+      "target": "src/composition/scm-provider-registry.ts"
+    },
     "src/composition/dashboard-workspace/gitlab-saved-observations.tsx": {
       "feature": null,
       "sub": null,

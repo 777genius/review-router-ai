@@ -21,7 +21,7 @@ import {
   type GitLabDiff,
   type GitLabDiffPosition,
 } from "../../v2/infrastructure/gitlab/gitlab-diff-position";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { gitLabDotCom, scmProviderCapability } from "@reviewrouter/shared/scm";
 export {
   mapGitLabReviewCommentPosition,
   type GitLabDiff,
@@ -117,7 +117,7 @@ export class GitLabReviewPublisher implements ReviewPublisherPort {
   }
 
   async publishReview(plan: ReviewPublicationPlan) {
-    if (plan.target.provider !== "gitlab") {
+    if (!scmProviderCapability(plan.target.provider, "managedReviewSetup")) {
       throw new Error("gitlab_review_publisher_target_invalid");
     }
 

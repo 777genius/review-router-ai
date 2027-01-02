@@ -1,3 +1,4 @@
+import { scmProviderCapability, isScmProvider } from "@reviewrouter/shared/scm";
 import { createApiPublicationLifecycleFacts } from "./review-publication-lifecycle-facts";
 import { assertReviewRunCompanionDispatchEvidence } from "./review-lifecycle-verification.js";
 import {
@@ -232,10 +233,7 @@ export function composeReviewActionV2SnapshotPublicationRoutes(input: {
         },
         select: { provider: true },
       });
-      if (
-        !repository ||
-        (repository.provider !== "github" && repository.provider !== "gitlab")
-      )
+      if (!repository || !isScmProvider(repository.provider))
         throw new Error("review_publication_provider_unavailable");
       return repository.provider;
     },
@@ -1326,7 +1324,7 @@ function publishedEnvelope(input: {
         utf8ByteLength: (value) => Buffer.byteLength(value, "utf8"),
       },
     );
-    if (input.provider === "gitlab") {
+    if (scmProviderCapability(input.provider, "managedReviewSetup")) {
       gitlab = adaptCanonicalGitLabReviewPublication(
         {
           rendered,

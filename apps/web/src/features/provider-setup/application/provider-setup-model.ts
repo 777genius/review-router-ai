@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { isGitLabReviewConfigurationCompatible } from "@reviewrouter/features-gitlab-integration/review-presentation";
 import type {
   ProviderIdentity,
@@ -49,7 +50,6 @@ export function reviewerNames(
     )
     .join("; ");
 }
-
 /** Who the dialog configures. Repository targets are fixed by the caller. */
 export type ProviderSetupTarget =
   | Readonly<{ kind: "workspace" }>
@@ -255,8 +255,8 @@ export function buildProviderSetupView(
   };
 
   // Offer only choices compatible with every target in a mixed bulk selection.
-  const gatewayOnly = facts.repositories.some(
-    (repo) => repo.provider === "gitlab",
+  const gatewayOnly = facts.repositories.some((repo) =>
+    scmProviderCapability(repo.provider, "gatewayOnlyReview"),
   );
   const defaults =
     facts.defaultSelections ??
@@ -499,7 +499,8 @@ export function buildProviderSetupView(
       version: repository.version ?? null,
       execution: repository.execution ?? {},
       useDefault:
-        repository.provider === "gitlab" && incompatibleDefault
+        scmProviderCapability(repository.provider, "gatewayOnlyReview") &&
+        incompatibleDefault
           ? { allowed: false, reason: "gitlab_provider_incompatible" }
           : decide({
               kind: "clear_selection",

@@ -7,6 +7,7 @@ import { LinkButton } from "@reviewrouter/ui";
 import { headerControlClass, softFocusClass } from "./header-control";
 import { GitHubAccountAvatar } from "./github-account-avatar";
 import { GitHubSignOutButton } from "../../../auth/ui";
+import { scmProviderLabel } from "@reviewrouter/shared/scm";
 import { isDashboardOperatorPreviewPath } from "../../application/dashboard-preview-path";
 
 type HeaderProfileMenuProps = {
@@ -164,5 +165,5 @@ function ProfileAvatar({
 }
 
 function providerLabel(provider: "github" | "gitlab"): string {
-  return provider === "github" ? "GitHub" : "GitLab";
+  return scmProviderLabel(provider);
 }

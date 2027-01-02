@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type {
   CodexRotatingReviewExecutionCheckpointAccessPort,
   CodexRotatingReviewSnapshotAccessPort,
@@ -237,7 +238,7 @@ export function authorizeHostedReviewStateScope(input: {
     binding.pool.authzEpoch !== grant.authzEpoch ||
     repository.id !== grant.repositoryConnectionId ||
     repository.workspaceId !== grant.workspaceId ||
-    repository.provider !== "github" ||
+    !scmProviderCapability(repository.provider, "authoritySourceAccess") ||
     repository.githubRepositoryId === null ||
     !repository.selected ||
     repository.archived ||

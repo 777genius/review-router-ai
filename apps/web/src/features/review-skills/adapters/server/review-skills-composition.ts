@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { createPrismaReviewSkillsService } from "@reviewrouter/features-review-skills/composition";
 import { getPrisma } from "../../../../platform/database/prisma";
 import { assertDashboardSkillsRepositoryManagementAllowed } from "../../../workspace-access/server";
@@ -31,7 +32,10 @@ export async function productionReviewSkills() {
           const results = await Promise.all(
             repositories.slice(offset, offset + 8).map(async (repository) => {
               if (
-                repository.provider !== "github" ||
+                !scmProviderCapability(
+                  repository.provider,
+                  "installationScopedReview",
+                ) ||
                 !repository.githubRepositoryId ||
                 !repository.installation ||
                 !repository.selected ||

@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type {
   GitLabMutationRepository,
   GitLabMutationDependencies,
@@ -169,7 +170,7 @@ export async function assertDashboardRepositoryConfigMutationAllowed(
     await assertWorkspaceMutationAllowedForActor(
       workspaceId,
       actor,
-      !(repository.provider === "gitlab"),
+      !scmProviderCapability(repository.provider, "managedReviewSetup"),
     );
     return withWorkspaceAdminAccess(actor);
   } catch (error) {
@@ -178,7 +179,7 @@ export async function assertDashboardRepositoryConfigMutationAllowed(
     }
   }
 
-  if (repository.provider === "gitlab") {
+  if (scmProviderCapability(repository.provider, "managedReviewSetup")) {
     if (!gitlabDependencies) throw new Error("repository_mutation_forbidden");
     const { assertGitLabRepositoryMutationAccess } =
       await import("./gitlab-repository-mutation-access");
@@ -186,7 +187,7 @@ export async function assertDashboardRepositoryConfigMutationAllowed(
       {
         workspaceId,
         actor,
-        repository,
+        repository: repository as GitLabMutationRepository,
         capability: "direct_config",
       },
       gitlabDependencies,
@@ -196,7 +197,16 @@ export async function assertDashboardRepositoryConfigMutationAllowed(
 
   const repositoryAccess = await assertRepositoryPermissionForActor({
     actor,
-    repository,
+    repository: repository as {
+      readonly provider?: "github";
+      readonly id?: string;
+      readonly owner: string;
+      readonly name: string;
+      readonly githubRepositoryId: bigint | string | number;
+      readonly installation: {
+        readonly githubInstallationId: bigint | string | number;
+      };
+    },
     capability: "direct_config",
   });
 

@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@prisma/client";
 import type { NativeIdentityLinkResult } from "../../domain/authenticated-principal";
 import type { ExternalIdentity } from "../../domain/external-identity";
@@ -18,10 +19,12 @@ export class PrismaUserRepository implements UserRepositoryPort {
     // Keep one immutable request across the lock wait and all persistence reads.
     const snapshot: ExternalIdentity = {
       provider: identity.provider,
-      externalUserId:
-        identity.provider === "github"
-          ? BigInt(identity.externalUserId).toString()
-          : identity.externalUserId,
+      externalUserId: scmProviderCapability(
+        identity.provider,
+        "installationScopedReview",
+      )
+        ? BigInt(identity.externalUserId).toString()
+        : identity.externalUserId,
       login: identity.login,
       primaryEmail: identity.primaryEmail ?? null,
       avatarUrl: identity.avatarUrl ?? null,
@@ -44,13 +47,18 @@ export class PrismaUserRepository implements UserRepositoryPort {
           },
         });
         if (
-          snapshot.provider === "github" &&
+          scmProviderCapability(
+            snapshot.provider,
+            "installationScopedReview",
+          ) &&
           existingIdentity?.user.githubUserId != null &&
           existingIdentity.user.githubUserId !== BigInt(snapshot.externalUserId)
         ) {
           throw new Error("external_identity_owner_conflict");
         }
-        if (snapshot.provider === "github") {
+        if (
+          scmProviderCapability(snapshot.provider, "installationScopedReview")
+        ) {
           const knownUserId =
             existingIdentity?.userId ??
             (
@@ -71,7 +79,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
               where: { id: existingIdentity.userId },
               data: userSnapshotForIdentity(snapshot),
             })
-          : snapshot.provider === "github"
+          : scmProviderCapability(snapshot.provider, "installationScopedReview")
             ? await tx.user.upsert({
                 // Installation owner grants can create this User before login.
                 // Their independent writer uses this same immutable unique key.
@@ -119,7 +127,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
 }
 
 function userSnapshotForIdentity(identity: ExternalIdentity) {
-  if (identity.provider === "github") {
+  if (scmProviderCapability(identity.provider, "installationScopedReview")) {
     return {
       githubUserId: BigInt(identity.externalUserId),
       githubLogin: identity.login,

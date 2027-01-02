@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { AccountSourceFacts } from "../../source-connections/public";
 
 export type AccountSourceStatus = {
@@ -17,7 +18,12 @@ export function describeAccountSourceStatus(
   facts: AccountSourceFacts,
   githubConsent: GitHubConsentState,
 ): AccountSourceStatus {
-  const consent = facts.provider === "github" ? githubConsent : null;
+  const consent = scmProviderCapability(
+    facts.provider,
+    "githubInstallationSecrets",
+  )
+    ? githubConsent
+    : null;
   if (
     facts.needingAttention > 0 ||
     (facts.installations > 0 && consent === "missing") ||

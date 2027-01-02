@@ -1,5 +1,6 @@
 "use client";
 
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   useCallback,
   useEffect,
@@ -60,7 +61,6 @@ import {
 import { CredentialStep } from "./provider-credential-step";
 import { StepButton } from "./provider-setup-step-button";
 import { ProviderChoiceStep } from "./provider-setup-dialog";
-
 export type ProviderSetupDialogProps = Readonly<{
   workspaceId: string;
   target: ProviderSetupDialogTarget;
@@ -95,7 +95,6 @@ export type ProviderSetupDialogProps = Readonly<{
   initialIntent?: ApiKeySetupIntent | undefined;
   initiallyOpen?: boolean;
 }>;
-
 /**
  * The single place to choose a review provider: for the workspace default,
  * for one repository, or for several at once. The target is fixed by the
@@ -226,7 +225,10 @@ function ProviderSetupDialogBody({
   });
   const completion = useProviderSetupCompletion(workspaceId);
   const repository = target.kind === "repository" ? target.repository : null;
-  const gitLab = repository?.provider === "gitlab";
+  const gitLab = scmProviderCapability(
+    repository?.provider,
+    "managedReviewSetup",
+  );
   const [step, setStep] = useState<
     "provider" | "credentials" | "results" | "workspace_saved"
   >(

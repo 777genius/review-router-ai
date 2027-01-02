@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { randomUUID } from "node:crypto";
 import { workflowProvisioningTransaction } from "@reviewrouter/features-workflow-provisioning/composition";
 import {
@@ -249,7 +250,10 @@ export class PrismaRepositoryConnectionRepository implements RepositoryConnectio
         id: repository.id,
         workspaceId: repository.workspaceId,
         installationId: repository.installationId,
-        ...(repository.provider === "github"
+        ...(scmProviderCapability(
+          repository.provider,
+          "installationScopedReview",
+        )
           ? {
               provider: "github" as const,
               githubRepositoryId: requireGitHubRepositoryId(

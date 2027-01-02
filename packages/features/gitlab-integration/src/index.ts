@@ -49,3 +49,4 @@ export * from "./application/use-cases/gitlab-managed-review-branch";
 export * from "./application/use-cases/install-protected-gitlab-account-project";
 export * from "./infrastructure/gitlab/gitlab-project-mutation-permission";
 export * from "./domain/gitlab-review-presentation";
+export { gitlabProviderPort } from "./domain/gitlab-provider-port";

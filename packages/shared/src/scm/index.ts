@@ -90,7 +90,9 @@ export {
   fetchGitLabReadThroughThrottle,
   type GitLabThrottleSleep,
 } from "./gitlab-throttle-retry";
+export { scmProviderCapability, scmProviderLabel } from "./provider-guards";
 export {
   reviewRouterWorkflowPath,
   managedCodexWorkflowPath,
 } from "./review-workflow";
+export { scmBlobUrl, scmRepositoryUrl } from "./provider-links";

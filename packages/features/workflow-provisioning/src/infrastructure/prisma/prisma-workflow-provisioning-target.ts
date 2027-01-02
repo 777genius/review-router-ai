@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { WorkflowProvisioningScope } from "../../application/ports/workflow-provisioning-repository-port";
 import type { PrismaClient } from "@prisma/client";
 import type {
@@ -33,7 +34,7 @@ export class PrismaWorkflowProvisioningTarget implements WorkflowProvisioningTar
 
     if (
       !repository ||
-      repository.provider !== "github" ||
+      !scmProviderCapability(repository.provider, "workflowProvisioning") ||
       !repository.installation
     ) {
       return null;

@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { GatewayReviewV2RepositoryReadiness } from "../../features/account-gateway/server";
 import { LinkButton } from "@reviewrouter/ui";
 import { RepositorySetupProgressPanel as RepositorySetupProgressPanelClient } from "../../features/repository/ui";
@@ -135,7 +136,7 @@ export function RepositorySetupProgressPanel({
       gatewayReviewV2Readiness={gatewayReviewV2Readiness}
       expectedProviderAuthModes={providers.map((provider) => provider.authMode)}
       providerLine={
-        repository.provider === "github" ? (
+        scmProviderCapability(repository.provider, "workflowProvisioning") ? (
           <ProviderLine
             {...providerDialog}
             summary={providerSummary}

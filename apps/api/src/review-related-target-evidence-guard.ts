@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { isRelatedTargetReleaseAttested } from "./review-related-target-release-proof";
 import type { QualifiedRelatedTargetCapabilitiesV2 } from "./review-related-target-capability";
 import { createHash } from "node:crypto";
@@ -187,14 +188,18 @@ export function createRelatedTargetEvidenceGuard(
       const scm = await input.prisma.scmRepositoryIdentity.findUnique({
         where: { scmRepositoryIdentityId: auth.scmRepositoryIdentityId },
       });
-      const github =
-        scm?.provider === "github"
-          ? await input.authority.readCheckoutTarget(input.prisma, auth)
-          : null;
-      const gitlab =
-        scm?.provider === "gitlab"
-          ? await readGitLabRuntimeTarget(input.prisma, auth, input.env)
-          : null;
+      const github = scmProviderCapability(
+        scm?.provider,
+        "relatedTargetCheckoutSource",
+      )
+        ? await input.authority.readCheckoutTarget(input.prisma, auth)
+        : null;
+      const gitlab = scmProviderCapability(
+        scm?.provider,
+        "relatedTargetRuntimeSource",
+      )
+        ? await readGitLabRuntimeTarget(input.prisma, auth, input.env)
+        : null;
       if ((!github && !gitlab) || (github && gitlab)) return false;
       return await input.prisma.$transaction(
         async (tx) => {

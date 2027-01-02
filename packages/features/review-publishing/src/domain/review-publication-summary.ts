@@ -1,3 +1,4 @@
+import { scmBlobUrl, scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   assessMergeRisk,
   formatMergeRiskReason,
@@ -200,7 +201,7 @@ export function renderFindingsSummaryMarkdown(input: {
     }),
   );
   const banner =
-    input.target?.provider === "github" &&
+    scmProviderCapability(input.target?.provider, "reviewRiskBanner") &&
     (input.reviewState === "complete" || input.reviewState === "incomplete")
       ? renderRiskBanner(input.bannerBaseUrl, merge, security)
       : "";
@@ -459,24 +460,20 @@ function renderLocation(
       ? target.baseSha
       : target.headSha;
   if (!sha || !/^[a-f0-9]{40}$/i.test(sha)) return fallback;
-  const base = safeHttpsBase(
-    input.sourceBaseUrl ??
-      (target.provider === "github" ? "https://github.com" : ""),
-  );
-  const parts = target.repositoryFullName.split("/");
-  if (
-    !base ||
-    parts.some((part) => !part || part === "." || part === "..") ||
-    (target.provider === "github" && parts.length !== 2)
-  )
-    return fallback;
-  const pathParts = location.filePath.split("/");
-  if (pathParts.some((part) => !part || part === "." || part === ".."))
-    return fallback;
-  const path = pathParts.map(encodeURIComponent).join("/");
-  const repo = parts.map(encodeURIComponent).join("/");
+  if (!target.provider) return fallback;
   const line = location.newLine ?? location.oldLine;
-  const url = `${base}/${repo}/${target.provider === "gitlab" ? "-/blob" : "blob"}/${sha}/${path}${line ? `#L${line}` : ""}`;
+  const url = scmBlobUrl(target.provider, {
+    repositoryFullName: target.repositoryFullName,
+    sourceBaseUrl:
+      input.sourceBaseUrl ??
+      (scmProviderCapability(target.provider, "reviewRiskBanner")
+        ? "https://github.com"
+        : ""),
+    sha,
+    filePath: location.filePath,
+    ...(line === undefined ? {} : { line }),
+  });
+  if (!url) return fallback;
   return `[${escapeMarkdownInline(label)}](<${url}>)`;
 }
 

@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { assertDashboardRepositoryConfigMutationAllowed as authorize } from "../../../workspace-access/server";
 import { createGitLabMutationContext } from "../../../source-connections/server";
 import {
@@ -21,12 +22,12 @@ export async function assertDashboardScmRepositoryConfigMutationAllowed(
         repositoryId: original.id,
       });
       assertRepositoryConfigMutable(current);
-      if (current.provider !== "gitlab")
+      if (!scmProviderCapability(current.provider, "managedReviewSetup"))
         throw new Error("dashboard_action_stale");
-      return current;
+      return current as Extract<DashboardRepository, { provider: "gitlab" }>;
     },
   });
-  if (repository.provider === "gitlab") {
+  if (scmProviderCapability(repository.provider, "managedReviewSetup")) {
     // A Basic token installation can also be active. Only a completed project
     // setup may use workspace credentials and scheduling controls.
     const receipt = await getPrisma().gitLabProjectProvisioning.findFirst({

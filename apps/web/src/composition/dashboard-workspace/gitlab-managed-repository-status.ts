@@ -8,7 +8,10 @@ import {
 } from "@reviewrouter/features-gitlab-integration";
 import { gitLabWebhookConfigurationDigest } from "@reviewrouter/features-auth/gitlab-connection";
 import type { PrismaRepositoryConnectionRepository } from "@reviewrouter/features-repositories";
-import { gitLabDotComBaseUrl } from "@reviewrouter/shared/scm";
+import {
+  gitLabDotComBaseUrl,
+  scmProviderCapability,
+} from "@reviewrouter/shared/scm";
 import {
   presentGitLabReview,
   type GitLabReviewPresentation,
@@ -63,8 +66,8 @@ export async function projectGitLabManagedRepositoryStatus(
   viewerUserId: string | null = null,
   apiBaseUrl?: string,
 ): Promise<readonly (Repository & GitLabRepositoryReviewFacts)[]> {
-  const gitLab = repositories.filter(
-    (repository) => repository.provider === "gitlab",
+  const gitLab = repositories.filter((repository) =>
+    scmProviderCapability(repository.provider, "managedReviewSetup"),
   );
   if (gitLab.length === 0) return repositories;
   let facts: readonly Facts[];
@@ -89,7 +92,7 @@ export async function projectGitLabManagedRepositoryStatus(
     `;
   } catch {
     return repositories.map((repository) =>
-      repository.provider !== "gitlab"
+      !scmProviderCapability(repository.provider, "managedReviewSetup")
         ? repository
         : {
             ...repository,
@@ -102,7 +105,8 @@ export async function projectGitLabManagedRepositoryStatus(
   }
   const byRepository = new Map(facts.map((fact) => [fact.repositoryId, fact]));
   return repositories.map((repository) => {
-    if (repository.provider !== "gitlab") return repository;
+    if (!scmProviderCapability(repository.provider, "managedReviewSetup"))
+      return repository;
     const fact = byRepository.get(repository.id);
     // Manual Basic projects have no protected-install receipt.
     if (!fact) return repository;

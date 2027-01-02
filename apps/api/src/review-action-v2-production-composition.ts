@@ -451,7 +451,7 @@ export function createRelatedTargetGitLabComposition(
   const { lifecycle, gitlabLiveLifecycle, ...dependencies } = input;
   const history = new PrismaReviewThreadResolutionHistory(dependencies.prisma);
   const sourceForProvider = (provider: "github" | "gitlab") =>
-    provider === "gitlab"
+    scmProviderCapability(provider, "managedReviewSetup")
       ? {
           provider: "gitlab" as const,
           resolveForReview:
@@ -3466,4 +3466,4 @@ const productionTiming = Object.freeze({
 const zeroHash = "0".repeat(64);
 import { ProductionReviewSkillsSnapshot } from "./review-run-skills-snapshot";
 import { createReviewRunSkillsReader } from "./review-run-skills";
-import { gitLabDotCom } from "@reviewrouter/shared/scm";
+import { gitLabDotCom, scmProviderCapability } from "@reviewrouter/shared/scm";

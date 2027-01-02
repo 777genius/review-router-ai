@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type {
   GatewayAuthorizationState,
   RepositorySetupStepId,
@@ -55,7 +56,7 @@ export function isRepositoryAvailableForSetup(repository: {
   readonly archived: boolean;
 }): boolean {
   return (
-    repository.provider === "github" &&
+    scmProviderCapability(repository.provider, "workflowProvisioning") &&
     repository.selected &&
     !repository.archived
   );

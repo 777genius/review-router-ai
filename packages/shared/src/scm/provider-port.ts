@@ -9,7 +9,21 @@ export type ScmCapability =
   | "selfManagedInstance"
   | "namespaceWorkspaces"
   | "enterpriseInstallation"
-  | "automaticAppRegistration";
+  | "automaticAppRegistration"
+  | "workflowProvisioning"
+  | "gatewayOnlyReview"
+  | "installationScopedReview"
+  | "reviewRiskBanner"
+  | "managedReviewSetup"
+  | "githubInstallationSecrets"
+  | "repositoryStars"
+  | "reviewPauseControl"
+  | "setupPullRequestRefresh"
+  | "gatewayReviewDispatch"
+  | "gatewayPublicationPayloads"
+  | "relatedTargetCheckoutSource"
+  | "relatedTargetRuntimeSource"
+  | "authoritySourceAccess";
 
 export type ScmRepositoryRef = {
   readonly fullName: string;
@@ -32,8 +46,17 @@ export interface ScmPublishingPort {
   readonly noteNoun: "comment" | "note";
 }
 
+export type ScmBlobUrlInput = {
+  readonly repositoryFullName: string;
+  readonly sourceBaseUrl?: string | null;
+  readonly sha: string;
+  readonly filePath: string;
+  readonly line?: number;
+};
+
 export interface ScmLinksPort {
   readonly repositoryUrl: (repository: ScmRepositoryRef) => string | null;
+  readonly blobUrl: (input: ScmBlobUrlInput) => string | null;
 }
 
 export interface ScmProviderPort {
@@ -60,6 +83,20 @@ export const scmProviderCapabilities: Readonly<
     namespaceWorkspaces: false,
     enterpriseInstallation: true,
     automaticAppRegistration: false,
+    workflowProvisioning: true,
+    gatewayOnlyReview: false,
+    installationScopedReview: true,
+    reviewRiskBanner: true,
+    managedReviewSetup: false,
+    githubInstallationSecrets: true,
+    repositoryStars: true,
+    reviewPauseControl: true,
+    setupPullRequestRefresh: true,
+    gatewayReviewDispatch: false,
+    gatewayPublicationPayloads: false,
+    relatedTargetCheckoutSource: true,
+    relatedTargetRuntimeSource: false,
+    authoritySourceAccess: true,
   }),
   gitlab: Object.freeze({
     managedReview: true,
@@ -71,6 +108,20 @@ export const scmProviderCapabilities: Readonly<
     namespaceWorkspaces: true,
     enterpriseInstallation: false,
     automaticAppRegistration: true,
+    workflowProvisioning: false,
+    gatewayOnlyReview: true,
+    installationScopedReview: false,
+    reviewRiskBanner: false,
+    managedReviewSetup: true,
+    githubInstallationSecrets: false,
+    repositoryStars: false,
+    reviewPauseControl: false,
+    setupPullRequestRefresh: false,
+    gatewayReviewDispatch: true,
+    gatewayPublicationPayloads: true,
+    relatedTargetCheckoutSource: false,
+    relatedTargetRuntimeSource: true,
+    authoritySourceAccess: false,
   }),
 });
 
@@ -98,6 +149,7 @@ export function isScmProviderPort(value: unknown): value is ScmProviderPort {
     ) &&
     typeof port.repository?.repositoryUrl === "function" &&
     typeof port.links?.repositoryUrl === "function" &&
+    typeof port.links?.blobUrl === "function" &&
     typeof port.installation?.label === "string" &&
     typeof port.review?.supportsManagedReview === "boolean" &&
     (port.publishing?.noteNoun === "comment" ||

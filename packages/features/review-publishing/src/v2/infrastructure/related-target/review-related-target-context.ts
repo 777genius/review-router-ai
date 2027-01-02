@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { createHash } from "node:crypto";
 import {
   parseReviewLifecycleTargetWitness,
@@ -162,7 +163,9 @@ export async function verifyRelatedTargetContextLive(
       if (!observation) return false;
       if (target.isResolved) continue;
       let path: string | null, line: number | null, current: number | null;
-      if (source.provider === "gitlab") {
+      if (
+        scmProviderCapability(source.provider, "relatedTargetRuntimeSource")
+      ) {
         const p = (
           observation as {
             position?: {

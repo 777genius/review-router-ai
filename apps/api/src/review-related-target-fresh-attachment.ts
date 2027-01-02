@@ -1,3 +1,4 @@
+import { scmProviderCapability, isScmProvider } from "@reviewrouter/shared/scm";
 import { isRelatedTargetReleaseAttested } from "./review-related-target-release-proof";
 import type { QualifiedRelatedTargetCapabilitiesV2 } from "./review-related-target-capability";
 import { createHash } from "node:crypto";
@@ -147,21 +148,18 @@ function createRelatedTargetPreparation(
           scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
         },
       });
-      const preflightGithub =
-        preflightScm?.provider === "github"
-          ? await input.authority.readCheckoutTarget(
-              input.prisma,
-              authorization,
-            )
-          : null;
-      const preflightGitlab =
-        preflightScm?.provider === "gitlab"
-          ? await readGitLabRuntimeTarget(
-              input.prisma,
-              authorization,
-              input.env,
-            )
-          : null;
+      const preflightGithub = scmProviderCapability(
+        preflightScm?.provider,
+        "relatedTargetCheckoutSource",
+      )
+        ? await input.authority.readCheckoutTarget(input.prisma, authorization)
+        : null;
+      const preflightGitlab = scmProviderCapability(
+        preflightScm?.provider,
+        "relatedTargetRuntimeSource",
+      )
+        ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
+        : null;
       if (
         (!preflightGithub && !preflightGitlab) ||
         (preflightGithub && preflightGitlab)
@@ -267,17 +265,21 @@ function createRelatedTargetPreparation(
     const scm = await input.prisma.scmRepositoryIdentity.findUnique({
       where: { scmRepositoryIdentityId: scope.scmRepositoryIdentityId },
     });
-    if (scm?.provider !== "github" && scm?.provider !== "gitlab") return deny();
+    if (scm === null || !isScmProvider(scm.provider)) return deny();
     const source = input.sourceForProvider(scm.provider);
     if (!source || source.provider !== scm.provider) return deny();
-    const github =
-      scm.provider === "github"
-        ? await input.authority.readCheckoutTarget(input.prisma, authorization)
-        : null;
-    const gitlab =
-      scm.provider === "gitlab"
-        ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
-        : null;
+    const github = scmProviderCapability(
+      scm.provider,
+      "relatedTargetCheckoutSource",
+    )
+      ? await input.authority.readCheckoutTarget(input.prisma, authorization)
+      : null;
+    const gitlab = scmProviderCapability(
+      scm.provider,
+      "relatedTargetRuntimeSource",
+    )
+      ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
+      : null;
     if ((!github && !gitlab) || (github && gitlab)) return deny();
     const principal = await input.principalReader.preflight(r.bearer);
     let signed:

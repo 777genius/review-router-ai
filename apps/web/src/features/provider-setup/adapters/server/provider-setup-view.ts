@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import { assertDashboardScmRepositoryConfigMutationAllowed as assertDashboardRepositoryConfigMutationAllowed } from "../../../repository/server";
 import {
   savedProfileBindingIds,
@@ -143,7 +144,7 @@ export async function loadProviderSetupView(input: {
           repository.id,
           admin
             ? "direct_config"
-            : repository.provider === "gitlab"
+            : scmProviderCapability(repository.provider, "managedReviewSetup")
               ? await gitlabCapability(
                   prisma,
                   workspaceId,
@@ -229,8 +230,10 @@ export async function loadProviderSetupView(input: {
         version: head?.version ?? null,
         execution: policy?.execution ?? {},
         rotatingAvailable:
-          repository.provider === "github" &&
-          isCodexRotatingOAuthAllowedForRepository(repository.fullName),
+          scmProviderCapability(
+            repository.provider,
+            "installationScopedReview",
+          ) && isCodexRotatingOAuthAllowedForRepository(repository.fullName),
       };
     }),
     managedKeys: {
@@ -255,7 +258,7 @@ async function githubCapability(
   },
 ): Promise<ProviderRepositoryCapability | null> {
   if (
-    repository.provider !== "github" ||
+    !scmProviderCapability(repository.provider, "installationScopedReview") ||
     !repository.githubRepositoryId ||
     !repository.installation
   )

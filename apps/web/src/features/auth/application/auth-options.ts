@@ -1,3 +1,4 @@
+import { scmProviderCapability, isScmProvider } from "@reviewrouter/shared/scm";
 import type { NextAuthOptions } from "next-auth";
 import { randomUUID } from "node:crypto";
 import GitHubProvider from "next-auth/providers/github";
@@ -40,17 +41,15 @@ export const authOptions: NextAuthOptions = {
   providers: buildAuthProviders(),
   events: {
     async signIn(message) {
-      if (
-        message.account?.provider !== "github" &&
-        message.account?.provider !== "gitlab"
-      ) {
+      const account = message.account;
+      if (!account || !isScmProvider(account.provider)) {
         return;
       }
       const prisma = getPrisma();
       const users = new PrismaUserRepository(prisma);
       const memberships = new PrismaWorkspaceMembershipRepository(prisma);
 
-      if (message.account.provider === "github") {
+      if (scmProviderCapability(account.provider, "installationScopedReview")) {
         await linkGitHubIdentity(parseNextAuthGitHubProfile(message.profile), {
           users,
           memberships,
@@ -74,10 +73,14 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, profile, account }) {
       if (
         profile &&
-        (account?.provider === "github" || account?.provider === "gitlab")
+        (scmProviderCapability(account?.provider, "installationScopedReview") ||
+          scmProviderCapability(account?.provider, "managedReviewSetup"))
       )
         token.scmSessionId = randomUUID();
-      if (account?.provider === "github" && profile) {
+      if (
+        scmProviderCapability(account?.provider, "installationScopedReview") &&
+        profile
+      ) {
         const identity = parseNextAuthGitHubProfile(profile);
         token.sourceProvider = "github";
         token.externalUserId = identity.githubUserId;
@@ -87,7 +90,10 @@ export const authOptions: NextAuthOptions = {
         token.githubLogin = identity.githubLogin;
         token.githubAvatarUrl = identity.avatarUrl ?? null;
       }
-      if (account?.provider === "gitlab" && profile) {
+      if (
+        scmProviderCapability(account?.provider, "managedReviewSetup") &&
+        profile
+      ) {
         const identity = parseNextAuthGitLabProfile(profile);
         token.sourceProvider = "gitlab";
         token.externalUserId = identity.externalUserId;

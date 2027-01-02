@@ -1,3 +1,4 @@
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import type { MergeRiskChangeFacts } from "@reviewrouter/shared";
 import type {
   ReviewPublicationSkippedInlineFinding,
@@ -91,7 +92,9 @@ export class GitHubSummaryReviewPublisher implements ReviewPublisherPort {
   }
 
   async publishReview(plan: ReviewPublicationPlan) {
-    if (plan.target.provider !== "github") {
+    if (
+      !scmProviderCapability(plan.target.provider, "installationScopedReview")
+    ) {
       throw new Error("github_review_publisher_target_invalid");
     }
     const [owner, repo] = splitRepositoryFullName(

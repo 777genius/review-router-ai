@@ -41,7 +41,11 @@ export async function deriveDashboardProviderSetupReadiness(input: {
         return setup;
       }
       const repository = repositoryById.get(setup.repositoryId);
-      if (repository?.provider !== "github" || !repository.githubRepositoryId) {
+      if (
+        !repository ||
+        !("githubRepositoryId" in repository) ||
+        !repository.githubRepositoryId
+      ) {
         return { ...setup, state: "stale_or_invalid" };
       }
       const githubRepositoryId = repository.githubRepositoryId.toString();

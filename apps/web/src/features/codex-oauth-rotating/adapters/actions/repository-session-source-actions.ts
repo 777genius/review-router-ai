@@ -1,5 +1,6 @@
 "use server";
 
+import { scmProviderCapability } from "@reviewrouter/shared/scm";
 import {
   WorkflowProvisioningOutcomeError,
   CodexRotatingReviewActionV2Mode,
@@ -163,7 +164,7 @@ async function provisionPendingHostedPoolWorkflow(input: {
   if (
     !repository ||
     repository.workspaceId !== input.workspaceId ||
-    repository.provider !== "github" ||
+    !scmProviderCapability(repository.provider, "workflowProvisioning") ||
     !repository.githubRepositoryId ||
     !repository.installation
   ) {
@@ -282,7 +283,7 @@ async function provisionPendingRepositoryOwnedWorkflow(input: {
     !repository ||
     !binding ||
     repository.workspaceId !== input.workspaceId ||
-    repository.provider !== "github" ||
+    !scmProviderCapability(repository.provider, "workflowProvisioning") ||
     !repository.githubRepositoryId ||
     !repository.installation
   ) {
