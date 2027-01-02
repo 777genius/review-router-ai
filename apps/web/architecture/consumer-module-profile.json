@@ -63,6 +63,7 @@
     "repository",
     "account-metadata",
     "account-gateway",
+    "onboarding",
     "dashboard-shell",
     "hosted-account-pool",
     "provider-setup",
@@ -515,6 +516,22 @@
     {
       "from": "account-settings",
       "to": "dashboard-mutations"
+    },
+    {
+      "from": "onboarding",
+      "to": "account-gateway"
+    },
+    {
+      "from": "onboarding",
+      "to": "auth"
+    },
+    {
+      "from": "onboarding",
+      "to": "workspace-access"
+    },
+    {
+      "from": "dashboard-shell",
+      "to": "onboarding"
     }
   ],
   "republications": [],
@@ -540,7 +557,7 @@
       "scope": "cross-feature imports from interface and adapters/*, and type-only imports from domain",
       "rule": "FMS v1.1 lines 693-695: adapters reach sibling features through their own application core and composition",
       "decision": "interface and adapters/{server,actions,inbound-http} import public.ts, server.ts, adapters/actions/* (interface also ui.ts; client interface never server.ts); adapters/outbound-http imports public.ts; domain imports public.ts types only; every such edge is declared in useEdges. The checker filters exactly these kernel layer-direction findings; all others fail.",
-      "rationale": "414 cross-feature file edges at the plan base (interface 257, adapters/server 103, inbound-http 25, actions 11); routing them through own ports would add one-consumer ports (plan §3).",
+      "rationale": "414 cross-feature file edges at the plan base (interface 257, adapters/server 103, inbound-http 25, actions 11); routing them through own ports would add one-consumer ports (plan \u00a73).",
       "owner": "ReviewRouter repository maintainers",
       "reviewTrigger": "A cross-feature edge needs a second implementation or isolation only a port provides, or cross-feature adapter edges stop shrinking after phase 3."
     },
@@ -549,7 +566,7 @@
       "scope": "public.ts, ui.ts, server.ts and adapters/actions/* of every feature",
       "rule": "FMS public entrypoint and internal API",
       "decision": "A feature exposes up to three curated files with named re-exports only (public.ts client-safe types and pure functions, ui.ts client-safe components, server.ts server loaders and read models) plus its \"use server\" modules; all are given to the kernel as public surfaces of one module. export * and own logic in a surface fail.",
-      "rationale": "Next.js needs the client/server split visible in the import path; named re-exports keep the surface reviewable (replaces the barrel ban of architecture document 83 §6 for these files).",
+      "rationale": "Next.js needs the client/server split visible in the import path; named re-exports keep the surface reviewable (replaces the barrel ban of architecture document 83 \u00a76 for these files).",
       "owner": "ReviewRouter repository maintainers",
       "reviewTrigger": "An FMS successor defines client and server surfaces, or a surface grows into a barrel over a layer."
     },

@@ -39,6 +39,9 @@ vi.mock(
     ConnectSourceDialog: () => <button type="button">Add workspace</button>,
   }),
 );
+vi.mock("../../../onboarding/ui", () => ({
+  DashboardOnboardingProgress: () => null,
+}));
 
 function workspace(id: string, repositoryCount = 3): DashboardWorkspaceSummary {
   return {

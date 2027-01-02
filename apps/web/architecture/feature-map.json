@@ -61,52 +61,64 @@
     },
     {
       "name": "dashboard-shell",
-      "order": 14
-    },
-    {
-      "name": "hosted-account-pool",
       "order": 15
     },
     {
-      "name": "provider-setup",
+      "name": "hosted-account-pool",
       "order": 16
     },
     {
-      "name": "codex-oauth-rotating",
+      "name": "provider-setup",
       "order": 17
     },
     {
-      "name": "memory",
+      "name": "codex-oauth-rotating",
       "order": 18
     },
     {
-      "name": "review-skills",
+      "name": "memory",
       "order": 19
     },
     {
-      "name": "dashboard-workspace",
+      "name": "review-skills",
       "order": 20
     },
     {
-      "name": "provider-usage",
+      "name": "dashboard-workspace",
       "order": 21
     },
     {
-      "name": "review-statistics",
+      "name": "provider-usage",
       "order": 22
     },
     {
-      "name": "review-history",
+      "name": "review-statistics",
       "order": 23
     },
     {
-      "name": "account-settings",
+      "name": "review-history",
       "order": 24
+    },
+    {
+      "name": "account-settings",
+      "order": 25
+    },
+    {
+      "name": "onboarding",
+      "order": 14
     }
   ],
-  "platform": ["database", "http-guards", "read-timing"],
+  "platform": [
+    "database",
+    "http-guards",
+    "read-timing"
+  ],
   "subFeatures": {
-    "account-gateway": ["limits", "lifecycle", "native"]
+    "account-gateway": [
+      "limits",
+      "lifecycle",
+      "native"
+    ]
   },
   "splitHubs": [],
   "resolutions": [
@@ -5748,12 +5760,6 @@
       "kind": "module",
       "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-setup.tsx"
     },
-    "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-target.tsx": {
-      "feature": "source-connections",
-      "sub": null,
-      "kind": "module",
-      "target": "src/features/source-connections/interface/components/setup/gitlab/gitlab-account-target.tsx"
-    },
     "src/features/source-connections/interface/components/setup/gitlab/gitlab-install-outcomes.tsx": {
       "feature": "source-connections",
       "sub": null,
@@ -7495,6 +7501,96 @@
       "sub": null,
       "kind": "module",
       "target": "src/features/workspace-access/adapters/server/github-installation-client.ts"
+    },
+    "app/api/dashboard/onboarding/status/route.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/dashboard/onboarding/status/route.ts"
+    },
+    "app/api/dashboard/onboarding/test-pull-request/route.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "route",
+      "target": "app/api/dashboard/onboarding/test-pull-request/route.ts"
+    },
+    "src/features/onboarding/adapters/inbound-http/onboarding-routes.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/adapters/inbound-http/onboarding-routes.ts"
+    },
+    "src/features/onboarding/adapters/outbound-http/onboarding-api.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/adapters/outbound-http/onboarding-api.ts"
+    },
+    "src/features/onboarding/adapters/server/onboarding-status-loader.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/adapters/server/onboarding-status-loader.ts"
+    },
+    "src/features/onboarding/adapters/server/onboarding-test-pull-request.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/adapters/server/onboarding-test-pull-request.ts"
+    },
+    "src/features/onboarding/application/onboarding-view-model.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/application/onboarding-view-model.ts"
+    },
+    "src/features/onboarding/domain/onboarding-progress.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/domain/onboarding-progress.ts"
+    },
+    "src/features/onboarding/interface/components/dashboard-onboarding-progress.tsx": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/interface/components/dashboard-onboarding-progress.tsx"
+    },
+    "src/features/onboarding/interface/hooks/use-onboarding-progress.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/interface/hooks/use-onboarding-progress.ts"
+    },
+    "src/features/onboarding/public.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/public.ts"
+    },
+    "src/features/onboarding/server.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/server.ts"
+    },
+    "src/features/onboarding/ui.ts": {
+      "feature": "onboarding",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/onboarding/ui.ts"
+    },
+    "src/composition/scm-provider-registry.ts": {
+      "feature": "repository",
+      "sub": null,
+      "kind": "module",
+      "target": "src/composition/scm-provider-registry.ts"
+    },
+    "src/features/provider-setup/application/provider-dialog-intent.ts": {
+      "feature": "provider-setup",
+      "sub": null,
+      "kind": "module",
+      "target": "src/features/provider-setup/application/provider-dialog-intent.ts"
     }
   }
 }

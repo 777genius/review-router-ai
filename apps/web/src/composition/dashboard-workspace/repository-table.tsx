@@ -277,10 +277,11 @@ export function RepositoryTable({
                   return (
                     <div
                       key={repository.id}
+                      id={`repository-${repository.id}`}
                       data-repository-row-id={repository.id}
                       data-repository-setup-row
                       data-disclosure-id={setupDisclosureId}
-                      className="grid cursor-pointer gap-3 px-4 py-3 transition-colors lg:px-6 lg:py-3.5"
+                      className="grid scroll-mt-36 cursor-pointer gap-3 px-4 py-3 transition-colors lg:px-6 lg:py-3.5"
                     >
                       <input
                         id={setupDisclosureId}

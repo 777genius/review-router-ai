@@ -4,8 +4,8 @@ import {
   type ScmRepositoryRef,
 } from "@reviewrouter/shared/scm";
 import type { ScmProvider } from "@reviewrouter/shared/scm";
-import { repositorySourceUrl } from "../features/repository/application/repository-source-url";
-import { providerLabels } from "../features/account-settings/interface/components/provider-labels";
+import { repositorySourceUrl } from "../features/repository/server";
+import { providerLabels } from "../features/account-settings/server";
 
 function createPort(provider: ScmProvider): ScmProviderPort {
   const repositoryUrl = (repository: ScmRepositoryRef) =>

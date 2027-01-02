@@ -41,11 +41,13 @@ export async function AccountGatewayAccountsSection({
   workspaceName,
   personalAccounts,
   personalAccountsApi,
+  autoOpenAddAccount = false,
 }: {
   workspaceId: string;
   workspaceName?: string;
   personalAccounts?: PersonalAccountsBootstrap;
   personalAccountsApi?: PersonalAccountsApi;
+  autoOpenAddAccount?: boolean;
 }) {
   const viewer = await getDashboardMutationStatus();
   let personalService: Awaited<ReturnType<typeof productionPersonalAccounts>> =
@@ -221,6 +223,7 @@ export async function AccountGatewayAccountsSection({
               ) : null
             }
             workspaceName={workspaceName ?? "this organization"}
+            initiallyOpen={autoOpenAddAccount}
           />
         ) : undefined,
         workspaceList: {

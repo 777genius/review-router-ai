@@ -25,12 +25,10 @@ import {
   LinkButton,
 } from "@reviewrouter/ui";
 import type { ProviderCredentialKind } from "@reviewrouter/features-review-config/workspace-provider-profile";
-import {
-  consumeApiKeySetupIntent,
-  type ApiKeySetupIntent,
-} from "../../../provider-catalog/public";
+import type { ApiKeySetupIntent } from "../../../provider-catalog/public";
 import { GatewayReviewerRoster } from "./gateway-reviewer-roster";
 import { repositoryCountLabel } from "../../application/provider-setup-model";
+import { consumeProviderSetupDialogQueries } from "../../application/provider-dialog-intent";
 import {
   credentialStepLabel,
   credentialStepOf,
@@ -106,7 +104,7 @@ export function ProviderSetupDialog(
 ): React.ReactElement {
   const [open, setOpen] = useState(props.initiallyOpen === true);
   useEffect(() => {
-    if (props.initiallyOpen) consumeApiKeySetupIntent();
+    if (props.initiallyOpen) consumeProviderSetupDialogQueries();
   }, [props.initiallyOpen]);
   useEffect(() => {
     if (!open) return;

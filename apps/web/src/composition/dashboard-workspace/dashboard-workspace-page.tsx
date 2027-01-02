@@ -213,6 +213,7 @@ export function WorkspaceCard({
             agentProfileOptions={agentProfileOptions}
             accessRightsHref={dashboardSectionHref("other", workspaceKey)}
             accountsHref={dashboardSectionHref("setup", workspaceKey)}
+            autoOpenAddProvider={readParam(params.dialog) === "add-provider"}
           />
         ) : (
           <p className="max-w-3xl text-sm leading-6 text-slate-400">
