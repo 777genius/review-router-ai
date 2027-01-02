@@ -258,7 +258,7 @@ export function NativeConnectionForm({
         setError("");
       }}
     >
-      <AccountMenuItem>
+      <AccountMenuItem iconAction={{ kind: "reconnect", label: "Reconnect" }}>
         <Button
           type="button"
           variant="ghost"

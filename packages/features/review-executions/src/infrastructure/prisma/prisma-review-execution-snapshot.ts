@@ -16,6 +16,7 @@ import {
 import {
   artifactFromRecord,
   executionToDomain,
+  stagedPairExecutionV3ToDomain,
   leaseToDomain,
   observationRefToDomain,
   scopeWhere,
@@ -37,12 +38,13 @@ export type AttachmentTarget = {
 export async function loadSnapshot(
   transaction: Transaction,
   executionId: string,
+  options?: Readonly<{ stagedPairExecutionId: string }>,
 ): Promise<ReviewExecutionSnapshot | null> {
   const record = await transaction.reviewExecutionV2.findUnique({
     where: { executionId },
   });
   if (record === null) return null;
-  const execution = await loadExecution(transaction, record);
+  const execution = await loadExecution(transaction, record, options);
   const streamRecord = await transaction.reviewExecutionStreamV2.findFirst({
     where: scopeWhere(record),
   });
@@ -83,6 +85,7 @@ export async function loadSnapshot(
 export async function loadExecution(
   transaction: Transaction,
   record: ExecutionRecord,
+  options?: Readonly<{ stagedPairExecutionId: string }>,
 ): Promise<ReviewExecution> {
   const workSlots = await transaction.reviewExecutionWorkSlotV2.findMany({
     where: { executionId: record.executionId },
@@ -90,7 +93,9 @@ export async function loadExecution(
     take: reviewExecutionAbsoluteMaxWorkSlots + 1,
   });
   assertBoundedAggregateCollection(workSlots, "work_slots");
-  return executionToDomain(record, workSlots);
+  return options?.stagedPairExecutionId === record.executionId
+    ? stagedPairExecutionV3ToDomain(record, workSlots)
+    : executionToDomain(record, workSlots);
 }
 
 export async function loadActiveLeases(

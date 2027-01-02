@@ -79,7 +79,7 @@ export function buildSetupSteps({
   const workflowRefresh =
     runtimeCompatibility === "update_required" ||
     (providerSetupBeforeWorkflow && currentStep === "provider") ||
-    (gatewayProviderSetup && position >= setupStepNumber.provider);
+    (gatewayProviderSetup && currentStep === "provider");
   const setupPrAction =
     setupStatus === "setup_pr_open" && setupPullRequestUrl ? (
       <LinkButton
@@ -161,7 +161,8 @@ export function buildSetupSteps({
   const shouldRenderProviderAction =
     Boolean(enableReviewAction) && position >= setupStepNumber.provider;
   const lockedReviewAction =
-    currentStep !== "ready" ? (
+    currentStep !== "ready" &&
+    !(currentStep === "provider" && providerRequired) ? (
       <Button
         type="button"
         variant="outline"
@@ -230,11 +231,12 @@ export function buildSetupSteps({
         currentStep === "ready"
           ? "Provider access is configured."
           : currentStep === "provider"
-            ? providerSetupBeforeWorkflow
-              ? "Check the Codex connection for this repository."
-              : gatewayProviderSetup
-                ? "Choose an active workspace account and model. Credentials stay on the server."
-                : "Add the credential the provider needs."
+            ? (providerUnavailableReason ??
+              (providerSetupBeforeWorkflow
+                ? "Check the Codex connection for this repository."
+                : gatewayProviderSetup
+                  ? "Choose an active workspace account and model. Credentials stay on the server."
+                  : "Add the credential the provider needs."))
             : providerSetupBeforeWorkflow
               ? "After merge, check the Codex connection."
               : "Available after merge.",

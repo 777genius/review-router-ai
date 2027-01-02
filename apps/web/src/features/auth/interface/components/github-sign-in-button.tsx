@@ -228,7 +228,8 @@ function beginSignIn(
   onSettled: () => void,
 ): void {
   if (configuration.kind === "native") {
-    startSourceSignIn(provider, callbackUrl, onSettled);
+    // A background tab may not receive animation frames until it becomes visible.
+    void signIn(provider, { callbackUrl }).finally(onSettled);
     return;
   }
   const brokerHint = configuration.brokerHints[provider];
@@ -239,21 +240,4 @@ function beginSignIn(
     return;
   }
   startCentralSignIn(brokerHint, callbackUrl, onSettled);
-}
-
-function startSourceSignIn(
-  provider: SignInProvider,
-  callbackUrl: string,
-  onSettled: () => void,
-): void {
-  const start = () => {
-    void signIn(provider, { callbackUrl }).finally(onSettled);
-  };
-
-  if (typeof window === "undefined") {
-    start();
-    return;
-  }
-
-  window.requestAnimationFrame(start);
 }

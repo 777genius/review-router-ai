@@ -56,13 +56,14 @@ export function repositoryProviderContext(input: {
     installation.accountType === "Organization"
       ? installation.accountLogin
       : null;
-  const rotatingEnabled = isCodexRotatingOAuthAllowedForRepository(
-    repository.fullName,
-  );
+  const rotatingEnabled =
+    repository.provider === "github" &&
+    isCodexRotatingOAuthAllowedForRepository(repository.fullName);
   return {
     id: repository.id,
     fullName: repository.fullName,
     visibility: repository.visibility,
+    provider: repository.provider,
     canManageCredentials: input.canManageCredentials,
     effective: summary.profile
       ? {
@@ -110,6 +111,7 @@ export function workspaceProviderSummary(
   return selection
     ? {
         source: "workspace",
+        providerMode: data.workspacePolicy?.providerMode ?? "parallel",
         profile: providerProfileSummary(data.providerProfiles, selection),
         profiles: (data.workspacePolicy?.providers ?? []).map((row) =>
           providerProfileSummary(data.providerProfiles, row),
@@ -145,6 +147,7 @@ export function repositoryProviderSummary(
   if (own)
     return {
       source: "repository",
+      providerMode: config?.policy?.providerMode ?? "parallel",
       profile: providerProfileSummary(data.providerProfiles, own),
       profiles: (config?.policy?.providers ?? []).map((row) =>
         providerProfileSummary(data.providerProfiles, row),

@@ -123,6 +123,38 @@ describe("Review Action v2 execution/evidence composition", () => {
     ).toThrow("review_action_v2_execution_dependencies_unavailable");
   });
 
+  it("keeps related-target issuance disabled unless explicitly supplied with enabled execution", () => {
+    const runtime = {
+      readServerTime: async () => now,
+      createRequestId: () => "request-1",
+    };
+    const issuer = {
+      capabilityEnabled: true as const,
+      execute: async () => {
+        throw new Error("not called");
+      },
+    };
+    const disabled = composeReviewActionV2ExecutionRoutes({
+      enabled: false,
+      runtime,
+      issueRelatedTargetContext: issuer,
+    });
+    expect(disabled.issueRelatedTargetContext).toBeUndefined();
+    const enabledWithoutIssuer = composeReviewActionV2ExecutionRoutes({
+      enabled: true,
+      runtime,
+      handlers: executionDependencies(),
+    });
+    expect(enabledWithoutIssuer.issueRelatedTargetContext).toBeUndefined();
+    const enabledWithIssuer = composeReviewActionV2ExecutionRoutes({
+      enabled: true,
+      runtime,
+      handlers: executionDependencies(),
+      issueRelatedTargetContext: issuer,
+    });
+    expect(enabledWithIssuer.issueRelatedTargetContext).toBe(issuer);
+  });
+
   it("restores the persisted lifecycle plan before any replacement planning", async () => {
     const storedPlan = canonicalJson({
       manifestVersion: 2,
@@ -2480,6 +2512,25 @@ describe("Review Action v2 execution/evidence composition", () => {
         await attachRequest(leaseCapability, observation),
       ),
     ).rejects.toMatchObject({ statusCode: 410 });
+    expect(
+      d.executions.observationAttachments.attachFresh,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("does not attach V2 returned by an unverified alternate reader", async () => {
+    const { d, observation, request } = await persistedObservationFixture();
+    const alternate = {
+      ...d,
+      observations: {
+        ...d.observations,
+        findById: async () => ({ ...observation, manifestVersion: 2 }),
+      },
+    };
+    await expect(
+      createReviewActionV2ExecutionHandlers(
+        alternate,
+      ).attachObservation.execute(request),
+    ).rejects.toMatchObject({ statusCode: 404 });
     expect(
       d.executions.observationAttachments.attachFresh,
     ).not.toHaveBeenCalled();

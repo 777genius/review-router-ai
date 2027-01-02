@@ -63,7 +63,7 @@ export function UsageDetails({
           className="text-cyan-200 underline"
           href={dashboardSectionHref("setup", workspaceId)}
         >
-          Account limits are shown in Connections
+                Account limits are shown in Accounts
         </a>
       </p>
       <p>

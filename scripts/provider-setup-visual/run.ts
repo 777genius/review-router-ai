@@ -162,12 +162,18 @@ async function main(): Promise<void> {
           ) ||
           (options.flows &&
             (!options.only || options.only.test("flow-native-connections"))),
-        accountMetadata: scenarios.some((scenario) =>
-          scenario.id.startsWith("native-account-info"),
-        ),
+        accountMetadata:
+          scenarios.some((scenario) =>
+            scenario.id.startsWith("native-account-info"),
+          ) ||
+          (options.flows &&
+            (!options.only ||
+              options.only.test("flow-gitlab-provider-override"))),
         reviewerAccounts:
           options.flows &&
-          options.only?.test("flow-gateway-reviewer-roster") === true,
+          (!options.only ||
+            options.only.test("flow-gateway-reviewer-roster") ||
+            options.only.test("flow-gitlab-provider-override")),
       });
     app = await startNextApp({
       repoRoot,

@@ -35,7 +35,7 @@ describe.skipIf(!url)(
       CREATE TABLE "ReviewRequestedIntent" ("requestId" text, "executionId" text, "authorizationId" text, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "headSha" text, "reviewRevisionHash" text, "sourceRunId" text, "sourceRunAttempt" text, "state" text, "supersededByRequestId" text, "baseSha" text, "mergeBaseSha" text, "admissionState" text);
       CREATE TABLE "ReviewRunAuthorization" ("authorizationId" text, "workspaceId" text, "repositoryConnectionId" text, "scmRepositoryIdentityId" text, "pullRequestNumber" int, "sourceRunId" text, "sourceRunAttempt" text, "headSha" text, "reviewRevisionHash" text, "producerReleaseId" text, "mutationEpoch" bigint, "state" text, "expiresAt" timestamp, "maxExpiresAt" timestamp, "baseSha" text, "mergeBaseSha" text);
       CREATE TABLE "GitLabProtectedReviewConfig" ("requestId" text, "protectedBranch" text, "runtimeImage" text, "configRefUri" text, "configSha" text);
-      CREATE TABLE "RepositoryConnection" ("id" text, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean, "defaultBranch" text, "fullName" text);
+      CREATE TABLE "RepositoryConnection" ("id" text, "workspaceId" text, "scmRepositoryIdentityId" text, "gitlabInstallationId" text, "externalRepositoryId" text, "provider" text, "sourceBaseUrl" text, "selected" boolean, "archived" boolean, "defaultBranch" text, "fullName" text, "retiredAt" timestamp);
       CREATE TABLE "GitLabInstallation" ("id" text, "workspaceId" text, "status" text, "sourceBaseUrl" text DEFAULT 'https://gitlab.com');
       CREATE TABLE "ScmRepositoryIdentity" ("scmRepositoryIdentityId" text, "currentWorkspaceId" text, "currentRepositoryConnectionId" text, "provider" text, "normalizedSourceBaseUrl" text, "externalRepositoryId" text, "boundAt" timestamp, "unboundAt" timestamp);
       CREATE TABLE "GitLabProjectProvisioning" ("id" uuid, "projectId" text, "workspaceId" text, "authorizationId" text, "userId" text, "phase" text, "accountId" text, "tokenId" text, "managedBranchName" varchar(64), "managedBranchCommitSha" char(40), "managedBranchState" varchar(24), "sourceBaseUrl" text DEFAULT 'https://gitlab.com');
@@ -121,7 +121,21 @@ describe.skipIf(!url)(
         `ALTER FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text) OWNER TO gitlab_publication_test_owner`,
       );
       await db.query(`GRANT USAGE ON SCHEMA public TO gitlab_publication_test_worker;
-      GRANT EXECUTE ON FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) TO gitlab_publication_test_worker`);
+      GRANT EXECUTE ON FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text) TO gitlab_publication_test_worker;
+      GRANT EXECUTE ON FUNCTION public.rr_gitlab_publication_credential(text,text,text,text,text,bigint,text,text) TO gitlab_publication_test_worker`);
+      // Exercise replacement under a non-superuser owner after worker grants.
+      await db.query(
+        "GRANT CREATE ON SCHEMA public TO gitlab_publication_test_owner; SET ROLE gitlab_publication_test_owner",
+      );
+      await db.query(
+        readFileSync(
+          "packages/platform/db/prisma/migrations/000206_gitlab_admitted_publication_pause/migration.sql",
+          "utf8",
+        ),
+      );
+      await db.query(
+        "RESET ROLE; REVOKE CREATE ON SCHEMA public FROM gitlab_publication_test_owner",
+      );
     });
     beforeEach(async () => {
       await db.query(
@@ -213,6 +227,38 @@ describe.skipIf(!url)(
       expect((await named(other)).rowCount).toBe(1);
       expect((await named("https://gitlab.com")).rowCount).toBe(0);
     });
+    it.each(["workspace", "repository"])(
+      "keeps only admitted publication available during a %s scheduling pause",
+      async (scope) => {
+        await db.query(
+          scope === "workspace"
+            ? `UPDATE "ReviewSchedulingPause" SET "paused"=true`
+            : `INSERT INTO "ReviewSchedulingPause" VALUES ('workspace','repo:repo','repo',true)`,
+        );
+        await db.query("SET ROLE gitlab_publication_test_worker");
+        try {
+          expect((await query()).rowCount).toBe(1);
+          expect((await query("mutate", "claim", 8)).rowCount).toBe(0);
+          expect(
+            (
+              await db.query(
+                `SELECT * FROM public.rr_gitlab_publication_credential('attempt','operation','op-attempt','capability','claim',9,'mutate','https://gitlab.com')`,
+              )
+            ).rowCount,
+          ).toBe(1);
+        } finally {
+          await db.query("RESET ROLE");
+        }
+        await db.query(
+          `UPDATE "ReviewRequestedIntent" SET "admissionState"='not_evaluated'`,
+        );
+        expect((await query()).rowCount).toBe(0);
+        await db.query(
+          `UPDATE "ReviewRequestedIntent" SET "admissionState"='admitted'; UPDATE "ReviewRunAuthorization" SET "state"='revoked'`,
+        );
+        expect((await query()).rowCount).toBe(0);
+      },
+    );
     it.each([
       `UPDATE "ReviewPublicationClaimTermV2" SET "expiresAt"=clock_timestamp()-interval '1 second'`,
       `UPDATE "ReviewRequestedIntent" SET "supersededByRequestId"='new'`,
@@ -220,7 +266,9 @@ describe.skipIf(!url)(
       `UPDATE "GitLabProjectPublisherCredential" SET "tokenId"='99'`,
       `UPDATE "ReviewRunAuthorization" SET "state"='revoked'`,
       `UPDATE "ReviewMutationAuthority" SET "epoch"=8`,
-      `UPDATE "ReviewSchedulingPause" SET "paused"=true`,
+      `UPDATE "ReviewMutationAuthority" SET "mode"='paused'`,
+      `UPDATE "ReviewPublicationOperationV2" SET "targetCommitId"='other'`,
+      `DELETE FROM "ReviewSchedulingPause"`,
     ])("denies custody after authority changes: %s", async (mutation) => {
       await db.query(mutation);
       expect((await query()).rowCount).toBe(0);
@@ -384,7 +432,7 @@ describe.skipIf(!url)(
         expect(await asWorker("mutate")).toBe(0);
       });
     });
-    it("allows only reconciliation after a possible effect when scheduling is paused", async () => {
+    it("allows only reconciliation of a stale operation during a scheduling pause", async () => {
       await db.query(
         `UPDATE "ReviewSchedulingPause" SET "paused"=true; UPDATE "ReviewPublicationOperationV2" SET "state"='reconciling'; UPDATE "ReviewPublicationOperationAttemptV2" SET "state"='stale'`,
       );

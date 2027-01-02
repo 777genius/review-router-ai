@@ -1,5 +1,9 @@
 import type { ProviderApiAuthMode } from "@reviewrouter/shared";
 import { parseReviewRunRuntimeSnapshot } from "../../domain/review-run-runtime-snapshot";
+import {
+  parseReviewRunAdmissionSnapshot,
+  isStagedReviewRunSnapshot,
+} from "../../domain/review-run-runtime-snapshot-v6";
 import type { ReviewRunSkillsSnapshotPort } from "../ports/review-run-skills-snapshot-port";
 import type {
   ReviewRunRuntimeCaptureDenial,
@@ -195,6 +199,8 @@ export type ReviewRunAuthorizationTokenResolution =
 export class ManageReviewRunAuthorizations {
   constructor(
     private readonly dependencies: {
+      /** Server-owned staging flag. Production composition does not enable it. */
+      readonly enableGatewayV6Admission?: true;
       readonly runtimeSnapshots?: ReviewRunRuntimeSnapshotPort;
       readonly skillsSnapshots?: ReviewRunSkillsSnapshotPort;
       readonly clock: ClockPort;
@@ -229,6 +235,9 @@ export class ManageReviewRunAuthorizations {
     readonly authorizationTtlMs: number;
     readonly maxAuthorizationLifetimeMs: number;
   }): Promise<ReviewRunAuthorizationUseCaseResult> {
+    // Staged V6 must not reserve a run owner until its runtime relay is ready.
+    if (this.dependencies.enableGatewayV6Admission)
+      return denied(ReviewRunAuthorizationDenialReason.AdmissionFactsChanged);
     if (this.dependencies.runtimeSnapshots && !input.modelTransport)
       return denied(ReviewRunAuthorizationDenialReason.AdmissionFactsChanged);
     assertPositiveInteger(input.authorizationTtlMs, "authorization_ttl_ms");
@@ -401,7 +410,7 @@ export class ManageReviewRunAuthorizations {
       providerVoteLanes = input.providerVoteLanes;
     }
     if (!original && this.dependencies.skillsSnapshots) {
-      const selectedRuntime = parseReviewRunRuntimeSnapshot(
+      const selectedRuntime = parseReviewRunAdmissionSnapshot(
         runtimeSnapshotCanonicalJson,
       );
       const captured = await this.dependencies.skillsSnapshots.capture({
@@ -538,6 +547,12 @@ export class ManageReviewRunAuthorizations {
       }
       return { status: ReviewRunAuthorizationUseCaseStatus.Conflict };
     }
+    if (
+      isStagedReviewRunSnapshot(
+        write.authorization.runtimeSnapshotCanonicalJson,
+      )
+    )
+      return denied(ReviewRunAuthorizationDenialReason.AdmissionFactsChanged);
     if (write.authorization.state === ReviewRunAuthorizationState.Expired) {
       return { status: ReviewRunAuthorizationUseCaseStatus.Expired };
     }
@@ -584,6 +599,8 @@ export class ManageReviewRunAuthorizations {
     if (!authorization) {
       return { status: ReviewRunAuthorizationUseCaseStatus.Missing };
     }
+    if (isStagedReviewRunSnapshot(authorization.runtimeSnapshotCanonicalJson))
+      return denied(ReviewRunAuthorizationDenialReason.AdmissionFactsChanged);
     if (authorization.state === ReviewRunAuthorizationState.Revoked) {
       return { status: ReviewRunAuthorizationUseCaseStatus.Revoked };
     }
@@ -756,11 +773,18 @@ export class ManageReviewRunAuthorizations {
     if (!(await this.tokenClaimsMatchAuthorization(token, authorization))) {
       return { status: ReviewRunAuthorizationTokenResolutionStatus.ClaimDrift };
     }
+    // Runtime consumers intentionally do not understand staged V6. Reject it
+    // before any live authorization can reach checkout or Gateway.
+    let snapshot: ReturnType<typeof parseReviewRunRuntimeSnapshot>;
+    try {
+      snapshot = parseReviewRunRuntimeSnapshot(
+        authorization.runtimeSnapshotCanonicalJson,
+      );
+    } catch {
+      return { status: ReviewRunAuthorizationTokenResolutionStatus.Invalid };
+    }
     const live = await this.runtimeSnapshotIsLive(authorization, now);
     const resolvedAt = this.dependencies.clock.now();
-    const snapshot = parseReviewRunRuntimeSnapshot(
-      authorization.runtimeSnapshotCanonicalJson,
-    );
     // The actual binding read can finish after a shorter token/renewal TTL.
     // Use fresh time at every expiry boundary before returning valid.
     if (
@@ -810,7 +834,7 @@ export class ManageReviewRunAuthorizations {
     authorization: ReviewRunAuthorization,
     now: Date,
   ): Promise<boolean> {
-    const snapshot = parseReviewRunRuntimeSnapshot(
+    const snapshot = parseReviewRunAdmissionSnapshot(
       authorization.runtimeSnapshotCanonicalJson,
     );
     if (!snapshot) return true;

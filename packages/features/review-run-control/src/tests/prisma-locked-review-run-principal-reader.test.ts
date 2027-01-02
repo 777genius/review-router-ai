@@ -48,6 +48,23 @@ async function fixture() {
 }
 
 describe("locked CURRENT review run principal", () => {
+  it("accepts the metadata-verification port without a concrete adapter", async () => {
+    const f = await fixture();
+    const verifyWithMetadata = vi.fn(
+      f.kit.tokens.verifyWithMetadata.bind(f.kit.tokens),
+    );
+    const reader = new PrismaLockedReviewRunPrincipalReader({
+      verifyWithMetadata,
+    });
+    const principal = await reader.preflight(f.issued.token.token);
+    const locked = await reader.lock(f.transaction, principal);
+    try {
+      expect(verifyWithMetadata).toHaveBeenCalledOnce();
+      expect(() => locked.assert(Date.now())).not.toThrow();
+    } finally {
+      locked.close();
+    }
+  });
   it("uses the caller transaction in advisory → SHARE → complete reread order", async () => {
     const f = await fixture();
     const locked = await f.reader.lock(f.transaction, f.principal);
@@ -84,6 +101,27 @@ describe("locked CURRENT review run principal", () => {
     ).not.toContain(f.issued.token.token);
     locked.close();
     expect(() => locked.assert(Date.now())).toThrow("not_current");
+  });
+
+  it("offers a read-only row-locked checkout view without an advisory lock or mutation principal", async () => {
+    const f = await fixture();
+    const locked = await f.reader.lockForCheckoutRead(
+      f.transaction,
+      f.principal,
+    );
+    expect(f.transaction.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(f.transaction.$queryRaw).mock.calls[0]?.[0]).toMatchObject(
+      {
+        strings: expect.arrayContaining([expect.stringContaining("FOR SHARE")]),
+      },
+    );
+    expect(locked).not.toHaveProperty("principal");
+    expect(() => locked.assert(Date.now())).not.toThrow();
+    locked.close();
+    expect(() => locked.assert(Date.now())).toThrow("not_current");
+    await expect(
+      f.reader.lockForCheckoutRead(f.transaction, { ...f.principal }),
+    ).rejects.toThrow("not_current");
   });
 
   it("rejects copied metadata/transport approvals, foreign-reader handles and root clients", async () => {

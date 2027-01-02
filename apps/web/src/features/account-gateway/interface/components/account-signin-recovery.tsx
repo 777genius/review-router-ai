@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@reviewrouter/ui";
+import { useEffect, useState } from "react";
 import type { SignInRecovery } from "../state/account-signin-recovery";
 
 export function AccountSignInRecovery({
@@ -77,6 +78,7 @@ export function AccountRowOperations({
   recoveries,
   renderOperation,
   recover,
+  operationStates,
 }: {
   label: string;
   connectionId: string;
@@ -85,24 +87,40 @@ export function AccountRowOperations({
   recoveries: readonly SignInRecovery[];
   renderOperation(nonce: string): React.ReactNode;
   recover(record: SignInRecovery): void;
+  operationStates: Readonly<Record<string, string | undefined>>;
 }) {
   const matching = nonces.filter((nonce) => targets[nonce] === connectionId);
   const recoverable = recoveries.filter(
     (record) =>
       record.connectionId === connectionId && !nonces.includes(record.nonce),
   );
+  const needsAttention =
+    recoverable.length > 0 ||
+    matching.some((nonce) => operationStates[nonce] !== "applied");
+  const requestKey = matching.join("|");
+  const [open, setOpen] = useState(needsAttention);
+  useEffect(() => {
+    setOpen(needsAttention);
+  }, [needsAttention, requestKey]);
   if (!matching.length && !recoverable.length) return null;
   return (
-    <div
-      className="col-span-full space-y-2 border-t border-cyan-200/10 pt-3"
+    <details
+      className="text-sm"
       aria-label={`Connection status for ${label}`}
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      {matching.map(renderOperation)}
-      <AccountSignInRecovery
-        records={recoverable}
-        visibleNonces={nonces}
-        recover={recover}
-      />
-    </div>
+      <summary className="cursor-pointer text-cyan-100 hover:text-cyan-50 focus-visible:outline-2 focus-visible:outline-cyan-200">
+        View connection request
+      </summary>
+      <div className="mt-2 space-y-2">
+        {matching.map(renderOperation)}
+        <AccountSignInRecovery
+          records={recoverable}
+          visibleNonces={nonces}
+          recover={recover}
+        />
+      </div>
+    </details>
   );
 }

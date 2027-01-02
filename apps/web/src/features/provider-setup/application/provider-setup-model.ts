@@ -1,3 +1,4 @@
+import { isGitLabReviewConfigurationCompatible } from "@reviewrouter/features-gitlab-integration/review-presentation";
 import type {
   ProviderIdentity,
   ProviderSourceKey,
@@ -57,6 +58,7 @@ export type ProviderSetupTarget =
 /** Reasons the dialog adds to the policy's own denial reasons. */
 export type ProviderSetupDenialReason =
   | ProviderManagementDenialReason
+  | "gitlab_provider_incompatible"
   | "managed_key_not_installed"
   | "managed_key_admin_required";
 
@@ -122,6 +124,7 @@ export type ProviderSetupRepositoryView = Readonly<{
 }>;
 
 export type ProviderSetupView = Readonly<{
+  gatewayOnly?: true;
   workspaceId: string;
   target: ProviderSetupTarget["kind"];
   repositories: readonly ProviderSetupRepositoryView[];
@@ -172,6 +175,7 @@ export type ProviderSetupFacts = Readonly<{
   repositories: readonly Readonly<{
     id: string;
     fullName: string;
+    provider?: "github" | "gitlab";
     capability: ProviderRepositoryCapability | null;
     ownSelection: ReviewProviderSelection | null;
     ownSelections?: readonly ReviewProviderSelection[];
@@ -250,11 +254,34 @@ export function buildProviderSetupView(
     };
   };
 
+  // Offer only choices compatible with every target in a mixed bulk selection.
+  const gatewayOnly = facts.repositories.some(
+    (repo) => repo.provider === "gitlab",
+  );
+  const defaults =
+    facts.defaultSelections ??
+    (facts.defaultSelection ? [facts.defaultSelection] : []);
+  const incompatibleDefault =
+    gatewayOnly &&
+    defaults.some((selection) => {
+      const profile = facts.profiles.find(
+        (entry) => entry.id === selection.profileId,
+      );
+      return (
+        !profile ||
+        !isGitLabReviewConfigurationCompatible({ providers: [profile] })
+      );
+    });
   const profiles = facts.profiles.flatMap(
     (profile): ProviderProfileOption[] => {
       // A rotating credential lives in one repository and is never a default;
       // hosted pool selections go through the hosted session source flow.
-      if (profile.credentialKind === "hosted_pool") return [];
+      if (
+        profile.credentialKind === "hosted_pool" ||
+        (gatewayOnly &&
+          !isGitLabReviewConfigurationCompatible({ providers: [profile] }))
+      )
+        return [];
       if (
         profile.credentialKind === "repository_rotating" &&
         profile.rotatingRepositoryId !== singleRepository?.id
@@ -452,6 +479,7 @@ export function buildProviderSetupView(
 
   return {
     workspaceId: facts.workspaceId,
+    ...(gatewayOnly ? { gatewayOnly: true } : {}),
     target: facts.target,
     repositories: facts.repositories.map((repository) => ({
       id: repository.id,
@@ -470,10 +498,13 @@ export function buildProviderSetupView(
         : {}),
       version: repository.version ?? null,
       execution: repository.execution ?? {},
-      useDefault: decide({
-        kind: "clear_selection",
-        repository: repositoryFacts(repository),
-      }),
+      useDefault:
+        repository.provider === "gitlab" && incompatibleDefault
+          ? { allowed: false, reason: "gitlab_provider_incompatible" }
+          : decide({
+              kind: "clear_selection",
+              repository: repositoryFacts(repository),
+            }),
     })),
     defaultSelection: facts.defaultSelection,
     defaultSelections:
@@ -486,7 +517,9 @@ export function buildProviderSetupView(
       inlineMinAgreement: 1,
     },
     profiles,
-    sources,
+    sources: gatewayOnly
+      ? sources.filter((source) => source.key === "gateway_binding")
+      : sources,
     viewerIsAdmin: admin,
     ...(facts.gatewaySetupProviders
       ? { gatewaySetupProviders: facts.gatewaySetupProviders }
@@ -538,6 +571,8 @@ export function providerSetupDenialText(
   reason: ProviderSetupDenialReason,
 ): string {
   switch (reason) {
+    case "gitlab_provider_incompatible":
+      return "GitLab reviews require an Account Gateway provider for every reviewer.";
     case "workspace_member_required":
       return "Only members of this workspace can add providers.";
     case "workspace_admin_required":
@@ -549,7 +584,7 @@ export function providerSetupDenialText(
     case "profile_creator_required":
       return "Only the person who added this provider, or an owner or admin, can change it.";
     case "repository_direct_config_required":
-      return "You need maintain or admin access to this repository on GitHub.";
+      return "You need Maintainer or administrator access to this repository.";
     case "repository_manager_required":
       return "You need write access to this repository on GitHub.";
     case "rotating_profile_repository_only":

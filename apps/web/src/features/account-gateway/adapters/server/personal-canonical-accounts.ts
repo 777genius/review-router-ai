@@ -43,13 +43,17 @@ export function createPersonalCanonicalAccounts(input: Dependencies) {
   async function safe<T>(
     work: (scope: Session, retain: () => void) => Promise<T>,
     uncertain?: () => T,
+    diagnoseInventory = false,
   ): Promise<AccountsResult<T>> {
     let retained = false;
+    let stage: "session" | "inventory" | "reauthorize" = "session";
     try {
       const scope = await session();
+      stage = "inventory";
       const result = await work(scope, () => {
         retained = true;
       });
+      stage = "reauthorize";
       await scope.authorize();
       return { status: "ok", value: result };
     } catch (error) {
@@ -67,6 +71,8 @@ export function createPersonalCanonicalAccounts(input: Dependencies) {
       )
         return { status: "invalid" };
       if (retained && uncertain) return { status: "ok", value: uncertain() };
+      if (diagnoseInventory && !(error instanceof Denied))
+        console.warn("personal_account_inventory_unavailable", { stage });
       return { status: error instanceof Denied ? "denied" : "unavailable" };
     }
   }
@@ -75,13 +81,16 @@ export function createPersonalCanonicalAccounts(input: Dependencies) {
       _context: string,
       cursor: string | null,
     ): Promise<AccountsResult<AccountsPage>> {
-      return safe((scope) =>
-        readPersonalAccountInventory(
-          input,
-          scope,
-          cursor,
-          (error) => error instanceof Denied,
-        ),
+      return safe(
+        (scope) =>
+          readPersonalAccountInventory(
+            input,
+            scope,
+            cursor,
+            (error) => error instanceof Denied,
+          ),
+        undefined,
+        true,
       );
     },
     async mutateGatewayAccount(_context: string, raw: AccountIntent) {

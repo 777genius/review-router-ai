@@ -42,8 +42,10 @@ export function terminalSnapshot(
     throw new Error("review_progress_snapshot_invalid");
   }
   assertTerminalCounts(value.counts, terminal);
+  const remaining = { ...value };
+  delete remaining.publicationChecking;
   return {
-    ...value,
+    ...remaining,
     phase: "terminal",
     terminal,
     ...(facts.requiredCoverageComplete === true

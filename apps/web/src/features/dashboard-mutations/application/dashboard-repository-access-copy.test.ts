@@ -13,9 +13,9 @@ describe("repository access recovery", () => {
     expect(configurationFailure).toMatchObject({
       actionUrl: "/support",
       actionLabel: "Contact support",
-      reconnect: false,
       canRefresh: false,
     });
+    expect(configurationFailure.githubConsentLabel).toBeUndefined();
     expect(
       repositoryAccessPresentation(
         "token_encryption_misconfigured",
@@ -45,7 +45,10 @@ describe("repository access recovery", () => {
       "token_refresh_failed",
       "github_user_token_refresh_reauthorization_required",
     );
-    expect(presentation).toMatchObject({ reconnect: true, canRefresh: false });
+    expect(presentation).toMatchObject({
+      githubConsentLabel: "Reconnect GitHub",
+      canRefresh: false,
+    });
     expect(
       repositoryAccessErrorPresentation(
         "repository_access_reauthorization_required",
@@ -53,20 +56,24 @@ describe("repository access recovery", () => {
     ).toEqual(presentation);
   });
 
-  it("offers reconnect only for an unusable connection and retry for an unclassified refresh failure", () => {
+  it("distinguishes first consent, unusable connections and retryable refresh errors", () => {
+    expect(repositoryAccessPresentation("token_missing")).toMatchObject({
+      githubConsentLabel: "Connect GitHub",
+      canRefresh: false,
+    });
     for (const status of [
-      "token_missing",
       "token_revoked",
       "token_expired",
       "token_decryption_failed",
     ]) {
       expect(repositoryAccessPresentation(status)).toMatchObject({
-        reconnect: true,
+        githubConsentLabel: "Reconnect GitHub",
         canRefresh: false,
       });
     }
     const retry = repositoryAccessPresentation("token_refresh_failed");
-    expect(retry).toMatchObject({ reconnect: false, canRefresh: true });
+    expect(retry.githubConsentLabel).toBeUndefined();
+    expect(retry.canRefresh).toBe(true);
     expect(
       repositoryAccessErrorPresentation(
         "repository_access_token_refresh_failed",

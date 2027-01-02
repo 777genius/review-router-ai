@@ -167,6 +167,7 @@ import {
   type ReviewV2ScmLiveRevisionPort,
 } from "@reviewrouter/features-review-publishing/v2";
 import { createProductionReviewInvestigationPublicationEffectGate } from "./review-v2-production-publication-effect-gate";
+import { composeProductionRelatedTargetPublication } from "./review-related-target-production-composition";
 import {
   CanonicalReviewV2ProjectionAdapter,
   type ReviewV2FinalizedArtifactQueryPort,
@@ -586,14 +587,12 @@ export function createProductionReviewV2WorkerRuntime(input: {
       reviewRouterWorkflowPath,
   );
   const gitlabIntentGateway = gitlabComponents?.dispatch;
-  const providerIntentGateway = gitlabIntentGateway
-    ? new ReviewRequestedProviderGateway(
-        input.prisma,
-        githubIntentGateway,
-        gitlabIntentGateway,
-      )
-    : undefined;
-  const intentGateway = providerIntentGateway ?? githubIntentGateway;
+  const providerIntentGateway = new ReviewRequestedProviderGateway(
+    input.prisma,
+    githubIntentGateway,
+    gitlabIntentGateway,
+  );
+  const intentGateway = providerIntentGateway;
   const scmIdentities = new PrismaScmRepositoryIdentityRepository(input.prisma);
   const gitlabRepositoryIdentities = gitlabIntentGateway
     ? new GitLabRepositoryIdentitySynchronizer(
@@ -921,6 +920,21 @@ export function createProductionReviewV2WorkerRuntime(input: {
         resolutionHistory,
         executions,
         observations,
+        ...composeProductionRelatedTargetPublication({
+          authorizations,
+          releases,
+          identities: scmIdentities,
+          observations,
+          executions,
+          history: resolutionHistory,
+          gitlabSource: gitlabLiveLifecycle
+            ? {
+                provider: "gitlab",
+                resolveForReview: (scope) =>
+                  gitlabLiveLifecycle.resolveForReview(scope),
+              }
+            : null,
+        }),
         investigations,
         authorizations,
         rollout: new ResolveInvestigationRollout(
@@ -1439,7 +1453,10 @@ class PrismaContextReusePublicationBindingQuery implements ContextReusePublicati
     );
     if (refs.length === 0) return [];
     const observations = await this.prisma.reviewEvidenceObservation.findMany({
-      where: { observationId: { in: refs.map((ref) => ref.observationId) } },
+      where: {
+        manifestVersion: { not: 2 },
+        observationId: { in: refs.map((ref) => ref.observationId) },
+      },
       include: {
         contextDependencyAttestation: {
           include: { session: true },

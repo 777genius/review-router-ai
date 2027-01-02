@@ -36,3 +36,8 @@ export type {
   GitHubUserRepositoryAccessStatus,
 } from "./adapters/server/github-user-repository-access";
 export { repositoryAccessCacheTtlMs } from "./adapters/server/github-repository-permission-cache";
+
+export type {
+  GitLabMutationRepository,
+  GitLabMutationDependencies,
+} from "./adapters/server/gitlab-repository-mutation-access";

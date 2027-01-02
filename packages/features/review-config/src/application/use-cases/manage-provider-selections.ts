@@ -48,6 +48,8 @@ import {
  * refuses any other result than the validated one.
  */
 export interface EffectiveReviewConfigurationValidatorPort {
+  /** A reset without an inherited model still needs the caller's final authorization. */
+  validateUnconfigured?(target: ReviewConfigurationTarget): Promise<void>;
   validate(
     candidate: Readonly<{
       target: ReviewConfigurationTarget;
@@ -640,7 +642,10 @@ async function validated(
     { target, ...replacement },
     dependencies,
   );
-  if (!candidate) return { expectedEffectivePolicyDigest: null };
+  if (!candidate) {
+    await dependencies.validator.validateUnconfigured?.(target);
+    return { expectedEffectivePolicyDigest: null };
+  }
   await dependencies.validator.validate({ target, config: candidate.config });
   return {
     expectedEffectivePolicyDigest: effectiveReviewPolicyDigest(

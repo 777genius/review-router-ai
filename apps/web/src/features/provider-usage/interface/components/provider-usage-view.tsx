@@ -17,6 +17,7 @@ import type {
   ProviderUsageSeedScope,
   UsageFilters,
 } from "../../application/provider-usage-model";
+import { UsageBreakdownTabs } from "./usage-breakdown-tabs";
 import { ProviderUsageOverview } from "./provider-usage-overview";
 import {
   ModelUsageTable,
@@ -424,46 +425,7 @@ function ProviderUsageContext({
             setCostSelection={setCostSelection}
           />
           <div>
-            <div
-              role="tablist"
-              aria-label="Usage breakdown"
-              className="flex border-b border-slate-600/60"
-            >
-              {(["models", "runs"] as const).map((value) => (
-                <button
-                  key={value}
-                  id={`usage-tab-${value}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === value}
-                  aria-controls="usage-table-panel"
-                  tabIndex={tab === value ? 0 : -1}
-                  className={`min-h-11 border-b-2 px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 ${tab === value ? "border-cyan-300 text-cyan-200" : "border-transparent text-slate-400"}`}
-                  onClick={() => setTab(value)}
-                  onKeyDown={(event) => {
-                    if (
-                      ["ArrowLeft", "ArrowRight", "Home", "End"].includes(
-                        event.key,
-                      )
-                    ) {
-                      event.preventDefault();
-                      const next =
-                        event.key === "Home"
-                          ? "models"
-                          : event.key === "End"
-                            ? "runs"
-                            : value === "models"
-                              ? "runs"
-                              : "models";
-                      setTab(next);
-                      document.getElementById(`usage-tab-${next}`)?.focus();
-                    }
-                  }}
-                >
-                  {value === "models" ? "Models" : "Runs"}
-                </button>
-              ))}
-            </div>
+            <UsageBreakdownTabs tab={tab} setTab={setTab} />
             <div
               role="tabpanel"
               id="usage-table-panel"

@@ -377,7 +377,15 @@ export function AccountForm({
   if (inline) return fields;
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <AccountMenuItem>
+      <AccountMenuItem
+        iconAction={
+          mode === "rename"
+            ? { kind: "rename", label: title }
+            : mode === "reconnect"
+              ? { kind: "reconnect", label: title }
+              : undefined
+        }
+      >
         <Button
           variant="ghost"
           size="sm"

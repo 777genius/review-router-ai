@@ -67,6 +67,7 @@ const groupSchema = z.object({
   name: z.string().min(1).max(255),
   full_path: z.string().min(1).max(1024),
   parent_id: z.number().int().positive().nullable(),
+  avatar_url: z.unknown().optional(),
 });
 // Only the connection flow needs these; other readers of a project ignore them.
 const projectNamespaceSchema = z.object({
@@ -77,6 +78,7 @@ const projectNamespaceSchema = z.object({
     name: z.string().min(1).max(255),
     full_path: z.string().min(1).max(1024),
     parent_id: z.number().int().positive().nullable(),
+    avatar_url: z.unknown().optional(),
   }),
   owner: z
     .object({ id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) })
@@ -89,7 +91,26 @@ export type GitLabRootNamespace = Readonly<{
   kind: "user" | "group";
   /** Only for personal namespaces. */
   ownerUserId: string | null;
+  /** Undefined means the GitLab response omitted this optional field. */
+  avatarUrl?: string | null | undefined;
 }>;
+
+function namespaceAvatarUrl(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    if (
+      (url.protocol !== "https:" && url.protocol !== "http:") ||
+      url.username ||
+      url.password
+    )
+      return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
 
 type GitLabTokenAuthMode = "private-token" | "bearer";
 
@@ -306,6 +327,31 @@ export class GitLabInstallationGateway
     };
   }
 
+  /** A matching name is only a conflict, never proof that the branch is ours. */
+  async assertNoUnclaimedManagedBranch(projectId: string): Promise<void> {
+    this.assertProductOAuthProject(projectId);
+    const pattern = "^reviewrouter/managed-[a-f0-9]{32}$";
+    const query = new URLSearchParams({ regex: pattern, per_page: "1" });
+    const rows: unknown = await this.requestJson({
+      method: "GET",
+      path: `/projects/${projectId}/repository/branches?${query}`,
+    });
+    if (!Array.isArray(rows))
+      throw new Error("gitlab_project_setup_repair_required");
+    if (rows.length === 0) return;
+    const managedName = new RegExp(pattern, "u");
+    for (const row of rows) {
+      if (
+        !row ||
+        typeof row !== "object" ||
+        typeof row.name !== "string" ||
+        !managedName.test(row.name)
+      )
+        throw new Error("gitlab_project_setup_repair_required");
+    }
+    throw new Error("gitlab_branch_conflict");
+  }
+
   /** Check the immutable base and the standalone managed CI before claiming
    * a branch. The caller must journal the claim before any provider mutation. */
   async inspectManagedReviewBranchBase(input: {
@@ -450,6 +496,7 @@ export class GitLabInstallationGateway
         name: namespace.name,
         kind: "user",
         ownerUserId: owner ? String(owner.id) : null,
+        avatarUrl: namespaceAvatarUrl(namespace.avatar_url),
       };
     }
     if (namespace.parent_id === null && namespace.full_path === rootPath)
@@ -458,6 +505,7 @@ export class GitLabInstallationGateway
         name: namespace.name,
         kind: "group",
         ownerUserId: null,
+        avatarUrl: namespaceAvatarUrl(namespace.avatar_url),
       };
     const response = await this.request({
       method: "GET",
@@ -478,6 +526,7 @@ export class GitLabInstallationGateway
       name: group.data.name,
       kind: "group",
       ownerUserId: null,
+      avatarUrl: namespaceAvatarUrl(group.data.avatar_url),
     };
   }
 

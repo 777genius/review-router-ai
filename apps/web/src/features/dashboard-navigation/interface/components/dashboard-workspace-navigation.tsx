@@ -36,6 +36,10 @@ function workspaceAvatarUrl(
     null;
   if (installationAvatar) return installationAvatar;
 
+  if (isGitLabOnlyWorkspace(workspace)) {
+    return workspace.gitLabNamespaceAvatarUrl ?? null;
+  }
+
   const personalInstallation = workspace.installations.find(
     (installation) =>
       installation.accountType === "User" &&
@@ -81,7 +85,7 @@ export function WorkspaceSwitcher({
     readonly githubAvatarUrl: string | null;
   };
 }): React.ReactElement | null {
-  if (workspaces.length < 2 && !pendingOrganizationInstallRequest) {
+  if (workspaces.length === 0 && !pendingOrganizationInstallRequest) {
     if (part === "tabs") return null;
     return (
       <section className="py-3">
@@ -99,6 +103,8 @@ export function WorkspaceSwitcher({
       </section>
     );
   }
+
+  if (part === "intro") return null;
 
   const items = workspaces.map((workspace) => {
     const workspaceKey = dashboardWorkspaceUrlKey(
@@ -135,25 +141,21 @@ export function WorkspaceSwitcher({
     : null;
 
   return (
-    <>
-      {part !== "intro" && (items.length > 1 || pendingTab) ? (
-        <div
-          id="dashboard-workspace-bar"
-          className="z-30 bg-[var(--rr-page-bg)] pb-3 pt-1"
-        >
-          <DashboardWorkspaceTabs
-            items={items}
-            selectedWorkspaceId={selectedWorkspaceId}
-            pendingInstallRequest={pendingTab}
-            addWorkspace={{
-              appInstallUrl,
-              workspaceId: selectedWorkspaceId,
-              connectedSources,
-            }}
-          />
-        </div>
-      ) : null}
-    </>
+    <div
+      id="dashboard-workspace-bar"
+      className="z-30 bg-[var(--rr-page-bg)] pb-3 pt-1"
+    >
+      <DashboardWorkspaceTabs
+        items={items}
+        selectedWorkspaceId={selectedWorkspaceId}
+        pendingInstallRequest={pendingTab}
+        addWorkspace={{
+          appInstallUrl,
+          workspaceId: selectedWorkspaceId,
+          connectedSources,
+        }}
+      />
+    </div>
   );
 }
 

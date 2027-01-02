@@ -10,12 +10,19 @@ export type RegisterReviewEvidenceV2RoutesDependencies =
   ReviewActionV2RouteRuntimeDependencies & {
     readonly lookup?: ReviewActionV2EnabledHandler<ReviewActionV2OperationId.ReviewEvidenceLookup>;
     readonly commit?: ReviewActionV2EnabledHandler<ReviewActionV2OperationId.ReviewEvidenceCommit>;
+    readonly relatedTargetReadback?: ReviewActionV2EnabledHandler<ReviewActionV2OperationId.ReviewRelatedTargetEvidenceReadbackV1>;
   };
 
 export async function registerReviewEvidenceV2Routes(
   app: FastifyInstance,
   dependencies: RegisterReviewEvidenceV2RoutesDependencies,
 ): Promise<void> {
+  registerReviewActionV2Operation(
+    app,
+    ReviewActionV2OperationId.ReviewRelatedTargetEvidenceReadbackV1,
+    dependencies,
+    dependencies.relatedTargetReadback,
+  );
   registerReviewActionV2Operation(
     app,
     ReviewActionV2OperationId.ReviewEvidenceLookup,

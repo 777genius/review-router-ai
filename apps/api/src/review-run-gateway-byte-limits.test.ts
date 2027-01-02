@@ -9,6 +9,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import type * as c from "@agent-teams/account-gateway/contracts";
 import {
   canonicalJson,
+  createReviewRunRuntimeSnapshotV6,
+  parseReviewRunRuntimeSnapshot,
   ReviewRunAuthorizationState,
   ReviewRunAuthorizationTokenResolutionStatus,
   ReviewTrustDomain,
@@ -31,6 +33,7 @@ import {
 import { workspacePolicyFixture } from "../../../packages/features/review-config/src/tests/current-policy-fixture";
 import { parseReviewConfigurationStrict } from "@reviewrouter/features-review-config";
 import { createReviewRunGatewayPreparation } from "./review-run-gateway-preparation";
+import { capabilityBearingV6 } from "./test-support/capability-bearing-v6";
 import * as preparationModule from "./review-run-gateway-preparation";
 import type { NativeGatewayRelayPolicyObservation } from "./native-gateway-relay-policy";
 import {
@@ -314,6 +317,50 @@ it.each(["closeRun", "shutdown"] as const)(
         revoke.mockRestore();
         factory.mockRestore();
       }
+    }
+  },
+);
+
+it.each([false, true])(
+  "rejects staged V6 (capability: %s) at the old relay before Gateway preparation",
+  async (withCapability) => {
+    const f = await fixture(
+      MiB,
+      0,
+      2,
+      5000,
+      undefined,
+      undefined,
+      8,
+      undefined,
+      { models: ["gpt-5.6-sol"] },
+    );
+    try {
+      const base = parseReviewRunRuntimeSnapshot(
+        f.authorization().runtimeSnapshotCanonicalJson,
+      );
+      if (!base || base.snapshotVersion !== 4)
+        throw new Error("v4 fixture required");
+      f.overrides.set("authorization-1", {
+        runtimeSnapshotCanonicalJson: withCapability
+          ? capabilityBearingV6(base)
+          : canonicalJson(createReviewRunRuntimeSnapshotV6(base)),
+      });
+      await expect(
+        f.relay.responses(
+          "authorization-1",
+          new TextEncoder().encode("{}"),
+          new AbortController(),
+          undefined,
+          undefined,
+          "reviewer-0",
+        ),
+      ).rejects.toThrow();
+      expect(f.intents).toHaveLength(0);
+      expect(f.admissions).toHaveLength(0);
+      expect(f.requestRefs).toHaveLength(0);
+    } finally {
+      await f.relay.shutdown();
     }
   },
 );
@@ -2521,7 +2568,9 @@ it.each([403, 503])(
           effect: "not_dispatched",
           diagnosticCode: "forbidden",
           httpStatus,
-          requestRef: f.requestRefs[0],
+          requestRefSha256: createHash("sha256")
+            .update(f.requestRefs[0]!)
+            .digest("hex"),
         },
       ]);
       expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
@@ -2571,11 +2620,16 @@ it.each([403, 503])(
             effect: "not_dispatched",
             diagnosticCode: "forbidden",
             httpStatus,
-            requestRef: "stored-companion-native-ref",
+            requestRefSha256: createHash("sha256")
+              .update("stored-companion-native-ref")
+              .digest("hex"),
           },
         ],
       ]);
       expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
+      expect(JSON.stringify(log.mock.calls)).not.toContain(
+        "stored-companion-native-ref",
+      );
       expect(f.requestRefs).toEqual(["stored-companion-native-ref"]);
       expect(state.rows.size).toBe(1);
       expect(state.rows.get(companionContext.dispatchId)?.state).toBe(
@@ -2673,7 +2727,9 @@ it("companion distinguishes local authority refusal before the SDK POST", async 
       {
         event: "review_run_companion_gateway_request_failed",
         stage: "local_authority",
-        requestRef: "stored-companion-native-ref",
+        requestRefSha256: createHash("sha256")
+          .update("stored-companion-native-ref")
+          .digest("hex"),
         relayCode: "authorization_denied",
       },
     ]);
@@ -6272,6 +6328,149 @@ it("v4 denies one revoked allocation without poisoning a healthy independent rev
   }
 });
 
+it("requires a lane-bound one-shot reservation for every V4 R01 forward", async () => {
+  const state = companionReservation("finding_discovery");
+  let forwarded = false;
+  const forward: ReviewRunModelDispatchAdmission["forward"] = async (
+    ...args
+  ) => {
+    const result = await state.admission.claim(...args);
+    if (result.status !== "restored") throw new Error("reservation_required");
+    if (forwarded) return result;
+    forwarded = true;
+    return { ...result, status: "claimed" };
+  };
+  const f = await fixture(
+    32768,
+    0,
+    4,
+    5000,
+    undefined,
+    { admission: { ...state.admission, forward } },
+    9,
+    undefined,
+    { models: ["gpt-5.6-sol", "gpt-5.5"], grantConcurrency: 2 },
+  );
+  const snapshot = JSON.parse(f.authorization().runtimeSnapshotCanonicalJson!);
+  snapshot.modelDispatchCapabilities = Object.fromEntries(
+    snapshot.reviewers.map(
+      (reviewer: {
+        reviewerId: string;
+        providerIndex: number;
+        requestedModel: string;
+      }) => [
+        reviewer.reviewerId,
+        {
+          extensionId: "review-model-dispatch.v2",
+          version: 2,
+          routeIdentityHash: (reviewer.providerIndex === 0 ? "e" : "f").repeat(
+            64,
+          ),
+          transport: "account_gateway",
+          wireProtocol: "openai-responses",
+          outputTokenLimit: "terminal_acceptance",
+          providerIndex: reviewer.providerIndex,
+          model: reviewer.requestedModel,
+          deadline: snapshot.deadline,
+          maxRequests: 9,
+          maxConcurrentRequests: 1,
+          maxRequestBytes: 4096,
+          maxResponseBytes: 32768,
+          maxOutputTokens: 32768,
+        },
+      ],
+    ),
+  );
+  f.overrides.set("authorization-1", {
+    runtimeSnapshotCanonicalJson: canonicalJson(snapshot),
+  });
+  const body = companionEnvelope("gpt-5.5");
+  const context = {
+    ...companionContext,
+    workSlotId: "discovery-1",
+    dispatchVersion: 2 as const,
+    requestOrdinal: 1,
+    routeIdentityHash: "f".repeat(64),
+    requestBytes: body.byteLength,
+    maxOutputTokens: 4096,
+  };
+  try {
+    await expect(
+      f.relay.responses(
+        "authorization-1",
+        body,
+        new AbortController(),
+        undefined,
+        undefined,
+        "reviewer-1",
+      ),
+    ).rejects.toMatchObject({ code: "model_dispatch_claim_required" });
+    await expect(
+      f.relay.responses(
+        "authorization-1",
+        body,
+        new AbortController(),
+        undefined,
+        { ...context, routeIdentityHash: "e".repeat(64) },
+        "reviewer-1",
+      ),
+    ).rejects.toMatchObject({ code: "model_dispatch_headers_invalid" });
+    expect(f.requestRefs).toHaveLength(0);
+    const reserved = await state.admission.claim(
+      f.authorization(),
+      context,
+      createHash("sha256").update(body).digest("hex"),
+    );
+    state.rows.set(context.dispatchId, {
+      ...reserved.dispatch,
+      dispatchVersion: 2,
+      requestOrdinal: 1,
+      routeIdentityHash: context.routeIdentityHash,
+      requestBytes: body.byteLength,
+      maxOutputTokens: 4096,
+    });
+    const response = await f.relay.responses(
+      "authorization-1",
+      body,
+      new AbortController(),
+      undefined,
+      context,
+      "reviewer-1",
+    );
+    if (response.kind === "stream") {
+      const reader = response.body.getReader();
+      while (!(await reader.read()).done) {
+        /* Drain the one admitted request. */
+      }
+    }
+    expect(f.requestRefs).toHaveLength(1);
+    const dispatch = state.rows.get(context.dispatchId)!;
+    expect(await f.relay.canReadNativeRetryProof(dispatch)).toBe(true);
+    expect(
+      await f.relay.canReadNativeRetryProof({
+        ...dispatch,
+        routeIdentityHash: "0".repeat(64),
+      }),
+    ).toBe(false);
+    f.revokedAllocations.add("allocation-0");
+    expect(await f.relay.canReadNativeRetryProof(dispatch)).toBe(false);
+    f.revokedAllocations.delete("allocation-0");
+    await expect(
+      f.relay.responses(
+        "authorization-1",
+        body,
+        new AbortController(),
+        undefined,
+        context,
+        "reviewer-1",
+      ),
+    ).rejects.toMatchObject({ code: "companion_dispatch_already_claimed" });
+    expect(f.requestRefs).toHaveLength(1);
+  } finally {
+    await f.relay.shutdown();
+  }
+});
+
 it("v4 keeps companion dispatch and readback on the captured primary", async () => {
   const state = companionReservation();
   const f = await fixture(
@@ -8350,3 +8549,305 @@ it("rejects native qualification expiring during preparation before any inferenc
     await f.relay.shutdown();
   }
 });
+
+it.skipIf(!process.env.REVIEW_ROUTER_TEST_DATABASE_URL).each([
+  [0, false],
+  [1, false],
+  [0, true],
+  [1, true],
+])(
+  "V4 HTTP reservation passes through reviewer %s relay to durable PostgreSQL receipt (unknown=%s)",
+  async (lane, unknown) => {
+    const { randomUUID } = await import("node:crypto");
+    const { ClaimReviewRunCompanionDispatch } =
+      await import("@reviewrouter/features-review-run-control");
+    const {
+      reviewModelDispatchContract,
+      reviewModelDispatchDescriptorDigest,
+      reviewModelDispatchIdPreimage,
+    } = await import("@reviewrouter/shared");
+    const { createReviewDispatchDatabaseFixture } =
+      await import("./test-support/review-dispatch-database-fixture");
+    const { registerReviewModelDispatchRoutes } =
+      await import("./review-model-dispatch");
+    const hash = (s: string | Buffer) =>
+      createHash("sha256").update(s).digest("hex");
+    const prefix = `dispatch-relay-${randomUUID()}`;
+    let admission!: InstanceType<typeof ClaimReviewRunCompanionDispatch>;
+    const proxy = {
+      claim: (...args: Parameters<typeof admission.claim>) =>
+        admission.claim(...args),
+      read: (...args: Parameters<typeof admission.read>) =>
+        admission.read(...args),
+      settle: (...args: Parameters<typeof admission.settle>) =>
+        admission.settle(...args),
+      forward: (...args: Parameters<typeof admission.forward>) =>
+        admission.forward(...args),
+    };
+    const f = await fixture(
+      32768,
+      0,
+      4,
+      5000,
+      undefined,
+      { admission: proxy },
+      9,
+      undefined,
+      { models: ["gpt-5.6-sol", "gpt-5.5"], grantConcurrency: 2 },
+    );
+    const snapshot = JSON.parse(
+      f.authorization().runtimeSnapshotCanonicalJson!,
+    );
+    snapshot.producer.producerReleaseId = `${prefix}-release`;
+    snapshot.reviewers[lane].providerVoteIdentityHash = hash(`${prefix}-vote`);
+    const budget = {
+      extensionId: reviewModelDispatchContract.extensionId,
+      version: 2,
+      routeIdentityHash: hash(`${prefix}-route`),
+      transport: "account_gateway",
+      wireProtocol: "openai-responses",
+      outputTokenLimit: "terminal_acceptance",
+      providerIndex: lane,
+      model: snapshot.reviewers[lane].requestedModel,
+      deadline: snapshot.deadline,
+      maxRequests: 9,
+      maxConcurrentRequests: 1,
+      maxRequestBytes: 4096,
+      maxResponseBytes: 32768,
+      maxOutputTokens: 32768,
+    };
+    snapshot.modelDispatchCapabilities = Object.fromEntries(
+      snapshot.reviewers.map(
+        (r: {
+          reviewerId: string;
+          providerIndex: number;
+          requestedModel: string;
+        }) => [
+          r.reviewerId,
+          {
+            ...budget,
+            model: r.requestedModel,
+            providerIndex: r.providerIndex,
+            routeIdentityHash:
+              r.providerIndex === lane
+                ? budget.routeIdentityHash
+                : hash(`${prefix}-other-route`),
+          },
+        ],
+      ),
+    );
+    const canonicalSnapshot = canonicalJson(snapshot);
+    const profile = {
+      extensionId: reviewModelDispatchContract.extensionId,
+      descriptorDigest: reviewModelDispatchDescriptorDigest,
+      policyVersion: reviewModelDispatchContract.policyVersion,
+      transports: ["account_gateway" as const],
+      wireProtocols: ["openai-responses" as const],
+      defaultAgentProfileRefs: { account_gateway: "codex-default" },
+      limits: {
+        maxRequests: 9,
+        maxConcurrentRequests: 1 as const,
+        maxRequestBytes: 4096,
+        maxResponseBytes: 32768,
+        maxOutputTokens: 32768,
+      },
+    };
+    const db = await createReviewDispatchDatabaseFixture(
+      process.env.REVIEW_ROUTER_TEST_DATABASE_URL!,
+      prefix,
+      {
+        runtimeSnapshotCanonicalJson: canonicalSnapshot,
+        modelDispatchProfile: profile,
+        skipInitialLease: true,
+      },
+    );
+    const app = Fastify({ logger: false });
+    try {
+      const base = await db.acquireClaim(0);
+      const body = companionEnvelope(budget.model);
+      const c = {
+        ...base,
+        dispatchVersion: 2 as const,
+        requestOrdinal: 1,
+        routeIdentityHash: budget.routeIdentityHash,
+        requestBytes: body.byteLength,
+        maxOutputTokens: 4096,
+        providerRequestEnvelopeHash: hash(body),
+        dispatchId: `rr-model-${hash(reviewModelDispatchIdPreimage({ ...base, requestOrdinal: 1 }))}`,
+      };
+      admission = new ClaimReviewRunCompanionDispatch(
+        db.repository,
+        async () => ({
+          capabilityId: c.leaseCapabilityId,
+          authorizationId: c.authorizationId,
+          mutationEpoch: c.capabilityMutationEpoch,
+          scopeHash: c.capabilityScopeHash,
+          executionId: c.executionId,
+          workSlotId: c.workSlotId,
+          leaseId: c.leaseId,
+          ownerIdHash: c.ownerIdHash,
+          providerInvocationKey: c.providerInvocationKey,
+          purpose: "provider_execution",
+          reviewRevisionHash: c.capabilityReviewRevisionHash,
+          ownershipExpiresAt: c.ownershipExpiresAt,
+        }),
+      );
+      const authorization = {
+        ...f.authorization(c.authorizationId),
+        runtimeSnapshotCanonicalJson: canonicalSnapshot,
+      };
+      f.overrides.set(c.authorizationId, {
+        runtimeSnapshotCanonicalJson: canonicalSnapshot,
+      });
+      await registerReviewModelDispatchRoutes(app, {
+        admission,
+        checkAuthority: async () => true,
+        authorizations: {
+          resolveReviewRunAuthorizationToken: async () => ({
+            status: ReviewRunAuthorizationTokenResolutionStatus.Valid,
+            authorization,
+          }),
+        },
+      });
+      const context = {
+        dispatchId: c.dispatchId,
+        executionId: c.executionId,
+        workSlotId: c.workSlotId,
+        attemptOrdinal: 1,
+        leaseId: c.leaseId,
+        leaseCapability: "fixture-lease",
+        fencingToken: c.fencingToken.toString(),
+        preparedManifestKey: c.preparedManifestKey,
+        dispatchVersion: 2 as const,
+        requestOrdinal: 1,
+        routeIdentityHash: c.routeIdentityHash,
+        requestBytes: c.requestBytes,
+        maxOutputTokens: c.maxOutputTokens,
+      };
+      await expect(
+        f.relay.responses(
+          c.authorizationId,
+          body,
+          new AbortController(),
+          undefined,
+          context,
+          `reviewer-${lane}`,
+        ),
+      ).rejects.toThrow();
+      expect(f.requestRefs).toHaveLength(0);
+      const foreign = await app.inject({
+        method: "POST",
+        url: reviewModelDispatchContract.claimPath,
+        headers: { authorization: "Bearer fixture" },
+        payload: {
+          ...context,
+          routeIdentityHash: hash("foreign-lane"),
+          providerRequestEnvelopeHash: c.providerRequestEnvelopeHash,
+        },
+      });
+      expect(foreign.statusCode).toBe(409);
+      expect(f.requestRefs).toHaveLength(0);
+      const reserved = await app.inject({
+        method: "POST",
+        url: reviewModelDispatchContract.claimPath,
+        headers: { authorization: "Bearer fixture" },
+        payload: {
+          ...context,
+          providerRequestEnvelopeHash: c.providerRequestEnvelopeHash,
+        },
+      });
+      expect(reserved.statusCode).toBe(200);
+      if (unknown) {
+        const unsettled = await app.inject({
+          method: "POST",
+          url: `${reviewModelDispatchContract.basePath}/${c.dispatchId}/settle`,
+          headers: {
+            [reviewModelDispatchContract.receiptHeader]:
+              reserved.json().receiptToken,
+          },
+          payload: { state: "effect_unknown" },
+        });
+        expect(unsettled.statusCode).toBe(200);
+        await expect(
+          f.relay.responses(
+            c.authorizationId,
+            body,
+            new AbortController(),
+            undefined,
+            context,
+            `reviewer-${lane}`,
+          ),
+        ).rejects.toThrow();
+        expect(f.requestRefs).toHaveLength(0);
+        return;
+      }
+      const response = await f.relay.responses(
+        c.authorizationId,
+        body,
+        new AbortController(),
+        undefined,
+        context,
+        `reviewer-${lane}`,
+      );
+      if (response.kind === "stream") {
+        const reader = response.body.getReader();
+        while (!(await reader.read()).done) {
+          // Consume the synthetic Gateway response before settling.
+        }
+      }
+      expect(f.requestRefs).toHaveLength(1);
+      const settled = await app.inject({
+        method: "POST",
+        url: `${reviewModelDispatchContract.basePath}/${c.dispatchId}/settle`,
+        headers: {
+          [reviewModelDispatchContract.receiptHeader]:
+            reserved.json().receiptToken,
+        },
+        payload: {
+          state: "completed",
+          receipt: {
+            version: 2,
+            routeIdentityHash: c.routeIdentityHash,
+            providerRequestEnvelopeHash: c.providerRequestEnvelopeHash,
+            actualModel: budget.model,
+            responseHash: hash("fixture-response"),
+            responseBytes: 100,
+            fullyConsumed: true,
+            terminal: "completed",
+            usage: { inputTokens: 50, outputTokens: 25, totalTokens: 75 },
+          },
+        },
+      });
+      expect(settled.statusCode).toBe(200);
+      const row =
+        await db.prisma.reviewRunCompanionDispatchV1.findUniqueOrThrow({
+          where: {
+            authorizationId_dispatchId: {
+              authorizationId: c.authorizationId,
+              dispatchId: c.dispatchId,
+            },
+          },
+        });
+      expect(row).toMatchObject({
+        state: "completed",
+        nativeEffectState: "completed",
+        routeIdentityHash: c.routeIdentityHash,
+      });
+      await expect(
+        f.relay.responses(
+          c.authorizationId,
+          body,
+          new AbortController(),
+          undefined,
+          context,
+          `reviewer-${lane}`,
+        ),
+      ).rejects.toThrow();
+      expect(f.requestRefs).toHaveLength(1);
+    } finally {
+      await app.close();
+      await f.relay.shutdown();
+      await db.dispose();
+    }
+  },
+);

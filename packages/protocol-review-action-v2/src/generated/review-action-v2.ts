@@ -3,15 +3,15 @@ import { ReviewActionV2RetryClass } from "./review-action-v2-negotiation.js";
 
 export const reviewActionV2PublishedProtocolVersion = "2" as const;
 export const reviewActionV2PublishedSchemaDigest =
-  "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504" as const;
+  "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df" as const;
 export const reviewActionV2CanonicalizerDigest =
-  "bf61d04d42e158b26e4b651b62700b10212496487d7e20ac6e705272dc1d6a5f" as const;
+  "43432cc1904f3783267863844d8f7a422a7d1966a0aeafc2040e4d69e35c9023" as const;
 export const reviewInvestigationExtensionV1 = {
   extensionId: "review-investigation-shadow.v1",
   schemaDigest:
-    "0a53623b20bfbef7dbe222dea7aed44ae3237d2f0c7facb72bb99086ef9bc5f2",
+    "c3c2422c60adefad0af84efc5835085d589a83f15b7c4790e8b68649e4001216",
   canonicalizerDigest:
-    "ccaf3515f1c04bc31ba1bcf7084d414221f61cb4b24b440a4ecad121ccdaa378",
+    "e6f37c49fb4fded26950df165f65d26799df3a36cd0bb54373a25fef5f064e8f",
   operationIds: [
     "review_investigation_open_v2",
     "review_investigation_lease_acquire",
@@ -60,6 +60,8 @@ export enum ReviewActionV2OperationId {
   ReviewSnapshotRestore = "review_snapshot_restore",
   ReviewPublicationRequest = "review_publication_request",
   ReviewPublicationStatus = "review_publication_status",
+  ReviewRelatedTargetContextIssueV1 = "review_related_target_context_issue_v1",
+  ReviewRelatedTargetEvidenceReadbackV1 = "review_related_target_evidence_readback_v1",
 }
 
 export enum ReviewActionV2CallerAuthority {
@@ -93,6 +95,10 @@ export enum ReviewRunAuthorizationResultStatus {
   Restored = "restored",
   Renewed = "renewed",
   Denied = "denied",
+}
+
+export enum RelatedTargetContextIssueStatus {
+  Issued = "issued",
 }
 
 export enum ReviewExecutionRestoreResultStatus {
@@ -254,6 +260,10 @@ export enum ReviewContextReceiptReplayCommitResultStatus {
   Idempotent = "idempotent",
   Denied = "denied",
   Conflict = "conflict",
+}
+
+export enum RelatedTargetEvidenceReadbackStatus {
+  Accepted = "accepted",
 }
 
 export enum ReviewEvidenceLookupResultStatus {
@@ -974,6 +984,8 @@ export type ReviewInvocationLeaseAcquireRequest =
     readonly workSlotId: string;
     readonly purpose: string;
     readonly manifestCanonicalJson: string;
+    readonly relatedTargetSemanticPreimage?: string;
+    readonly relatedTargetRuleText?: string;
     readonly manifestKey: string;
     readonly providerVoteIdentityHash: string;
     readonly providerInvocationKey: string;
@@ -1236,6 +1248,12 @@ export type ReviewEvidenceCommitRequest = ReviewActionV2RequestEnvelope & {
   readonly investigationCertificateHash: string | null;
   readonly payloadCanonicalJson: string;
   readonly payloadHash: string;
+  readonly relatedTargetContextHash?: string;
+  readonly relatedTargetComparisons?: readonly {
+    readonly findingIndex: number;
+    readonly targetId: string;
+    readonly verdict: "same" | "different" | "uncertain";
+  }[];
   readonly qualityFlags: readonly string[];
   readonly transportAttemptCount: number;
 };
@@ -1293,6 +1311,53 @@ export type ReviewPublicationStatusResult = {
   readonly pollAfterMs?: number | null;
 };
 
+export type ReviewRelatedTargetContextIssueV1Request =
+  ReviewActionV2RequestEnvelope & {
+    readonly authorizationToken: string;
+    readonly executionId: string;
+    readonly workSlotId: string;
+  };
+
+export type ReviewRelatedTargetContextIssueV1Result = {
+  readonly status: RelatedTargetContextIssueStatus;
+  readonly executionId?: string;
+  readonly workSlotId?: string;
+  readonly reviewedHeadSha?: string;
+  readonly reviewRevisionHash?: string;
+  readonly assignmentHash?: string;
+  readonly contextCanonicalJson?: string;
+  readonly contextHash?: string;
+  readonly targetsCanonicalJson?: string;
+};
+
+export type ReviewRelatedTargetEvidenceReadbackV1Request =
+  ReviewActionV2RequestEnvelope & {
+    readonly authorizationToken: string;
+    readonly executionId: string;
+    readonly workSlotId: string;
+    readonly planHash: string;
+    readonly manifestCanonicalJson: string;
+    readonly manifestKey: string;
+    readonly providerInvocationKey: string;
+    readonly providerVoteIdentityHash: string;
+  };
+
+export type ReviewRelatedTargetEvidenceReadbackV1Result = {
+  readonly status: RelatedTargetEvidenceReadbackStatus;
+  readonly observationRefId?: string;
+  readonly observationId?: string;
+  readonly payloadHash?: string;
+  readonly payloadCanonicalJson?: string;
+  readonly byteCount?: number;
+  readonly findingCount?: number;
+  readonly actualModel?: string;
+  readonly qualityFlags?: readonly string[];
+  readonly transportAttemptCount?: number;
+  readonly eligibilityPolicyVersion?: string;
+  readonly contextHash?: string;
+  readonly canonicalContext?: string;
+};
+
 export type ReviewActionV2RequestMap = {
   [ReviewActionV2OperationId.ReviewRunAuthorize]: ReviewRunAuthorizeRequest;
   [ReviewActionV2OperationId.ReviewRunRenew]: ReviewRunRenewRequest;
@@ -1330,6 +1395,8 @@ export type ReviewActionV2RequestMap = {
   [ReviewActionV2OperationId.ReviewSnapshotRestore]: ReviewSnapshotRestoreRequest;
   [ReviewActionV2OperationId.ReviewPublicationRequest]: ReviewPublicationRequest;
   [ReviewActionV2OperationId.ReviewPublicationStatus]: ReviewPublicationStatusRequest;
+  [ReviewActionV2OperationId.ReviewRelatedTargetContextIssueV1]: ReviewRelatedTargetContextIssueV1Request;
+  [ReviewActionV2OperationId.ReviewRelatedTargetEvidenceReadbackV1]: ReviewRelatedTargetEvidenceReadbackV1Request;
 };
 
 export type ReviewActionV2ResultMap = {
@@ -1369,6 +1436,8 @@ export type ReviewActionV2ResultMap = {
   [ReviewActionV2OperationId.ReviewSnapshotRestore]: ReviewSnapshotRestoreResult;
   [ReviewActionV2OperationId.ReviewPublicationRequest]: ReviewPublicationRequestResult;
   [ReviewActionV2OperationId.ReviewPublicationStatus]: ReviewPublicationStatusResult;
+  [ReviewActionV2OperationId.ReviewRelatedTargetContextIssueV1]: ReviewRelatedTargetContextIssueV1Result;
+  [ReviewActionV2OperationId.ReviewRelatedTargetEvidenceReadbackV1]: ReviewRelatedTargetEvidenceReadbackV1Result;
 };
 
 export const reviewActionV2Operations = [
@@ -3195,6 +3264,16 @@ export const reviewActionV2Operations = [
         type: "canonical_json",
       },
       {
+        name: "relatedTargetSemanticPreimage",
+        type: "canonical_json",
+        optional: true,
+      },
+      {
+        name: "relatedTargetRuleText",
+        type: "related_target_rule_text",
+        optional: true,
+      },
+      {
         name: "manifestKey",
         type: "hash",
       },
@@ -4006,6 +4085,16 @@ export const reviewActionV2Operations = [
         type: "hash",
       },
       {
+        name: "relatedTargetContextHash",
+        type: "hash",
+        optional: true,
+      },
+      {
+        name: "relatedTargetComparisons",
+        type: "related_target_matrix",
+        optional: true,
+      },
+      {
         name: "qualityFlags",
         type: "identifier_array",
       },
@@ -4147,6 +4236,110 @@ export const reviewActionV2Operations = [
     allOrNoneRequestFieldGroups: [],
     resultStatuses: ["pending", "publishing", "reconciling", "terminal"],
   },
+  {
+    operationId: "review_related_target_context_issue_v1",
+    boundedContext: "review_executions",
+    method: "POST",
+    path: "/api/action/v2/review-related-target-context/issue",
+    callerAuthority: ReviewActionV2CallerAuthority.RunAuthorization,
+    mutability: "read",
+    naturalIdempotencyPreimage: [
+      "authorization_id",
+      "execution_id",
+      "work_slot_id",
+    ],
+    semanticRetryClass: "read_only",
+    transportAudience: "review_action_v2",
+    defaultTimeoutMs: 10000,
+    bodyLimitBytes: 32768,
+    successStatuses: [200],
+    errorCodes: [
+      "invalid_request",
+      "invalid_authentication",
+      "forbidden",
+      "capability_disabled",
+      "not_found",
+      "resource_gone",
+      "stale_precondition",
+      "limit_exceeded",
+      "capacity_limited",
+      "service_unavailable",
+    ],
+    requestFields: [
+      {
+        name: "executionId",
+        type: "identifier",
+      },
+      {
+        name: "workSlotId",
+        type: "identifier",
+      },
+    ],
+    allOrNoneRequestFieldGroups: [],
+    resultStatuses: ["issued"],
+  },
+  {
+    operationId: "review_related_target_evidence_readback_v1",
+    boundedContext: "review_evidence",
+    method: "POST",
+    path: "/api/action/v2/review-related-target-evidence/readback",
+    callerAuthority: ReviewActionV2CallerAuthority.RunAuthorization,
+    mutability: "read",
+    naturalIdempotencyPreimage: [
+      "execution_id",
+      "work_slot_id",
+      "provider_invocation_key",
+    ],
+    semanticRetryClass: "read_only",
+    transportAudience: "review_action_v2",
+    defaultTimeoutMs: 10000,
+    bodyLimitBytes: 131072,
+    successStatuses: [200],
+    errorCodes: [
+      "invalid_request",
+      "invalid_authentication",
+      "forbidden",
+      "capability_disabled",
+      "not_found",
+      "resource_gone",
+      "stale_precondition",
+      "limit_exceeded",
+      "capacity_limited",
+      "service_unavailable",
+    ],
+    requestFields: [
+      {
+        name: "executionId",
+        type: "identifier",
+      },
+      {
+        name: "workSlotId",
+        type: "identifier",
+      },
+      {
+        name: "planHash",
+        type: "hash",
+      },
+      {
+        name: "manifestCanonicalJson",
+        type: "canonical_json",
+      },
+      {
+        name: "manifestKey",
+        type: "hash",
+      },
+      {
+        name: "providerInvocationKey",
+        type: "hash",
+      },
+      {
+        name: "providerVoteIdentityHash",
+        type: "hash",
+      },
+    ],
+    allOrNoneRequestFieldGroups: [],
+    resultStatuses: ["accepted"],
+  },
 ] as const;
 
 export const reviewActionV2GoldenFixtures = {
@@ -4154,21 +4347,21 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_01",
       oidcToken: "fixture.header.payload.signature",
       supportedProtocols: [
         {
           protocolVersion: "2",
           schemaDigest:
-            "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+            "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
         },
       ],
     },
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_01",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4180,7 +4373,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_02",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_2",
@@ -4194,7 +4387,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_02",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4206,7 +4399,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_03",
       authorizationToken: "fixture.header.payload.signature",
       authorizationId: "authorizationId_fixture",
@@ -4216,7 +4409,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_03",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4228,7 +4421,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_04",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_4",
@@ -4251,7 +4444,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_04",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4263,7 +4456,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_05",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_5",
@@ -4277,7 +4470,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_05",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4289,7 +4482,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_06",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_6",
@@ -4306,7 +4499,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_06",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4318,7 +4511,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_07",
       authorizationToken: "fixture.header.payload.signature",
       leaseCapability: "fixture.header.payload.signature",
@@ -4341,7 +4534,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_07",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4353,7 +4546,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_08",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_8",
@@ -4389,7 +4582,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_08",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4401,7 +4594,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_09",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_9",
@@ -4425,7 +4618,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_09",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4437,7 +4630,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_10",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_10",
@@ -4468,7 +4661,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_10",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4480,7 +4673,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_11",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_11",
@@ -4514,7 +4707,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_11",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4526,7 +4719,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_12",
       authorizationToken: "fixture.header.payload.signature",
       authorizationId: "authorizationId_fixture",
@@ -4537,7 +4730,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_12",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4549,7 +4742,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_13",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_13",
@@ -4567,7 +4760,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_13",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4579,7 +4772,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_14",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_14",
@@ -4600,7 +4793,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_14",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4612,7 +4805,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_15",
       leaseCapability: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_15",
@@ -4627,7 +4820,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_15",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4639,7 +4832,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_16",
       leaseCapability: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_16",
@@ -4654,7 +4847,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_16",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4666,7 +4859,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_17",
       authorizationToken: "fixture.header.payload.signature",
       leaseCapability: "fixture.header.payload.signature",
@@ -4689,7 +4882,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_17",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4701,7 +4894,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_18",
       authorizationToken: "fixture.header.payload.signature",
       leaseCapability: "fixture.header.payload.signature",
@@ -4720,7 +4913,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_18",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4732,7 +4925,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_19",
       authorizationToken: "fixture.header.payload.signature",
       authorizationId: "authorizationId_fixture",
@@ -4752,7 +4945,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_19",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4764,7 +4957,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_20",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_20",
@@ -4805,7 +4998,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_20",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4817,7 +5010,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_21",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_21",
@@ -4861,7 +5054,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_21",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4873,7 +5066,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_22",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_22",
@@ -4888,7 +5081,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_22",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4900,7 +5093,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_23",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_23",
@@ -4910,6 +5103,8 @@ export const reviewActionV2GoldenFixtures = {
       workSlotId: "workSlotId_fixture",
       purpose: "purpose_fixture",
       manifestCanonicalJson: '{"fixture":true}',
+      relatedTargetSemanticPreimage: '{"fixture":true}',
+      relatedTargetRuleText: "relatedTargetRuleText_fixture",
       manifestKey:
         "1111111111111111111111111111111111111111111111111111111111111111",
       providerVoteIdentityHash:
@@ -4923,7 +5118,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_23",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4935,7 +5130,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_24",
       leaseCapability: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_24",
@@ -4950,7 +5145,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_24",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4962,7 +5157,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_25",
       leaseCapability: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_25",
@@ -4977,7 +5172,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_25",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -4989,7 +5184,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_26",
       authorizationToken: "fixture.header.payload.signature",
       leaseCapability: "fixture.header.payload.signature",
@@ -5013,7 +5208,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_26",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -5025,7 +5220,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_27",
       authorizationToken: "fixture.header.payload.signature",
       leaseCapability: "fixture.header.payload.signature",
@@ -5053,7 +5248,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_27",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -5065,7 +5260,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_28",
       authorizationToken: "fixture.header.payload.signature",
       leaseCapability: "fixture.header.payload.signature",
@@ -5089,7 +5284,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_28",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -5101,7 +5296,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_29",
       authorizationToken: "fixture.header.payload.signature",
       leaseCapability: "fixture.header.payload.signature",
@@ -5129,7 +5324,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_29",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -5141,7 +5336,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_30",
       authorizationToken: "fixture.header.payload.signature",
       executionId: "executionId_fixture",
@@ -5159,7 +5354,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_30",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -5171,7 +5366,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_31",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_31",
@@ -5193,7 +5388,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_31",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -5205,7 +5400,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_32",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_32",
@@ -5227,7 +5422,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_32",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -5239,7 +5434,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_33",
       authorizationToken: "fixture.header.payload.signature",
       leaseCapability: "fixture.header.payload.signature",
@@ -5262,13 +5457,22 @@ export const reviewActionV2GoldenFixtures = {
       payloadCanonicalJson: '{"fixture":true}',
       payloadHash:
         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      relatedTargetContextHash:
+        "8888888888888888888888888888888888888888888888888888888888888888",
+      relatedTargetComparisons: [
+        {
+          findingIndex: 0,
+          targetId: "rrt_0123456789abcdef",
+          verdict: "same",
+        },
+      ],
       qualityFlags: ["qualityFlags_fixture"],
       transportAttemptCount: 33,
     },
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_33",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -5280,7 +5484,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_34",
       authorizationToken: "fixture.header.payload.signature",
       reviewRevisionHash:
@@ -5290,7 +5494,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_34",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -5302,7 +5506,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_35",
       authorizationToken: "fixture.header.payload.signature",
       idempotencyKey: "idem_fixture_35",
@@ -5316,7 +5520,7 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_35",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
@@ -5328,7 +5532,7 @@ export const reviewActionV2GoldenFixtures = {
     request: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_36",
       authorizationToken: "fixture.header.payload.signature",
       publicationAttemptId: "publicationAttemptId_fixture",
@@ -5336,11 +5540,62 @@ export const reviewActionV2GoldenFixtures = {
     response: {
       protocolVersion: "2",
       schemaDigest:
-        "71f316821909667e1b7cc704bed330ef6cfa7ac44cf51d58935ba3238ab92504",
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
       requestId: "rr_fixture_36",
       serverTime: "2026-01-01T00:00:00.000Z",
       result: {
         status: "pending",
+      },
+    },
+  },
+  review_related_target_context_issue_v1: {
+    request: {
+      protocolVersion: "2",
+      schemaDigest:
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
+      requestId: "rr_fixture_37",
+      authorizationToken: "fixture.header.payload.signature",
+      executionId: "executionId_fixture",
+      workSlotId: "workSlotId_fixture",
+    },
+    response: {
+      protocolVersion: "2",
+      schemaDigest:
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
+      requestId: "rr_fixture_37",
+      serverTime: "2026-01-01T00:00:00.000Z",
+      result: {
+        status: "issued",
+      },
+    },
+  },
+  review_related_target_evidence_readback_v1: {
+    request: {
+      protocolVersion: "2",
+      schemaDigest:
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
+      requestId: "rr_fixture_38",
+      authorizationToken: "fixture.header.payload.signature",
+      executionId: "executionId_fixture",
+      workSlotId: "workSlotId_fixture",
+      planHash:
+        "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      manifestCanonicalJson: '{"fixture":true}',
+      manifestKey:
+        "0000000000000000000000000000000000000000000000000000000000000000",
+      providerInvocationKey:
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      providerVoteIdentityHash:
+        "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    },
+    response: {
+      protocolVersion: "2",
+      schemaDigest:
+        "d6a6f3230eea649d797e99ef87a62615eac3968890eeffb2847930d6e6a030df",
+      requestId: "rr_fixture_38",
+      serverTime: "2026-01-01T00:00:00.000Z",
+      result: {
+        status: "accepted",
       },
     },
   },
@@ -5462,7 +5717,24 @@ export function parseReviewActionV2Request<
   operationId: Operation,
   input: unknown,
 ): ReviewActionV2RequestParseResult<Operation> {
-  const descriptor = reviewActionV2Operations.find(
+  return parseReviewActionV2RequestForContract(
+    operationId,
+    input,
+    reviewActionV2Operations,
+    reviewActionV2PublishedSchemaDigest,
+  );
+}
+
+/** Internal shared implementation for explicitly pinned historical contracts. */
+export function parseReviewActionV2RequestForContract<
+  Operation extends ReviewActionV2OperationId,
+>(
+  operationId: Operation,
+  input: unknown,
+  operations: typeof reviewActionV2Operations,
+  schemaDigest: string,
+): ReviewActionV2RequestParseResult<Operation> {
+  const descriptor = operations.find(
     (item) => item.operationId === operationId,
   );
   if (!descriptor) throw new Error("review_action_v2_operation_unknown");
@@ -5493,8 +5765,7 @@ export function parseReviewActionV2Request<
   }
   if (input.protocolVersion !== reviewActionV2PublishedProtocolVersion)
     issues.push("protocol_version_invalid");
-  if (input.schemaDigest !== reviewActionV2PublishedSchemaDigest)
-    issues.push("schema_digest_invalid");
+  if (input.schemaDigest !== schemaDigest) issues.push("schema_digest_invalid");
   if (!requestId) issues.push("request_id_invalid");
   for (const field of authorityFields)
     validateField(field, "token", input[field], issues);
@@ -5546,12 +5817,34 @@ export function canonicalizeReviewActionV2Request<
   operationId: Operation,
   request: ReviewActionV2RequestMap[Operation],
 ): string {
-  const parsed = parseReviewActionV2Request(operationId, request);
+  return canonicalizeReviewActionV2RequestForContract(
+    operationId,
+    request,
+    reviewActionV2Operations,
+    reviewActionV2PublishedSchemaDigest,
+  );
+}
+
+/** Internal shared implementation for explicitly pinned historical contracts. */
+export function canonicalizeReviewActionV2RequestForContract<
+  Operation extends ReviewActionV2OperationId,
+>(
+  operationId: Operation,
+  request: ReviewActionV2RequestMap[Operation],
+  operations: typeof reviewActionV2Operations,
+  schemaDigest: string,
+): string {
+  const parsed = parseReviewActionV2RequestForContract(
+    operationId,
+    request,
+    operations,
+    schemaDigest,
+  );
   if (!parsed.ok)
     throw new Error(
       `review_action_v2_request_invalid:${parsed.issues.join(",")}`,
     );
-  const descriptor = reviewActionV2Operations.find(
+  const descriptor = operations.find(
     (item) => item.operationId === operationId,
   );
   if (!descriptor) throw new Error("review_action_v2_operation_unknown");
@@ -5795,6 +6088,11 @@ function validateField(
       typeof value === "string" && value.length > 0 && value.length <= 1024;
   else if (base === "canonical_json")
     valid = typeof value === "string" && isCanonicalJson(value);
+  else if (base === "related_target_rule_text")
+    valid =
+      typeof value === "string" &&
+      value.length > 0 &&
+      new TextEncoder().encode(value).byteLength <= 262144;
   else if (base === "hash_array")
     valid =
       Array.isArray(value) &&
@@ -5808,6 +6106,23 @@ function validateField(
       value.length <= 256 &&
       value.every(
         (item) => typeof item === "string" && identifierPattern.test(item),
+      );
+  else if (base === "related_target_matrix")
+    valid =
+      Array.isArray(value) &&
+      value.length <= 2048 &&
+      value.every(
+        (item) =>
+          isRecord(item) &&
+          Object.keys(item).sort().join(",") ===
+            "findingIndex,targetId,verdict" &&
+          Number.isSafeInteger(item.findingIndex) &&
+          (item.findingIndex as number) >= 0 &&
+          typeof item.targetId === "string" &&
+          /^rrt_[a-f0-9]{16}$/.test(item.targetId) &&
+          (item.verdict === "same" ||
+            item.verdict === "different" ||
+            item.verdict === "uncertain"),
       );
   if (!valid) issues.push(`field_invalid:${name}`);
 }

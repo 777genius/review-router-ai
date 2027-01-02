@@ -97,6 +97,23 @@ budget or prove a leak. Reuse the existing bounded reclamation counters and
 durable close/effect facts; do not raise limits, evict unknown custody or replay
 inference to make a review pass.
 
+## Gateway request validation diagnostics (not deployed)
+
+The pending Gateway and API changes add `gateway_request_validation_failed`
+and replace `requestRef` with `requestRefSha256` in the API events
+`review_run_companion_gateway_request_failed` and
+`review_run_gateway_request_failed`. Match the lowercase SHA-256 of the UTF-8
+request reference between these events and an authorized dispatch record.
+The Gateway event reports a fixed validation stage and, for Responses validation,
+an allowlisted reason. It excludes request values, bodies, headers and bearer
+tokens. A digest of a low-entropy reference is not anonymous and must be treated
+as sensitive correlation data.
+
+These fields are local changes only; they are not evidence of deployment.
+Older installed versions and historical events can contain `requestRef` instead.
+Validation diagnostics do not establish whether a previous request ran and must
+not be used to bypass the existing dispatch and retry safeguards.
+
 ## Native and Gateway: correlate the provider failure
 
 Deploy the Gateway reader before the native emitter. The old Gateway parser is

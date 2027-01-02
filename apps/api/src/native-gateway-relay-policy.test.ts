@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   createNativeGatewayRelayPolicySource,
   qualifiedGatewayRelayPolicy,
+  readNativeGatewayConsumerControl,
 } from "./native-gateway-relay-policy";
 import { gatewayProfileMatchesCapturedNativeContext } from "./review-run-gateway-model-qualification";
 
@@ -26,6 +27,22 @@ const env = {
   REVIEW_ROUTER_ACCOUNT_GATEWAY_PERSONAL_CONTROL_TOKEN: "consumer-test-bearer",
   REVIEW_ROUTER_ACCOUNT_GATEWAY_ORIGIN: "https://gateway.example",
 };
+
+it("keeps native account reads on consumer-control credentials", () => {
+  const configured = {
+    ...env,
+    REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER: "restricted-run-bearer",
+  };
+  expect(readNativeGatewayConsumerControl(configured)?.token).toBe(
+    "consumer-test-bearer",
+  );
+  expect(() =>
+    readNativeGatewayConsumerControl({
+      ...configured,
+      REVIEW_ROUTER_ACCOUNT_GATEWAY_PERSONAL_CONTROL_TOKEN: undefined,
+    }),
+  ).toThrow("review_run_native_catalog_consumer_control_missing");
+});
 
 function catalogue() {
   return c.providerConnectionCapabilitiesV3.parse({

@@ -5,10 +5,13 @@ import {
 } from "@reviewrouter/features-provider-setup";
 import type { DashboardProviderSetupReadinessRecord } from "../../../provider-setup/public";
 
-type GitHubRepositoryIdentity = Readonly<{
-  id: string;
-  githubRepositoryId: bigint | string | null;
-}>;
+type SetupRepositoryIdentity =
+  | Readonly<{
+      id: string;
+      provider: "github";
+      githubRepositoryId: bigint | string | null;
+    }>
+  | Readonly<{ id: string; provider: "gitlab" }>;
 
 /**
  * Cached setup rows are presentation hints only for rotating OAuth. A row is
@@ -17,7 +20,7 @@ type GitHubRepositoryIdentity = Readonly<{
  */
 export async function deriveDashboardProviderSetupReadiness(input: {
   readonly providerSetup: readonly DashboardProviderSetupReadinessRecord[];
-  readonly repositories: readonly GitHubRepositoryIdentity[];
+  readonly repositories: readonly SetupRepositoryIdentity[];
   readonly workspaceId: string;
   readonly readiness: CodexRotatingSetupReadinessPort;
 }): Promise<readonly DashboardProviderSetupReadinessRecord[]> {
@@ -38,7 +41,7 @@ export async function deriveDashboardProviderSetupReadiness(input: {
         return setup;
       }
       const repository = repositoryById.get(setup.repositoryId);
-      if (!repository?.githubRepositoryId) {
+      if (repository?.provider !== "github" || !repository.githubRepositoryId) {
         return { ...setup, state: "stale_or_invalid" };
       }
       const githubRepositoryId = repository.githubRepositoryId.toString();

@@ -355,6 +355,22 @@ describe.skipIf(!enabled)(
       CREATE TYPE public."ScmProvider" AS ENUM ('github', 'gitlab');
       CREATE TYPE public."RepositorySetupStatus" AS ENUM ('not_configured', 'configured');
       CREATE TABLE public."GitLabInstallation" (id text PRIMARY KEY);
+      CREATE TABLE public."ScmRepositoryIdentity" (
+        "scmRepositoryIdentityId" text PRIMARY KEY, provider text, "normalizedSourceBaseUrl" text,
+        "externalRepositoryId" text, version integer, "currentWorkspaceId" text,
+        "currentRepositoryConnectionId" text, "createdAt" timestamp, "boundAt" timestamp, "unboundAt" timestamp);
+      CREATE FUNCTION public.rr_gitlab_review_evidence(text,text[]) RETURNS integer
+        LANGUAGE sql AS 'SELECT 1';
+      REVOKE ALL ON FUNCTION public.rr_gitlab_review_evidence(text,text[]) FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence(text,text[]) TO reviewrouter_web;
+      CREATE FUNCTION public.rr_gitlab_review_evidence_v2(text,text[]) RETURNS integer
+        LANGUAGE sql AS 'SELECT 1';
+      REVOKE ALL ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[]) FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[]) TO reviewrouter_web;
+      CREATE FUNCTION public.rr_gitlab_saved_observation_read(text,text,text,text) RETURNS integer
+        LANGUAGE sql AS 'SELECT 1';
+      REVOKE ALL ON FUNCTION public.rr_gitlab_saved_observation_read(text,text,text,text) FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION public.rr_gitlab_saved_observation_read(text,text,text,text) TO reviewrouter_web;
       CREATE TABLE public."GitHubInstallation" (
         id text PRIMARY KEY, "workspaceId" text NOT NULL, "inventoryGeneration" bigint NOT NULL DEFAULT 0,
         "githubInstallationId" bigint NOT NULL DEFAULT 0,
@@ -389,7 +405,7 @@ describe.skipIf(!enabled)(
       await admin.query(`
       RESET ROLE;
       GRANT EXECUTE ON FUNCTION ${gitlabInventory} TO reviewrouter_web;
-      GRANT SELECT ON public."OutboxEvent" TO reviewrouter_web;
+      GRANT SELECT ON public."OutboxEvent", public."RepositoryConnection", public."ScmRepositoryIdentity", public."GitHubInstallation", public."GitLabInstallation" TO reviewrouter_web;
       GRANT SELECT ON ALL TABLES IN SCHEMA public TO reviewrouter_api, reviewrouter_worker;
       ${workerRepositoryWriteGrants.map(({ statement }) => statement).join("\n")}
       GRANT USAGE ON SEQUENCE public."RepositoryInventoryGeneration" TO reviewrouter_worker;
@@ -423,6 +439,39 @@ describe.skipIf(!enabled)(
         if (started) docker("rm", "-f", name);
       }
     }, 65_000);
+
+    it.each(["reviewrouter_web", "reviewrouter_worker"])(
+      "executes the current SCM identity projection under %s LOGIN and rejects loss of SELECT",
+      async (role) => {
+        const client = connection(role);
+        try {
+          await client.connect();
+          await client.query(
+            `SELECT "scmRepositoryIdentityId", provider, "normalizedSourceBaseUrl", "externalRepositoryId", version,
+          "currentWorkspaceId", "currentRepositoryConnectionId", "createdAt", "boundAt", "unboundAt"
+          FROM public."ScmRepositoryIdentity" WHERE "scmRepositoryIdentityId"=$1`,
+            ["fixture"],
+          );
+          await admin!.query(
+            `REVOKE SELECT ON public."ScmRepositoryIdentity" FROM ${role}`,
+          );
+          await expect(
+            client.query('SELECT * FROM public."ScmRepositoryIdentity"'),
+          ).rejects.toMatchObject({ code: "42501" });
+          const report = await run(role);
+          expect(report.currentPrivileges.failures).toContainEqual({
+            code: "permission_missing",
+            capability: 'public."ScmRepositoryIdentity"',
+            privilege: "SELECT",
+          });
+        } finally {
+          await admin!.query(
+            `GRANT SELECT ON public."ScmRepositoryIdentity" TO ${role}`,
+          );
+          await client.end();
+        }
+      },
+    );
 
     it.each([
       "reviewrouter_api",

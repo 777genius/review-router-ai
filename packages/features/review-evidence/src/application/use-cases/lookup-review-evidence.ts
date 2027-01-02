@@ -66,10 +66,25 @@ export class LookupReviewEvidence {
 
   async execute(
     query: LookupReviewEvidenceQuery,
+    /** Trusted request-local reader; callers must authenticate and validate its results. */
+    internal?: Readonly<{
+      observations: Pick<
+        ReviewObservationQueryPort,
+        "findCandidates" | "findSourceSlotCandidates"
+      >;
+    }>,
   ): Promise<LookupReviewEvidenceResult> {
+    const observations =
+      internal?.observations ?? this.dependencies.observations;
     const scope = normalizeReviewEvidenceScope(query.scope);
     const revision = normalizeReviewRevision(query.revision);
     const manifest = normalizeProviderInvocationManifest(query.manifest);
+    // Staged context evidence must never use an unverified general reader.
+    if (
+      (manifest.manifestVersion === 2 || manifest.manifestVersion === 3) &&
+      !internal
+    )
+      return miss([ReviewReuseDenialReason.ManifestMismatch]);
     assertSha256(query.planHash, "plan_hash");
     assertIdentifier(query.executionId, "execution_id");
     if (query.sourceWorkSlotId !== undefined)
@@ -112,14 +127,14 @@ export class LookupReviewEvidence {
     );
     const candidates =
       query.sourceWorkSlotId === undefined
-        ? await this.dependencies.observations.findCandidates({
+        ? await observations.findCandidates({
             scope,
             trustDomain: query.trustDomain,
             providerInvocationKey: canonicalIdentity.providerInvocationKey,
             reusableAfterMs: nowMs,
             limit: reviewEvidenceMaxLookupCandidates,
           })
-        : await this.dependencies.observations.findSourceSlotCandidates({
+        : await observations.findSourceSlotCandidates({
             scope,
             trustDomain: query.trustDomain,
             sourceExecutionId: query.executionId,

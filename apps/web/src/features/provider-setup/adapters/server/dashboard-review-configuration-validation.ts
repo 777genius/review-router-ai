@@ -1,3 +1,4 @@
+import { isGitLabReviewConfigurationCompatible } from "@reviewrouter/features-gitlab-integration/review-presentation";
 import { requiredWorkflowTransport } from "@reviewrouter/features-workflow-provisioning";
 import {
   isProviderApiDirectConfiguration,
@@ -22,9 +23,23 @@ import type {
 import type { AccountProfileView } from "../../../provider-catalog/public";
 
 export type DashboardValidatedRepository = Readonly<{
+  provider: "github" | "gitlab";
   fullName: string;
   visibility: string;
 }>;
+
+// Validate the effective candidate, including inherited defaults after reset.
+// Workspace policies can still serve GitHub projects using other transports.
+function assertRepositoryTransportAllowed(
+  repository: DashboardValidatedRepository | null,
+  config: ReviewConfiguration,
+): void {
+  if (
+    repository?.provider === "gitlab" &&
+    !isGitLabReviewConfigurationCompatible(config)
+  )
+    throw new Error("gitlab_provider_incompatible");
+}
 
 /**
  * The dashboard's save-time checks of one effective configuration: context
@@ -44,6 +59,7 @@ export async function validateDashboardEffectiveConfiguration(input: {
     selection: GatewaySelection,
   ) => ReturnType<typeof loadGatewayReviewProfiles>;
 }): Promise<Readonly<{ gatewayCatalogChecked: boolean }>> {
+  assertRepositoryTransportAllowed(input.repository, input.config);
   await assertDashboardContextSelectionAllowed(
     input.workspaceId,
     input.config.contextTools,
@@ -81,6 +97,11 @@ export async function validateDashboardEffectiveConfiguration(input: {
 export function dashboardSelectionValidator(input: {
   readonly workspaceId: string;
   readonly repositories: ReadonlyMap<string, DashboardValidatedRepository>;
+  readonly beforeWrite?: (
+    target: Parameters<
+      EffectiveReviewConfigurationValidatorPort["validate"]
+    >[0]["target"],
+  ) => Promise<void>;
   readonly afterGatewayCatalogCheck?: (
     target: Parameters<
       EffectiveReviewConfigurationValidatorPort["validate"]
@@ -105,6 +126,14 @@ export function dashboardSelectionValidator(input: {
     return value;
   };
   return {
+    async validateUnconfigured(target) {
+      if (
+        target.scope === "repository" &&
+        !input.repositories.has(target.repositoryId)
+      )
+        throw new Error("repository_not_found");
+      await input.beforeWrite?.(target);
+    },
     async validate({ target, config }) {
       const repository =
         target.scope === "repository"
@@ -119,6 +148,7 @@ export function dashboardSelectionValidator(input: {
           loadGatewayProfiles,
         });
       if (gatewayCatalogChecked) await input.afterGatewayCatalogCheck?.(target);
+      await input.beforeWrite?.(target);
     },
   };
 }
@@ -167,6 +197,12 @@ export function dashboardProfileModelChangeValidator(input: {
       };
     },
     scope({ target, config }) {
+      const repository =
+        target.scope === "repository"
+          ? input.repositories.get(target.repositoryId)
+          : null;
+      if (repository === undefined) throw new Error("repository_not_found");
+      assertRepositoryTransportAllowed(repository, config);
       isProviderApiDirectConfiguration(config);
       assertGatewayReviewAgentProfileContextAllowed(
         config,
@@ -174,10 +210,7 @@ export function dashboardProfileModelChangeValidator(input: {
       );
       assertCodexRotatingReviewConfigAllowed({
         config,
-        repository:
-          target.scope === "repository"
-            ? (input.repositories.get(target.repositoryId) ?? null)
-            : null,
+        repository,
       });
       if (!catalog) return;
       try {

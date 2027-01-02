@@ -107,6 +107,7 @@ export enum ReviewProviderKind {
 export enum ReviewTaskKind {
   CodeReview = "code_review",
   FindingRevalidation = "finding_revalidation",
+  FindingPairVerification = "finding_pair_verification",
   ConflictReview = "conflict_review",
   PrDescription = "pr_description",
 }

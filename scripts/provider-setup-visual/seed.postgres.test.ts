@@ -6,6 +6,7 @@ import {
 import {
   entriesOf,
   VISUAL_CONNECTIONS,
+  VISUAL_GITLAB,
   VISUAL_PROFILES,
   VISUAL_REPOSITORIES,
   VISUAL_USERS,
@@ -71,6 +72,18 @@ databaseTests("provider setup visual seed", () => {
             (_match, id: string) => `"profile":"${profileIds.get(id) ?? id}"`,
           ) ?? null,
       })),
+      gitLabProvisioning: await prisma.gitLabProjectProvisioning.findMany({
+        where,
+        orderBy: { projectId: "asc" },
+        select: {
+          workspaceId: true,
+          projectId: true,
+          authorizationId: true,
+          authorizationRevision: true,
+          userId: true,
+          phase: true,
+        },
+      }),
       provisioning: await prisma.workflowProvisioning.findMany({
         where,
         orderBy: { repositoryId: "asc" },
@@ -117,6 +130,15 @@ databaseTests("provider setup visual seed", () => {
     const second = await seedProviderSetupVisualFixtures(prisma, flags);
     expect(await snapshot()).toEqual(before);
     expect(second.repositories).toEqual(first.repositories);
+    expect(before.gitLabProvisioning).toEqual([
+      expect.objectContaining({
+        workspaceId: VISUAL_WORKSPACES.main.id,
+        projectId: VISUAL_GITLAB.externalProjectId,
+        authorizationId: VISUAL_GITLAB.authorizationId,
+        userId: VISUAL_USERS.owner.id,
+        phase: "completed",
+      }),
+    ]);
 
     expect(
       Object.fromEntries(

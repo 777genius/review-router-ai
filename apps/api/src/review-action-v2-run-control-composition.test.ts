@@ -720,12 +720,13 @@ describe("Review Action v2 run-control composition", () => {
   });
 
   it.each([
-    ["admitted", 100, headSha, undefined],
-    ["oversized", 250_001, headSha, "review_request_intent_required"],
-    ["moved head", 100, "9".repeat(40), "review_request_revision_moved"],
+    ["required admission", 100, headSha, undefined, true],
+    ["bound intent during rollout", 100, headSha, undefined, false],
+    ["oversized", 250_001, headSha, "review_request_intent_required", true],
+    ["moved head", 100, "9".repeat(40), "review_request_revision_moved", true],
   ] as const)(
     "evaluates the bound intent through real policy and CAS: %s",
-    async (_scenario, additions, resolvedHeadSha, expectedIssue) => {
+    async (_scenario, additions, resolvedHeadSha, expectedIssue, required) => {
       const scmIdentity =
         await dependencies.repositoryIdentities.findScmRepositoryIdentityByExternalIdentity(
           {
@@ -842,7 +843,7 @@ describe("Review Action v2 run-control composition", () => {
         requestedIntents,
         requestedIntentAdmission: gate,
         clock: kit.clock,
-        requestedIntentRequired: true,
+        requestedIntentRequired: required,
       });
 
       const resolution = admissionFacts.resolve({

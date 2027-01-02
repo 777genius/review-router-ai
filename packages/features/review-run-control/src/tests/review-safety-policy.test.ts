@@ -8,6 +8,7 @@ import {
   ReviewTaskKind,
 } from "../domain/review-run-control-types";
 import { createReviewRunControlTestKit } from "../testing/review-run-control-test-kit";
+import { createReviewSafetyPolicy } from "../domain/review-safety-policy";
 
 const target = {
   workspaceId: "workspace-1",
@@ -22,6 +23,65 @@ const target = {
 } as const;
 
 describe("ReviewSafetyPolicy resolution", () => {
+  it("requires an explicit pair selector while ordinary policy writes remain disabled", async () => {
+    const kit = createReviewRunControlTestKit();
+    await openGlobalEmergency(kit);
+    await putPolicy(kit, {
+      expectedVersion: 0,
+      scope: { scope: ReviewSafetyPolicyScope.Global },
+      rolloutMode: ReviewSafetyRolloutMode.Enabled,
+    });
+    const pairTarget = {
+      ...target,
+      providerTasks: [
+        {
+          providerKind: ReviewProviderKind.Codex,
+          taskKind: ReviewTaskKind.FindingPairVerification,
+        },
+      ],
+    };
+    const resolve = () =>
+      kit.control.safetyResolver.resolveReviewSafetyPolicy({
+        decisionKind: ReviewSafetyDecisionKind.InvocationLeaseAdmission,
+        target: pairTarget,
+      });
+    expect((await resolve()).effectAllowed).toBe(false);
+    expect((await resolveRunAuthorization(kit)).effectAllowed).toBe(true);
+    await expect(
+      putPolicy(kit, {
+        expectedVersion: 1,
+        scope: { scope: ReviewSafetyPolicyScope.Global },
+        rolloutMode: ReviewSafetyRolloutMode.Enabled,
+        providerTaskSelectors: pairTarget.providerTasks,
+      }),
+    ).rejects.toThrow("review_pair_safety_selector_write_disabled");
+    // Test-only seed emulates the future readers-first rollout; the public
+    // manager and the Prisma writer both still reject new pair selectors.
+    await kit.store.putReviewSafetyPolicy({
+      expectedVersion: 1,
+      policy: createReviewSafetyPolicy({
+        policyId: "pair-policy",
+        scope: { scope: ReviewSafetyPolicyScope.Global },
+        capability: ReviewSafetyCapability.RunAuthorizationV2,
+        rolloutMode: ReviewSafetyRolloutMode.Enabled,
+        providerTaskSelectors: pairTarget.providerTasks,
+        updatedBy: "test",
+        updatedAt: kit.clock.now(),
+        version: 2,
+      }),
+    });
+    expect((await resolve()).effectAllowed).toBe(true);
+    expect((await resolveRunAuthorization(kit)).effectAllowed).toBe(false);
+    await putPolicy(kit, {
+      expectedVersion: 0,
+      scope: {
+        scope: ReviewSafetyPolicyScope.Workspace,
+        workspaceId: target.workspaceId,
+      },
+      rolloutMode: ReviewSafetyRolloutMode.Enabled,
+    });
+    expect((await resolve()).effectAllowed).toBe(false);
+  });
   it("is disabled by default and fails closed when the global control is missing or unreadable", async () => {
     const kit = createReviewRunControlTestKit();
     const missing = await kit.control.safetyResolver.resolveReviewSafetyPolicy({

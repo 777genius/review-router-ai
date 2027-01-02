@@ -124,6 +124,16 @@ export async function attachObservation(
       "attachment_plan_mismatch",
     );
     assertAttachmentRequest(request, reusable);
+    // Related-target reuse requires a separately verified source/context.
+    if (
+      reusable.manifest.manifestVersion === 2 ||
+      reusable.manifest.manifestVersion === 3
+    )
+      throw failure(
+        422,
+        ReviewActionV2ProtocolErrorCode.InvariantViolation,
+        "related_target_reuse_unavailable",
+      );
     if (
       reusable.attachmentKind ===
       ReviewObservationAttachmentKind.ContextGatewayCrossRevisionReuse
@@ -245,8 +255,38 @@ export async function attachObservation(
     "lease_execution_mismatch",
   );
   requireEqual(lease.workSlotId, request.workSlotId, "lease_slot_mismatch");
-  const observation = await d.observations.findById(request.observationId);
-  if (!observation)
+  let observation = await d.observations.findById(request.observationId);
+  let stagedAttachment:
+    | Awaited<ReturnType<NonNullable<typeof d.relatedTargetFreshAttachment>>>
+    | undefined;
+  if (
+    (!observation ||
+      observation.manifestVersion === 2 ||
+      observation.manifestVersion === 3) &&
+    d.relatedTargetFreshAttachment
+  ) {
+    try {
+      stagedAttachment = await d.relatedTargetFreshAttachment({
+        request,
+        authorization,
+        snapshot,
+        lease,
+        observationRefId: await observationRefId(request, d),
+      });
+      observation = stagedAttachment.observation;
+    } catch {
+      throw failure(
+        422,
+        ReviewActionV2ProtocolErrorCode.InvariantViolation,
+        "related_target_attachment_unavailable",
+      );
+    }
+  }
+  if (
+    !observation ||
+    ((observation.manifestVersion === 2 || observation.manifestVersion === 3) &&
+      !stagedAttachment)
+  )
     throw failure(
       404,
       ReviewActionV2ProtocolErrorCode.NotFound,
@@ -278,7 +318,7 @@ export async function attachObservation(
     observation.actualModel,
     d,
   );
-  const result = await d.executions.observationAttachments.attachFresh({
+  const attachment = {
     scope: toExecutionScope(authorization),
     executionId: request.executionId,
     workSlotId: request.workSlotId,
@@ -295,7 +335,13 @@ export async function attachObservation(
     leaseCapabilityId: lease.leaseCapabilityId,
     fencingToken: lease.fencingToken,
     now,
-  });
+  };
+  const result = stagedAttachment
+    ? await d.executions.observationAttachments.attachFresh(
+        attachment,
+        stagedAttachment.internal,
+      )
+    : await d.executions.observationAttachments.attachFresh(attachment);
   return {
     statusCode: 200 as const,
     result: attachmentResult(

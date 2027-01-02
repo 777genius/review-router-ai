@@ -1,6 +1,10 @@
 import { LinkButton } from "@reviewrouter/ui";
+import { GitLabSavedObservations } from "./gitlab-saved-observations";
+import type { GitLabReviewPresentation } from "../../features/source-connections/public";
 
 type GitLabRepository = {
+  readonly id?: string;
+  readonly gitLabReviewPresentation?: GitLabReviewPresentation;
   readonly externalRepositoryId: string;
   readonly sourceBaseUrl: string;
   readonly selected: boolean;
@@ -18,6 +22,8 @@ type GitLabRepository = {
 
 export function gitLabRepositoryStatus(repository: GitLabRepository): string {
   if (!repository.selected || repository.archived) return "Unavailable";
+  if (repository.gitLabReviewPresentation)
+    return repository.gitLabReviewPresentation.label;
   switch (repository.setupStatus) {
     case "configured":
       return "CI setup recorded";
@@ -49,11 +55,54 @@ export function GitLabRepositoryDetails({
   const canRecheck =
     managedSetup && repository.gitLabConnectedByViewer === true;
   return (
-    <div className="space-y-3 rounded-2xl border border-cyan-200/10 bg-slate-950/45 p-4 text-sm text-slate-300">
-      <p>
-        {gitLabRepositoryStatus(repository)}. The saved status does not verify
-        AI model credentials or a successful review.
+    <div className="space-y-3 text-sm text-slate-300">
+      <p role="status">
+        {gitLabRepositoryStatus(repository)}.{" "}
+        {repository.gitLabReviewPresentation?.detail ??
+          "The saved status does not verify AI model credentials or a successful review."}
       </p>
+      {repository.gitLabReviewPresentation?.runnerHelp ? (
+        <p>{repository.gitLabReviewPresentation.runnerHelp}</p>
+      ) : null}
+      {repository.gitLabReviewPresentation?.latestSuccess ? (
+        <p>
+          <a
+            className="text-cyan-200 underline"
+            href={repository.gitLabReviewPresentation.latestSuccess.url}
+          >
+            Last known successful review
+          </a>{" "}
+          <time
+            dateTime={repository.gitLabReviewPresentation.latestSuccess.confirmedAt.toISOString()}
+          >
+            {repository.gitLabReviewPresentation.latestSuccess.confirmedAt.toISOString()}
+          </time>
+          {!repository.gitLabReviewPresentation.latestSuccess
+            .currentConfiguration
+            ? " · Current configuration is unverified."
+            : ""}
+          {repository.gitLabReviewPresentation.latestSuccess
+            .currentGeneration !== true
+            ? " · The latest review has not been verified."
+            : ""}
+        </p>
+      ) : null}
+      {repository.gitLabReviewPresentation?.latestRun ? (
+        <p>
+          Latest review:{" "}
+          {repository.gitLabReviewPresentation.latestRun.execution}.
+          Publication:{" "}
+          {repository.gitLabReviewPresentation.latestRun.completion ??
+            "not confirmed"}
+          .
+        </p>
+      ) : null}
+      {repository.id && repository.selected && !repository.archived ? (
+        <GitLabSavedObservations
+          workspaceId={workspaceId}
+          repositoryId={repository.id}
+        />
+      ) : null}
       {canRecheck ? (
         <LinkButton
           href={`/setup/gitlab?projectId=${encodeURIComponent(repository.externalRepositoryId)}&workspaceId=${encodeURIComponent(workspaceId)}${repository.gitLabInstanceId ? `&instanceId=${repository.gitLabInstanceId}` : ""}`}

@@ -135,6 +135,7 @@ describe("PrismaGitLabInstallationInventory", () => {
     ).rejects.toThrow("gitlab_repository_already_owned");
     expect(findMany).toHaveBeenCalledExactlyOnceWith({
       where: {
+        retiredAt: null,
         provider: "gitlab",
         sourceBaseUrl: "https://gitlab.example",
         OR: [

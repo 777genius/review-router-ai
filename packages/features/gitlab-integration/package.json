@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./review-presentation": {
+      "types": "./src/domain/gitlab-review-presentation.ts",
+      "production": "./dist/domain/gitlab-review-presentation.js",
+      "default": "./src/domain/gitlab-review-presentation.ts"
+    },
     ".": {
       "types": "./src/index.ts",
       "production": "./dist/index.js",

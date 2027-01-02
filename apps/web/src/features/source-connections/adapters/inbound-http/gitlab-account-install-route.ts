@@ -1,16 +1,14 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import {
-  gitLabWebhookConfigurationDigest,
-  withGitLabConnection,
-} from "@reviewrouter/features-auth/gitlab-connection";
+import { withGitLabConnection } from "@reviewrouter/features-auth/gitlab-connection";
 import {
   GitLabInstallationGateway,
   GitLabManagedReviewBranchGateway,
   GitLabProjectServiceAccounts,
   GitLabProjectReviewWebhook,
-  gitLabWebhookInstanceId,
   resolveGitLabRuntimeImages,
+  supportedGitLabRuntimeImagesForSource,
+  currentGitLabRuntimeImageForSource,
   type GitLabRuntimeImages,
 } from "@reviewrouter/features-gitlab-integration";
 import {
@@ -40,7 +38,11 @@ import { PrismaGitLabProtectedPublisherCredentialWriter } from "../server/gitlab
 import { PrismaGitLabInstallationInventory } from "../server/gitlab-installation-inventory";
 import { PrismaGitLabPublisherJournal } from "../server/gitlab-project-publisher-journal";
 import { PrismaGitLabProjectWebhookProvisioner } from "../server/gitlab-project-webhook-provisioner";
-import { readGitLabReviewSetupStatus } from "../server/gitlab-review-setup-status";
+import { presentGitLabReview } from "../../application/gitlab-review-presentation";
+import {
+  readGitLabProjectReviewStatus,
+  type GitLabReviewStatusDependencies,
+} from "../server/gitlab-project-review-status";
 
 /** A self-managed project is installed or rechecked only with images whose job
  * supports it. */
@@ -48,10 +50,8 @@ export function trustedGitLabRuntimeImages(
   images: GitLabRuntimeImages,
   sourceBaseUrl: string,
 ): readonly string[] {
-  if (sourceBaseUrl === gitLabDotComBaseUrl) return [...images.supported];
-  if (!images.selfManaged.has(images.current))
-    throw new Error("gitlab_protected_runtime_unavailable");
-  return [...images.selfManaged];
+  currentGitLabRuntimeImageForSource(images, sourceBaseUrl);
+  return [...supportedGitLabRuntimeImagesForSource(images, sourceBaseUrl)];
 }
 
 const bodySchema = z
@@ -69,22 +69,31 @@ const headers = {
 /** Resolve the selected project name from the current GitLab grant for confirmation. */
 export function handleGitLabAccountSelectedProjectGet(
   request: NextRequest,
+  dependencies: GitLabReviewStatusDependencies = {},
 ): Promise<Response> {
-  return selectedProjectGet(request, () => dotComProjectContext(request));
+  return selectedProjectGet(
+    request,
+    () => dotComProjectContext(request),
+    dependencies,
+  );
 }
 
 export function handleGitLabInstanceSelectedProjectGet(
   request: NextRequest,
   context: GitLabInstanceRouteContext,
+  dependencies: GitLabReviewStatusDependencies = {},
 ): Promise<Response> {
-  return selectedProjectGet(request, () =>
-    createGitLabInstanceProjectContext(request, context),
+  return selectedProjectGet(
+    request,
+    () => createGitLabInstanceProjectContext(request, context),
+    dependencies,
   );
 }
 
 async function selectedProjectGet(
   request: NextRequest,
   projectContext: () => Promise<GitLabProjectContext>,
+  dependencies: GitLabReviewStatusDependencies,
 ): Promise<Response> {
   try {
     const params = [...request.nextUrl.searchParams.entries()];
@@ -125,10 +134,39 @@ async function selectedProjectGet(
           externalUserId: lease.externalUserId,
           sourceBaseUrl: instance.baseUrl,
         });
+        const receipt = await getPrisma().gitLabProjectProvisioning.findUnique({
+          where: {
+            sourceBaseUrl_projectId: {
+              sourceBaseUrl: instance.baseUrl,
+              projectId,
+            },
+          },
+          select: { workspaceId: true, userId: true },
+        });
+        const reviewStatus =
+          receipt?.userId === lease.userId
+            ? await readGitLabProjectReviewStatus(
+                getPrisma(),
+                {
+                  projectId,
+                  sourceBaseUrl: instance.baseUrl,
+                  workspaceId: receipt.workspaceId,
+                  userId: lease.userId,
+                  authorizationId: lease.authorizationId,
+                },
+                dependencies,
+              ).catch(() => ({
+                mode: "review_status" as const,
+                status: "unknown" as const,
+                presentation: presentGitLabReview({ setupStatus: "unknown" }),
+              }))
+            : null;
+        await assertCurrent();
         return {
           projectId: selected.projectId,
           fullName: selected.fullName,
           target,
+          reviewStatus,
         };
       },
     );
@@ -172,22 +210,31 @@ async function selectedProjectGet(
 
 export function handleGitLabAccountInstallPost(
   request: NextRequest,
+  dependencies: GitLabReviewStatusDependencies = {},
 ): Promise<Response> {
-  return installPost(request, () => dotComProjectContext(request));
+  return installPost(
+    request,
+    () => dotComProjectContext(request),
+    dependencies,
+  );
 }
 
 export function handleGitLabInstanceInstallPost(
   request: NextRequest,
   context: GitLabInstanceRouteContext,
+  dependencies: GitLabReviewStatusDependencies = {},
 ): Promise<Response> {
-  return installPost(request, () =>
-    createGitLabInstanceProjectContext(request, context),
+  return installPost(
+    request,
+    () => createGitLabInstanceProjectContext(request, context),
+    dependencies,
   );
 }
 
 async function installPost(
   request: NextRequest,
   projectContext: () => Promise<GitLabProjectContext>,
+  dependencies: GitLabReviewStatusDependencies,
 ): Promise<Response> {
   try {
     if (
@@ -235,6 +282,12 @@ async function installPost(
         });
         const ownWorkspaceId =
           receipt?.userId === lease.userId ? receipt.workspaceId : undefined;
+        const gateway = new GitLabInstallationGateway({
+          token: lease.accessToken,
+          tokenAuthMode: "bearer",
+          assertCurrent,
+          instance: instance,
+        });
         if (body.operation === "check_status") {
           await assertCurrent();
           if (ownWorkspaceId === undefined)
@@ -242,47 +295,32 @@ async function installPost(
               result: {
                 mode: "review_status" as const,
                 status: "needs_attention" as const,
+                presentation: presentGitLabReview({
+                  setupStatus: "needs_attention",
+                }),
               },
             };
-          const currentImage =
-            process.env.REVIEW_ROUTER_GITLAB_RUNTIME_IMAGE?.trim();
-          const images = currentImage
-            ? resolveGitLabRuntimeImages({
-                current: currentImage,
-                rawBindings:
-                  process.env
-                    .REVIEW_ROUTER_GITLAB_RUNTIME_RELEASE_BINDINGS_JSON,
-              })
-            : null;
-          const status = await readGitLabReviewSetupStatus(prisma, {
+          // A receipt outlives a membership. Verify the current user's project
+          // access before returning model readiness or publication links.
+          await gateway.resolveSelectedAccountProject({
             projectId: body.projectId,
-            sourceBaseUrl,
-            workspaceId: ownWorkspaceId,
-            userId: lease.userId,
-            authorizationId: lease.authorizationId,
-            webhookConfigDigest: gitLabWebhookConfigurationDigest({
+            externalUserId: lease.externalUserId,
+          });
+          await assertCurrent();
+          const status = await readGitLabProjectReviewStatus(
+            prisma,
+            {
               projectId: body.projectId,
-              instanceId: gitLabWebhookInstanceId(sourceBaseUrl),
-              apiBaseUrl: resolveWorkflowPublicApiUrl(),
+              sourceBaseUrl,
               workspaceId: ownWorkspaceId,
               userId: lease.userId,
               authorizationId: lease.authorizationId,
-            }),
-            supportedRuntimeImages: images
-              ? sourceBaseUrl === gitLabDotComBaseUrl
-                ? images.supported
-                : images.selfManaged
-              : null,
-          });
+            },
+            dependencies,
+          );
           await assertCurrent();
-          return { result: { mode: "review_status" as const, status } };
+          return { result: status };
         }
-        const gateway = new GitLabInstallationGateway({
-          token: lease.accessToken,
-          tokenAuthMode: "bearer",
-          assertCurrent,
-          instance: instance,
-        });
         const journal = new PrismaGitLabPublisherJournal(prisma, sourceBaseUrl);
         // Maintainer access on the live project comes before any lookup of the
         // project in our data beyond the caller's own receipt.
@@ -372,6 +410,7 @@ async function installPost(
       "gitlab_project_permission_required",
       "gitlab_project_archived",
       "gitlab_project_variable_conflict",
+      "gitlab_repository_installation_conflict",
       "gitlab_project_setup_existing_or_repair_required",
       "gitlab_project_setup_repair_required",
       "gitlab_service_account_rate_limited",
@@ -386,6 +425,7 @@ async function installPost(
       "gitlab_protected_ci_merge_conflict",
       "gitlab_protected_ci_changed",
       "gitlab_managed_branch_repair_required",
+      "gitlab_branch_conflict",
       "gitlab_managed_branch_update_required",
       "gitlab_runner_tag_invalid",
       "gitlab_runner_tag_unchangeable",

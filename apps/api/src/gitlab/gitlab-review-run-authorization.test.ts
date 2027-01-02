@@ -124,6 +124,7 @@ function fixture() {
         protocolLimits: limits,
       }),
     },
+    onDenied: vi.fn(),
     providerVoteLanes: [
       { providerKind: "codex", providerVoteIdentityHash: "1".repeat(64) },
     ],
@@ -212,6 +213,15 @@ describe("GitLab protected review run authorization", () => {
     await expect(f.service.authorize(input)).rejects.toThrow(
       "gitlab_review_authorization_denied",
     );
+    expect(f.d.onDenied).toHaveBeenCalledWith("mutation_authority_unavailable");
+    f.d.authorizations.authorizeReviewRun.mockResolvedValueOnce({
+      status: "denied",
+      reason: "untrusted upstream text",
+    });
+    await expect(f.service.authorize(input)).rejects.toThrow(
+      "gitlab_review_authorization_denied",
+    );
+    expect(f.d.onDenied).toHaveBeenLastCalledWith("unavailable");
     f.d.authorizations.authorizeReviewRun.mockResolvedValueOnce({
       status: "authorized",
       authorization: { ...f.authorization, sourceRunId: "other" },

@@ -115,6 +115,9 @@ export function checkReleaseManifest(input) {
     ...(verifiedAction.prDescriptionProfile === undefined
       ? {}
       : { prDescriptionProfile: verifiedAction.prDescriptionProfile }),
+    ...(verifiedAction.relatedTargetProfile === undefined
+      ? {}
+      : { relatedTargetProfile: verifiedAction.relatedTargetProfile }),
   });
   if (canonicalJson(expectedRelease) !== manifestBytes) {
     throw new Error(

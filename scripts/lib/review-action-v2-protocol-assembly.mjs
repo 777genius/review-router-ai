@@ -30,6 +30,8 @@ export const reviewActionV2BaseOperationOrder = Object.freeze([
   "review_snapshot_restore",
   "review_publication_request",
   "review_publication_status",
+  "review_related_target_context_issue_v1",
+  "review_related_target_evidence_readback_v1",
 ]);
 
 export const reviewInvestigationExtensionV1OperationOrder = Object.freeze([
@@ -81,6 +83,8 @@ const fieldTypes = new Set([
   "hash_array",
   "identifier",
   "identifier_array",
+  "related_target_matrix",
+  "related_target_rule_text",
   "non_negative_integer",
   "nullable_canonical_json",
   "nullable_decimal",
@@ -174,10 +178,22 @@ export function assembleReviewActionV2Contract(input) {
   const extensionCanonicalizers = semanticFragments.flatMap((fragment) => [
     ...(fragment.publishedExtensionCanonicalizers ?? []),
   ]);
-  if (extensionCanonicalizers.length > 1)
+  if (extensionCanonicalizers.length > 3)
     throw new Error("protocol_assembly_auxiliary_canonicalizer_count_invalid");
   for (const descriptor of extensionCanonicalizers)
     assertCanonicalizerDescriptor(descriptor);
+  assertUniqueStrings(
+    [...canonicalizers, ...extensionCanonicalizers].map(
+      (descriptor) => descriptor.canonicalizerId,
+    ),
+    "canonicalizer_id",
+  );
+  assertUniqueStrings(
+    [...canonicalizers, ...extensionCanonicalizers].map(
+      (descriptor) => descriptor.typeName,
+    ),
+    "canonicalizer_type_name",
+  );
 
   const semanticOperations = semanticFragments.flatMap((fragment) =>
     (fragment.operations ?? []).map((operation) => ({
@@ -341,7 +357,12 @@ export function createPublishedProtocolArtifacts(contract, canonicalJson) {
       descriptor,
       fixture: createCanonicalizerGoldenFixture(descriptor, canonicalJson),
       extension: Object.freeze({
-        extensionId: "pr-description.v1",
+        extensionId:
+          descriptor.manifestVersion === 2
+            ? "related-target-context.v1"
+            : descriptor.manifestVersion === 3
+              ? "related-target-codex-context.v1"
+              : "pr-description.v1",
         canonicalizerDigest: sha256(canonicalJson(descriptor)),
       }),
     }),
@@ -543,13 +564,51 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 `;
-  return extension === undefined
-    ? source
-    : source.replaceAll(
-        "providerInvocationManifestV1CanonicalizerDescriptor",
-        "prDescriptionInvocationManifestV1CanonicalizerDescriptor",
-      ) +
-        `\nexport const prDescriptionExtensionV1 = ${JSON.stringify(extension, null, 2)} as const;\n`;
+  if (extension === undefined) return source;
+  if (
+    descriptor.canonicalizerId === "provider_invocation_manifest_v2" ||
+    descriptor.canonicalizerId === "provider_invocation_manifest_v3"
+  ) {
+    const isV3 =
+      descriptor.canonicalizerId === "provider_invocation_manifest_v3";
+    const typeName = isV3
+      ? "ProviderInvocationManifestV3"
+      : "ProviderInvocationManifestV2";
+    const descriptorName = isV3
+      ? "providerInvocationManifestV3CanonicalizerDescriptor"
+      : "providerInvocationManifestV2CanonicalizerDescriptor";
+    const fixtureName = isV3
+      ? "providerInvocationManifestV3GoldenFixture"
+      : "providerInvocationManifestV2GoldenFixture";
+    const extensionName = isV3
+      ? "relatedTargetCodexContextExtensionV1"
+      : "relatedTargetContextExtensionV1";
+    return (
+      source
+        .replaceAll(
+          "providerInvocationManifestV1CanonicalizerDescriptor",
+          descriptorName,
+        )
+        .replaceAll("providerInvocationManifestV1GoldenFixture", fixtureName)
+        .replace(
+          `  return Object.freeze(normalized) as unknown as ${typeName};`,
+          `  const context = normalized.relatedTargetContextCanonicalJson;
+  if (typeof context !== "string" || new TextEncoder().encode(context).byteLength > 65536) throw new Error("related_target_context_invalid");
+  let parsed: unknown;
+  try { parsed = JSON.parse(context); } catch { throw new Error("related_target_context_invalid"); }
+  if (!isRecord(parsed) || canonicalJson(parsed as CanonicalJsonValue) !== context) throw new Error("related_target_context_invalid");
+  return Object.freeze(normalized) as unknown as ${typeName};`,
+        ) +
+      `\nexport const ${extensionName} = ${JSON.stringify(extension, null, 2)} as const;\n`
+    );
+  }
+  return (
+    source.replaceAll(
+      "providerInvocationManifestV1CanonicalizerDescriptor",
+      "prDescriptionInvocationManifestV1CanonicalizerDescriptor",
+    ) +
+    `\nexport const prDescriptionExtensionV1 = ${JSON.stringify(extension, null, 2)} as const;\n`
+  );
 }
 
 export function generatedPublishedContractSource(contract, artifacts) {
@@ -758,7 +817,17 @@ export function parseReviewActionV2Request<Operation extends ReviewActionV2Opera
   operationId: Operation,
   input: unknown,
 ): ReviewActionV2RequestParseResult<Operation> {
-  const descriptor = reviewActionV2Operations.find((item) => item.operationId === operationId);
+  return parseReviewActionV2RequestForContract(operationId, input, reviewActionV2Operations, reviewActionV2PublishedSchemaDigest);
+}
+
+/** Internal shared implementation for explicitly pinned historical contracts. */
+export function parseReviewActionV2RequestForContract<Operation extends ReviewActionV2OperationId>(
+  operationId: Operation,
+  input: unknown,
+  operations: typeof reviewActionV2Operations,
+  schemaDigest: string,
+): ReviewActionV2RequestParseResult<Operation> {
+  const descriptor = operations.find((item) => item.operationId === operationId);
   if (!descriptor) throw new Error("review_action_v2_operation_unknown");
   if (!isRecord(input)) return { ok: false, issues: ["body_not_object"] };
   const requestId = readRequestId(input.requestId);
@@ -783,7 +852,7 @@ export function parseReviewActionV2Request<Operation extends ReviewActionV2Opera
     if (!allowed.has(key)) issues.push(\`unknown_field:\${key}\`);
   }
   if (input.protocolVersion !== reviewActionV2PublishedProtocolVersion) issues.push("protocol_version_invalid");
-  if (input.schemaDigest !== reviewActionV2PublishedSchemaDigest) issues.push("schema_digest_invalid");
+  if (input.schemaDigest !== schemaDigest) issues.push("schema_digest_invalid");
   if (!requestId) issues.push("request_id_invalid");
   for (const field of authorityFields) validateField(field, "token", input[field], issues);
   for (const field of mutableFields) validateField(field, field === "requestBodyHash" ? "hash" : "identifier", input[field], issues);
@@ -817,9 +886,19 @@ export function canonicalizeReviewActionV2Request<Operation extends ReviewAction
   operationId: Operation,
   request: ReviewActionV2RequestMap[Operation],
 ): string {
-  const parsed = parseReviewActionV2Request(operationId, request);
+  return canonicalizeReviewActionV2RequestForContract(operationId, request, reviewActionV2Operations, reviewActionV2PublishedSchemaDigest);
+}
+
+/** Internal shared implementation for explicitly pinned historical contracts. */
+export function canonicalizeReviewActionV2RequestForContract<Operation extends ReviewActionV2OperationId>(
+  operationId: Operation,
+  request: ReviewActionV2RequestMap[Operation],
+  operations: typeof reviewActionV2Operations,
+  schemaDigest: string,
+): string {
+  const parsed = parseReviewActionV2RequestForContract(operationId, request, operations, schemaDigest);
   if (!parsed.ok) throw new Error(\`review_action_v2_request_invalid:\${parsed.issues.join(",")}\`);
-  const descriptor = reviewActionV2Operations.find((item) => item.operationId === operationId);
+  const descriptor = operations.find((item) => item.operationId === operationId);
   if (!descriptor) throw new Error("review_action_v2_operation_unknown");
   const body = Object.fromEntries(descriptor.requestFields
     .filter((field) => !("optional" in field && field.optional && (request as Record<string, unknown>)[field.name] === undefined))
@@ -914,8 +993,10 @@ function validateField(name: string, type: string, value: unknown, issues: strin
   else if (base === "token") valid = typeof value === "string" && value.length > 0 && value.length <= 32768 && /^\\S+$/u.test(value);
   else if (base === "string") valid = typeof value === "string" && value.length > 0 && value.length <= 1024;
   else if (base === "canonical_json") valid = typeof value === "string" && isCanonicalJson(value);
+  else if (base === "related_target_rule_text") valid = typeof value === "string" && value.length > 0 && new TextEncoder().encode(value).byteLength <= 262144;
   else if (base === "hash_array") valid = Array.isArray(value) && value.length <= 256 && value.every((item) => typeof item === "string" && digestPattern.test(item));
   else if (base === "identifier_array") valid = Array.isArray(value) && value.length <= 256 && value.every((item) => typeof item === "string" && identifierPattern.test(item));
+  else if (base === "related_target_matrix") valid = Array.isArray(value) && value.length <= 2048 && value.every((item) => isRecord(item) && Object.keys(item).sort().join(",") === "findingIndex,targetId,verdict" && Number.isSafeInteger(item.findingIndex) && (item.findingIndex as number) >= 0 && typeof item.targetId === "string" && /^rrt_[a-f0-9]{16}$/.test(item.targetId) && (item.verdict === "same" || item.verdict === "different" || item.verdict === "uncertain"));
   if (!valid) issues.push(\`field_invalid:\${name}\`);
 }
 
@@ -1342,12 +1423,29 @@ function fieldJsonSchema(fieldOrType, contract) {
   else if (base === "string")
     schema = { type: "string", minLength: 1, maxLength: 1024 };
   else if (base === "canonical_json") schema = { type: "string", minLength: 2 };
+  else if (base === "related_target_rule_text")
+    schema = { type: "string", minLength: 1, maxLength: 262144 };
   else if (base === "hash_array")
     schema = {
       type: "array",
       maxItems: 256,
       uniqueItems: true,
       items: fieldJsonSchema("hash", contract),
+    };
+  else if (base === "related_target_matrix")
+    schema = {
+      type: "array",
+      maxItems: 2048,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["findingIndex", "targetId", "verdict"],
+        properties: {
+          findingIndex: { type: "integer", minimum: 0 },
+          targetId: { type: "string", pattern: "^rrt_[a-f0-9]{16}$" },
+          verdict: { enum: ["same", "different", "uncertain"] },
+        },
+      },
     };
   else if (base === "identifier_array")
     schema = {
@@ -1410,6 +1508,9 @@ function fieldTsType(fieldOrType) {
     result = "number";
   else if (base === "boolean") result = "boolean";
   else if (base === "enum") result = field.enumTypeName;
+  else if (base === "related_target_matrix")
+    result =
+      'readonly { readonly findingIndex: number; readonly targetId: string; readonly verdict: "same" | "different" | "uncertain" }[]';
   else if (["hash_array", "identifier_array"].includes(base))
     result = "readonly string[]";
   else if (base === "protocol_offers")
@@ -1574,6 +1675,10 @@ function sampleValue(fieldOrType, name, index, contract) {
   if (type === "canonical_json") return '{"fixture":true}';
   if (type === "hash_array") return [sampleHash(index + 1)];
   if (type === "identifier_array") return [`${name}_fixture`];
+  if (type === "related_target_matrix")
+    return [
+      { findingIndex: 0, targetId: "rrt_0123456789abcdef", verdict: "same" },
+    ];
   return `${name}_fixture`;
 }
 
@@ -1594,12 +1699,25 @@ function assertCanonicalizerDescriptor(descriptor) {
         descriptor.typeName === "ProviderInvocationManifestV1" &&
         descriptor.canonicalPreimageDomain ===
           "rr.provider-invocation-manifest.v1\0") ||
+      (descriptor.canonicalizerId === "provider_invocation_manifest_v2" &&
+        descriptor.typeName === "ProviderInvocationManifestV2" &&
+        descriptor.canonicalPreimageDomain ===
+          "rr.provider-invocation-manifest.v2\0") ||
+      (descriptor.canonicalizerId === "provider_invocation_manifest_v3" &&
+        descriptor.typeName === "ProviderInvocationManifestV3" &&
+        descriptor.canonicalPreimageDomain ===
+          "rr.provider-invocation-manifest.v3\0") ||
       (descriptor.canonicalizerId === "pr_description_invocation_manifest_v1" &&
         descriptor.typeName === "PrDescriptionInvocationManifestV1" &&
         descriptor.canonicalPreimageDomain ===
           "rr.pr-description-invocation-manifest.v1\0")
     ) ||
-    descriptor.manifestVersion !== 1 ||
+    descriptor.manifestVersion !==
+      (descriptor.canonicalizerId === "provider_invocation_manifest_v2"
+        ? 2
+        : descriptor.canonicalizerId === "provider_invocation_manifest_v3"
+          ? 3
+          : 1) ||
     descriptor.providerInvocationPreimageDomain !==
       "rr.provider-invocation.v1\0"
   ) {

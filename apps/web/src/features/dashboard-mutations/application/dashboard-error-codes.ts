@@ -120,6 +120,7 @@ export function safeDashboardErrorCode(error: unknown): string {
       "agent_profile_requires_agentic_context",
       "gateway_review_catalog_unavailable",
       "gateway_review_config_denied",
+      "gitlab_provider_incompatible",
       "duplicate_review_provider",
       "codex_rotating_provider_instance_required",
       "codex_legacy_auth_requires_reconnect",

@@ -9,12 +9,14 @@ export function ReviewPauseControl({
   workspaceId,
   repositoryId,
   paused,
+  revision = "0",
   workspacePaused = false,
   canEdit,
 }: {
   readonly workspaceId: string;
   readonly repositoryId?: string;
   readonly paused: boolean;
+  readonly revision?: string | undefined;
   readonly workspacePaused?: boolean;
   readonly canEdit: boolean;
 }): React.ReactElement {
@@ -23,6 +25,7 @@ export function ReviewPauseControl({
   const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
   const desired = useRef(paused);
   const saved = useRef(paused);
+  const savedRevision = useRef(revision);
   const inFlight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
@@ -42,11 +45,12 @@ export function ReviewPauseControl({
   useEffect(() => {
     if (inFlight.current) return;
     saved.current = paused;
+    savedRevision.current = revision;
     // A choice still being debounced wins and is compared with this value.
     if (timer.current) return;
     desired.current = paused;
     setChecked(paused);
-  }, [paused, workspaceId, repositoryId]);
+  }, [paused, revision, workspaceId, repositoryId]);
 
   async function flush() {
     if (timer.current) clearTimeout(timer.current);
@@ -60,18 +64,22 @@ export function ReviewPauseControl({
     if (mounted.current) setStatus("saving");
     const data = new FormData();
     data.set("workspaceId", workspaceId);
+    data.set("expectedVersion", savedRevision.current);
     if (repositoryId) data.set("repositoryId", repositoryId);
     if (value) data.set("reviewsPaused", "on");
     let success: boolean;
+    let nextRevision: string | undefined;
     try {
       const result = await saveReviewPauseClientAction(data);
       success = !result.params.error;
+      nextRevision = result.params.version;
     } catch {
       success = false;
     }
     inFlight.current = false;
     if (success) {
       saved.current = value;
+      if (nextRevision) savedRevision.current = nextRevision;
       if (desired.current !== value) {
         void flush();
       } else {

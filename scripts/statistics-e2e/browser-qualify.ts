@@ -429,6 +429,16 @@ try {
         REVIEW_ROUTER_WEB_URL: appUrl,
         REVIEW_ROUTER_PUBLIC_WEB_URL: appUrl,
         REVIEW_ROUTER_ENABLE_DASHBOARD_MUTATIONS: "1",
+        ...(scenario === "followthrough"
+          ? {
+              REVIEW_ROUTER_GITLAB_INSTANCES_ENABLED: "1",
+              REVIEW_ROUTER_GITLAB_INSTANCES_ALLOWED_USERS: "all",
+              REVIEW_ROUTER_GITLAB_INSTANCES_DENIED_CIDRS:
+                "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1/128",
+              REVIEW_ROUTER_TOKEN_ENCRYPTION_KEY:
+                "synthetic-statistics-fixture-key-only",
+            }
+          : {}),
         GITHUB_APP_CLIENT_ID: "statistics-synthetic-client",
         GITHUB_APP_CLIENT_SECRET: "statistics-synthetic-secret",
         REVIEW_ROUTER_DB_POOL_MAX: "3",
@@ -1547,18 +1557,22 @@ async function seed() {
       await addMember(workspace.id);
     }
     for (const [index, row] of repositories.entries()) {
+      const githubRepositoryId = (
+        BigInt(actor.externalId) * 100n +
+        BigInt(index + 1)
+      ).toString();
       // Binding has a compound FK on the fully migrated schema. Create it
       // unbound, insert the repository, then establish its current binding.
       await admin.query(
         'INSERT INTO "ScmRepositoryIdentity" ("scmRepositoryIdentityId","provider","normalizedSourceBaseUrl","externalRepositoryId","createdAt") VALUES ($1,\'github\',\'https://github.com\',$2,$3)',
-        [row.scm, `${prefix}-${index}`, epoch],
+        [row.scm, githubRepositoryId, epoch],
       );
       await admin.query(
-        'INSERT INTO "RepositoryConnection" ("id","workspaceId","provider","sourceBaseUrl","externalRepositoryId","scmRepositoryIdentityId","owner","name","fullName","defaultBranch","visibility","updatedAt") VALUES ($1,$2,\'github\',\'https://github.com\',$3,$4,\'observatory\',$5,$6,\'main\',\'private\',NOW())',
+        'INSERT INTO "RepositoryConnection" ("id","workspaceId","provider","sourceBaseUrl","externalRepositoryId","githubRepositoryId","scmRepositoryIdentityId","owner","name","fullName","defaultBranch","visibility","updatedAt") VALUES ($1,$2,\'github\',\'https://github.com\',$3::text,$3::bigint,$4,\'observatory\',$5,$6,\'main\',\'private\',NOW())',
         [
           row.id,
           row.workspaceId,
-          `${prefix}-${index}`,
+          githubRepositoryId,
           row.scm,
           row.name,
           row.fullName,

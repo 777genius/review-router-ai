@@ -140,10 +140,10 @@ export function ConnectionForm({
               className="font-semibold text-cyan-200 underline"
               href={`${dashboardPath({ section: "setup", workspace: setup.workspaceId })}#your-accounts`}
             >
-              Add it to this workspace in Connections
+              Add it to this workspace in Accounts
             </a>
           ) : (
-            "Add it to this workspace in Connections"
+            "Add it to this workspace in Accounts"
           )}
           , or connect another one below.
         </p>

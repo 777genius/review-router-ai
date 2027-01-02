@@ -9,6 +9,7 @@ import {
   PrismaUsageAttributionReader,
   PrismaUsageReconciliation,
 } from "@reviewrouter/features-provider-usage/composition";
+import { readNativeGatewayConsumerControl } from "./native-gateway-relay-policy";
 import { createGatewayUsageSource } from "./provider-usage-gateway-source";
 import { settleProviderUsageMaintenance } from "./provider-usage-maintenance";
 import {
@@ -34,10 +35,14 @@ export function createProviderUsageGatewayReconciliation(
   prisma: PrismaClient,
   env: Readonly<Record<string, string | undefined>>,
 ) {
+  const nativeConsumerControl = readNativeGatewayConsumerControl(env);
   const origin =
+    nativeConsumerControl?.origin ??
     env.REVIEW_ROUTER_ACCOUNT_GATEWAY_CONTROL_ORIGIN ??
     env.REVIEW_ROUTER_ACCOUNT_GATEWAY_ORIGIN;
-  const token = env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER;
+  const token =
+    nativeConsumerControl?.token ??
+    env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER;
   const reconciliation = new PrismaUsageReconciliation(prisma);
   const activation = new Date();
   const owner = randomUUID();

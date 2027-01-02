@@ -38,7 +38,7 @@ function isNative(value: unknown): boolean {
   );
 }
 
-function nativeCatalogLoader(
+export function readNativeGatewayConsumerControl(
   env: Readonly<Record<string, string | undefined>>,
 ) {
   if (env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_ENABLED !== "1") return undefined;
@@ -57,6 +57,15 @@ function nativeCatalogLoader(
     new URL(executionOrigin).origin !== new URL(origin).origin
   )
     throw new Error("review_run_native_catalog_origin_mismatch");
+  return { raw, origin, token };
+}
+
+function nativeCatalogLoader(
+  env: Readonly<Record<string, string | undefined>>,
+) {
+  const control = readNativeGatewayConsumerControl(env);
+  if (!control) return undefined;
+  const { raw, origin, token } = control;
   const client = createConsumerControlClient({
     role: "consumer-control",
     origin,

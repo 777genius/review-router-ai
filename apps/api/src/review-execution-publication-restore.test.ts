@@ -137,6 +137,8 @@ describe("persisted publication recovery readback", () => {
       { ...source, fencingToken: 8n },
       { ...source, reviewRevisionHash: "other-head-revision" },
       { ...source, repositoryConnectionId: "foreign-repository" },
+      // V2 requires its context-verified restore boundary.
+      { ...source, preparedManifestCanonicalJson: '{"manifestVersion":2}' },
     ])
       expect(
         await loadAcceptedReviewInvocationManifests(accepted, {

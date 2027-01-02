@@ -22,3 +22,9 @@ export type {
   AccountSourceFacts,
   AccountSourceProvider,
 } from "./application/account-source-summary";
+export { presentGitLabReview } from "./application/gitlab-review-presentation";
+export type {
+  GitLabReviewPresentation,
+  GitLabReviewSetupStatus,
+  GitLabReviewSuccess,
+} from "./application/gitlab-review-presentation";

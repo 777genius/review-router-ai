@@ -19,6 +19,7 @@ export function WorkspaceOtherSettings({
   workspaceId,
   reviewDraftPullRequests,
   reviewsPaused = false,
+  reviewPauseRevision,
   providerManagementAdminOnly,
   canEdit,
   mutationsEnabled = true,
@@ -26,6 +27,7 @@ export function WorkspaceOtherSettings({
   readonly workspaceId: string;
   readonly reviewDraftPullRequests: boolean;
   readonly reviewsPaused?: boolean;
+  readonly reviewPauseRevision?: string;
   readonly providerManagementAdminOnly: boolean;
   /** The viewer may change these settings and changes are on. */
   readonly canEdit: boolean;
@@ -46,6 +48,7 @@ export function WorkspaceOtherSettings({
         key={workspaceId}
         workspaceId={workspaceId}
         paused={reviewsPaused}
+        revision={reviewPauseRevision}
         canEdit={canEdit}
       />
       <OtherSettingsForm

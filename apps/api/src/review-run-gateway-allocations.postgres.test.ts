@@ -6,12 +6,24 @@ import {
 } from "@reviewrouter/platform-db";
 import {
   canonicalJson,
+  createReviewRunRuntimeSnapshotV6,
+  createReviewRunRuntimeSnapshotV7,
+  parseReviewRunRuntimeSnapshot,
+  parseReviewRunAdmissionSnapshot,
   reviewRunGatewayOwnedIdentity,
   ReviewTrustDomain,
   type ReviewRunGatewayExecutionBinding,
   type ReviewRunGatewayExecutionOwner,
 } from "@reviewrouter/features-review-run-control";
-import { reviewerPlanDescriptorDigest } from "@reviewrouter/shared";
+import {
+  reviewerPlanDescriptorDigest,
+  findingPairPlanContract,
+  findingPairPlanDescriptorDigest,
+  findingPairRequestPolicyDigestV1,
+  findingPairResponseSchemaDigestV1,
+  findingPairRoutePolicyDigestV1,
+} from "@reviewrouter/shared";
+import { findingPairRequestedRouteHash } from "./review-finding-pair-capability";
 import { PrismaReviewRunGatewayExecutionBinding } from "./prisma-review-run-gateway-execution-binding";
 import {
   limits,
@@ -130,7 +142,7 @@ describe.skipIf(!enabled)(
         where: { authorizationId: { startsWith: prefix } },
       });
       await prisma.producerRelease.deleteMany({
-        where: { producerReleaseId: prefix },
+        where: { producerReleaseId: { startsWith: prefix } },
       });
       await prisma.reviewProtocolLimitsV2.deleteMany({
         where: { protocolLimitsProfileId: prefix },
@@ -154,7 +166,12 @@ describe.skipIf(!enabled)(
       await prisma.workspace.deleteMany({ where: { id: prefix } });
       await prisma.$disconnect();
     });
-    async function seed(label: string) {
+    async function seed(
+      label: string,
+      version6 = false,
+      tamperV6 = false,
+      v7Producer?: string,
+    ) {
       const authorizationId = `${prefix}-${label}`;
       const deadline = new Date(
         Math.floor((Date.now() + 120000) / 1000) * 1000,
@@ -219,7 +236,7 @@ describe.skipIf(!enabled)(
           fastMode: false,
         })),
       });
-      const runtimeSnapshotCanonicalJson = canonicalJson({
+      const baseCanonicalJson = canonicalJson({
         snapshotVersion: 4,
         configurationSource: "workspace",
         configurationVersion: 1,
@@ -227,7 +244,7 @@ describe.skipIf(!enabled)(
         repositoryConfigurationVersion: null,
         effectivePolicyDigest: `sha256:${hash(configurationCanonicalJson)}`,
         producer: {
-          producerReleaseId: prefix,
+          producerReleaseId: v7Producer ?? prefix,
           actionCommitSha: "a".repeat(40),
           runtimeCommitSha: "b".repeat(40),
         },
@@ -239,6 +256,53 @@ describe.skipIf(!enabled)(
         reviewers,
         allocations,
       });
+      const parsed = parseReviewRunRuntimeSnapshot(baseCanonicalJson);
+      if (!parsed || parsed.snapshotVersion !== 4)
+        throw new Error("fixture_v4_invalid");
+      const profile = {
+        extensionId: findingPairPlanContract.extensionId,
+        descriptorDigest: findingPairPlanDescriptorDigest,
+        policyDigest: findingPairRequestPolicyDigestV1,
+        outputSchemaDigest: findingPairResponseSchemaDigestV1,
+        routePolicyVersion: 1,
+        routePolicyDigest: findingPairRoutePolicyDigestV1,
+      };
+      const capability = {
+        extensionId: profile.extensionId,
+        descriptorDigest: profile.descriptorDigest,
+        policyDigest: profile.policyDigest,
+        outputSchemaDigest: profile.outputSchemaDigest,
+        version: 1,
+        executor: findingPairPlanContract.executor,
+        providerIndex: 0,
+        providerKind: "codex",
+        providerVoteIdentityHash: reviewers[0]!.providerVoteIdentityHash,
+        model: "model-0",
+        modelTransport: "account_gateway",
+        protocol: "openai-responses",
+        routeIdentityHash: findingPairRequestedRouteHash(baseCanonicalJson),
+        maxDispatches: 1,
+        attemptBudget: 1,
+        maxPairs: 2,
+        maxPromptBytes: 8192,
+        maxResponseBytes: 8192,
+        maxOutputTokens: 500,
+        deadlineMs: 10000,
+        promptVersion: findingPairPlanContract.promptVersion,
+      };
+      const v6 = createReviewRunRuntimeSnapshotV6(
+        parsed,
+        v7Producer ? capability : undefined,
+      );
+      const runtimeSnapshotCanonicalJson = v7Producer
+        ? canonicalJson(
+            createReviewRunRuntimeSnapshotV7(canonicalJson(v6), profile),
+          )
+        : version6
+          ? canonicalJson(
+              tamperV6 ? { ...v6, allocationId: "foreign-allocation" } : v6,
+            )
+          : baseCanonicalJson;
       const identity = {
         workspaceId: prefix,
         repositoryConnectionId: prefix,
@@ -257,7 +321,7 @@ describe.skipIf(!enabled)(
         data: {
           ...identity,
           authorizationId,
-          producerReleaseId: prefix,
+          producerReleaseId: v7Producer ? `${prefix}-v7a` : prefix,
           selectedProtocolVersion: "2",
           schemaDigest: hash("schema"),
           protocolLimitsProfileId: prefix,
@@ -296,6 +360,120 @@ describe.skipIf(!enabled)(
       };
       return { owner, binding };
     }
+    it("binds V7 only when the locked producer matches the snapshot producer", async () => {
+      const profile = {
+        extensionId: findingPairPlanContract.extensionId,
+        descriptorDigest: findingPairPlanDescriptorDigest,
+        policyDigest: findingPairRequestPolicyDigestV1,
+        outputSchemaDigest: findingPairResponseSchemaDigestV1,
+        routePolicyVersion: 1,
+        routePolicyDigest: findingPairRoutePolicyDigestV1,
+      };
+      for (const id of [`${prefix}-v7a`, `${prefix}-v7b`]) {
+        await prisma.producerRelease.create({
+          data: {
+            producerReleaseId: id,
+            distributionKind: "public_reusable",
+            actionCommitSha: "a".repeat(40),
+            runtimeCommitSha: "b".repeat(40),
+            runtimeEntrypointDigest: hash(id),
+            schemaDigest: hash(`${prefix}-schema`),
+            capabilityProfile: "exact_revision_v2",
+            protocolLimitsProfileId: prefix,
+            operationalSloProfileId: prefix,
+            state: "registered",
+            registeredAt: new Date(),
+            findingPairProfile: profile,
+          },
+        });
+      }
+      const staged = new PrismaReviewRunGatewayExecutionBinding(
+        prisma,
+        {
+          lockGatewaySelection: async () => {},
+          isLive: async () => true,
+          isAllocationLive: async () => true,
+        } as never,
+        { allowStagedV7Binding: true },
+      );
+      const correct = await seed("v7-correct", false, false, `${prefix}-v7a`);
+      await expect(
+        staged.attach(correct.owner, correct.binding),
+      ).resolves.toEqual({ status: "attached", binding: correct.binding });
+      await staged.completeCleanup(correct.owner, correct.binding);
+      const wrong = await seed("v7-foreign", false, false, `${prefix}-v7b`);
+      await expect(staged.attach(wrong.owner, wrong.binding)).resolves.toEqual({
+        status: "denied",
+      });
+      await expect(adapter.read(correct.owner)).rejects.toThrow();
+    });
+    it("stores V6 immutably and the old attachment path rejects it", async () => {
+      const { owner, binding } = await seed("v6-staging", true);
+      const row = await prisma.reviewRunAuthorization.findUniqueOrThrow({
+        where: { authorizationId: owner.authorizationId },
+      });
+      expect(row.runtimeSnapshotCanonicalJson).toBe(
+        owner.runtimeSnapshotCanonicalJson,
+      );
+      expect(
+        parseReviewRunAdmissionSnapshot(row.runtimeSnapshotCanonicalJson)
+          ?.snapshotVersion,
+      ).toBe(4);
+      await expect(adapter.read(owner)).rejects.toThrow();
+      await expect(adapter.attach(owner, binding)).rejects.toThrow();
+      await expect(
+        prisma.$executeRaw`UPDATE "ReviewRunAuthorization" SET "runtimeSnapshotCanonicalJson" = NULL WHERE "authorizationId" = ${owner.authorizationId}`,
+      ).rejects.toThrow("review_run_runtime_snapshot_immutable");
+      expect(
+        await prisma.reviewRunGatewayAllocationExecution.count({
+          where: { authorizationId: owner.authorizationId },
+        }),
+      ).toBe(0);
+    });
+    it("binds a staged V6 allocation once to the exact Gateway operation, account and epoch", async () => {
+      const { owner, binding } = await seed("v6-binding", true);
+      const staged = new PrismaReviewRunGatewayExecutionBinding(
+        prisma,
+        {
+          lockGatewaySelection: async () => {},
+          isLive: async () => true,
+          isAllocationLive: async () => true,
+        } as never,
+        { allowStagedV6Binding: true },
+      );
+      await expect(
+        staged.attach(owner, { ...binding, accountRef: "wrong-account" }),
+      ).resolves.toEqual({ status: "denied" });
+      await expect(
+        staged.attach(owner, { ...binding, authorizationEpoch: 3 }),
+      ).resolves.toEqual({ status: "denied" });
+      await expect(
+        staged.attach(owner, { ...binding, operationId: "wrong-operation" }),
+      ).resolves.toEqual({ status: "denied" });
+      const results = await Promise.all([
+        staged.attach(owner, binding),
+        staged.attach(owner, binding),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([
+        "attached",
+        "restored",
+      ]);
+      await expect(staged.read(owner)).resolves.toEqual({
+        status: "live",
+        binding,
+      });
+      await expect(
+        staged.attach(owner, { ...binding, executionRef: "other-execution" }),
+      ).resolves.toEqual({ status: "conflict" });
+      await expect(adapter.read(owner)).rejects.toThrow();
+      await staged.completeCleanup(owner, binding);
+    });
+    it("rejects a direct SQL binding with a V6 envelope naming a different primary allocation", async () => {
+      const { owner, binding } = await seed("v6-forged", true, true);
+      await expect(
+        prisma.$executeRaw`INSERT INTO "ReviewRunGatewayAllocationExecution" ("authorizationId", "allocationId", "gatewayExecutionCanonicalJson") VALUES (${owner.authorizationId}, ${owner.allocationId}, ${canonicalJson(binding)})`,
+      ).rejects.toThrow("review_run_gateway_allocation_v6_invalid");
+    });
     it("serializes identical first users, rejects foreign authority and reads back each exact allocation", async () => {
       const { owner, binding } = await seed("concurrent");
       expect(await adapter.read(owner)).toEqual({

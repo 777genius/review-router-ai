@@ -1,8 +1,15 @@
+import {
+  relatedTargetContextHashV1,
+  parseRelatedTargetContextV1,
+} from "./review-action-v2-related-target-context.js";
+import { validatePreparedManifest } from "./review-action-v2-execution-evidence-authority.js";
 import { assertLifecycleVerificationPreparedPlan } from "./review-lifecycle-verification.js";
 import { isUnattachedAcceptedRestoreSlot } from "./review-execution-publication-restore.js";
-import type {
-  ReviewInvocationLease,
+import {
+  ReviewExecutionState,
   ReviewObservationAttachmentKind,
+  ReviewWorkSlotState,
+  type ReviewInvocationLease,
 } from "@reviewrouter/features-review-executions";
 import {
   AcceptReviewObservationStatus,
@@ -17,8 +24,11 @@ import {
   ReviewActionV2OperationId,
   ReviewActionV2ProtocolErrorCode,
   ReviewEvidenceLookupResultStatus,
+  RelatedTargetEvidenceReadbackStatus,
+  reviewActionV2PublishedSchemaDigest,
   type ReviewEvidenceCommitRequest,
   type ReviewEvidenceLookupRequest,
+  type ReviewRelatedTargetEvidenceReadbackV1Request,
 } from "@reviewrouter/protocol-review-action-v2";
 import {
   canonicalPayload,
@@ -52,6 +62,7 @@ import {
   add,
   decimal,
   parsePayload,
+  assertRelatedTargetMatrixMatchesPayload,
   enumValue,
 } from "./review-action-v2-execution-evidence-validation.js";
 import {
@@ -98,7 +109,10 @@ export async function lookupEvidence(
     "provider_vote_slot_mismatch",
   );
   authorizedVote(authorization, request.providerVoteIdentityHash);
-  const manifest = parseManifest(request.manifestCanonicalJson);
+  const manifest = parseManifest(
+    request.manifestCanonicalJson,
+    d.relatedTargetAcceptedReadback !== undefined,
+  );
   assertCapturedReviewerManifest(authorization, slot, manifest);
   const scopeHash = await authorizationScopeHash(authorization, d.digest);
   requireEqual(manifest.scopeHash, scopeHash, "manifest_scope_mismatch");
@@ -120,6 +134,58 @@ export async function lookupEvidence(
     slot,
     manifest,
   );
+  if (manifest.manifestVersion === 2 || manifest.manifestVersion === 3) {
+    // A MISS can start a model call. Never return one after any attempt,
+    // attachment, or loss of the active execution, even if evidence lookup
+    // cannot yet see the result of the earlier attempt.
+    if (
+      snapshot.execution.state !== ReviewExecutionState.Running ||
+      authorization.schemaDigest !== reviewActionV2PublishedSchemaDigest ||
+      snapshot.stream.activeExecutionId !== request.executionId ||
+      slot.state !== ReviewWorkSlotState.Pending ||
+      slot.nextAttemptOrdinal !== 1 ||
+      slot.activeLeaseId !== null ||
+      slot.acceptedObservationRefId !== null ||
+      snapshot.observationRefs.some(
+        (ref) => ref.workSlotId === slot.workSlotId,
+      ) ||
+      snapshot.activeLeases.some(
+        (lease) => lease.workSlotId === slot.workSlotId,
+      )
+    )
+      throw failure(
+        412,
+        ReviewActionV2ProtocolErrorCode.StalePrecondition,
+        "related_target_lookup_not_fresh",
+      );
+    await validatePreparedManifest(
+      request,
+      authorization,
+      slot,
+      d,
+      snapshot.execution.assignmentManifestCanonicalJson,
+      true,
+    );
+    const context = parseRelatedTargetContextV1(
+      manifest.relatedTargetContextCanonicalJson!,
+    );
+    if (
+      context.reviewedHeadSha !== authorization.headSha ||
+      context.reviewRevisionHash !== authorization.reviewRevisionHash
+    )
+      throw failure(
+        403,
+        ReviewActionV2ProtocolErrorCode.Forbidden,
+        "related_target_context_mismatch",
+      );
+    return {
+      statusCode: 200 as const,
+      result: {
+        status: ReviewEvidenceLookupResultStatus.Miss,
+        denialReasons: [],
+      },
+    };
+  }
   const trustDomain = evidenceTrustDomain(authorization.trustDomain);
   const result = await d.evidence.lookupReviewEvidence.execute({
     scope: toEvidenceScope(authorization, scopeHash),
@@ -281,6 +347,136 @@ export async function lookupEvidence(
   };
 }
 
+/** Read only the observation already attached to this exact slot. */
+export async function readRelatedTargetEvidence(
+  request: ReviewRelatedTargetEvidenceReadbackV1Request,
+  d: ReviewActionV2EvidenceHandlerDependencies,
+) {
+  if (!d.relatedTargetAcceptedReadback)
+    throw failure(
+      503,
+      ReviewActionV2ProtocolErrorCode.CapabilityDisabled,
+      "related_target_readback_disabled",
+    );
+  const authorization = await requireAuthorization(
+    request.authorizationToken,
+    d,
+  );
+  const snapshot = await requireExecution(
+    request.executionId,
+    authorization,
+    d.executionQueries,
+  );
+  assertNotPrDescriptionEvidence(snapshot.execution, request.workSlotId);
+  requireEqual(
+    snapshot.execution.planHash,
+    request.planHash,
+    "plan_hash_mismatch",
+  );
+  const slot = snapshot.execution.workSlots.find(
+    (row) => row.workSlotId === request.workSlotId,
+  );
+  if (
+    !slot ||
+    slot.state !== ReviewWorkSlotState.Satisfied ||
+    !slot.acceptedObservationRefId
+  )
+    throw failure(
+      412,
+      ReviewActionV2ProtocolErrorCode.StalePrecondition,
+      "related_target_readback_unavailable",
+    );
+  const refs = snapshot.observationRefs.filter(
+    (ref) => ref.workSlotId === slot.workSlotId,
+  );
+  const ref = refs[0];
+  if (
+    refs.length !== 1 ||
+    !ref ||
+    ref.observationRefId !== slot.acceptedObservationRefId ||
+    ref.executionId !== request.executionId ||
+    ref.sourceExecutionId !== request.executionId ||
+    ref.attachmentKind !== ReviewObservationAttachmentKind.FreshLease ||
+    ref.sourceLeaseId === null ||
+    ref.sourceFencingToken === null ||
+    ref.providerInvocationKey !== request.providerInvocationKey ||
+    ref.providerVoteIdentityHash !== request.providerVoteIdentityHash
+  )
+    throw failure(
+      412,
+      ReviewActionV2ProtocolErrorCode.StalePrecondition,
+      "related_target_readback_unavailable",
+    );
+  const lease = await d.executionQueries.findLease(ref.sourceLeaseId);
+  if (
+    !lease ||
+    lease.fencingToken !== ref.sourceFencingToken ||
+    lease.preparedManifestCanonicalJson !== request.manifestCanonicalJson ||
+    lease.preparedManifestKey !== request.manifestKey ||
+    lease.providerInvocationKey !== request.providerInvocationKey
+  )
+    throw failure(
+      412,
+      ReviewActionV2ProtocolErrorCode.StalePrecondition,
+      "related_target_readback_unavailable",
+    );
+  const prepared = await validatePreparedManifest(
+    request,
+    authorization,
+    slot,
+    d,
+    snapshot.execution.assignmentManifestCanonicalJson,
+    true,
+  );
+  if (
+    prepared.manifest.manifestVersion !== 2 &&
+    prepared.manifest.manifestVersion !== 3
+  )
+    throw failure(
+      412,
+      ReviewActionV2ProtocolErrorCode.StalePrecondition,
+      "related_target_readback_unavailable",
+    );
+  const accepted = await d.relatedTargetAcceptedReadback({
+    authorization,
+    snapshot,
+    lease,
+    observationRefId: ref.observationRefId,
+    request: {
+      ...request,
+      leaseCapability: "",
+      idempotencyKey: "readback",
+      requestBodyHash: request.manifestKey,
+      observationId: ref.observationId,
+      payloadHash: ref.payloadHash,
+      byteCount: ref.byteCount,
+      findingCount: ref.findingCount,
+      eligibilityPolicyVersion: ref.eligibilityPolicyVersion,
+    },
+  });
+  const limits = await requireProtocolLimits(authorization, d);
+  if (
+    accepted.observation.byteCount > limits.maxObservationBytes ||
+    accepted.observation.findingCount > limits.maxObservationFindings
+  )
+    throw failure(
+      412,
+      ReviewActionV2ProtocolErrorCode.LimitExceeded,
+      "related_target_payload_limit_exceeded",
+    );
+  return {
+    statusCode: 200 as const,
+    result: {
+      status: RelatedTargetEvidenceReadbackStatus.Accepted,
+      observationRefId: ref.observationRefId,
+      ...lookupObservationFields(accepted.observation),
+      eligibilityPolicyVersion: ref.eligibilityPolicyVersion,
+      contextHash: accepted.contextHash,
+      canonicalContext: accepted.canonicalContext,
+    },
+  };
+}
+
 function lookupObservationFields(observation: ReviewObservation) {
   return {
     observationId: observation.observationId,
@@ -322,7 +518,65 @@ export async function commitEvidence(
     decimal(request.fencingToken),
     "lease_fencing_mismatch",
   );
-  const payload = parsePayload(request.payloadCanonicalJson);
+  assertRelatedTargetMatrixMatchesPayload(
+    request.payloadCanonicalJson,
+    request.relatedTargetContextHash,
+    request.relatedTargetComparisons,
+  );
+  // Only the private verifier can admit a V2 observation. It remains invisible
+  // to legacy readers and grants no attachment or publication authority.
+  const stagedVersion =
+    d.relatedTargetEvidenceGuard && lease.preparedManifestCanonicalJson
+      ? parseManifest(lease.preparedManifestCanonicalJson, true).manifestVersion
+      : undefined;
+  const staged =
+    !!d.relatedTargetEvidenceGuard &&
+    (stagedVersion === 2 || stagedVersion === 3);
+  const stagedManifest = staged
+    ? parseManifest(lease.preparedManifestCanonicalJson!, true)
+    : null;
+  if (
+    !staged &&
+    (request.relatedTargetContextHash !== undefined ||
+      request.relatedTargetComparisons !== undefined)
+  )
+    throw failure(
+      422,
+      ReviewActionV2ProtocolErrorCode.InvariantViolation,
+      "related_target_context_not_authorized",
+    );
+  if (
+    staged &&
+    (!stagedManifest?.relatedTargetContextCanonicalJson ||
+      typeof request.relatedTargetContextHash !== "string" ||
+      !Array.isArray(request.relatedTargetComparisons) ||
+      relatedTargetContextHashV1(
+        stagedManifest.relatedTargetContextCanonicalJson,
+      ) !== request.relatedTargetContextHash)
+  )
+    throw failure(
+      422,
+      ReviewActionV2ProtocolErrorCode.InvariantViolation,
+      "related_target_context_mismatch",
+    );
+  if (stagedManifest?.relatedTargetContextCanonicalJson) {
+    const allowed = new Set(
+      parseRelatedTargetContextV1(
+        stagedManifest.relatedTargetContextCanonicalJson,
+      ).targets.map((target) => target.targetId),
+    );
+    if (
+      request.relatedTargetComparisons?.some(
+        (row) => !allowed.has(row.targetId),
+      )
+    )
+      throw failure(
+        422,
+        ReviewActionV2ProtocolErrorCode.InvariantViolation,
+        "related_target_matrix_mismatch",
+      );
+  }
+  const payload = parsePayload(request.payloadCanonicalJson, staged);
   const prepared = prepareReviewObservationPayload(payload);
   requireEqual(
     await d.digest.digest(prepared.canonicalBytes),
@@ -343,7 +597,36 @@ export async function commitEvidence(
     request.actualModel,
     d,
   );
-  const result = await d.evidence.acceptReviewObservation.execute({
+  if (
+    staged &&
+    stagedManifest &&
+    lease.preparedManifestCanonicalJson &&
+    lease.preparedManifestKey
+  ) {
+    const slot = sourceSnapshot.execution.workSlots.find(
+      (item) => item.workSlotId === lease.workSlotId,
+    );
+    if (!slot)
+      throw failure(
+        422,
+        ReviewActionV2ProtocolErrorCode.InvariantViolation,
+        "work_slot_missing",
+      );
+    await validatePreparedManifest(
+      {
+        manifestCanonicalJson: lease.preparedManifestCanonicalJson,
+        manifestKey: lease.preparedManifestKey,
+        providerInvocationKey: lease.providerInvocationKey,
+        providerVoteIdentityHash: lease.providerVoteIdentityHash,
+      },
+      authorization,
+      slot,
+      d,
+      sourceSnapshot.execution.assignmentManifestCanonicalJson,
+      true,
+    );
+  }
+  const command = {
     attemptId: request.attemptId,
     leaseCapabilityId: authority.capabilityId,
     sourceLeaseId: request.sourceLeaseId,
@@ -366,7 +649,18 @@ export async function commitEvidence(
     contextDependencyAttestationHash: request.contextDependencyAttestationHash,
     investigationCertificateId: request.investigationCertificateId,
     investigationCertificateHash: request.investigationCertificateHash,
-  });
+  };
+  const result = staged
+    ? await d.evidence.acceptReviewObservation.execute(command, {
+        verifyRelatedTargetEvidence: (facts) =>
+          d.relatedTargetEvidenceGuard!({
+            bearer: request.authorizationToken,
+            leaseCapability: request.leaseCapability,
+            contextHash: request.relatedTargetContextHash!,
+            facts,
+          }),
+      })
+    : await d.evidence.acceptReviewObservation.execute(command);
   return {
     statusCode:
       result.status === AcceptReviewObservationStatus.Accepted

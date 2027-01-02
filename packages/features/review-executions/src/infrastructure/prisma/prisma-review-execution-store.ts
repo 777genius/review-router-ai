@@ -655,7 +655,14 @@ export class PrismaReviewExecutionStore
 
   async acquireLease(
     command: AcquireReviewInvocationLeaseCommand,
+    internal?: import("../../application/ports/review-execution-ports").ReviewExecutionLeaseInternalContext,
   ): Promise<ReviewInvocationLeaseAcquireResult> {
+    if (
+      internal &&
+      this.options.inputAdmission &&
+      this.options.inputAdmission.stagedLockOrder !== "shared_current_scope_v1"
+    )
+      throw new Error("staged_standard_input_admission_unsupported");
     for (
       let attempt = 1;
       attempt <= acquireTransactionRetryLimit;
@@ -663,211 +670,13 @@ export class PrismaReviewExecutionStore
     ) {
       try {
         return await this.prisma.$transaction(
-          async (transaction) => {
-            await this.options.inputAdmission?.lock(transaction, command);
-            await lockScopes(transaction, [command.scope]);
-            const executionIdentity =
-              await transaction.reviewExecutionV2.findUnique({
-                where: { executionId: command.executionId },
-                select: { generation: true },
-              });
-            const existing =
-              executionIdentity === null
-                ? null
-                : await transaction.reviewInvocationLeaseV2.findFirst({
-                    where: {
-                      ...scopeWhere(command.scope),
-                      executionGeneration: executionIdentity.generation,
-                      providerInvocationKey: command.providerInvocationKey,
-                      acquireRequestIdHash: command.acquireRequestIdHash,
-                    },
-                  });
-            const replay = decideLeaseAcquireReplay({
-              existingByAcquireIdentity:
-                existing === null ? null : leaseToDomain(existing),
-              scope: command.scope,
-              executionId: command.executionId,
-              acquireRequestIdHash: command.acquireRequestIdHash,
-              acquireRequestHash: command.acquireRequestHash,
-              ownerIdHash: command.ownerIdHash,
-              providerInvocationKey: command.providerInvocationKey,
-              preparedManifestCanonicalJson:
-                command.preparedManifestCanonicalJson,
-              preparedManifestKey: command.preparedManifestKey,
-              providerVoteIdentityHash: command.providerVoteIdentityHash,
-              workSlotId: command.workSlotId,
-              purpose: command.purpose,
-            });
-            if (replay.status === LeaseAcquireReplayDecisionStatus.Restored) {
-              return {
-                status: ReviewInvocationLeaseAcquireStatus.Restored,
-                lease: replay.lease,
-              };
-            }
-            if (
-              replay.status ===
-              LeaseAcquireReplayDecisionStatus.IdempotencyConflict
-            ) {
-              return {
-                status: ReviewInvocationLeaseAcquireStatus.IdempotencyConflict,
-              };
-            }
-            await lockStream(transaction, command.scope);
-            await lockExecution(transaction, command.executionId);
-            await lockWorkSlot(
+          (transaction) =>
+            this.acquireLeaseWithinTransaction(
               transaction,
-              command.executionId,
-              command.workSlotId,
-            );
-            let snapshot = await loadSnapshot(transaction, command.executionId);
-            if (snapshot === null) {
-              return { status: ReviewInvocationLeaseAcquireStatus.Missing };
-            }
-            let now = await databaseNow(transaction);
-            if (
-              this.options.inputAdmission &&
-              !(await this.options.inputAdmission.admit(transaction, {
-                command,
-                execution: snapshot.execution,
-                now,
-              }))
-            ) {
-              return { status: ReviewInvocationLeaseAcquireStatus.InputStale };
-            }
-            // Input admission may wait on current-authority locks. All deadline and
-            // lease-duration decisions use the database clock after those waits.
-            now = await databaseNow(transaction);
-            let decision = await decideLeaseAcquireForSnapshot(
-              transaction,
-              snapshot,
               command,
-              now,
-            );
-            const early = await persistEarlyLeaseAcquireResult(
-              transaction,
-              decision,
-              snapshot,
-              command.executionId,
-            );
-            if (early !== null) {
-              if (early.snapshot) {
-                await this.captureProgress(
-                  transaction,
-                  early.snapshot.execution,
-                );
-              }
-              return early;
-            }
-            if (decision.status !== LeaseAcquireDecisionStatus.Acquired) {
-              throw new Error("review_lease_acquire_decision_unhandled");
-            }
-            if (
-              command.purpose === ReviewInvocationLeasePurpose.ProviderExecution
-            ) {
-              const incumbentRecords =
-                await transaction.reviewInvocationLeaseV2.findMany({
-                  where: {
-                    ...scopeWhere(command.scope),
-                    providerInvocationKey: command.providerInvocationKey,
-                    purpose: leasePurposeToPrisma(
-                      ReviewInvocationLeasePurpose.ProviderExecution,
-                    ),
-                    state: PrismaLeaseState.active,
-                  },
-                  orderBy: { leaseId: "asc" },
-                  take: 2,
-                });
-              if (incumbentRecords.length > 1) {
-                throw new Error(
-                  "review_provider_invocation_invariant_violated",
-                );
-              }
-              const incumbentRecord = incumbentRecords[0] ?? null;
-              if (incumbentRecord !== null) {
-                const incumbent = leaseToDomain(incumbentRecord);
-                const locallyExpiring =
-                  decision.expiredLease?.leaseId === incumbent.leaseId;
-                if (!locallyExpiring && incumbent.expiresAt > now) {
-                  return { status: ReviewInvocationLeaseAcquireStatus.Busy };
-                }
-                if (!locallyExpiring) {
-                  const incumbentExecutionRecord =
-                    await transaction.reviewExecutionV2.findUnique({
-                      where: { executionId: incumbent.executionId },
-                    });
-                  const incumbentExecution = incumbentExecutionRecord
-                    ? await loadExecution(transaction, incumbentExecutionRecord)
-                    : null;
-                  const expiry = decideLeaseExpiry({
-                    lease: incumbent,
-                    execution: incumbentExecution,
-                    now,
-                  });
-                  await persistLeaseTransition(
-                    transaction,
-                    incumbent,
-                    expiry.lease,
-                    incumbentExecution,
-                    expiry.execution,
-                    (tx, execution) => this.captureProgress(tx, execution),
-                  );
-                  snapshot = await loadSnapshot(
-                    transaction,
-                    command.executionId,
-                  );
-                  if (snapshot === null) {
-                    return {
-                      status: ReviewInvocationLeaseAcquireStatus.Missing,
-                    };
-                  }
-                  decision = await decideLeaseAcquireForSnapshot(
-                    transaction,
-                    snapshot,
-                    command,
-                    now,
-                  );
-                  const recomputedEarly = await persistEarlyLeaseAcquireResult(
-                    transaction,
-                    decision,
-                    snapshot,
-                    command.executionId,
-                  );
-                  if (recomputedEarly !== null) {
-                    if (recomputedEarly.snapshot) {
-                      await this.captureProgress(
-                        transaction,
-                        recomputedEarly.snapshot.execution,
-                      );
-                    }
-                    return recomputedEarly;
-                  }
-                  if (decision.status !== LeaseAcquireDecisionStatus.Acquired) {
-                    throw new Error("review_lease_acquire_decision_unhandled");
-                  }
-                }
-              }
-            }
-            if (decision.expiredLease !== null) {
-              await persistSingleLeaseState(transaction, decision.expiredLease);
-            }
-            await persistExecutionUpdate(
-              transaction,
-              snapshot.execution,
-              decision.execution,
-            );
-            await assertLeaseIdentityNotTombstoned(transaction, decision.lease);
-            await transaction.reviewInvocationLeaseV2.create({
-              data: leaseCreateData(decision.lease),
-            });
-            await this.captureProgress(transaction, decision.execution);
-            return {
-              status: ReviewInvocationLeaseAcquireStatus.Acquired,
-              lease: decision.lease,
-              snapshot: requiredSnapshot(
-                await loadSnapshot(transaction, command.executionId),
-              ),
-            };
-          },
+              undefined,
+              internal,
+            ),
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
       } catch (error) {
@@ -885,6 +694,10 @@ export class PrismaReviewExecutionStore
           return { status: ReviewInvocationLeaseAcquireStatus.Busy };
         }
         if (isUniqueConstraintError(error)) {
+          if (internal) {
+            if (attempt < acquireTransactionRetryLimit) continue;
+            return { status: ReviewInvocationLeaseAcquireStatus.Busy };
+          }
           return this.resolveLeaseAcquireRace(command);
         }
         if (isRetryableSerializationError(error)) {
@@ -892,12 +705,343 @@ export class PrismaReviewExecutionStore
             await pauseBeforeTransactionRetry(command.scope, attempt);
             continue;
           }
+          if (internal)
+            return { status: ReviewInvocationLeaseAcquireStatus.Busy };
           return this.resolveLeaseAcquireSerializationExhaustion(command);
         }
         throw error;
       }
     }
     throw new Error("review_execution_lease_acquire_retry_unreachable");
+  }
+
+  /** Internal staged pair path. The caller must authenticate and lock the
+   * principal, selection, safety and frozen V3 plan before invoking this,
+   * including on replay, and recheck all expiry using fresh clocks before
+   * transaction commit. This does not grant authority or issue a token. */
+  async acquireStagedPairLeaseWithinTransaction(
+    transaction: Transaction,
+    raw: AcquireReviewInvocationLeaseCommand,
+  ): Promise<ReviewInvocationLeaseAcquireResult> {
+    if (
+      !transaction ||
+      typeof transaction !== "object" ||
+      Reflect.get(transaction, "$connect") !== undefined ||
+      Reflect.get(transaction, "$disconnect") !== undefined ||
+      typeof transaction.$queryRaw !== "function"
+    )
+      throw new Error("staged_pair_transaction_required");
+    // Existing input-admission adapters own their own lock ordering and do not
+    // yet advertise V3 pair semantics. Do not enter them under staged locks.
+    if (this.options.inputAdmission)
+      throw new Error("staged_pair_input_admission_unsupported");
+    const command = Object.freeze({
+      ...raw,
+      scope: Object.freeze({ ...raw.scope }),
+      limits: Object.freeze({ ...raw.limits }),
+      now: new Date(raw.now),
+      expiresAt: new Date(raw.expiresAt),
+      resultReportUntil: new Date(raw.resultReportUntil),
+      retainUntil: new Date(raw.retainUntil),
+      ...(raw.notAfter ? { notAfter: new Date(raw.notAfter) } : {}),
+    });
+    if (command.purpose !== ReviewInvocationLeasePurpose.ProviderExecution)
+      throw new Error("staged_pair_provider_execution_required");
+    return this.acquireLeaseWithinTransaction(transaction, command, {
+      stagedPairExecutionId: command.executionId,
+    });
+  }
+
+  /** Internal staged standard execution path. Caller owns signed principal,
+   * current selection, safety, slot identity and fresh DB-clock rechecks under
+   * the compatible locks, including replay. No authorization is granted here. */
+  async acquireStagedStandardLeaseWithinTransaction(
+    transaction: Transaction,
+    raw: AcquireReviewInvocationLeaseCommand,
+  ): Promise<ReviewInvocationLeaseAcquireResult> {
+    if (
+      !transaction ||
+      typeof transaction !== "object" ||
+      Reflect.get(transaction, "$connect") !== undefined ||
+      Reflect.get(transaction, "$disconnect") !== undefined ||
+      typeof transaction.$queryRaw !== "function"
+    )
+      throw new Error("staged_standard_transaction_required");
+    if (
+      this.options.inputAdmission &&
+      this.options.inputAdmission.stagedLockOrder !== "shared_current_scope_v1"
+    )
+      throw new Error("staged_standard_input_admission_unsupported");
+    const command = Object.freeze({
+      ...raw,
+      scope: Object.freeze({ ...raw.scope }),
+      limits: Object.freeze({ ...raw.limits }),
+      now: new Date(raw.now),
+      expiresAt: new Date(raw.expiresAt),
+      resultReportUntil: new Date(raw.resultReportUntil),
+      retainUntil: new Date(raw.retainUntil),
+      ...(raw.notAfter ? { notAfter: new Date(raw.notAfter) } : {}),
+    });
+    if (command.purpose !== ReviewInvocationLeasePurpose.ProviderExecution)
+      throw new Error("staged_standard_provider_execution_required");
+    return this.acquireLeaseWithinTransaction(transaction, command);
+  }
+
+  /** Runs the production acquisition on the caller's interactive transaction.
+   * Transaction isolation, retries and error handling remain with acquireLease. */
+  private async acquireLeaseWithinTransaction(
+    transaction: Transaction,
+    command: AcquireReviewInvocationLeaseCommand,
+    options?: Readonly<{ stagedPairExecutionId: string }>,
+    internal?: import("../../application/ports/review-execution-ports").ReviewExecutionLeaseInternalContext,
+  ): Promise<ReviewInvocationLeaseAcquireResult> {
+    await this.options.inputAdmission?.lock(transaction, command);
+    const handle = internal ? await internal.guard.lock(transaction) : null;
+    try {
+      const result = await this.acquireLeaseBodyWithinTransaction(
+        transaction,
+        command,
+        options,
+        internal,
+      );
+      await handle?.validate(transaction, result);
+      return result;
+    } finally {
+      handle?.close();
+    }
+  }
+
+  private async acquireLeaseBodyWithinTransaction(
+    transaction: Transaction,
+    command: AcquireReviewInvocationLeaseCommand,
+    options?: Readonly<{ stagedPairExecutionId: string }>,
+    internal?: import("../../application/ports/review-execution-ports").ReviewExecutionLeaseInternalContext,
+  ): Promise<ReviewInvocationLeaseAcquireResult> {
+    await lockScopes(transaction, [command.scope]);
+    const executionIdentity = await transaction.reviewExecutionV2.findUnique({
+      where: { executionId: command.executionId },
+      select: { generation: true },
+    });
+    const existing =
+      executionIdentity === null
+        ? null
+        : await transaction.reviewInvocationLeaseV2.findFirst({
+            where: {
+              ...scopeWhere(command.scope),
+              executionGeneration: executionIdentity.generation,
+              providerInvocationKey: command.providerInvocationKey,
+              acquireRequestIdHash: command.acquireRequestIdHash,
+            },
+          });
+    const replay = decideLeaseAcquireReplay({
+      existingByAcquireIdentity:
+        existing === null ? null : leaseToDomain(existing),
+      scope: command.scope,
+      executionId: command.executionId,
+      acquireRequestIdHash: command.acquireRequestIdHash,
+      acquireRequestHash: command.acquireRequestHash,
+      ownerIdHash: command.ownerIdHash,
+      providerInvocationKey: command.providerInvocationKey,
+      preparedManifestCanonicalJson: command.preparedManifestCanonicalJson,
+      preparedManifestKey: command.preparedManifestKey,
+      providerVoteIdentityHash: command.providerVoteIdentityHash,
+      workSlotId: command.workSlotId,
+      purpose: command.purpose,
+    });
+    if (replay.status === LeaseAcquireReplayDecisionStatus.Restored) {
+      // A guarded retry must recheck the current memory admission as well as
+      // principal/selection; the legacy replay contract remains unchanged.
+      if (internal && this.options.inputAdmission) {
+        await lockStream(transaction, command.scope);
+        await lockExecution(transaction, command.executionId);
+        await lockWorkSlot(
+          transaction,
+          command.executionId,
+          command.workSlotId,
+        );
+        const current = await loadSnapshot(
+          transaction,
+          command.executionId,
+          options,
+        );
+        const currentNow = await databaseNow(transaction);
+        if (
+          !current ||
+          !(await this.options.inputAdmission.admit(transaction, {
+            command,
+            execution: current.execution,
+            now: currentNow,
+          }))
+        )
+          return { status: ReviewInvocationLeaseAcquireStatus.InputStale };
+      }
+      return {
+        status: ReviewInvocationLeaseAcquireStatus.Restored,
+        lease: replay.lease,
+      };
+    }
+    if (
+      replay.status === LeaseAcquireReplayDecisionStatus.IdempotencyConflict
+    ) {
+      return {
+        status: ReviewInvocationLeaseAcquireStatus.IdempotencyConflict,
+      };
+    }
+    await lockStream(transaction, command.scope);
+    await lockExecution(transaction, command.executionId);
+    await lockWorkSlot(transaction, command.executionId, command.workSlotId);
+    let snapshot = await loadSnapshot(
+      transaction,
+      command.executionId,
+      options,
+    );
+    if (snapshot === null) {
+      return { status: ReviewInvocationLeaseAcquireStatus.Missing };
+    }
+    let now = await databaseNow(transaction);
+    if (
+      this.options.inputAdmission &&
+      !(await this.options.inputAdmission.admit(transaction, {
+        command,
+        execution: snapshot.execution,
+        now,
+      }))
+    ) {
+      return { status: ReviewInvocationLeaseAcquireStatus.InputStale };
+    }
+    // Input admission may wait on current-authority locks. All deadline and
+    // lease-duration decisions use the database clock after those waits.
+    now = await databaseNow(transaction);
+    let decision = await decideLeaseAcquireForSnapshot(
+      transaction,
+      snapshot,
+      command,
+      now,
+    );
+    const early = await persistEarlyLeaseAcquireResult(
+      transaction,
+      decision,
+      snapshot,
+      command.executionId,
+      options,
+    );
+    if (early !== null) {
+      if (early.snapshot) {
+        await this.captureProgress(transaction, early.snapshot.execution);
+      }
+      return early;
+    }
+    if (decision.status !== LeaseAcquireDecisionStatus.Acquired) {
+      throw new Error("review_lease_acquire_decision_unhandled");
+    }
+    if (command.purpose === ReviewInvocationLeasePurpose.ProviderExecution) {
+      const incumbentRecords =
+        await transaction.reviewInvocationLeaseV2.findMany({
+          where: {
+            ...scopeWhere(command.scope),
+            providerInvocationKey: command.providerInvocationKey,
+            purpose: leasePurposeToPrisma(
+              ReviewInvocationLeasePurpose.ProviderExecution,
+            ),
+            state: PrismaLeaseState.active,
+          },
+          orderBy: { leaseId: "asc" },
+          take: 2,
+        });
+      if (incumbentRecords.length > 1) {
+        throw new Error("review_provider_invocation_invariant_violated");
+      }
+      const incumbentRecord = incumbentRecords[0] ?? null;
+      if (incumbentRecord !== null) {
+        const incumbent = leaseToDomain(incumbentRecord);
+        const locallyExpiring =
+          decision.expiredLease?.leaseId === incumbent.leaseId;
+        if (!locallyExpiring && incumbent.expiresAt > now) {
+          return { status: ReviewInvocationLeaseAcquireStatus.Busy };
+        }
+        if (!locallyExpiring) {
+          const incumbentExecutionRecord =
+            await transaction.reviewExecutionV2.findUnique({
+              where: { executionId: incumbent.executionId },
+            });
+          const incumbentExecution = incumbentExecutionRecord
+            ? await loadExecution(
+                transaction,
+                incumbentExecutionRecord,
+                options,
+              )
+            : null;
+          const expiry = decideLeaseExpiry({
+            lease: incumbent,
+            execution: incumbentExecution,
+            now,
+          });
+          await persistLeaseTransition(
+            transaction,
+            incumbent,
+            expiry.lease,
+            incumbentExecution,
+            expiry.execution,
+            (tx, execution) => this.captureProgress(tx, execution),
+          );
+          snapshot = await loadSnapshot(
+            transaction,
+            command.executionId,
+            options,
+          );
+          if (snapshot === null) {
+            return {
+              status: ReviewInvocationLeaseAcquireStatus.Missing,
+            };
+          }
+          decision = await decideLeaseAcquireForSnapshot(
+            transaction,
+            snapshot,
+            command,
+            now,
+          );
+          const recomputedEarly = await persistEarlyLeaseAcquireResult(
+            transaction,
+            decision,
+            snapshot,
+            command.executionId,
+            options,
+          );
+          if (recomputedEarly !== null) {
+            if (recomputedEarly.snapshot) {
+              await this.captureProgress(
+                transaction,
+                recomputedEarly.snapshot.execution,
+              );
+            }
+            return recomputedEarly;
+          }
+          if (decision.status !== LeaseAcquireDecisionStatus.Acquired) {
+            throw new Error("review_lease_acquire_decision_unhandled");
+          }
+        }
+      }
+    }
+    if (decision.expiredLease !== null) {
+      await persistSingleLeaseState(transaction, decision.expiredLease);
+    }
+    await persistExecutionUpdate(
+      transaction,
+      snapshot.execution,
+      decision.execution,
+    );
+    await assertLeaseIdentityNotTombstoned(transaction, decision.lease);
+    await transaction.reviewInvocationLeaseV2.create({
+      data: leaseCreateData(decision.lease),
+    });
+    await this.captureProgress(transaction, decision.execution);
+    return {
+      status: ReviewInvocationLeaseAcquireStatus.Acquired,
+      lease: decision.lease,
+      snapshot: requiredSnapshot(
+        await loadSnapshot(transaction, command.executionId, options),
+      ),
+    };
   }
 
   async renewLease(
@@ -923,20 +1067,25 @@ export class PrismaReviewExecutionStore
 
   async attachObservation(
     command: AttachReviewObservationCommand,
+    internal?: import("../../application/ports/review-execution-ports").ReviewExecutionAttachmentInternalContext,
   ): Promise<ReviewObservationAttachmentResult> {
-    return this.attach(command, async (transaction, target, now) => {
-      const lease = await loadLease(transaction, command.leaseId);
-      return decideFreshObservationAttachment({
-        stream: target.stream,
-        execution: target.execution,
-        slot: target.slot,
-        existingRefForSlot: target.existingRefForSlot,
-        existingRefByIdentity: target.existingRefByIdentity,
-        lease,
-        term: command,
-        facts: observationFacts(command, command.observationId, now),
-      });
-    });
+    return this.attach(
+      command,
+      async (transaction, target, now) => {
+        const lease = await loadLease(transaction, command.leaseId);
+        return decideFreshObservationAttachment({
+          stream: target.stream,
+          execution: target.execution,
+          slot: target.slot,
+          existingRefForSlot: target.existingRefForSlot,
+          existingRefByIdentity: target.existingRefByIdentity,
+          lease,
+          term: command,
+          facts: observationFacts(command, command.observationId, now),
+        });
+      },
+      internal,
+    );
   }
 
   async attachReusableObservation(
@@ -1450,6 +1599,7 @@ export class PrismaReviewExecutionStore
       target: AttachmentTarget,
       now: Date,
     ) => Promise<ObservationAttachmentDecision>,
+    internal?: import("../../application/ports/review-execution-ports").ReviewExecutionAttachmentInternalContext,
   ): Promise<ReviewObservationAttachmentResult> {
     // This transaction only mutates local execution state. A complete retry
     // reloads all fences and cannot repeat a provider or SCM side effect.
@@ -1457,43 +1607,56 @@ export class PrismaReviewExecutionStore
       try {
         return await this.prisma.$transaction(
           async (transaction) => {
-            await lockScope(transaction, command.scope);
-            await lockStream(transaction, command.scope);
-            await lockExecution(transaction, command.executionId);
-            await lockWorkSlot(
-              transaction,
-              command.executionId,
-              command.workSlotId,
-            );
-            const target = await loadAttachmentTarget(transaction, command);
-            if (target === null) {
-              return { status: ReviewObservationAttachmentStatus.Missing };
-            }
-            const decision = await decide(
-              transaction,
-              target,
-              await databaseNow(transaction),
-            );
-            const result = await persistObservationDecision(
-              transaction,
-              target,
-              decision,
-            );
-            if (
-              result.status === ReviewObservationAttachmentStatus.Attached &&
-              result.snapshot
-            ) {
-              await this.captureProgress(
+            const locked = internal
+              ? await internal.guard.lock(transaction)
+              : null;
+            try {
+              await lockScope(transaction, command.scope);
+              await lockStream(transaction, command.scope);
+              await lockExecution(transaction, command.executionId);
+              await lockWorkSlot(
                 transaction,
-                result.snapshot.execution,
+                command.executionId,
+                command.workSlotId,
               );
+              const target = await loadAttachmentTarget(transaction, command);
+              if (target === null) {
+                return { status: ReviewObservationAttachmentStatus.Missing };
+              }
+              const decision = await decide(
+                transaction,
+                target,
+                await databaseNow(transaction),
+              );
+              if (locked) await locked.validate(transaction);
+              const result = await persistObservationDecision(
+                transaction,
+                target,
+                decision,
+              );
+              if (locked) await locked.validate(transaction);
+              if (
+                result.status === ReviewObservationAttachmentStatus.Attached &&
+                result.snapshot
+              ) {
+                await this.captureProgress(
+                  transaction,
+                  result.snapshot.execution,
+                );
+              }
+              return result;
+            } finally {
+              locked?.close();
             }
-            return result;
           },
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
         );
       } catch (error) {
         if (isUniqueConstraintError(error)) {
+          if (internal) {
+            if (attempt < 3) continue;
+            return { status: ReviewObservationAttachmentStatus.Conflict };
+          }
           const restored = await this.findExecution(command.executionId);
           const ref = restored?.observationRefs.find(
             (entry) => entry.workSlotId === command.workSlotId,
@@ -2209,6 +2372,7 @@ async function persistEarlyLeaseAcquireResult(
   decision: ReturnType<typeof decideLeaseAcquire>,
   snapshot: ReviewExecutionSnapshot,
   executionId: string,
+  options?: Readonly<{ stagedPairExecutionId: string }>,
 ): Promise<ReviewInvocationLeaseAcquireResult | null> {
   switch (decision.status) {
     case LeaseAcquireDecisionStatus.MissingSlot:
@@ -2229,7 +2393,7 @@ async function persistEarlyLeaseAcquireResult(
       return {
         status: ReviewInvocationLeaseAcquireStatus.AttemptBudgetExhausted,
         snapshot: requiredSnapshot(
-          await loadSnapshot(transaction, executionId),
+          await loadSnapshot(transaction, executionId, options),
         ),
       };
     case LeaseAcquireDecisionStatus.Acquired:
@@ -2263,6 +2427,14 @@ async function lockScope(
   await transaction.$executeRaw(
     Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
   );
+}
+
+/** Caller already holds authenticated scope and selection authority. */
+export async function lockReviewExecutionScopeForStaged(
+  transaction: Transaction,
+  scope: ReviewExecutionScope,
+): Promise<void> {
+  await lockScope(transaction, scope);
 }
 
 async function lockScopes(

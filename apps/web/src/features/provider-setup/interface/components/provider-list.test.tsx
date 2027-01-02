@@ -118,11 +118,35 @@ function renderList(
         gatewayAccounts={options.gatewayAccounts}
         agentProfileOptions={[]}
         accessRightsHref="/dashboard?section=other"
+        accountsHref="/dashboard/setup?workspace=workspace_1"
       />
     </QueryClientProvider>
   );
   return render(options.wrap ? options.wrap(children) : children);
 }
+
+it("leads an empty workspace to Accounts and keeps provider setup available", () => {
+  renderList(
+    {
+      actor: { userId: "user_owner", role: "owner" },
+      profiles: [],
+      defaultProfileId: null,
+      usage: [],
+    },
+    [],
+    {
+      gatewayAccounts: {
+        status: "ok",
+        value: { accounts: [], profiles: [], nextCursor: null },
+      },
+    },
+  );
+
+  expect(
+    screen.getByRole("link", { name: "Go to Accounts" }).getAttribute("href"),
+  ).toBe("/dashboard/setup?workspace=workspace_1");
+  expect(screen.getByRole("button", { name: "Add provider" })).toBeTruthy();
+});
 
 const rowOf = (label: string) =>
   screen.getByText(label, { selector: "span" }).closest("li")! as HTMLElement;
@@ -827,6 +851,7 @@ describe("Providers list", () => {
           gatewayAccounts={undefined}
           agentProfileOptions={[]}
           accessRightsHref="/dashboard?section=other"
+          accountsHref="/dashboard/setup?workspace=workspace_1"
         />
       </QueryClientProvider>
     );

@@ -73,6 +73,20 @@ test("configuration generates independent credentials and preserves the App webh
   assert.equal(env.REVIEW_ROUTER_MEMORY_PROVIDER, "");
   assert.equal(env.REVIEW_ROUTER_ENABLE_WORKFLOW_PROVISIONING, "1");
   assert.equal(env.REVIEW_ROUTER_DISABLE_WORKFLOW_PROVISIONING, "0");
+  const lanes: { providerKind: string; providerVoteIdentityHash: string }[] =
+    JSON.parse(env.REVIEW_ROUTER_REVIEW_V2_PROVIDER_VOTE_LANES_JSON!);
+  assert.deepEqual(lanes.map((lane) => lane.providerKind).sort(), [
+    "claude_code",
+    "codex",
+    "ocr",
+    "openrouter",
+  ]);
+  assert.equal(
+    new Set(lanes.map((lane) => lane.providerVoteIdentityHash)).size,
+    lanes.length,
+  );
+  for (const lane of lanes)
+    assert.match(lane.providerVoteIdentityHash, /^[0-9a-f]{64}$/);
   const independent = [
     env.AUTH_SECRET,
     env.REVIEW_ROUTER_ACTION_SESSION_SECRET,

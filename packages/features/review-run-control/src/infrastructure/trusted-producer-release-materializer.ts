@@ -131,12 +131,18 @@ export function createTrustedProducerReleaseMaterializer(input: {
                   lifecycleVerificationProfile:
                     release.lifecycleVerificationProfile,
                 }),
+            ...(release.findingPairProfile == null
+              ? {}
+              : { findingPairProfile: release.findingPairProfile }),
             ...(release.modelDispatchProfile == null
               ? {}
               : { modelDispatchProfile: release.modelDispatchProfile }),
             ...(release.prDescriptionProfile == null
               ? {}
               : { prDescriptionProfile: release.prDescriptionProfile }),
+            ...(release.relatedTargetProfile == null
+              ? {}
+              : { relatedTargetProfile: release.relatedTargetProfile }),
           },
           expectedProtocolLimitsDigest: limitsDigest,
           expectedOperationalSloDigest: sloDigest,

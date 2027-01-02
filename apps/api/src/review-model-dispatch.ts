@@ -4,6 +4,7 @@ import {
   ReviewRunAuthorizationTokenResolutionStatus,
   ReviewRunCompanionDispatchFailure,
   parseReviewRunRuntimeSnapshot,
+  findReviewRunV4DispatchRoute,
   type ManageReviewRunAuthorizations,
   type ReviewRunCompanionDispatch,
   type ReviewRunModelDispatchAdmission,
@@ -67,6 +68,8 @@ const claimFailureCodes = [
   "model_dispatch_effect_unresolved",
   "model_dispatch_ordinal_invalid",
   "model_dispatch_claim_invalid",
+  "model_dispatch_manifest_route_mismatch",
+  "related_target_manifest_required",
   "model_dispatch_retry_denied",
   "companion_lease_capability_invalid",
   "companion_lease_capability_mismatch",
@@ -192,9 +195,29 @@ export async function registerReviewModelDispatchRoutes(
             409,
           );
         context.phase = "body";
-        const capability = parseReviewRunRuntimeSnapshot(
+        const captured = parseReviewRunRuntimeSnapshot(
           authorization.runtimeSnapshotCanonicalJson,
-        )?.modelDispatchCapability;
+        );
+        let capability = captured?.modelDispatchCapability;
+        if (
+          captured?.snapshotVersion === 4 &&
+          captured.modelDispatchCapabilities
+        ) {
+          const route =
+            request.body && typeof request.body === "object"
+              ? Reflect.get(request.body, "routeIdentityHash")
+              : undefined;
+          const lane =
+            typeof route === "string"
+              ? findReviewRunV4DispatchRoute(captured, route)
+              : null;
+          if (!lane)
+            throw new DispatchRouteFailure(
+              "model_dispatch_profile_mismatch",
+              409,
+            );
+          capability = lane.capability;
+        }
         const claim = capability
           ? parseReviewModelDispatchClaimForCapability(request.body, capability)
           : parseReviewModelDispatchClaimV2(request.body);

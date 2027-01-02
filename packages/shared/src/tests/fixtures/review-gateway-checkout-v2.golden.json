@@ -1,0 +1,185 @@
+{
+  "projection": {
+    "version": 1,
+    "snapshotVersion": 6,
+    "authorizationId": "fixture-auth",
+    "producerReleaseId": "fixture-producer",
+    "mutationEpoch": "7",
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "reviewRevisionHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "snapshotHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "deadline": "2026-12-31T00:00:00.000Z",
+    "primaryReviewerId": "reviewer-0",
+    "pairOwnerReviewerId": "reviewer-0",
+    "allocations": [
+      {
+        "allocationId": "allocation-0",
+        "totalRequests": 8,
+        "nonPairMaxRequests": 7,
+        "pairMaxRequests": 1,
+        "concurrency": 2,
+        "requestBytes": 131072,
+        "outputBytes": 65536,
+        "maxOutputTokens": 4096
+      },
+      {
+        "allocationId": "allocation-1",
+        "totalRequests": 4,
+        "nonPairMaxRequests": 4,
+        "pairMaxRequests": 0,
+        "concurrency": 1,
+        "requestBytes": 131072,
+        "outputBytes": 65536,
+        "maxOutputTokens": 4096
+      }
+    ],
+    "reviewers": [
+      {
+        "reviewerId": "reviewer-0",
+        "providerIndex": 0,
+        "providerVoteIdentityHash": "ab274474a6aa82c100dddca63977facb556f66f489fb558c044a456f9ba919ce",
+        "providerKind": "ocr",
+        "model": "fixture-model",
+        "allocationId": "allocation-0",
+        "routeIdentityHash": "8a84e406c08ac9594f47222406598f7598e15c55f8044b04813e28c9dee70976"
+      },
+      {
+        "reviewerId": "reviewer-1",
+        "providerIndex": 1,
+        "providerVoteIdentityHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "providerKind": "codex",
+        "model": "fixture-model-2",
+        "allocationId": "allocation-0",
+        "routeIdentityHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      },
+      {
+        "reviewerId": "reviewer-2",
+        "providerIndex": 2,
+        "providerVoteIdentityHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "providerKind": "codex",
+        "model": "fixture-model-3",
+        "allocationId": "allocation-1",
+        "routeIdentityHash": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    ],
+    "pairCapability": {
+      "extensionId": "finding-pair-verification.v1",
+      "version": 1,
+      "descriptorDigest": "sha256:ff8eec6a34a79c31558c559298f772582669a74aa6879b1a3defc726885d850d",
+      "executor": "rr_bounded_finding_pair_verifier.v1",
+      "providerIndex": 0,
+      "providerKind": "ocr",
+      "providerVoteIdentityHash": "ab274474a6aa82c100dddca63977facb556f66f489fb558c044a456f9ba919ce",
+      "model": "fixture-model",
+      "modelTransport": "account_gateway",
+      "protocol": "openai-responses",
+      "routeIdentityHash": "8a84e406c08ac9594f47222406598f7598e15c55f8044b04813e28c9dee70976",
+      "maxDispatches": 1,
+      "attemptBudget": 1,
+      "maxPairs": 8,
+      "maxPromptBytes": 98304,
+      "maxResponseBytes": 32768,
+      "maxOutputTokens": 4096,
+      "deadlineMs": 60000,
+      "promptVersion": "finding-pair-verification-prompt.v1",
+      "outputSchemaDigest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+      "policyDigest": "823412d1eacb67956220e532959f0104603057c88704863ca38e7cd188fda812"
+    },
+    "pairCapabilityHash": "775772eb21f5afea5b05c5c86be5634ff96b064c9fc3057e537dc40d65fb639f"
+  },
+  "runtimeConfig": {
+    "protocolVersion": 2,
+    "configVersion": 9,
+    "runtimeEnv": {
+      "REVIEW_PROVIDERS": "codex"
+    },
+    "gatewayProjection": {
+      "version": 1,
+      "snapshotVersion": 6,
+      "authorizationId": "fixture-auth",
+      "producerReleaseId": "fixture-producer",
+      "mutationEpoch": "7",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reviewRevisionHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "snapshotHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "deadline": "2026-12-31T00:00:00.000Z",
+      "primaryReviewerId": "reviewer-0",
+      "pairOwnerReviewerId": "reviewer-0",
+      "allocations": [
+        {
+          "allocationId": "allocation-0",
+          "totalRequests": 8,
+          "nonPairMaxRequests": 7,
+          "pairMaxRequests": 1,
+          "concurrency": 2,
+          "requestBytes": 131072,
+          "outputBytes": 65536,
+          "maxOutputTokens": 4096
+        },
+        {
+          "allocationId": "allocation-1",
+          "totalRequests": 4,
+          "nonPairMaxRequests": 4,
+          "pairMaxRequests": 0,
+          "concurrency": 1,
+          "requestBytes": 131072,
+          "outputBytes": 65536,
+          "maxOutputTokens": 4096
+        }
+      ],
+      "reviewers": [
+        {
+          "reviewerId": "reviewer-0",
+          "providerIndex": 0,
+          "providerVoteIdentityHash": "ab274474a6aa82c100dddca63977facb556f66f489fb558c044a456f9ba919ce",
+          "providerKind": "ocr",
+          "model": "fixture-model",
+          "allocationId": "allocation-0",
+          "routeIdentityHash": "8a84e406c08ac9594f47222406598f7598e15c55f8044b04813e28c9dee70976"
+        },
+        {
+          "reviewerId": "reviewer-1",
+          "providerIndex": 1,
+          "providerVoteIdentityHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "providerKind": "codex",
+          "model": "fixture-model-2",
+          "allocationId": "allocation-0",
+          "routeIdentityHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        {
+          "reviewerId": "reviewer-2",
+          "providerIndex": 2,
+          "providerVoteIdentityHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "providerKind": "codex",
+          "model": "fixture-model-3",
+          "allocationId": "allocation-1",
+          "routeIdentityHash": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ],
+      "pairCapability": {
+        "extensionId": "finding-pair-verification.v1",
+        "version": 1,
+        "descriptorDigest": "sha256:ff8eec6a34a79c31558c559298f772582669a74aa6879b1a3defc726885d850d",
+        "executor": "rr_bounded_finding_pair_verifier.v1",
+        "providerIndex": 0,
+        "providerKind": "ocr",
+        "providerVoteIdentityHash": "ab274474a6aa82c100dddca63977facb556f66f489fb558c044a456f9ba919ce",
+        "model": "fixture-model",
+        "modelTransport": "account_gateway",
+        "protocol": "openai-responses",
+        "routeIdentityHash": "8a84e406c08ac9594f47222406598f7598e15c55f8044b04813e28c9dee70976",
+        "maxDispatches": 1,
+        "attemptBudget": 1,
+        "maxPairs": 8,
+        "maxPromptBytes": 98304,
+        "maxResponseBytes": 32768,
+        "maxOutputTokens": 4096,
+        "deadlineMs": 60000,
+        "promptVersion": "finding-pair-verification-prompt.v1",
+        "outputSchemaDigest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+        "policyDigest": "823412d1eacb67956220e532959f0104603057c88704863ca38e7cd188fda812"
+      },
+      "pairCapabilityHash": "775772eb21f5afea5b05c5c86be5634ff96b064c9fc3057e537dc40d65fb639f"
+    }
+  }
+}

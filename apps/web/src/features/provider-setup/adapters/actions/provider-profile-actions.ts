@@ -155,7 +155,7 @@ export async function updateProviderProfileAction(
       });
       const repositories = await prisma.repositoryConnection.findMany({
         where: { workspaceId },
-        select: { id: true, fullName: true, visibility: true },
+        select: { id: true, provider: true, fullName: true, visibility: true },
       });
       await changeWorkspaceProviderProfileModel(
         { workspaceId, profileId, actor: providerActor, model },

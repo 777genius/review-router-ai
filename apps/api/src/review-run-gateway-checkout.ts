@@ -13,6 +13,12 @@ import {
   serializeSelectedGatewayModelSettings,
   type ReadSelectedGatewayModelSettings,
 } from "./review-run-gateway-model-settings.js";
+import {
+  relatedTargetCapabilityRuntimeEnvKey,
+  relatedTargetRequiredRuntimeEnvKey,
+  type createRelatedTargetCapabilityReader,
+  type createRelatedTargetRequirementReader,
+} from "./review-related-target-capability.js";
 import { Buffer, isUtf8 } from "node:buffer";
 import { performance } from "node:perf_hooks";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -41,6 +47,7 @@ import {
   getReviewRunGatewayAllocation,
   parseReviewRunRuntimeSnapshot,
   reviewRunGatewayOwnedIdentity,
+  reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey,
   type ManageReviewRunAuthorizations,
   type ReviewRunAuthorization,
   type ReviewRunGatewayExecutionBindingPort,
@@ -149,6 +156,14 @@ type GitLabRuntimeDependencies = Omit<
   ) => Promise<boolean>;
   readonly bindings: ReviewRunGatewayExecutionBindingPort;
   readonly readSelectedModelSettings?: ReadSelectedGatewayModelSettings;
+  /** Installed only when related-target issuance and evidence verification are ready. */
+  readonly readRelatedTargetCapability?: ReturnType<
+    typeof createRelatedTargetCapabilityReader
+  >;
+  /** Resolve from the run's immutable registered release, not live settings. */
+  readonly readRelatedTargetRequirement?: ReturnType<
+    typeof createRelatedTargetRequirementReader
+  >;
 };
 
 type CheckoutScm =
@@ -692,6 +707,36 @@ function createReviewRunCheckout(
             "contents,pullRequests")
       )
         throw new CheckoutFailure("checkout_unavailable", 503);
+      if (
+        scm.kind === "gitlab" &&
+        Boolean(scm.dependencies.readRelatedTargetCapability) !==
+          Boolean(scm.dependencies.readRelatedTargetRequirement)
+      )
+        throw new CheckoutFailure("checkout_unavailable", 503);
+      const relatedTargetCapability =
+        scm.kind === "gitlab" && scm.dependencies.readRelatedTargetCapability
+          ? await checked(() =>
+              scm.dependencies.readRelatedTargetCapability!(auth, snapshot),
+            )
+          : undefined;
+      const relatedTargetRequired =
+        scm.kind === "gitlab" && scm.dependencies.readRelatedTargetRequirement
+          ? await checked(() =>
+              scm.dependencies.readRelatedTargetRequirement!(auth),
+            )
+          : false;
+      // Do not issue a legacy-capable runtime when the server requires this
+      // protection but the release or reviewer lanes cannot support it.
+      if (relatedTargetRequired !== (relatedTargetCapability !== undefined))
+        throw new CheckoutFailure("checkout_unavailable", 503);
+      if (
+        relatedTargetRequired &&
+        (snapshot.snapshotVersion !== 4 ||
+          snapshot.modelDispatchCapabilities === undefined ||
+          snapshot.lifecycleVerificationCapability?.extensionId !==
+            "lifecycle-verification.v2")
+      )
+        throw new CheckoutFailure("checkout_unavailable", 503);
       // All issuer/SCM awaits precede the final protected local confirmation.
       const fresh = await resolve();
       if (
@@ -719,6 +764,18 @@ function createReviewRunCheckout(
       // Export only the admitted safe settings after the final authority checks.
       // Never reread current configuration or expose the private gateway selection.
       const runtimeEnv = mapConfigToRuntimeEnv(configuration);
+      if (relatedTargetRequired)
+        runtimeEnv[relatedTargetRequiredRuntimeEnvKey] = "1";
+      if (
+        snapshot.snapshotVersion === 4 &&
+        snapshot.modelDispatchCapabilities !== undefined
+      )
+        runtimeEnv[reviewRunV4ModelDispatchCapabilitiesRuntimeEnvKey] =
+          canonicalJson(snapshot.modelDispatchCapabilities);
+      if (relatedTargetCapability !== undefined)
+        runtimeEnv[relatedTargetCapabilityRuntimeEnvKey] = canonicalJson(
+          relatedTargetCapability,
+        );
       // Safe profile identity belongs to the captured lane, never current config.
       if (input.modelTransport === "account_gateway") {
         if (snapshot.snapshotVersion === 4) {

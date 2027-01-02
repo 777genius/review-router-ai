@@ -28,6 +28,11 @@ import {
   RateLimitExceededError,
 } from "@reviewrouter/features-rate-limits";
 import {
+  createNativeGatewayRelayPolicySource,
+  readNativeGatewayConsumerControl,
+  type NativeGatewayRelayPolicySource,
+} from "./native-gateway-relay-policy.js";
+import {
   gatewayProfileAcceptsRequestedModel,
   readReviewRunGatewayRelayPolicy,
 } from "./review-run-gateway-relay.js";
@@ -40,6 +45,7 @@ export function createDashboardGatewayProbeAccess(input: {
   prisma: PrismaClient;
   secret: string;
   profiles: readonly c.Profile[];
+  nativeSource?: NativeGatewayRelayPolicySource | undefined;
   control: Pick<ConsumerControlClient, "get" | "runAccess">;
   executionOrigin: string;
   env: Readonly<Record<string, string | undefined>>;
@@ -100,9 +106,16 @@ export function createDashboardGatewayProbeAccess(input: {
           row,
           input.env.ACCOUNT_GATEWAY_OPERATOR_WORKSPACE_ID,
         );
-        const profile = tuple.profileRef
-          ? profiles.get(tuple.profileRef)
-          : undefined;
+        const observation = await input.nativeSource?.read();
+        const profile = input.nativeSource
+          ? observation && input.nativeSource.isFresh(observation)
+            ? observation.policy.profiles.find(
+                (entry) => entry.profile.profileId === tuple.profileRef,
+              )?.profile
+            : undefined
+          : tuple.profileRef
+            ? profiles.get(tuple.profileRef)
+            : undefined;
         if (
           !row ||
           !profile ||
@@ -273,26 +286,44 @@ export function productionDashboardGatewayProbeAccess(
     )
   )
     return null;
-  const policy = readReviewRunGatewayRelayPolicy(
-    env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_POLICY ?? "",
-  );
+  const nativeSource = createNativeGatewayRelayPolicySource(env);
+  const policy = nativeSource
+    ? undefined
+    : readReviewRunGatewayRelayPolicy(
+        env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RELAY_POLICY ?? "",
+      );
   const origin =
     env.REVIEW_ROUTER_ACCOUNT_GATEWAY_CONTROL_ORIGIN ??
     env.REVIEW_ROUTER_ACCOUNT_GATEWAY_ORIGIN ??
     "";
+  const gatewaySettings = {
+    role: "consumer-control" as const,
+    timeoutMs: 10000,
+    responseBytes: 65536,
+  };
+  const runControl = createConsumerControlClient({
+    ...gatewaySettings,
+    origin,
+    token: env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER,
+  });
+  const nativeReadSettings = readNativeGatewayConsumerControl(env);
+  // The native run-control credential can prepare an execution. Account
+  // readback uses the same scoped consumer role as capability discovery.
+  const accountReader = nativeReadSettings
+    ? createConsumerControlClient({
+        ...gatewaySettings,
+        origin: nativeReadSettings.origin,
+        token: nativeReadSettings.token,
+      })
+    : runControl;
   return createDashboardGatewayProbeAccess({
     prisma,
     env,
     secret: env.AUTH_SECRET,
-    profiles: policy.profiles.map((entry) => entry.profile),
+    nativeSource,
+    profiles: policy?.profiles.map((entry) => entry.profile) ?? [],
     executionOrigin: origin,
-    control: createConsumerControlClient({
-      role: "consumer-control",
-      origin,
-      token: env.REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER ?? "",
-      timeoutMs: 10000,
-      responseBytes: 65536,
-    }),
+    control: { get: accountReader.get, runAccess: runControl.runAccess },
   });
 }
 export async function registerDashboardGatewayProbeAccessRoute(

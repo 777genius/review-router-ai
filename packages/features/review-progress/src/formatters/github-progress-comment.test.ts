@@ -88,6 +88,16 @@ const settledFallback = snapshot({
 });
 
 describe("formatGithubProgressComment", () => {
+  it("shows only a fixed nonterminal status while incomplete publication is checked", () => {
+    const body = formatGithubProgressComment({
+      ...settledFallback,
+      publicationChecking: true,
+    });
+    expect(visibleText(body)).toBe(
+      "**Review incomplete.** Publication status is not yet confirmed.",
+    );
+    expect(body).toContain("phase=assembling terminal=none");
+  });
   it("renders a running single-part review with a step bar", () => {
     expect(
       formatGithubProgressComment(

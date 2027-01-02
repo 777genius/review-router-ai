@@ -1,3 +1,4 @@
+import type { GitLabRepositoryReviewFacts } from "./gitlab-managed-repository-status";
 import type { DashboardRuntimeReleases } from "../../features/workflow-provisioning/server";
 import type { GatewayReviewV2RepositoryReadiness } from "../../features/account-gateway/server";
 import type { PrismaRepositoryConnectionRepository } from "@reviewrouter/features-repositories";
@@ -26,11 +27,12 @@ export type DashboardWorkspaceData = {
   hasWorkspaceWideAccess: boolean;
   workspace: DashboardWorkspace;
   repositoryCount: number;
-  repositories: readonly Awaited<
+  repositories: readonly (Awaited<
     ReturnType<
       PrismaRepositoryConnectionRepository["listWorkspaceRepositories"]
     >
-  >[number][];
+  >[number] &
+    GitLabRepositoryReviewFacts)[];
   health: readonly Awaited<
     ReturnType<typeof listWorkspaceRepositoryHealth>
   >[number][];
@@ -59,6 +61,7 @@ export type DashboardWorkspaceData = {
   providerProfiles: ReadonlyMap<string, WorkspaceProviderProfile>;
   reviewDraftPullRequests?: boolean;
   reviewsPaused?: boolean;
+  reviewPauseRevision?: string;
   /** Access rights: only owners and admins manage providers. */
   providerManagementAdminOnly?: boolean;
   canEditOtherSettings?: boolean;

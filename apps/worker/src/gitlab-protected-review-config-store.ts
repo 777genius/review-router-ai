@@ -93,7 +93,7 @@ export class GitLabProtectedReviewConfigStore {
       const repository = await tx.$queryRaw<Array<{ sourceBaseUrl: string }>>`
         SELECT r."sourceBaseUrl" FROM "ReviewRequestedIntent" i
         JOIN "RepositoryConnection" r ON r."id" = i."repositoryConnectionId" AND r."workspaceId" = i."workspaceId"
-        WHERE i."requestId" = ${input.requestId} AND r."provider" = 'gitlab'
+        WHERE i."requestId" = ${input.requestId} AND r."retiredAt" IS NULL AND r."provider" = 'gitlab'
       `;
       const sourceBaseUrl = repository[0]?.sourceBaseUrl;
       if (!sourceBaseUrl)
@@ -122,7 +122,7 @@ export class GitLabProtectedReviewConfigStore {
           AND i."claimFencingToken" = ${input.fencingToken} AND i."claimUntil" > clock_timestamp()
           AND i."headSha" = ${input.headSha} AND i."baseSha" = ${input.targetSha}
           AND i."mergeBaseSha" = ${input.mergeBaseSha} AND i."supersededByRequestId" IS NULL
-          AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${sourceBaseUrl}
+          AND r."retiredAt" IS NULL AND r."provider" = 'gitlab' AND r."sourceBaseUrl" = ${sourceBaseUrl}
           AND r."externalRepositoryId" = ${input.projectId}
           AND ((p."managedBranchState" IS NULL AND r."defaultBranch" = ${input.protectedBranch})
             OR (p."managedBranchState" = 'ready' AND p."managedBranchName" = ${input.protectedBranch}

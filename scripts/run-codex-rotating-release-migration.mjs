@@ -2782,7 +2782,7 @@ BEGIN
       JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace
       JOIN pg_attribute attribute ON attribute.attrelid=relation.oid
       WHERE namespace.nspname='public' AND relation.relname IN (
-        'GitLabInstance','GitLabInstanceApp','RepositoryConnection','GitLabUserAuthorization','GitLabProjectProvisioning','GitLabProjectPublisherCredential','CodexOAuthChildIdentityQuarantine','CodexOAuthLease',
+        'GitLabInstance','GitLabInstanceApp','GitLabInstanceRegistrationAttempt','RepositoryConnection','GitLabUserAuthorization','GitLabProjectProvisioning','GitLabProjectPublisherCredential','CodexOAuthChildIdentityQuarantine','CodexOAuthLease',
         'CodexOAuthProviderIdentityQuarantine','CodexOAuthProviderInstance','CodexOAuthSecretNamespace',
         'CodexOAuthSetupDispatchAttempt','CodexOAuthSetupManifest','CodexOAuthSetupPayloadClaim',
         'CodexOAuthSetupRecoveryRequest','CodexOAuthWritebackIntent','CodexOAuthWorkflowCompatibility',
@@ -2833,7 +2833,7 @@ BEGIN
          OR has_schema_privilege(role_name,'public','CREATE'))
        OR EXISTS (SELECT 1 FROM table_facts WHERE
          can_select IS DISTINCT FROM (CASE
-         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabInstance','GitLabInstanceApp') THEN role_kind='web'
+         WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabInstance','GitLabInstanceApp','GitLabInstanceRegistrationAttempt') THEN role_kind='web'
          WHEN relname='GitLabProjectPublisherCredential' THEN role_kind IN ('api','web')
          WHEN relname='GitLabProjectProvisioning' THEN role_kind IN ('api','web')
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
@@ -2851,7 +2851,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind IN ('api','web'))
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_insert IS DISTINCT FROM (CASE
-         WHEN relname IN ('GitLabInstance','GitLabInstanceApp') THEN role_kind='web'
+         WHEN relname IN ('GitLabInstance','GitLabInstanceApp','GitLabInstanceRegistrationAttempt') THEN role_kind='web'
          WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning','GitLabProjectPublisherCredential') THEN role_kind='web'
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','worker')
@@ -2871,7 +2871,7 @@ BEGIN
          OR can_update IS DISTINCT FROM (CASE
          WHEN relname='GitLabProjectPublisherCredential' THEN false
          WHEN relname='GitLabInstance' THEN false
-         WHEN relname='GitLabInstanceApp' THEN role_kind='web'
+         WHEN relname IN ('GitLabInstanceApp','GitLabInstanceRegistrationAttempt') THEN role_kind='web'
          WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning') THEN role_kind='web'
          WHEN relname='${conversationMetadataTable}' THEN role_kind='api'
          WHEN relname IN (${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN role_kind IN ('api','web','worker')
@@ -2889,7 +2889,7 @@ BEGIN
            AND (relname <> '${dashboardOwnedContextConnectionTable}' OR role_kind = 'web')
            AND (relname <> '${workerOwnedMaintenanceCheckpointTable}' OR role_kind = 'worker') END)
          OR can_delete IS DISTINCT FROM (CASE
-         WHEN relname IN ('GitLabInstance','GitLabInstanceApp') THEN false
+         WHEN relname IN ('GitLabInstance','GitLabInstanceApp','GitLabInstanceRegistrationAttempt') THEN false
          WHEN relname IN ('GitLabUserAuthorization','GitLabConnectionIntent','GitLabProjectProvisioning','GitLabProjectPublisherCredential') THEN role_kind='web'
          WHEN relname IN ('${conversationMetadataTable}',${automaticMemoryMetadataTables.map((name) => `'${name}'`).join(",")}) THEN false
          WHEN relname IN ('ReviewSkillImportCandidate','ReviewSkillScan') THEN role_kind='worker'
@@ -2990,6 +2990,8 @@ BEGIN
          WHEN proname='rr_review_resolution_repository_lock' THEN role_kind IN ('api','worker') AND argument_types='text, text'
          WHEN proname='rr_installation_inventory_advance' THEN role_kind='worker' AND argument_types='text, text, bigint'
          WHEN proname='rr_removed_installation_unselect_repositories' THEN role_kind='api' AND argument_types='text'
+         WHEN proname IN ('rr_gitlab_review_evidence','rr_gitlab_review_evidence_v2') THEN role_kind='web' AND argument_types='text, text[]'
+         WHEN proname='rr_gitlab_saved_observation_read' THEN role_kind='web' AND argument_types='text, text, text, text'
          WHEN proname='rr_gitlab_inventory_apply' THEN role_kind='web' AND argument_types='text, text, text, timestamp without time zone, jsonb, jsonb'
          WHEN proname='rr_gitlab_webhook_scope' THEN role_kind='api' AND argument_types IN ('text','text, text')
          WHEN proname='rr_gitlab_automation_lock' THEN role_kind='worker' AND argument_types='jsonb'
@@ -5249,6 +5251,7 @@ export function runtimeGrantStatements(
     "GitLabProjectPublisherCredential",
     "GitLabInstance",
     "GitLabInstanceApp",
+    "GitLabInstanceRegistrationAttempt",
     ...rotatingEvidenceTables,
     ...fullyProtectedRuntimeTables,
     ...runtimeAuthorityReadOnlyTables,
@@ -5520,6 +5523,37 @@ GRANT EXECUTE ON FUNCTION public."codex_oauth_authorize_runtime_completion"(text
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${username};
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${username};
 REVOKE ALL ON TABLE public."_prisma_migrations" FROM ${username};
+-- Pair commitments are append-only for the API. Retention deletes their
+-- parent slots; the FK cascade does not require runtime DELETE on this table.
+DO $finding_pair_commitment_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."ReviewFindingPairCommitmentV1"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public."ReviewFindingPairCommitmentV1" FROM ${username};
+    ${role === "api" ? `GRANT SELECT, INSERT ON TABLE public."ReviewFindingPairCommitmentV1" TO ${username};` : ""}
+  END IF;
+END
+$finding_pair_commitment_acl$;
+-- V3 forward markers may only be advanced by the API; runtime cannot delete
+-- them directly. Parent-slot retention still removes them by FK cascade.
+DO $gateway_v3_forward_fence_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."ReviewGatewayV3ForwardFence"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public."ReviewGatewayV3ForwardFence" FROM ${username};
+    ${role === "api" ? `GRANT SELECT, INSERT, UPDATE ON TABLE public."ReviewGatewayV3ForwardFence" TO ${username};` : ""}
+  END IF;
+END
+$gateway_v3_forward_fence_acl$;
+-- Every ledger writer may read holds for the database fence; only the API
+-- may create them. Deletion is reserved for authorization retention.
+DO $finding_pair_hold_acl$
+BEGIN
+  IF pg_catalog.to_regclass('public."ReviewFindingPairHoldV1"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public."ReviewFindingPairHoldV1" FROM ${username};
+    GRANT SELECT ON TABLE public."ReviewFindingPairHoldV1" TO ${username};
+    ${role === "api" ? `GRANT INSERT ON TABLE public."ReviewFindingPairHoldV1" TO ${username};` : ""}
+  END IF;
+END
+$finding_pair_hold_acl$;
 -- Account connection credentials are web-owned. The canonical blanket table
 -- grant above must never give other roles access to these tables.
 DO $gitlab_account_connection_acl$
@@ -5557,6 +5591,32 @@ BEGIN
     GRANT SELECT, INSERT, UPDATE ON TABLE public."GitLabInstanceApp" TO ${username};`
         : ""
     }
+  END IF;
+  IF pg_catalog.to_regclass('public."GitLabInstanceRegistrationAttempt"') IS NOT NULL THEN
+    REVOKE ALL ON TABLE public."GitLabInstanceRegistrationAttempt" FROM ${username};
+    ${role === "web" ? `GRANT SELECT, INSERT, UPDATE ON TABLE public."GitLabInstanceRegistrationAttempt" TO ${username};` : ""}
+  END IF;
+  ${
+    role === "web"
+      ? `IF pg_catalog.to_regprocedure('public.rr_gitlab_review_evidence(text,text[])') IS NOT NULL THEN
+    -- Web reads the bounded evidence projection. Execution manifests stay private.
+    REVOKE ALL ON TABLE public."ReviewExecutionV2" FROM ${username};
+    GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence(text,text[]) TO ${username};
+  END IF;`
+      : ""
+  }
+  IF pg_catalog.to_regprocedure('public.rr_gitlab_review_evidence_v2(text,text[])') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[]) FROM ${username};
+    ${
+      role === "web"
+        ? `REVOKE ALL ON TABLE public."ReviewExecutionV2" FROM ${username};
+    GRANT EXECUTE ON FUNCTION public.rr_gitlab_review_evidence_v2(text,text[]) TO ${username};`
+        : ""
+    }
+  END IF;
+  IF pg_catalog.to_regprocedure('public.rr_gitlab_saved_observation_read(text,text,text,text)') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION public.rr_gitlab_saved_observation_read(text,text,text,text) FROM ${username};
+    ${role === "web" ? `GRANT EXECUTE ON FUNCTION public.rr_gitlab_saved_observation_read(text,text,text,text) TO ${username};` : ""}
   END IF;
 END
 $gitlab_instance_registry_acl$;

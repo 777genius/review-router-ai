@@ -395,10 +395,115 @@ const runtimeAuthorityCheckoutExtension = Object.freeze([
   }),
 ]);
 
-// Application-only migrations 000179-000203 follow the same exact-byte
+// Application-only migrations 000179-000208 follow the same exact-byte
 // admission as 000175-000178: only the newest row may be peeled, and only when
 // the catalog length and checksum match, then the predecessor is revalidated.
 const gitLabApplicationExtensions = Object.freeze([
+  Object.freeze({
+    migrationName: "000224_related_target_producer_profile",
+    checksum:
+      "88322370659212e00850b56cf361f754715b9b7c0394d2f4cee2524564e630d8",
+  }),
+  Object.freeze({
+    migrationName: "000223_gitlab_saved_observation_read",
+    checksum:
+      "e0d9d14cb5d36edbe026d595bb1abfa5541c1db913cd281b5c6d39f4a870d188",
+  }),
+  Object.freeze({
+    migrationName: "000222_gitlab_historical_review_evidence",
+    checksum:
+      "7d21239aef157749d4c94a54fcb54040c54dfd7f32285b2472bbf3745660f23f",
+  }),
+  Object.freeze({
+    migrationName: "000221_review_run_gateway_v7_binding",
+    checksum:
+      "5f9e398b157f244d07fb4781ce80df01aaace6a951c5e499f10d7d58bd184938",
+  }),
+  Object.freeze({
+    migrationName: "000220_review_run_snapshot_v7",
+    checksum:
+      "f8311cf7d0685ebfc83f1369c2f9e05a4321deafacb70ddeb9764c06daf07fc3",
+  }),
+  Object.freeze({
+    migrationName: "000219_pair_route_attestation",
+    checksum:
+      "5c66e6600c7c63e40572df5af0b0e7c818c79367472e46f8119fa7f1824d36e1",
+  }),
+  Object.freeze({
+    migrationName: "000218_gateway_v3_forward_fence",
+    checksum:
+      "423fe70dea9e89094b94c7173e10d66c15219d9eb50282cdb5ad9a3806d2390f",
+  }),
+  Object.freeze({
+    migrationName: "000217_gitlab_workspace_avatar",
+    checksum:
+      "5007007a868c2f6719ecca011258d27cc01d2d68b1300ef2ca201ffa00849e79",
+  }),
+  Object.freeze({
+    migrationName: "000216_review_run_snapshot_v6_pair_capability",
+    checksum:
+      "8528fd1e7208aa5314a414f90c479efb5bdbf50677e755b3c4994e53617dd515",
+  }),
+  Object.freeze({
+    migrationName: "000215_producer_finding_pair_profile",
+    checksum:
+      "94e65679d9997da34578e81852fdc16646ce3d3734d888d363a140cafa8340e3",
+  }),
+  Object.freeze({
+    migrationName: "000214_review_run_snapshot_v6_nonpair",
+    checksum:
+      "e6a5c180629e7cd78311ebb7e81d0b85defadd6b19b25381ef634beaf90cc315",
+  }),
+  Object.freeze({
+    migrationName: "000213_review_run_gateway_v6_binding",
+    checksum:
+      "faae5e63ec860b38572f6c9a9f5096dd3a25feb9bce29a715b5a192445768517",
+  }),
+  Object.freeze({
+    migrationName: "000212_review_run_snapshot_v6",
+    checksum:
+      "4dc441ab787a6f40b6c176b3517694f77388ad651f5f437f2cc53c7b067e4594",
+  }),
+  Object.freeze({
+    migrationName: "000211_finding_pair_hold_fence",
+    checksum:
+      "ba6fd63572bffa9678b5a9d558c85f4a490067f04f1f2e1c7f6b12caef7d90ad",
+  }),
+  Object.freeze({
+    migrationName: "000210_finding_pair_hold",
+    checksum:
+      "af546021b51e85b00a3836f85469528f1bfdb46dab066e423a4b7f30567afb95",
+  }),
+  Object.freeze({
+    migrationName: "000209_finding_pair_commitment",
+    checksum:
+      "deea5c16dd4a92745890864ad503544e234795caab3ba032cff9fb24b6687db2",
+  }),
+  Object.freeze({
+    migrationName: "000208_gitlab_project_transfer_fence",
+    checksum:
+      "7a8a3c43996cb902ac486f93bedba3a7af044767c0435dc3f3bc7e939969c009",
+  }),
+  Object.freeze({
+    migrationName: "000207_gitlab_repository_retirement",
+    checksum:
+      "26cb39109766c934afcec774deafa5d5c1b06297ab8731d6eac0fea6d37e638e",
+  }),
+  Object.freeze({
+    migrationName: "000206_gitlab_admitted_publication_pause",
+    checksum:
+      "190ce8dd7a70998461f776bf9bc6728e6e81f692f6118ced5c07c881166ff34c",
+  }),
+  Object.freeze({
+    migrationName: "000205_gitlab_review_evidence",
+    checksum:
+      "e047e8f77cb45ee2471fceda0ea8247ae3ae95e1119c90646e39341d5efba1cb",
+  }),
+  Object.freeze({
+    migrationName: "000204_gitlab_automatic_app_registration",
+    checksum:
+      "e1f698f12b3693591250c6a513c26050ca925be750b79c83647e71e256e19cf1",
+  }),
   Object.freeze({
     migrationName: "000203_gitlab_managed_branch_runner_tag",
     checksum:

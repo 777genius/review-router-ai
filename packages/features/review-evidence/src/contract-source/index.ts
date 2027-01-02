@@ -3,6 +3,8 @@ import {
   ProviderRequestMessageRole,
   providerInvocationIdentityDomain,
   providerInvocationManifestV1CanonicalizerDescriptor,
+  providerInvocationManifestV2CanonicalizerDescriptor,
+  providerInvocationManifestV3CanonicalizerDescriptor,
   providerInvocationManifestDomain,
   providerInvocationManifestVersion,
   providerRequestEnvelopeVersion,
@@ -52,8 +54,14 @@ export const reviewEvidenceActionContractFragment = Object.freeze({
   ]),
   publishedExtensionCanonicalizers: Object.freeze([
     prDescriptionInvocationManifestV1CanonicalizerDescriptor,
+    providerInvocationManifestV2CanonicalizerDescriptor,
+    providerInvocationManifestV3CanonicalizerDescriptor,
   ]),
   publishedEnums: Object.freeze([
+    Object.freeze({
+      typeName: "RelatedTargetEvidenceReadbackStatus",
+      values: Object.freeze(["accepted"]),
+    }),
     Object.freeze({
       typeName: "ReviewEvidenceLookupResultStatus",
       values: Object.freeze(["hit", "shadow", "miss", "replay_required"]),
@@ -64,6 +72,49 @@ export const reviewEvidenceActionContractFragment = Object.freeze({
     }),
   ]),
   operations: Object.freeze([
+    Object.freeze({
+      operationId: "review_related_target_evidence_readback_v1",
+      requestTypeName: "ReviewRelatedTargetEvidenceReadbackV1Request",
+      resultTypeName: "ReviewRelatedTargetEvidenceReadbackV1Result",
+      callerAuthority: "run_authorization",
+      mutability: "read",
+      naturalIdempotencyPreimage: Object.freeze([
+        "execution_id",
+        "work_slot_id",
+        "provider_invocation_key",
+      ]),
+      semanticRetryClass: "read_only",
+      requestFields: Object.freeze([
+        Object.freeze({ name: "executionId", type: "identifier" }),
+        Object.freeze({ name: "workSlotId", type: "identifier" }),
+        Object.freeze({ name: "planHash", type: "hash" }),
+        Object.freeze({
+          name: "manifestCanonicalJson",
+          type: "canonical_json",
+        }),
+        Object.freeze({ name: "manifestKey", type: "hash" }),
+        Object.freeze({ name: "providerInvocationKey", type: "hash" }),
+        Object.freeze({ name: "providerVoteIdentityHash", type: "hash" }),
+      ]),
+      resultStatusEnum: "RelatedTargetEvidenceReadbackStatus",
+      resultFields: Object.freeze([
+        Object.freeze({ name: "observationRefId", type: "identifier" }),
+        Object.freeze({ name: "observationId", type: "identifier" }),
+        Object.freeze({ name: "payloadHash", type: "hash" }),
+        Object.freeze({ name: "payloadCanonicalJson", type: "canonical_json" }),
+        Object.freeze({ name: "byteCount", type: "positive_integer" }),
+        Object.freeze({ name: "findingCount", type: "non_negative_integer" }),
+        Object.freeze({ name: "actualModel", type: "string" }),
+        Object.freeze({ name: "qualityFlags", type: "identifier_array" }),
+        Object.freeze({
+          name: "transportAttemptCount",
+          type: "positive_integer",
+        }),
+        Object.freeze({ name: "eligibilityPolicyVersion", type: "identifier" }),
+        Object.freeze({ name: "contextHash", type: "hash" }),
+        Object.freeze({ name: "canonicalContext", type: "canonical_json" }),
+      ]),
+    }),
     Object.freeze({
       operationId: "review_evidence_lookup",
       requestTypeName: "ReviewEvidenceLookupRequest",
@@ -203,6 +254,16 @@ export const reviewEvidenceActionContractFragment = Object.freeze({
         }),
         Object.freeze({ name: "payloadCanonicalJson", type: "canonical_json" }),
         Object.freeze({ name: "payloadHash", type: "hash" }),
+        Object.freeze({
+          name: "relatedTargetContextHash",
+          type: "hash",
+          optional: true,
+        }),
+        Object.freeze({
+          name: "relatedTargetComparisons",
+          type: "related_target_matrix",
+          optional: true,
+        }),
         Object.freeze({ name: "qualityFlags", type: "identifier_array" }),
         Object.freeze({
           name: "transportAttemptCount",

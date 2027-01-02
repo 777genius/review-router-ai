@@ -56,21 +56,24 @@ export function DashboardEmptyAccessState({
               {copy.actionLabel}
             </LinkButton>
           ) : null}
-          {copy.reconnect ? (
+          {copy.githubConsentLabel ? (
             <LinkButton
               href="/account/repositories"
               variant="solid"
               size="lg"
               className="rounded-2xl"
             >
-              <SourceProviderLabel provider="github" label="Reconnect GitHub" />
+              <SourceProviderLabel
+                provider="github"
+                label={copy.githubConsentLabel}
+              />
             </LinkButton>
           ) : null}
           <ConnectSourceDialog
             appInstallUrl={appInstallUrl}
             triggerLabel="Connect source"
             triggerVariant={
-              copy.reconnect || copy.actionUrl ? "outline" : "solid"
+              copy.githubConsentLabel || copy.actionUrl ? "outline" : "solid"
             }
             triggerSize="lg"
             triggerClassName="rounded-2xl"
@@ -167,14 +170,14 @@ export function RepositoryAccessRefreshNotice({
             {copy.actionLabel}
           </LinkButton>
         ) : null}
-        {copy.reconnect ? (
+        {copy.githubConsentLabel ? (
           <LinkButton
             href="/account/repositories"
             variant="solid"
             size="sm"
             className="w-full rounded-xl sm:w-auto"
           >
-            Reconnect GitHub
+            {copy.githubConsentLabel}
           </LinkButton>
         ) : null}
         {copy.canRefresh ? (

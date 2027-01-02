@@ -34,6 +34,10 @@ import {
 import { parseReviewRunGatewayExecutionBinding } from "../../application/ports/review-run-gateway-execution-binding-port";
 import type { ReviewRunAuthorization } from "../../domain/review-run-authorization";
 import { canonicalJson } from "../../domain/review-run-control-types";
+import {
+  findReviewRunV4DispatchRoute,
+  parseReviewRunRuntimeSnapshot,
+} from "../../domain/review-run-runtime-snapshot";
 import { reviewRunAuthorizationToDomain } from "./prisma-review-run-control-mappers";
 
 type ManifestFacts = Readonly<{
@@ -45,18 +49,25 @@ type ManifestFacts = Readonly<{
   workSlotId: string;
 }>;
 type DispatchDependencies = Readonly<{
+  /** Internal server rollout gate; never selected from request input. */
+  findingPairHoldsEnabled?: true;
   validateManifest(
     authorization: ReviewRunAuthorization,
     slot: ManifestFacts,
     manifest: unknown,
     assignmentManifest: unknown,
-    timing: Readonly<{ now: Date; executionDeadlineAt: Date }>,
+    timing: Readonly<{
+      now: Date;
+      executionDeadlineAt: Date;
+      relatedTargetRequired: boolean;
+    }>,
   ): void;
   /** Runs on this transaction before the authorization lock, in the existing
    * selection lock order. Required by production composition. */
   lockSelection(
     transaction: Prisma.TransactionClient,
     authorization: ReviewRunAuthorization,
+    routeIdentityHash?: string,
   ): Promise<boolean>;
 }>;
 
@@ -80,6 +91,7 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         !(await this.dependencies.lockSelection(
           tx,
           reviewRunAuthorizationToDomain(first),
+          input.routeIdentityHash,
         ))
       )
         fail("companion_authorization_denied");
@@ -93,7 +105,10 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         auth.runtimeSnapshotCanonicalJson !== input.runtimeSnapshotCanonicalJson
       )
         fail("companion_authorization_denied");
-      const budget = modelBudget(auth.runtimeSnapshotCanonicalJson);
+      const budget = modelBudget(
+        auth.runtimeSnapshotCanonicalJson,
+        input.routeIdentityHash,
+      );
       const isModelDispatch = input.dispatchVersion === 2;
       if (!!budget !== isModelDispatch) fail("model_dispatch_version_required");
       if (
@@ -134,6 +149,10 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
       const release = await tx.producerRelease.findUnique({
         where: { producerReleaseId: auth.producerReleaseId },
       });
+      const scmIdentity = await tx.scmRepositoryIdentity.findUnique({
+        where: { scmRepositoryIdentityId: auth.scmRepositoryIdentityId },
+        select: { provider: true },
+      });
       const mutation = await tx.reviewMutationAuthority.findUnique({
         where: {
           scmRepositoryIdentityId_laneKind: {
@@ -151,6 +170,7 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         auth.maxExpiresAt <= now ||
         input.ownershipExpiresAt <= now ||
         !release ||
+        !scmIdentity ||
         release.state !== "registered" ||
         !mutation ||
         mutation.mode !== "v2_active" ||
@@ -200,6 +220,23 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         !["planned", "running"].includes(execution.state)
       )
         fail("companion_execution_not_current");
+      const captured = parseReviewRunRuntimeSnapshot(
+        auth.runtimeSnapshotCanonicalJson,
+      );
+      if (
+        captured?.snapshotVersion === 4 &&
+        captured.modelDispatchCapabilities
+      ) {
+        const lane =
+          budget &&
+          findReviewRunV4DispatchRoute(captured, budget.routeIdentityHash);
+        if (
+          !lane ||
+          lane.reviewer.providerVoteIdentityHash !==
+            slot.providerVoteIdentityHash
+        )
+          fail("model_dispatch_profile_mismatch");
+      }
       const role: ReviewRunCompanionRole =
         slot.taskKind === "lifecycle_revalidation"
           ? "lifecycle_verification"
@@ -271,7 +308,13 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         slot,
         manifest,
         execution.assignmentManifestJson,
-        { now, executionDeadlineAt: execution.executionDeadlineAt },
+        {
+          now,
+          executionDeadlineAt: execution.executionDeadlineAt,
+          relatedTargetRequired:
+            scmIdentity.provider === "gitlab" &&
+            release.relatedTargetProfile != null,
+        },
       );
       // Signed POST admission requires current ownership; readback after release
       // uses the separate bearer-authenticated read method.
@@ -383,7 +426,12 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         const reserved = await tx.reviewRunCompanionDispatchV1.count({
           where: { authorizationId: input.authorizationId },
         });
-        if (reserved >= budget.maxRequests)
+        const held = this.dependencies.findingPairHoldsEnabled
+          ? await tx.$queryRaw<
+              readonly { count: bigint }[]
+            >`SELECT COUNT(*) AS "count" FROM "ReviewFindingPairHoldV1" WHERE "authorizationId" = ${input.authorizationId}`
+          : [];
+        if (reserved + Number(held[0]?.count ?? 0n) >= budget.maxRequests)
           fail("model_dispatch_budget_exhausted");
         const uncertain = await tx.reviewRunCompanionDispatchV1.count({
           where: {
@@ -429,7 +477,7 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
             predecessor.nativeEffectState !== "not_dispatched" ||
             !predecessor.forwardedAt ||
             !nativeRetryBindingMatches(
-              auth.gatewayExecutionCanonicalJson,
+              await nativeRetryBindingFor(tx, auth, budget.routeIdentityHash),
               nativeRetryAttestation(predecessor),
               now,
             ) ||
@@ -556,7 +604,10 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
     const auth = await this.prisma.reviewRunAuthorization.findUnique({
       where: { authorizationId },
     });
-    const budget = modelBudget(auth?.runtimeSnapshotCanonicalJson);
+    const budget = modelBudget(
+      auth?.runtimeSnapshotCanonicalJson,
+      row.routeIdentityHash ?? undefined,
+    );
     if (
       !budget ||
       !["account_gateway", "hosted_pool"].includes(budget.transport)
@@ -618,7 +669,10 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
       const auth = await tx.reviewRunAuthorization.findUnique({
         where: { authorizationId: row.authorizationId },
       });
-      const budget = modelBudget(auth?.runtimeSnapshotCanonicalJson);
+      const budget = modelBudget(
+        auth?.runtimeSnapshotCanonicalJson,
+        row.routeIdentityHash ?? undefined,
+      );
       if (!budget) fail("model_dispatch_receipt_scope_missing");
       const native = ["account_gateway", "hosted_pool"].includes(
         budget.transport,
@@ -755,7 +809,11 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         !clock ||
         clock.now >= authority.notAfter ||
         !nativeRetryBindingMatches(
-          auth?.gatewayExecutionCanonicalJson,
+          await nativeRetryBindingFor(
+            tx,
+            auth,
+            row.routeIdentityHash ?? undefined,
+          ),
           captured,
           clock.now,
         )
@@ -814,6 +872,7 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
       !(await this.dependencies.lockSelection(
         tx,
         reviewRunAuthorizationToDomain(first),
+        row.routeIdentityHash ?? undefined,
       ))
     )
       return false;
@@ -859,7 +918,10 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
         },
       },
     });
-    const budget = modelBudget(auth?.runtimeSnapshotCanonicalJson);
+    const budget = modelBudget(
+      auth?.runtimeSnapshotCanonicalJson,
+      row.routeIdentityHash ?? undefined,
+    );
     const clockReadStartedAt = performance.now();
     const [clock] = await tx.$queryRaw<
       readonly { now: Date }[]
@@ -915,10 +977,28 @@ export class PrismaReviewRunCompanionDispatchRepository implements ReviewRunComp
       slot.activeLeaseId !== row.leaseId
     )
       return false;
+    const captured = parseReviewRunRuntimeSnapshot(
+      auth.runtimeSnapshotCanonicalJson,
+    );
+    if (captured?.snapshotVersion === 4 && captured.modelDispatchCapabilities) {
+      const lane = findReviewRunV4DispatchRoute(
+        captured,
+        budget.routeIdentityHash,
+      );
+      if (
+        !lane ||
+        lane.reviewer.providerVoteIdentityHash !== slot.providerVoteIdentityHash
+      )
+        return false;
+    }
     const proof = nativeRetryAttestation(row);
     let bindingDeadline = Number.POSITIVE_INFINITY;
     if (row.nativeRetryProofJson !== null) {
-      const binding = auth.gatewayExecutionCanonicalJson;
+      const binding = await nativeRetryBindingFor(
+        tx,
+        auth,
+        budget.routeIdentityHash,
+      );
       if (!binding || !nativeRetryBindingMatches(binding, proof, clock.now))
         return false;
       bindingDeadline = Date.parse(
@@ -1004,9 +1084,36 @@ function toDispatch(
 
 function modelBudget(
   snapshot: string | null | undefined,
+  routeIdentityHash?: string,
 ): ReviewModelDispatchCapability | undefined {
   if (!snapshot) return undefined;
   const raw: unknown = JSON.parse(snapshot);
+  // V6/V7 require the allocation ledger; neither may fall through to the
+  // legacy unmetered V1 companion path while that ledger is unavailable.
+  if (
+    raw &&
+    typeof raw === "object" &&
+    [6, 7].includes(Reflect.get(raw, "snapshotVersion"))
+  )
+    fail("gateway_v6_dispatch_unavailable");
+  if (
+    raw &&
+    typeof raw === "object" &&
+    Reflect.get(raw, "snapshotVersion") === 4
+  ) {
+    const parsed = parseReviewRunRuntimeSnapshot(snapshot);
+    if (
+      !parsed ||
+      parsed.snapshotVersion !== 4 ||
+      !parsed.modelDispatchCapabilities
+    )
+      return undefined;
+    const lane =
+      routeIdentityHash &&
+      findReviewRunV4DispatchRoute(parsed, routeIdentityHash);
+    if (!lane) fail("model_dispatch_profile_mismatch");
+    return lane.capability;
+  }
   if (
     !raw ||
     typeof raw !== "object" ||
@@ -1074,6 +1181,42 @@ function nativeRetryAttestation(row: ReviewRunCompanionDispatchV1) {
   const proof = parseNativeRetryAttestation(row.nativeRetryProofJson);
   return proof?.requestRef === row.nativeRequestRef ? proof : undefined;
 }
+/** V4 owns native execution bindings per allocation, not on the parent row. */
+async function nativeRetryBindingFor(
+  tx: Prisma.TransactionClient,
+  authorization: Readonly<{
+    authorizationId: string;
+    runtimeSnapshotCanonicalJson: string | null;
+    gatewayExecutionCanonicalJson: string | null;
+  }> | null,
+  routeIdentityHash?: string,
+): Promise<string | null> {
+  if (!authorization) return null;
+  const snapshot = parseReviewRunRuntimeSnapshot(
+    authorization.runtimeSnapshotCanonicalJson,
+  );
+  if (!snapshot || snapshot.snapshotVersion !== 4)
+    return authorization.gatewayExecutionCanonicalJson;
+  const lane =
+    routeIdentityHash &&
+    findReviewRunV4DispatchRoute(snapshot, routeIdentityHash);
+  if (!lane) return null;
+  const rows = await tx.$queryRaw<
+    readonly {
+      gatewayExecutionCanonicalJson: string;
+      cleanupCompletedAt: Date | null;
+    }[]
+  >`
+    SELECT "gatewayExecutionCanonicalJson", "cleanupCompletedAt"
+    FROM "ReviewRunGatewayAllocationExecution"
+    WHERE "authorizationId" = ${authorization.authorizationId}
+      AND "allocationId" = ${lane.reviewer.transport.allocationId}
+    FOR SHARE`;
+  return rows.length === 1 && rows[0]!.cleanupCompletedAt === null
+    ? rows[0]!.gatewayExecutionCanonicalJson
+    : null;
+}
+
 function nativeRetryBindingMatches(
   binding: string | null | undefined,
   proof: ReviewRunNativeRetryAttestation | undefined,

@@ -1,0 +1,140 @@
+{
+  "capability": {
+    "extensionId": "finding-pair-verification.v1",
+    "version": 1,
+    "descriptorDigest": "sha256:ff8eec6a34a79c31558c559298f772582669a74aa6879b1a3defc726885d850d",
+    "executor": "rr_bounded_finding_pair_verifier.v1",
+    "providerIndex": 0,
+    "providerKind": "ocr",
+    "providerVoteIdentityHash": "ab274474a6aa82c100dddca63977facb556f66f489fb558c044a456f9ba919ce",
+    "model": "fixture-model",
+    "modelTransport": "account_gateway",
+    "protocol": "openai-responses",
+    "routeIdentityHash": "8a84e406c08ac9594f47222406598f7598e15c55f8044b04813e28c9dee70976",
+    "maxDispatches": 1,
+    "attemptBudget": 1,
+    "maxPairs": 8,
+    "maxPromptBytes": 98304,
+    "maxResponseBytes": 32768,
+    "maxOutputTokens": 4096,
+    "deadlineMs": 60000,
+    "promptVersion": "finding-pair-verification-prompt.v1",
+    "outputSchemaDigest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+    "policyDigest": "823412d1eacb67956220e532959f0104603057c88704863ca38e7cd188fda812"
+  },
+  "capabilityHash": "775772eb21f5afea5b05c5c86be5634ff96b064c9fc3057e537dc40d65fb639f",
+  "knownWorkSlotIds": ["slot-discovery", "slot-lifecycle", "slot-pair"],
+  "manifest": {
+    "manifestVersion": 3,
+    "assignments": [
+      {
+        "workSlotId": "slot-discovery",
+        "paths": ["src/a.ts"]
+      },
+      {
+        "workSlotId": "slot-lifecycle",
+        "paths": []
+      },
+      {
+        "workSlotId": "slot-pair",
+        "paths": []
+      }
+    ],
+    "eligiblePaths": ["src/a.ts"],
+    "uncoveredPaths": [],
+    "excludedPaths": [],
+    "lifecyclePlan": {
+      "version": 1,
+      "capabilityHash": "d0d4288a3f34f290dd2843bb16bb6a77c3e048e4d730a3e3b69bc2261c907a6c",
+      "descriptorDigest": "sha256:068a77618edf8b48322ff7e758a504c65b44612ae8b863da73a791ad4c242094",
+      "policyDigest": "88087bff969375ca3c861617544da785087013f3702a87e05e18c3d4d31affaa",
+      "inventoryHash": "b11a85b296a90afc460430434a504e7acb04b064575b7277724688af0e59d189",
+      "inventoryCount": 1,
+      "dispositionCounts": {
+        "eligible": 1,
+        "manual": 0,
+        "unsupported": 0,
+        "capped": 0,
+        "unavailable": 0,
+        "resolved": 0
+      },
+      "participantRoster": [
+        {
+          "providerVoteIdentityHash": "ab274474a6aa82c100dddca63977facb556f66f489fb558c044a456f9ba919ce"
+        }
+      ],
+      "targets": [
+        {
+          "targetId": "target-1",
+          "threadId": "thread-1",
+          "fingerprint": "rrl_ffffffffffffffffffffffffffffffff",
+          "parentId": "parent-1",
+          "parentCreatedAt": "2026-10-20T00:00:00.000Z",
+          "parentUpdatedAt": "2026-10-20T00:00:00.000Z",
+          "parentBodyHash": "e47125968b3b71049fbc4802d1e40a71ea1359decfabacf70b34588037d4ff0c",
+          "claimHash": "dd1b3c312cf7d816130354452e9629ce39355b0c534129dd26a08cd9a4502ede",
+          "commentStateHash": "2b4244fb2663714ee7241914de64ede5288e4cb2921611e2a41193f11de11922",
+          "ledgerWatermark": "0",
+          "originalPath": "src/a.ts",
+          "currentPath": null,
+          "originalLine": 1,
+          "currentLine": null,
+          "severity": "major",
+          "resolutionHistory": {
+            "historyCut": "2026-10-19T00:00:00.000Z",
+            "guardVersion": "0",
+            "state": "before_cut_unobserved"
+          }
+        }
+      ],
+      "assignments": [
+        {
+          "workSlotId": "slot-lifecycle",
+          "packetHash": "7426afc489d0eef99a0b438def226ad139f752350c25cf2c04900281afbb79e0",
+          "targetIds": ["target-1"],
+          "lifecycleTargetSetHash": "60cc985b72db678ef5854d33b16d22036e7407b3a6c5e9330f7dd20f21ee8d52",
+          "liveLifecycleStateHash": "4ba69735ca53765ed6a709edb56c6ea236b7193a3b29a6b390c346f0f4340e4e"
+        }
+      ]
+    },
+    "pairPlan": {
+      "version": 1,
+      "capabilityHash": "775772eb21f5afea5b05c5c86be5634ff96b064c9fc3057e537dc40d65fb639f",
+      "descriptorDigest": "sha256:ff8eec6a34a79c31558c559298f772582669a74aa6879b1a3defc726885d850d",
+      "policyDigest": "823412d1eacb67956220e532959f0104603057c88704863ca38e7cd188fda812",
+      "outputSchemaDigest": "e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a",
+      "inventoryHash": "b11a85b296a90afc460430434a504e7acb04b064575b7277724688af0e59d189",
+      "liveLifecycleStateHash": "4ba69735ca53765ed6a709edb56c6ea236b7193a3b29a6b390c346f0f4340e4e",
+      "targets": [
+        {
+          "targetId": "target-1",
+          "threadId": "thread-1",
+          "fingerprint": "rrl_ffffffffffffffffffffffffffffffff",
+          "parentId": "parent-1",
+          "parentCreatedAt": "2026-10-20T00:00:00.000Z",
+          "parentUpdatedAt": "2026-10-20T00:00:00.000Z",
+          "parentBodyHash": "e47125968b3b71049fbc4802d1e40a71ea1359decfabacf70b34588037d4ff0c",
+          "claimHash": "dd1b3c312cf7d816130354452e9629ce39355b0c534129dd26a08cd9a4502ede",
+          "commentStateHash": "2b4244fb2663714ee7241914de64ede5288e4cb2921611e2a41193f11de11922",
+          "ledgerWatermark": "0",
+          "originalPath": "src/a.ts",
+          "currentPath": null,
+          "originalLine": 1,
+          "currentLine": null,
+          "severity": "major",
+          "resolutionHistory": {
+            "historyCut": "2026-10-19T00:00:00.000Z",
+            "guardVersion": "0",
+            "state": "before_cut_unobserved"
+          }
+        }
+      ],
+      "assignment": {
+        "workSlotId": "slot-pair",
+        "targetIds": ["target-1"]
+      }
+    }
+  },
+  "canonicalJson": "{\"assignments\":[{\"paths\":[\"src/a.ts\"],\"workSlotId\":\"slot-discovery\"},{\"paths\":[],\"workSlotId\":\"slot-lifecycle\"},{\"paths\":[],\"workSlotId\":\"slot-pair\"}],\"eligiblePaths\":[\"src/a.ts\"],\"excludedPaths\":[],\"lifecyclePlan\":{\"assignments\":[{\"lifecycleTargetSetHash\":\"60cc985b72db678ef5854d33b16d22036e7407b3a6c5e9330f7dd20f21ee8d52\",\"liveLifecycleStateHash\":\"4ba69735ca53765ed6a709edb56c6ea236b7193a3b29a6b390c346f0f4340e4e\",\"packetHash\":\"7426afc489d0eef99a0b438def226ad139f752350c25cf2c04900281afbb79e0\",\"targetIds\":[\"target-1\"],\"workSlotId\":\"slot-lifecycle\"}],\"capabilityHash\":\"d0d4288a3f34f290dd2843bb16bb6a77c3e048e4d730a3e3b69bc2261c907a6c\",\"descriptorDigest\":\"sha256:068a77618edf8b48322ff7e758a504c65b44612ae8b863da73a791ad4c242094\",\"dispositionCounts\":{\"capped\":0,\"eligible\":1,\"manual\":0,\"resolved\":0,\"unavailable\":0,\"unsupported\":0},\"inventoryCount\":1,\"inventoryHash\":\"b11a85b296a90afc460430434a504e7acb04b064575b7277724688af0e59d189\",\"participantRoster\":[{\"providerVoteIdentityHash\":\"ab274474a6aa82c100dddca63977facb556f66f489fb558c044a456f9ba919ce\"}],\"policyDigest\":\"88087bff969375ca3c861617544da785087013f3702a87e05e18c3d4d31affaa\",\"targets\":[{\"claimHash\":\"dd1b3c312cf7d816130354452e9629ce39355b0c534129dd26a08cd9a4502ede\",\"commentStateHash\":\"2b4244fb2663714ee7241914de64ede5288e4cb2921611e2a41193f11de11922\",\"currentLine\":null,\"currentPath\":null,\"fingerprint\":\"rrl_ffffffffffffffffffffffffffffffff\",\"ledgerWatermark\":\"0\",\"originalLine\":1,\"originalPath\":\"src/a.ts\",\"parentBodyHash\":\"e47125968b3b71049fbc4802d1e40a71ea1359decfabacf70b34588037d4ff0c\",\"parentCreatedAt\":\"2026-10-20T00:00:00.000Z\",\"parentId\":\"parent-1\",\"parentUpdatedAt\":\"2026-10-20T00:00:00.000Z\",\"resolutionHistory\":{\"guardVersion\":\"0\",\"historyCut\":\"2026-10-19T00:00:00.000Z\",\"state\":\"before_cut_unobserved\"},\"severity\":\"major\",\"targetId\":\"target-1\",\"threadId\":\"thread-1\"}],\"version\":1},\"manifestVersion\":3,\"pairPlan\":{\"assignment\":{\"targetIds\":[\"target-1\"],\"workSlotId\":\"slot-pair\"},\"capabilityHash\":\"775772eb21f5afea5b05c5c86be5634ff96b064c9fc3057e537dc40d65fb639f\",\"descriptorDigest\":\"sha256:ff8eec6a34a79c31558c559298f772582669a74aa6879b1a3defc726885d850d\",\"inventoryHash\":\"b11a85b296a90afc460430434a504e7acb04b064575b7277724688af0e59d189\",\"liveLifecycleStateHash\":\"4ba69735ca53765ed6a709edb56c6ea236b7193a3b29a6b390c346f0f4340e4e\",\"outputSchemaDigest\":\"e0ee8bb50685e05fa0f47ed04203ae953fdfd055f5bd2892ea186504254f8c3a\",\"policyDigest\":\"823412d1eacb67956220e532959f0104603057c88704863ca38e7cd188fda812\",\"targets\":[{\"claimHash\":\"dd1b3c312cf7d816130354452e9629ce39355b0c534129dd26a08cd9a4502ede\",\"commentStateHash\":\"2b4244fb2663714ee7241914de64ede5288e4cb2921611e2a41193f11de11922\",\"currentLine\":null,\"currentPath\":null,\"fingerprint\":\"rrl_ffffffffffffffffffffffffffffffff\",\"ledgerWatermark\":\"0\",\"originalLine\":1,\"originalPath\":\"src/a.ts\",\"parentBodyHash\":\"e47125968b3b71049fbc4802d1e40a71ea1359decfabacf70b34588037d4ff0c\",\"parentCreatedAt\":\"2026-10-20T00:00:00.000Z\",\"parentId\":\"parent-1\",\"parentUpdatedAt\":\"2026-10-20T00:00:00.000Z\",\"resolutionHistory\":{\"guardVersion\":\"0\",\"historyCut\":\"2026-10-19T00:00:00.000Z\",\"state\":\"before_cut_unobserved\"},\"severity\":\"major\",\"targetId\":\"target-1\",\"threadId\":\"thread-1\"}],\"version\":1},\"uncoveredPaths\":[]}",
+  "manifestHash": "b3b7707a3ca7fd49b0b98920c0ce689104c8177eae3d4b7d96080260b45b57a2"
+}

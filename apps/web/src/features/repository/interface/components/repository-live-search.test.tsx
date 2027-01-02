@@ -46,34 +46,29 @@ afterEach(() => {
 });
 
 describe("RepositoryLiveSearch", () => {
-  it("combines source, setup and search filters and restores them from history", () => {
+  it("combines setup and search filters and restores them from history", () => {
     const gitlab = {
       ...index[1]!,
       provider: "gitlab" as const,
       state: "ready" as const,
     };
     renderFixture({ searchIndex: [index[0]!, gitlab], selectedId: "repo_1" });
-    selectOption("Repository source", "GitLab");
     selectOption("Repository filter", "Ready");
     search("project-2");
     expect(rowIds()).toEqual(["repo_2"]);
-    expect(window.location.search).toContain("provider=gitlab");
     expect(window.location.search).toContain("setup=ready");
     act(() => {
       window.history.pushState(
         {},
         "",
-        "/dashboard?workspace=workspace_1&section=repositories&provider=github",
+        "/dashboard?workspace=workspace_1&section=repositories&q=project-1",
       );
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     expect(rowIds()).toEqual(["repo_1"]);
-    expect(
-      screen.getByRole("combobox", { name: "Repository source" }).textContent,
-    ).toContain("GitHub");
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(rowIds()).toEqual(["repo_1", "repo_2"]);
-    expect(window.location.search).not.toContain("provider=");
+    expect(window.location.search).not.toContain("setup=");
   });
   it("filters GitLab repositories awaiting review verification", () => {
     const gitlab = {
@@ -309,7 +304,14 @@ describe("RepositoryLiveSearch", () => {
     };
     const gitlab = { ...github, id: "gitlab_1", provider: "gitlab" as const };
     renderFixture({ searchIndex: [github, gitlab], richIds: [] });
-    selectOption("Repository source", "GitLab");
+    act(() => {
+      window.history.replaceState(
+        {},
+        "",
+        "/dashboard?workspace=workspace_1&section=repositories&provider=gitlab",
+      );
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
     fireEvent.click(
       screen.getByRole("button", {
         name: "Open setup/settings for team/shared",

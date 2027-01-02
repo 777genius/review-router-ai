@@ -21,7 +21,13 @@ export const reviewExecutionsContractDescriptor = Object.freeze({
   contractVersion: 1,
   fencingTokenWireType: "unsigned_decimal_string",
   providerKinds: Object.freeze(Object.values(ReviewExecutionProviderKind)),
-  taskKinds: Object.freeze(Object.values(ReviewTaskKind)),
+  // Public V2 is frozen; pair is available only to a separately negotiated
+  // staged V3 path and must not alter the legacy descriptor bytes.
+  taskKinds: Object.freeze([
+    ReviewTaskKind.FindingDiscovery,
+    ReviewTaskKind.LifecycleRevalidation,
+    ReviewTaskKind.PrDescription,
+  ]),
   executionStates: Object.freeze(Object.values(ReviewExecutionState)),
   workSlotStates: Object.freeze(Object.values(ReviewWorkSlotState)),
   leasePurposes: Object.freeze(Object.values(ReviewInvocationLeasePurpose)),
@@ -45,6 +51,10 @@ export const reviewExecutionsActionContractFragment = Object.freeze({
   fragmentVersion: 1,
   boundedContext: "review_executions",
   publishedEnums: Object.freeze([
+    Object.freeze({
+      typeName: "RelatedTargetContextIssueStatus",
+      values: Object.freeze(["issued"]),
+    }),
     Object.freeze({
       typeName: "ReviewExecutionRestoreResultStatus",
       values: Object.freeze(["found", "missing", "not_restorable"]),
@@ -97,6 +107,34 @@ export const reviewExecutionsActionContractFragment = Object.freeze({
     }),
   ]),
   operations: Object.freeze([
+    Object.freeze({
+      operationId: "review_related_target_context_issue_v1",
+      requestTypeName: "ReviewRelatedTargetContextIssueV1Request",
+      resultTypeName: "ReviewRelatedTargetContextIssueV1Result",
+      callerAuthority: "run_authorization",
+      mutability: "read",
+      naturalIdempotencyPreimage: Object.freeze([
+        "authorization_id",
+        "execution_id",
+        "work_slot_id",
+      ]),
+      semanticRetryClass: "read_only",
+      requestFields: Object.freeze([
+        Object.freeze({ name: "executionId", type: "identifier" }),
+        Object.freeze({ name: "workSlotId", type: "identifier" }),
+      ]),
+      resultStatusEnum: "RelatedTargetContextIssueStatus",
+      resultFields: Object.freeze([
+        Object.freeze({ name: "executionId", type: "identifier" }),
+        Object.freeze({ name: "workSlotId", type: "identifier" }),
+        Object.freeze({ name: "reviewedHeadSha", type: "git_oid" }),
+        Object.freeze({ name: "reviewRevisionHash", type: "hash" }),
+        Object.freeze({ name: "assignmentHash", type: "hash" }),
+        Object.freeze({ name: "contextCanonicalJson", type: "canonical_json" }),
+        Object.freeze({ name: "contextHash", type: "hash" }),
+        Object.freeze({ name: "targetsCanonicalJson", type: "canonical_json" }),
+      ]),
+    }),
     Object.freeze({
       operationId: "review_execution_restore",
       requestTypeName: "ReviewExecutionRestoreRequest",
@@ -378,6 +416,16 @@ export const reviewExecutionsActionContractFragment = Object.freeze({
           Object.freeze({
             name: "manifestCanonicalJson",
             type: "canonical_json",
+          }),
+          Object.freeze({
+            name: "relatedTargetSemanticPreimage",
+            type: "canonical_json",
+            optional: true,
+          }),
+          Object.freeze({
+            name: "relatedTargetRuleText",
+            type: "related_target_rule_text",
+            optional: true,
           }),
           Object.freeze({ name: "manifestKey", type: "hash" }),
           Object.freeze({ name: "providerVoteIdentityHash", type: "hash" }),

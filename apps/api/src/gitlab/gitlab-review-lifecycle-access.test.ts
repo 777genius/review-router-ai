@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
 import { createGitLabReviewLifecycleAccess } from "./gitlab-review-lifecycle-access";
@@ -103,6 +104,58 @@ describe("GitLab protected review lifecycle access", () => {
       await app.close();
     }
   });
+  it("normalizes the authenticated server DTO with canonical GitLab golden bytes", async () => {
+    const golden = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../../packages/shared/src/tests/fixtures/review-gitlab-lifecycle-inventory-v1.golden.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    const row = golden.cases.find(
+      (item: { name: string }) => item.name === "stale",
+    );
+    const source = row.input.targets[0];
+    const f = fixture();
+    f.resolve.mockResolvedValue({
+      status: "valid",
+      authorization: { ...auth, headSha: golden.head },
+    });
+    f.readInventory.mockResolvedValue({
+      status: "available",
+      reviewedHeadSha: golden.head,
+      commandLedgerWatermark: 0n,
+      targets: [
+        {
+          ...source,
+          parentCreatedAt: new Date(source.parentCreatedAt),
+          lastRelevantChangeAt: new Date(source.parentUpdatedAt),
+        },
+      ],
+      observations: [source],
+    });
+    const result = await f.service.issueNormalized(
+      "run-token",
+      new AbortController().signal,
+    );
+    expect(result.state).toEqual(row.expectedState);
+    expect(result.canonicalJson).toBe(row.expectedCanonicalJson);
+    expect(result.lifecycleStateHash).toBe(row.expectedSha256);
+    expect(f.confirm).toHaveBeenCalledTimes(2);
+    expect(f.resolve).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not read the SCM inventory for a denied normalized request", async () => {
+    const f = fixture();
+    f.resolve.mockResolvedValue({ status: "revoked" });
+    await expect(
+      f.service.issueNormalized("run-token", new AbortController().signal),
+    ).rejects.toThrow("gitlab_review_lifecycle_unavailable");
+    expect(f.readInventory).not.toHaveBeenCalled();
+  });
+
   it("withholds inventory when the revision or run authority changes", async () => {
     const f = fixture();
     f.readInventory.mockResolvedValueOnce({

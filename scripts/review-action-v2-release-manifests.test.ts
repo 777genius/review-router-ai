@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { reviewerPlanDescriptorDigest } from "../packages/shared/src/review-reviewer-plan";
+import { relatedTargetContextExtensionV1 } from "../packages/protocol-review-action-v2/src/generated/provider-invocation-manifest-v2";
 import {
   assertFullCommitSha,
   buildHandoffManifest,
@@ -145,6 +146,132 @@ describe("review Action v2 release manifests", () => {
         "prDescriptionProfile",
       ),
     ).toBe(false);
+  });
+
+  it("validates the related-target profile without discarding PR description approval", () => {
+    const pr = {
+      extensionId: "pr-description.v1",
+      canonicalizerDigest: "a".repeat(64),
+    };
+    const related = {
+      extensionId: "related-target-context.v1",
+      canonicalizerDigest: "b".repeat(64),
+    };
+    const generated = JSON.parse(fixture("contract-source/manifest.json"));
+    const parsed = parseProtocolGenerationManifest(
+      JSON.stringify({
+        ...generated,
+        auxiliaryExtensions: [pr, related],
+      }),
+    );
+    expect(parsed.prDescriptionProfile).toEqual(pr);
+    expect(parsed.relatedTargetProfile).toEqual(related);
+    const codex = {
+      extensionId: "related-target-codex-context.v1",
+      canonicalizerDigest: "c".repeat(64),
+    };
+    expect(
+      parseProtocolGenerationManifest(
+        JSON.stringify({
+          ...generated,
+          auxiliaryExtensions: [pr, related, codex],
+        }),
+      ).relatedTargetCodexProfile,
+    ).toEqual(codex);
+    expect(
+      parseProtocolGenerationManifest(
+        JSON.stringify({
+          ...generated,
+          auxiliaryExtensions: [codex],
+        }),
+      ).relatedTargetCodexProfile,
+    ).toEqual(codex);
+    for (const auxiliaryExtensions of [
+      [related, related],
+      [pr, related, codex, codex],
+      [codex, codex],
+      [pr, { ...related, canonicalizerDigest: "invalid" }],
+      [pr, { ...related, extra: true }],
+      [pr, { ...related, extensionId: "unknown.v1" }],
+    ]) {
+      expect(() =>
+        parseProtocolGenerationManifest(
+          JSON.stringify({
+            ...generated,
+            auxiliaryExtensions,
+          }),
+        ),
+      ).toThrow();
+    }
+  });
+
+  it("binds related-target release identity to generated contract and approved OCR binary", () => {
+    const prior = parseHandoffManifest(fixture("expected-handoff.json"));
+    const handoff = {
+      ...prior,
+      generatedFileDigests: {
+        ...prior.generatedFileDigests,
+        "provider-invocation-manifest-v2.ts": "a".repeat(64),
+        "review-ocr-related-context-rule.ts": "b".repeat(64),
+        "schemas/review_related_target_context_issue_v1.schema.json":
+          "c".repeat(64),
+        "schemas/review_related_target_evidence_readback_v1.schema.json":
+          "d".repeat(64),
+      },
+    };
+    const relatedTargetProfile = {
+      ...relatedTargetContextExtensionV1,
+      binarySha256: "d".repeat(64),
+    };
+    const agentProfiles = [
+      {
+        profileRef: "ocr-test",
+        agentKind: "ocr",
+        binarySha256: "d".repeat(64),
+        packageVersion: "1.2.3",
+        modelTransports: ["account_gateway"],
+        contextGateway: false,
+        cancellation: true,
+      },
+    ];
+    const input = {
+      handoffManifest: handoff,
+      handoffManifestDigest: sha256Digest(canonicalJson(handoff)),
+      actionCommitSha: "d".repeat(40),
+      runtimeEntrypointPath: "dist/index.js",
+      runtimeEntrypointDigest: "e".repeat(64),
+      contextGatewayReleaseMetadata: investigationGatewayMetadata(),
+      agentProfiles,
+      relatedTargetProfile,
+    };
+    const release = buildReleaseManifest(input);
+    expect(
+      parseReleaseManifest(canonicalJson(release)).relatedTargetProfile,
+    ).toEqual(relatedTargetProfile);
+    expect(
+      buildReleaseRegistrationCandidateFields(release).relatedTargetProfile,
+    ).toEqual(relatedTargetProfile);
+    expect(() =>
+      buildReleaseManifest({
+        ...input,
+        relatedTargetProfile: {
+          ...relatedTargetProfile,
+          binarySha256: "e".repeat(64),
+        },
+      }),
+    ).toThrow("related_target_release_binary_not_attested");
+    expect(() =>
+      buildReleaseManifest({
+        ...input,
+        relatedTargetProfile: {
+          ...relatedTargetProfile,
+          canonicalizerDigest: "0".repeat(64),
+        },
+      }),
+    ).toThrow("related_target_release_profile_invalid");
+    expect(() =>
+      buildReleaseManifest({ ...input, handoffManifest: prior }),
+    ).toThrow("related_target_release_generated_contract_missing");
   });
 
   it("binds optional PR description approval without changing release version or base digests", () => {

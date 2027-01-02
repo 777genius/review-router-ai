@@ -1,5 +1,8 @@
 import {
   parseReviewModelDispatchProfile,
+  findingPairPlanContract,
+  findingPairPlanDescriptorDigest,
+  findingPairRoutePolicyDigestV1,
   type ReviewModelDispatchProfile,
 } from "@reviewrouter/shared";
 import { assertReviewModelDispatchDefaultAgents } from "@reviewrouter/shared/review-model-dispatch-default-agents";
@@ -108,7 +111,227 @@ export function parseProducerPrDescriptionProfile(
   });
 }
 
+export const relatedTargetExtensionIdV1 = "related-target-context.v1";
+
+export type ProducerRelatedTargetProfileV1 = Readonly<{
+  readonly extensionId: typeof relatedTargetExtensionIdV1;
+  readonly canonicalizerDigest: string;
+  readonly binarySha256: string;
+}>;
+export type ProducerRelatedTargetAgentV2 = Readonly<{
+  readonly agentKind: "ocr" | "codex";
+  readonly profileRef: string;
+  readonly binarySha256: string;
+  readonly packageVersion: string;
+  readonly capabilityContract:
+    | "ocr-related-target.v1"
+    | "codex-related-target.v1";
+  readonly capabilityDigest: string;
+  readonly manifestVersion: 2 | 3;
+  readonly manifestExtensionId:
+    | "related-target-context.v1"
+    | "related-target-codex-context.v1";
+  readonly manifestCanonicalizerDigest: string;
+}>;
+export type ProducerRelatedTargetProfileV2 = Readonly<{
+  readonly version: 2;
+  readonly agents: readonly ProducerRelatedTargetAgentV2[];
+}>;
+export type ProducerRelatedTargetProfile =
+  | ProducerRelatedTargetProfileV1
+  | ProducerRelatedTargetProfileV2;
+
+/** Approved extension identity, detached from caller-owned objects. */
+export function parseProducerRelatedTargetProfile(
+  value: unknown,
+): ProducerRelatedTargetProfile {
+  if (
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    "version" in value &&
+    value.version === 2
+  ) {
+    if (
+      Object.keys(value).sort().join(",") !== "agents,version" ||
+      !("agents" in value) ||
+      !Array.isArray(value.agents) ||
+      value.agents.length < 1 ||
+      value.agents.length > 16
+    )
+      invalid("related_target_profile_invalid");
+    let previous = "";
+    const agents = value.agents.map(
+      (candidate: unknown): ProducerRelatedTargetAgentV2 => {
+        if (
+          !candidate ||
+          typeof candidate !== "object" ||
+          Array.isArray(candidate) ||
+          Object.keys(candidate).sort().join(",") !==
+            "agentKind,binarySha256,capabilityContract,capabilityDigest,manifestCanonicalizerDigest,manifestExtensionId,manifestVersion,packageVersion,profileRef"
+        )
+          invalid("related_target_agent_profile_invalid");
+        const row = candidate as Record<string, unknown>;
+        if (
+          (row.agentKind !== "ocr" && row.agentKind !== "codex") ||
+          typeof row.profileRef !== "string" ||
+          !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$/.test(row.profileRef) ||
+          typeof row.binarySha256 !== "string" ||
+          !/^[a-f0-9]{64}$/.test(row.binarySha256) ||
+          typeof row.packageVersion !== "string" ||
+          !/^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$/.test(
+            row.packageVersion,
+          ) ||
+          row.capabilityContract !== `${row.agentKind}-related-target.v1` ||
+          typeof row.capabilityDigest !== "string" ||
+          !/^[a-f0-9]{64}$/.test(row.capabilityDigest) ||
+          row.manifestVersion !== (row.agentKind === "ocr" ? 2 : 3) ||
+          row.manifestExtensionId !==
+            (row.agentKind === "ocr"
+              ? "related-target-context.v1"
+              : "related-target-codex-context.v1") ||
+          typeof row.manifestCanonicalizerDigest !== "string" ||
+          !/^[a-f0-9]{64}$/.test(row.manifestCanonicalizerDigest)
+        )
+          invalid("related_target_agent_profile_invalid");
+        const key = `${row.agentKind}\0${row.profileRef}`;
+        if (key <= previous) invalid("related_target_agents_not_canonical");
+        previous = key;
+        return Object.freeze({
+          agentKind: row.agentKind,
+          profileRef: row.profileRef,
+          binarySha256: row.binarySha256,
+          packageVersion: row.packageVersion,
+          capabilityContract:
+            row.capabilityContract as ProducerRelatedTargetAgentV2["capabilityContract"],
+          capabilityDigest: row.capabilityDigest,
+          manifestVersion: row.agentKind === "ocr" ? 2 : 3,
+          manifestExtensionId:
+            row.agentKind === "ocr"
+              ? "related-target-context.v1"
+              : "related-target-codex-context.v1",
+          manifestCanonicalizerDigest: row.manifestCanonicalizerDigest,
+        });
+      },
+    );
+    return Object.freeze({
+      version: 2 as const,
+      agents: Object.freeze(agents),
+    });
+  }
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.keys(value).length !== 3 ||
+    !Object.hasOwn(value, "extensionId") ||
+    !Object.hasOwn(value, "canonicalizerDigest") ||
+    !Object.hasOwn(value, "binarySha256") ||
+    !("extensionId" in value) ||
+    !("canonicalizerDigest" in value) ||
+    !("binarySha256" in value) ||
+    value.extensionId !== relatedTargetExtensionIdV1 ||
+    typeof value.canonicalizerDigest !== "string" ||
+    typeof value.binarySha256 !== "string"
+  ) {
+    invalid("related_target_profile_invalid");
+  }
+  assertSha256(
+    value.canonicalizerDigest,
+    "related_target_canonicalizer_digest",
+  );
+  assertSha256(value.binarySha256, "related_target_binary_sha256");
+  return Object.freeze({
+    extensionId: relatedTargetExtensionIdV1,
+    canonicalizerDigest: value.canonicalizerDigest,
+    binarySha256: value.binarySha256,
+  });
+}
+
+/** Every V2 capability is pinned to a complete agent profile in the same release. */
+export function assertRelatedTargetProfileAgents(
+  profile: ProducerRelatedTargetProfile,
+  agentProfiles: readonly ReviewAgentProfile[] | null,
+): void {
+  if (!("version" in profile)) {
+    if (
+      !agentProfiles?.some(
+        (agent) =>
+          agent.agentKind === "ocr" &&
+          agent.binarySha256 === profile.binarySha256,
+      )
+    )
+      invalid("related_target_ocr_agent_not_attested");
+    return;
+  }
+  if (
+    !agentProfiles ||
+    profile.agents.some(
+      (entry) =>
+        !agentProfiles.some(
+          (agent) =>
+            agent.agentKind === entry.agentKind &&
+            agent.profileRef === entry.profileRef &&
+            agent.binarySha256 === entry.binarySha256 &&
+            agent.packageVersion === entry.packageVersion,
+        ),
+    )
+  )
+    invalid("related_target_agent_not_attested");
+}
+
 export const lifecycleVerificationExtensionIdV1 = "lifecycle-verification.v1";
+
+/** An attested producer explicitly approves these exact pair semantics.
+ * Apply the DB migration first and update every reader before storing the
+ * route-attested shape: older readers reject its additional keys. */
+export type ProducerFindingPairProfile = Readonly<{
+  extensionId: typeof findingPairPlanContract.extensionId;
+  descriptorDigest: typeof findingPairPlanDescriptorDigest;
+  policyDigest: string;
+  outputSchemaDigest: string;
+  routePolicyVersion?: 1;
+  routePolicyDigest?: typeof findingPairRoutePolicyDigestV1;
+}>;
+export function parseProducerFindingPairProfile(
+  value: unknown,
+): ProducerFindingPairProfile {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    ![
+      "descriptorDigest,extensionId,outputSchemaDigest,policyDigest",
+      "descriptorDigest,extensionId,outputSchemaDigest,policyDigest,routePolicyDigest,routePolicyVersion",
+    ].includes(Object.keys(value).sort().join(","))
+  )
+    invalid("producer_finding_pair_profile_invalid");
+  const profile = value as Record<string, unknown>;
+  if (
+    profile.extensionId !== findingPairPlanContract.extensionId ||
+    profile.descriptorDigest !== findingPairPlanDescriptorDigest ||
+    typeof profile.policyDigest !== "string" ||
+    !/^[a-f0-9]{64}$/.test(profile.policyDigest) ||
+    typeof profile.outputSchemaDigest !== "string" ||
+    !/^[a-f0-9]{64}$/.test(profile.outputSchemaDigest) ||
+    (Object.hasOwn(profile, "routePolicyVersion") &&
+      (profile.routePolicyVersion !== 1 ||
+        profile.routePolicyDigest !== findingPairRoutePolicyDigestV1))
+  )
+    invalid("producer_finding_pair_profile_invalid");
+  return Object.freeze({
+    extensionId: findingPairPlanContract.extensionId,
+    descriptorDigest: findingPairPlanDescriptorDigest,
+    policyDigest: profile.policyDigest,
+    outputSchemaDigest: profile.outputSchemaDigest,
+    ...(Object.hasOwn(profile, "routePolicyVersion")
+      ? {
+          routePolicyVersion: 1 as const,
+          routePolicyDigest: findingPairRoutePolicyDigestV1,
+        }
+      : {}),
+  });
+}
 
 export type ProducerLifecycleVerificationProfile = Readonly<{
   extensionId: typeof lifecycleVerificationExtensionIdV1;
@@ -230,7 +453,9 @@ export type ProducerRelease = {
   readonly reviewInvestigationProfile: ProducerReviewInvestigationProfile | null;
   readonly agentProfiles: readonly ReviewAgentProfile[] | null;
   readonly prDescriptionProfile?: ProducerPrDescriptionProfile | null;
+  readonly relatedTargetProfile?: ProducerRelatedTargetProfile | null;
   readonly lifecycleVerificationProfile?: ProducerLifecycleVerificationProfile | null;
+  readonly findingPairProfile?: ProducerFindingPairProfile | null;
   readonly modelDispatchProfile?: ReviewModelDispatchProfile | null;
   readonly schemaDigest: string;
   readonly capabilityProfile: ReviewCapabilityProfile;
@@ -432,6 +657,12 @@ export function createProducerRelease(
     candidate.agentProfiles == null
       ? null
       : parseReviewAgentProfiles(candidate.agentProfiles);
+  if (candidate.relatedTargetProfile != null) {
+    const profile = parseProducerRelatedTargetProfile(
+      candidate.relatedTargetProfile,
+    );
+    assertRelatedTargetProfileAgents(profile, agentProfiles);
+  }
   const modelDispatchProfile =
     candidate.modelDispatchProfile == null
       ? null
@@ -443,11 +674,25 @@ export function createProducerRelease(
     );
   return {
     ...(modelDispatchProfile ? { modelDispatchProfile } : {}),
+    ...(candidate.findingPairProfile == null
+      ? {}
+      : {
+          findingPairProfile: parseProducerFindingPairProfile(
+            candidate.findingPairProfile,
+          ),
+        }),
     ...(candidate.prDescriptionProfile == null
       ? {}
       : {
           prDescriptionProfile: parseProducerPrDescriptionProfile(
             candidate.prDescriptionProfile,
+          ),
+        }),
+    ...(candidate.relatedTargetProfile == null
+      ? {}
+      : {
+          relatedTargetProfile: parseProducerRelatedTargetProfile(
+            candidate.relatedTargetProfile,
           ),
         }),
     ...(candidate.lifecycleVerificationProfile == null
@@ -515,6 +760,13 @@ export function producerReleaseImmutableKey(
   release: ProducerRelease | ProducerReleaseCandidate,
 ): string {
   return canonicalJson({
+    ...(release.findingPairProfile == null
+      ? {}
+      : {
+          findingPairProfile: parseProducerFindingPairProfile(
+            release.findingPairProfile,
+          ),
+        }),
     ...(release.modelDispatchProfile == null
       ? {}
       : {
@@ -527,6 +779,13 @@ export function producerReleaseImmutableKey(
       : {
           prDescriptionProfile: parseProducerPrDescriptionProfile(
             release.prDescriptionProfile,
+          ),
+        }),
+    ...(release.relatedTargetProfile == null
+      ? {}
+      : {
+          relatedTargetProfile: parseProducerRelatedTargetProfile(
+            release.relatedTargetProfile,
           ),
         }),
     ...(release.lifecycleVerificationProfile == null
@@ -578,6 +837,13 @@ export function cloneProducerRelease(
 ): ProducerRelease {
   return {
     ...release,
+    ...(release.findingPairProfile == null
+      ? {}
+      : {
+          findingPairProfile: parseProducerFindingPairProfile(
+            release.findingPairProfile,
+          ),
+        }),
     ...(release.reviewerPlanProfile !== undefined
       ? {
           reviewerPlanProfile: parseProducerReviewerPlanProfile(
@@ -604,6 +870,13 @@ export function cloneProducerRelease(
       : {
           prDescriptionProfile: parseProducerPrDescriptionProfile(
             release.prDescriptionProfile,
+          ),
+        }),
+    ...(release.relatedTargetProfile == null
+      ? {}
+      : {
+          relatedTargetProfile: parseProducerRelatedTargetProfile(
+            release.relatedTargetProfile,
           ),
         }),
     ...(release.lifecycleVerificationProfile == null

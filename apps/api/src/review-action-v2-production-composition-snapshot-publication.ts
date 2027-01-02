@@ -47,7 +47,7 @@ import {
   hasPendingPrDescriptionContinuation,
   ReviewPublicationTerminalOutcome,
   renderCanonicalReviewPublication,
-  renderCanonicalGitLabReviewPublication,
+  adaptCanonicalGitLabReviewPublication,
   resolveReviewPublicationRenderPolicyVersion,
   resolveCurrentReviewPublicationOperationIdentity,
   reviewPublicationAttemptId,
@@ -1327,16 +1327,11 @@ function publishedEnvelope(input: {
       },
     );
     if (input.provider === "gitlab") {
-      gitlab = renderCanonicalGitLabReviewPublication(
+      gitlab = adaptCanonicalGitLabReviewPublication(
         {
-          coverage,
-          renderPolicyVersion: resolveReviewPublicationRenderPolicyVersion(
-            input.artifact.projectionPolicyVersion,
-          ),
-          includeVerifiedFixReplies: input.includeVerifiedFixReplies,
+          rendered,
           targetCommitId: input.artifact.reviewedHeadSha,
-          occurrenceStates: publicationOccurrenceStates(projection.occurrences),
-          source: publishing,
+          inlineReviewChunks: publishing.inlineReviewChunks,
         },
         {
           digestUtf8: sha256,

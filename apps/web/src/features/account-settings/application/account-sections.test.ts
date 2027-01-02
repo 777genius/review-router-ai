@@ -43,7 +43,22 @@ describe("account source status", () => {
     );
   });
 
+  it("asks for personal permission when only the GitHub App is installed", () => {
+    expect(describeAccountSourceStatus(facts, "missing")).toEqual({
+      tone: "warning",
+      label: "Needs attention",
+    });
+    expect(
+      describeAccountSourceStatus({ ...facts, installations: 0 }, "missing")
+        .label,
+    ).toBe("Not connected");
+  });
+
   it("does not apply the GitHub consent to GitLab", () => {
+    expect(
+      describeAccountSourceStatus({ ...facts, provider: "gitlab" }, "missing")
+        .label,
+    ).toBe("Connected");
     expect(
       describeAccountSourceStatus(
         { ...facts, provider: "gitlab", installations: 0 },

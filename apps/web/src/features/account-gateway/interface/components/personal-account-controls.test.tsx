@@ -9,7 +9,11 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { QueryClient, focusManager } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+} from "@tanstack/react-query";
 import type {
   PersonalAccountsApi,
   PersonalAccountsBootstrap,
@@ -18,6 +22,7 @@ import type {
 } from "../../application/personal-accounts";
 import { useContext } from "react";
 import { PersonalAccountControls } from "./personal-account-controls";
+import { WorkspaceAccess } from "./personal-account-workspace-access";
 import { refreshPersonalAccountViews } from "../state/personal-account-state";
 import { OwnConnectionIdsContext } from "../../features/lifecycle/ui";
 
@@ -35,6 +40,41 @@ const source = (id: string): PersonalSource => ({
   state: "active",
   metadataRevision: 7,
   sourceOperationPending: false,
+});
+test("disabled workspace access explains its state on keyboard focus", async () => {
+  const { api } = fixture();
+  const client = new QueryClient();
+  clients.add(client);
+  render(
+    <QueryClientProvider client={client}>
+      <WorkspaceAccess
+        scope="test"
+        source={source("one")}
+        api={api}
+        disabled
+        pendingWorkspaces={[]}
+        canAdd
+        share={vi.fn()}
+        revoke={vi.fn()}
+        currentWorkspace="workspace"
+        addToWorkspace={false}
+        message={undefined}
+        summary={undefined}
+      />
+    </QueryClientProvider>,
+  );
+  const help = screen.getByLabelText("Access: temporarily unavailable");
+  fireEvent.focus(help);
+  expect((await screen.findByRole("tooltip")).textContent).toContain(
+    "temporarily unavailable",
+  );
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Access: Personal one",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
 });
 function fixture() {
   const sources = Array.from({ length: 25 }, (_, index) =>
@@ -267,7 +307,7 @@ function combinedList(canAddHere: boolean) {
 
 test("the combined list shows each own connection once with its state in this workspace, then the other rows", async () => {
   combinedList(true);
-  const used = await screen.findByRole("article", {
+  const used = await screen.findByRole("row", {
     name: "Personal source-0",
   });
   expect(within(used).getByText("You")).toBeTruthy();
@@ -275,7 +315,7 @@ test("the combined list shows each own connection once with its state in this wo
   expect(
     within(used).getByRole("link", { name: "Choose for reviews" }),
   ).toBeTruthy();
-  const notAdded = screen.getByRole("article", { name: "Personal source-1" });
+  const notAdded = screen.getByRole("row", { name: "Personal source-1" });
   expect(
     await within(notAdded).findByText("Not added to this workspace"),
   ).toBeTruthy();
@@ -318,12 +358,12 @@ test("refreshing after a detach also rereads the workspace's own connection list
 
 test("a member sees why an own connection cannot be added here and keeps Access", async () => {
   const { api } = combinedList(false);
-  const notAdded = await screen.findByRole("article", {
+  const notAdded = await screen.findByRole("row", {
     name: "Personal source-1",
   });
   expect(
     await within(notAdded).findByText(
-      "Only workspace owners and admins can add connections here.",
+      "Only workspace owners and admins can add accounts here.",
     ),
   ).toBeTruthy();
   expect(
@@ -1048,9 +1088,7 @@ test("drains a saved terminal receipt arriving during mutation refresh before re
   await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(
-    screen.getByRole("article", { name: "Old receipt visible" }),
-  ).toBeTruthy();
+  expect(screen.getByRole("row", { name: "Old receipt visible" })).toBeTruthy();
   expect(api.attach).toHaveBeenCalledTimes(1);
   expect(api.revoke).not.toHaveBeenCalled();
   expect(JSON.parse(sessionStorage.getItem(storageKey)!)).toContain(nonce);
@@ -1113,16 +1151,14 @@ test("retains personal sources without sharing authority on outage and clears de
     />,
   );
   expect(
-    await screen.findByRole("article", { name: "Personal source-0" }),
+    await screen.findByRole("row", { name: "Personal source-0" }),
   ).toBeTruthy();
   api.listSources.mockResolvedValue({ status: "unavailable" });
   fireEvent.click(
     screen.getByRole("button", { name: "Refresh personal accounts" }),
   );
   await screen.findByText("Details could not be refreshed");
-  expect(
-    screen.getByRole("article", { name: "Personal source-0" }),
-  ).toBeTruthy();
+  expect(screen.getByRole("row", { name: "Personal source-0" })).toBeTruthy();
   expect(
     (
       screen.getByRole("button", {
@@ -1135,9 +1171,7 @@ test("retains personal sources without sharing authority on outage and clears de
     screen.getByRole("button", { name: "Refresh personal accounts" }),
   );
   await waitFor(() =>
-    expect(
-      screen.queryByRole("article", { name: "Personal source-0" }),
-    ).toBeNull(),
+    expect(screen.queryByRole("row", { name: "Personal source-0" })).toBeNull(),
   );
 });
 

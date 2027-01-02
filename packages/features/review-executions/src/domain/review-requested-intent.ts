@@ -8,7 +8,7 @@ import {
   scopeKey,
   type ReviewExecutionScope,
   type ReviewRevision,
-} from "./review-execution";
+} from "./review-execution.js";
 
 export enum ReviewRequestedTriggerKind {
   PullRequestSynchronized = "pull_request_synchronized",

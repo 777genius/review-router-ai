@@ -113,7 +113,7 @@ export default async function RootLayout({
         <link rel="describedby" title="llms.txt" href="/llms.txt" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="flex flex-col">
+      <body className="flex min-h-dvh flex-col">
         <LandingAnalytics />
         <AuthSignInProvider configuration={webAuth.publicConfiguration()}>
           <a

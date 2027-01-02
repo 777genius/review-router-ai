@@ -1,4 +1,10 @@
 import {
+  gitLabReviewConfigurationState,
+  presentGitLabReview,
+  type GitLabReviewPresentation,
+  type GitLabReviewSetupStatus,
+} from "@reviewrouter/features-gitlab-integration";
+import {
   resolveEffectiveProviderReadiness,
   type EffectiveProviderReadiness,
 } from "@reviewrouter/features-provider-setup";
@@ -41,11 +47,13 @@ import {
 
 /**
  * The effective configuration of each repository as the single resolver
- * reads it; null when the repository selects no provider (nor inherits one)
- * or its policy must be saved again. Nothing falls back to the workspace.
+ * reads it, including a policy that must be saved again or no provider selection.
  */
 export type DashboardRepositoryConfigs = Readonly<{
-  effectiveConfigs: ReadonlyMap<string, ReviewConfiguration | null>;
+  effectiveConfigs: ReadonlyMap<
+    string,
+    ReviewConfiguration | "resave_required" | null
+  >;
 }>;
 
 export function dashboardRepositoryConfigs(
@@ -57,7 +65,11 @@ export function dashboardRepositoryConfigs(
         ([repositoryId, resolved]) =>
           [
             repositoryId,
-            resolved.status === "ready" ? resolved.config : null,
+            resolved.status === "ready"
+              ? resolved.config
+              : resolved.status === "resave_required"
+                ? resolved.status
+                : null,
           ] as const,
       ),
     ),
@@ -72,6 +84,8 @@ export type DashboardReadinessRepository = Readonly<{
   archived: boolean;
   setupStatus: string;
   setupNeedsAttention: boolean;
+  gitLabReviewSetupStatus?: GitLabReviewSetupStatus;
+  gitLabReviewPresentation?: GitLabReviewPresentation;
   /** What the installed workflow was rendered for; null when not recorded. */
   installedWorkflowRequirement: WorkflowRequirement | null;
   workflowProvisioning?: Readonly<{
@@ -114,8 +128,6 @@ export function resolveDashboardRepositoryReadiness<
       providerSecretCheckFailedRepositoryFullName: string | null;
     }>,
 ): readonly DashboardRepositoryReadiness<Repository>[] {
-  const effectiveConfig = (repositoryId: string) =>
-    input.effectiveConfigs.get(repositoryId) ?? null;
   const healthByRepositoryId = new Map(
     input.health.map((item) => [item.repositoryId, item] as const),
   );
@@ -135,7 +147,9 @@ export function resolveDashboardRepositoryReadiness<
   }
 
   return input.repositories.map((repository) => {
-    const config = effectiveConfig(repository.id);
+    const configuration = input.effectiveConfigs.get(repository.id);
+    const config =
+      configuration === "resave_required" ? null : (configuration ?? null);
     const health = healthByRepositoryId.get(repository.id);
     const hosted = hostedByRepositoryId.get(repository.id);
     // A hosted pool binding moves between its hosted and rotating workflows.
@@ -152,6 +166,9 @@ export function resolveDashboardRepositoryReadiness<
       input.gatewayReadiness.get(repository.id),
     );
     const gatewayAuthorizationReady = gatewayAuthorization === "ready";
+    const readinessGatewayReady = config
+      ? isGatewayProviderSetupReady(config, input.gatewayAccounts)
+      : false;
     const readiness = resolveEffectiveProviderReadiness({
       providers: config?.providers ?? null,
       requiredWorkflowRequirement: requiredComparable,
@@ -172,30 +189,57 @@ export function resolveDashboardRepositoryReadiness<
         health?.latestActionHealthReceivedAt ?? null,
       providerSetup: providerSetupByRepositoryId.get(repository.id) ?? [],
       hostedSessionReady: isHostedWorkspacePoolSessionReady(hosted),
-      gatewayAccountReady: config
-        ? isGatewayProviderSetupReady(config, input.gatewayAccounts)
-        : false,
+      gatewayAccountReady: readinessGatewayReady,
       gatewayAuthorization,
       providerSecretCheckFailed:
         repository.fullName ===
         input.providerSecretCheckFailedRepositoryFullName,
     });
     const healthView = describeRepositoryHealth(readiness.healthStatus);
+    const gitLabPresentation =
+      repository.provider === "gitlab" && repository.gitLabReviewSetupStatus
+        ? presentGitLabReview({
+            setupStatus: repository.gitLabReviewSetupStatus,
+            setupIssue: repository.gitLabReviewPresentation?.setupIssue,
+            configurationReady: gitLabReviewConfigurationState(
+              configuration,
+              input.gatewayAccounts?.status === "ok"
+                ? readinessGatewayReady
+                : undefined,
+            ),
+            latestSuccess: repository.gitLabReviewPresentation?.latestSuccess,
+            latestRun: repository.gitLabReviewPresentation?.latestRun,
+            evidenceUnavailable:
+              repository.gitLabReviewPresentation?.evidenceUnavailable === true,
+          })
+        : repository.gitLabReviewPresentation;
+
     return {
       ...readiness,
-      repository,
+      repository: gitLabPresentation
+        ? { ...repository, gitLabReviewPresentation: gitLabPresentation }
+        : repository,
       state:
         repository.provider === "gitlab"
           ? !repository.selected || repository.archived
             ? "unavailable"
-            : repository.setupStatus === "needs_attention" ||
-                repository.setupNeedsAttention
-              ? "attention"
-              : repository.setupStatus === "setup_pr_open"
-                ? "setting_up"
-                : repository.setupStatus === "configured"
-                  ? "unverified"
-                  : "not_set_up"
+            : gitLabPresentation
+              ? gitLabPresentation.status === "needs_attention" ||
+                gitLabPresentation.status === "paused"
+                ? "attention"
+                : gitLabPresentation.status === "pending"
+                  ? "setting_up"
+                  : gitLabPresentation.status === "verified"
+                    ? "ready"
+                    : "unverified"
+              : repository.setupStatus === "needs_attention" ||
+                  repository.setupNeedsAttention
+                ? "attention"
+                : repository.setupStatus === "setup_pr_open"
+                  ? "setting_up"
+                  : repository.setupStatus === "configured"
+                    ? "unverified"
+                    : "not_set_up"
           : repositorySetupState({
               available: isRepositoryAvailableForSetup(repository),
               step: readiness.step,
@@ -217,13 +261,16 @@ export function gatewayReviewRepositoryIds(
   input: DashboardRepositoryConfigs &
     Readonly<{ repositoryIds: readonly string[] }>,
 ): string[] {
-  return input.repositoryIds.filter((repositoryId) =>
-    input.effectiveConfigs
-      .get(repositoryId)
-      ?.providers.some(
+  return input.repositoryIds.filter((repositoryId) => {
+    const configuration = input.effectiveConfigs.get(repositoryId);
+    return (
+      configuration &&
+      configuration !== "resave_required" &&
+      configuration.providers.some(
         (provider) => provider.authMode === "codex_account_gateway",
-      ),
-  );
+      )
+    );
+  });
 }
 
 function knownWorkflowRequirement(

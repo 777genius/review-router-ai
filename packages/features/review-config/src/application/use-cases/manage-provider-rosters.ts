@@ -135,6 +135,7 @@ async function writeWorkspaceRoster(
   );
   if (candidate)
     await dependencies.validator.validate({ target, config: candidate.config });
+  else await dependencies.validator.validateUnconfigured?.(target);
   const [saved] = await dependencies.configurations.saveNextVersions({
     workspaceId: input.workspaceId,
     writes: [
@@ -314,6 +315,7 @@ async function saveRepositoryRoster(
   );
   if (candidate)
     await dependencies.validator.validate({ target, config: candidate.config });
+  else await dependencies.validator.validateUnconfigured?.(target);
   const saved = await dependencies.configurations.saveNextVersions({
     workspaceId: input.workspaceId,
     expectedWorkspaceVersion: input.expectedWorkspaceVersion,

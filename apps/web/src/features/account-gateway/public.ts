@@ -33,7 +33,6 @@ export {
   removedFromWorkspaceText,
 } from "./application/accounts-copy";
 export type { ConnectionOwnerKind } from "./application/accounts-copy";
-export { accountsGridColumns } from "./application/accounts-grid";
 export {
   canonicalMimoBaseURL,
   suggestedAccountLabel,

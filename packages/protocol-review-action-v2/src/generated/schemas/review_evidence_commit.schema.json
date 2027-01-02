@@ -160,6 +160,32 @@
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
         },
+        "relatedTargetContextHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "relatedTargetComparisons": {
+          "type": "array",
+          "maxItems": 2048,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["findingIndex", "targetId", "verdict"],
+            "properties": {
+              "findingIndex": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "targetId": {
+                "type": "string",
+                "pattern": "^rrt_[a-f0-9]{16}$"
+              },
+              "verdict": {
+                "enum": ["same", "different", "uncertain"]
+              }
+            }
+          }
+        },
         "qualityFlags": {
           "type": "array",
           "maxItems": 256,

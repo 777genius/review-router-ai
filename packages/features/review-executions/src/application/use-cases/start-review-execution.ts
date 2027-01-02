@@ -417,6 +417,11 @@ export class StartReviewExecution {
         ? error.message
         : "review_assignment_manifest_invalid";
     }
+    // V3 is parseable for compatibility testing only. No pair capability or
+    // request reservation is admitted until the full authority path exists.
+    if (manifest.manifestVersion === 3) {
+      return "review_pair_verification_not_enabled";
+    }
     if (manifest.manifestVersion === 2) {
       // File-coverage validation knows IDs only. Bind lifecycle ownership to the
       // actual admitted slot purpose and the declared participant before prepare.

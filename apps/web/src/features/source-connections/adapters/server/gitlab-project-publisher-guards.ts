@@ -1,13 +1,7 @@
 import type { Prisma } from "@prisma/client";
 
-export type GitLabPublisherResumeIdentity = Readonly<{
-  projectId: string;
-  fullName: string;
-  workspaceId: string;
-  userId: string;
-  authorizationId: string;
-  authorizationRevision: number;
-}>;
+import type { GitLabPublisherResumeIdentity } from "@reviewrouter/features-gitlab-integration";
+export type { GitLabPublisherResumeIdentity } from "@reviewrouter/features-gitlab-integration";
 
 /** A final database transition must observe the same active grant revision. */
 export async function lockCurrentAuthorization(
@@ -33,13 +27,12 @@ export async function assertSelectedInventory(
   input: GitLabPublisherResumeIdentity & { readonly sourceBaseUrl: string },
   installationId?: string,
 ): Promise<string> {
-  const repo = await tx.repositoryConnection.findUnique({
+  const repo = await tx.repositoryConnection.findFirst({
     where: {
-      provider_externalRepositoryId_sourceBaseUrl: {
-        provider: "gitlab",
-        externalRepositoryId: input.projectId,
-        sourceBaseUrl: input.sourceBaseUrl,
-      },
+      retiredAt: null,
+      provider: "gitlab",
+      externalRepositoryId: input.projectId,
+      sourceBaseUrl: input.sourceBaseUrl,
     },
     select: {
       workspaceId: true,

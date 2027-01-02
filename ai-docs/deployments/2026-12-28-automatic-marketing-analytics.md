@@ -3,16 +3,18 @@
 - Task ID: `2026-12-28-automatic-marketing-analytics`
 - Goal: public marketing pages load GA4 automatically without an analytics choice banner.
 - Affected service: Web.
-- Implementation reference: see the commit containing this record; not yet deployed.
+- Implementation reference: `4f12585ca23e585aab3e4256fed947c7d4a05e28` (PR #1184).
 - Dependencies: [SEO guides and GA4](2026-12-27-seo-ga4.md), existing Web release process.
-- Last updated: `2026-12-28`.
+- Last updated: `2026-12-30`.
 
 ## Environment status
 
-| Environment | Status    | Deployed version | Last verified | Next step                                                     |
-| ----------- | --------- | ---------------- | ------------- | ------------------------------------------------------------- |
-| Staging     | `pending` | Not verified     | Not verified  | Build and verify the selected source.                         |
-| Production  | `pending` | Not verified     | Not verified  | Roll out the verified Web release and verify the public site. |
+| Environment | Status                                    | Deployed version                                                                                                                | Last verified | Next step                                                           |
+| ----------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------- |
+| Staging     | `pending`                                 | Not verified                                                                                                                    | Not verified  | Build and verify the selected source.                               |
+| Production  | `installed`; feature verification pending | Web `4f12585ca23e585aab3e4256fed947c7d4a05e28`, image `sha256:5019dd6c0f45708a0ea4ff0f7c1efcea7a2d3e96ee3f82819cd84f1e52bae0ca` | 2026-12-30    | Verify automatic collection and the remaining browser checks below. |
+
+Read-only production inspection found the running Web container at that image revision. The public homepage and the container's localhost response listed the same 17 Next.js JavaScript chunks. The public chunk `15ftrvg5l0edu.js` contains measurement ID `G-1C098WPQR3` and the Google tag loader URL; it does not contain the text `Allow analytics`. These observations do not prove that the banner is absent at runtime or that an automatic event reached GA Realtime. Neither was independently verified for this deployed build.
 
 ## Applicability and rollout
 

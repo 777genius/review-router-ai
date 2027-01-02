@@ -133,9 +133,7 @@ test("a never connected sign-in explains itself and names the connections to use
       readDetach={f.readDetach}
     />,
   );
-  const row = within(
-    await screen.findByRole("article", { name: "main Codex" }),
-  );
+  const row = within(await screen.findByRole("row", { name: "main Codex" }));
   expect(row.getByText("Not connected")).toBeTruthy();
   expect(row.queryByText("Needs attention")).toBeNull();
   expect(row.queryByText("Not added to this workspace")).toBeNull();
@@ -181,7 +179,7 @@ test("explains an unconfirmed organization OAuth connection beside its status", 
       detach={f.detach}
     />,
   );
-  const row = await screen.findByRole("article", { name: "Workspace Codex" });
+  const row = await screen.findByRole("row", { name: "Workspace Codex" });
   expect(within(row).getByText(/Sign-in could not be confirmed/)).toBeTruthy();
   expect(
     within(row).getByText(/If this login is already connected/),
@@ -263,17 +261,17 @@ test.each([
         />
       </OwnConnectionIdsContext.Provider>,
     );
-    const theirs = await screen.findByRole("article", {
+    const theirs = await screen.findByRole("row", {
       name: "Canonical theirs",
     });
     expect(within(theirs).getByText("Used in this workspace")).toBeTruthy();
     expect(
       within(
-        screen.getByRole("article", { name: "Canonical org-unbound" }),
+        screen.getByRole("row", { name: "Canonical org-unbound" }),
       ).getByText("Not added to this workspace"),
     ).toBeTruthy();
     expect(
-      screen.queryAllByRole("article", { name: "Canonical mine" }),
+      screen.queryAllByRole("row", { name: "Canonical mine" }),
     ).toHaveLength(ownRowShown ? 1 : 0);
     // One header for the whole list is drawn above the viewer's own rows.
     expect(screen.queryByText("Owner")).toBeNull();
@@ -312,8 +310,8 @@ test.each([
     await waitFor(() =>
       expect(screen.queryByText("Loading connections...")).toBeNull(),
     );
-    expect(Boolean(screen.queryByText(/^No connections yet/))).toBe(empty);
-    expect(screen.queryByRole("article")).toBeNull();
+    expect(Boolean(screen.queryByText(/^No accounts yet/))).toBe(empty);
+    expect(screen.queryByRole("row")).toBeNull();
   },
 );
 
@@ -334,7 +332,7 @@ test("an empty filtered page keeps the next page reachable", async () => {
   expect(
     await screen.findByText("No connections on the loaded pages."),
   ).toBeTruthy();
-  expect(screen.queryByText(/^No connections yet/)).toBeNull();
+  expect(screen.queryByText(/^No accounts yet/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Load more" }));
   expect(await screen.findByText("Canonical offpage")).toBeTruthy();
   expect(f.api.list).toHaveBeenNthCalledWith(2, {
@@ -597,23 +595,19 @@ test("retains stale rows without actions on unavailable, then clears them on den
     />,
   );
   expect(
-    await screen.findByRole("article", { name: "Canonical old-BX" }),
+    await screen.findByRole("row", { name: "Canonical old-BX" }),
   ).toBeTruthy();
   f.api.list.mockResolvedValue({ status: "unavailable" });
   fireEvent.click(screen.getByRole("button", { name: "Refresh connections" }));
   await screen.findByText("Connections could not be refreshed. Try again.");
-  expect(
-    screen.getByRole("article", { name: "Canonical old-BX" }),
-  ).toBeTruthy();
+  expect(screen.getByRole("row", { name: "Canonical old-BX" })).toBeTruthy();
   expect(screen.queryByLabelText("Actions for Canonical old-BX")).toBeNull();
   expect(screen.queryByRole("link", { name: "Choose for reviews" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Canonical old-BX" })).toBeNull();
   f.api.list.mockResolvedValue({ status: "denied" });
   fireEvent.click(screen.getByRole("button", { name: "Refresh connections" }));
   await waitFor(() =>
-    expect(
-      screen.queryByRole("article", { name: "Canonical old-BX" }),
-    ).toBeNull(),
+    expect(screen.queryByRole("row", { name: "Canonical old-BX" })).toBeNull(),
   );
 });
 
@@ -722,7 +716,7 @@ test("a refreshed same-scope bootstrap removes old limit figures and discarded i
   rerender(<WorkspacePersonalAccounts {...props} initialPage={page([])} />);
   expect(screen.queryByRole("progressbar")).toBeNull();
   await waitFor(() =>
-    expect(screen.queryByRole("article", { name: row.label })).toBeNull(),
+    expect(screen.queryByRole("row", { name: row.label })).toBeNull(),
   );
   await waitFor(() => {
     const cached = context.client?.getQueryData<

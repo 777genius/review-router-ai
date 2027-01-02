@@ -1,6 +1,24 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import {
+  findingPairPlanContract,
+  findingPairPlanDescriptorDigest,
+  findingPairRequestPolicyDigestV1,
+  findingPairResponseSchemaDigestV1,
+  findingPairRoutePolicyDigestV1,
+  findingPairRoutePolicyBytesV1,
+} from "@reviewrouter/shared";
 import { canonicalJson } from "../domain/review-run-control-types";
+import { parseProducerFindingPairProfile } from "../domain/producer-release";
+import {
+  createReviewRunRuntimeSnapshotV6,
+  parseReviewRunAdmissionSnapshot,
+  isStagedReviewRunSnapshot,
+} from "../domain/review-run-runtime-snapshot-v6";
+import {
+  createReviewRunRuntimeSnapshotV7,
+  parseReviewRunRuntimeSnapshotV7,
+} from "../domain/review-run-runtime-snapshot-v7";
 import {
   canonicalReviewRunReviewerIdentity,
   canonicalReviewRunReviewerVoteIdentity,
@@ -94,6 +112,239 @@ function fixture(count = 2) {
 }
 
 describe("private runtime snapshot v4", () => {
+  it("binds each optional dispatch capability to the exact reviewer and allocation", () => {
+    const base = fixture();
+    const capability = (providerIndex: number) => ({
+      extensionId: "review-model-dispatch.v2",
+      version: 2,
+      routeIdentityHash: providerIndex.toString(16).padStart(64, "0"),
+      transport: "account_gateway",
+      wireProtocol: "openai-responses",
+      outputTokenLimit: "upstream_request",
+      providerIndex,
+      model: `model-${providerIndex}`,
+      deadline: base.deadline,
+      maxRequests: 8,
+      maxConcurrentRequests: 1,
+      maxRequestBytes: 16384,
+      maxResponseBytes: 16384,
+      maxOutputTokens: 500,
+    });
+    const modelDispatchCapabilities = {
+      "reviewer-0": capability(0),
+      "reviewer-1": capability(1),
+    };
+    const valid = { ...base, modelDispatchCapabilities };
+    expect(parseReviewRunRuntimeSnapshot(canonicalJson(valid))).toMatchObject({
+      modelDispatchCapabilities,
+    });
+    expect(() =>
+      parseReviewRunRuntimeSnapshot(
+        canonicalJson({
+          ...base,
+          modelDispatchCapabilities: { "reviewer-0": capability(0) },
+        }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parseReviewRunRuntimeSnapshot(
+        canonicalJson({
+          ...base,
+          modelDispatchCapabilities: {
+            "reviewer-0": capability(1),
+            "reviewer-1": capability(0),
+          },
+        }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parseReviewRunRuntimeSnapshot(
+        canonicalJson({
+          ...base,
+          modelDispatchCapabilities: {
+            ...modelDispatchCapabilities,
+            "reviewer-1": { ...capability(1), maxRequests: 9 },
+          },
+        }),
+      ),
+    ).toThrow();
+    expect(
+      parseReviewRunRuntimeSnapshot(canonicalJson(base)),
+    ).not.toHaveProperty("modelDispatchCapabilities");
+  });
+  it("attests a V7 per-reviewer route without changing or activating V6", () => {
+    expect(
+      createHash("sha256").update(findingPairRoutePolicyBytesV1).digest("hex"),
+    ).toBe(findingPairRoutePolicyDigestV1);
+    const base = parseReviewRunRuntimeSnapshot(canonicalJson(fixture()));
+    if (!base || base.snapshotVersion !== 4) throw new Error("v4 required");
+    const capability = {
+      extensionId: findingPairPlanContract.extensionId,
+      version: 1,
+      descriptorDigest: findingPairPlanDescriptorDigest,
+      executor: findingPairPlanContract.executor,
+      providerIndex: 0,
+      providerKind: "codex",
+      providerVoteIdentityHash: "0".repeat(64),
+      model: "model-0",
+      modelTransport: "account_gateway",
+      protocol: "openai-responses",
+      routeIdentityHash: "a".repeat(64),
+      maxDispatches: 1,
+      attemptBudget: 1,
+      maxPairs: 2,
+      maxPromptBytes: 8192,
+      maxResponseBytes: 8192,
+      maxOutputTokens: 500,
+      deadlineMs: 10000,
+      promptVersion: findingPairPlanContract.promptVersion,
+      policyDigest: findingPairRequestPolicyDigestV1,
+      outputSchemaDigest: findingPairResponseSchemaDigestV1,
+    };
+    const v6 = createReviewRunRuntimeSnapshotV6(base, capability);
+    const oldBytes = canonicalJson(v6);
+    const profile = {
+      extensionId: findingPairPlanContract.extensionId,
+      descriptorDigest: findingPairPlanDescriptorDigest,
+      policyDigest: findingPairRequestPolicyDigestV1,
+      outputSchemaDigest: findingPairResponseSchemaDigestV1,
+      routePolicyVersion: 1,
+      routePolicyDigest: findingPairRoutePolicyDigestV1,
+    };
+    const v7 = createReviewRunRuntimeSnapshotV7(oldBytes, profile);
+    expect(v7.reviewerRoutes).toHaveLength(2);
+    expect(v7.reviewerRoutes.map((route) => route.normalization)).toEqual([
+      "gateway-responses-v1",
+      "gateway-responses-v1",
+    ]);
+    expect(parseReviewRunRuntimeSnapshotV7(canonicalJson(v7))).toEqual(v7);
+    expect(isStagedReviewRunSnapshot(canonicalJson(v7))).toBe(true);
+    expect(() => parseReviewRunRuntimeSnapshot(canonicalJson(v7))).toThrow();
+    expect(parseReviewRunAdmissionSnapshot(oldBytes)).toEqual(base);
+    expect(canonicalJson(v6)).toBe(oldBytes);
+    const {
+      routePolicyVersion: _v,
+      routePolicyDigest: _d,
+      ...oldProfile
+    } = profile;
+    void _v;
+    void _d;
+    // The previous deployed reader requires exactly these four keys. Deploy
+    // all readers before writing a route-attested profile to shared storage.
+    const acceptedByPreviousReader = (value: object) =>
+      Object.keys(value).sort().join(",") ===
+      "descriptorDigest,extensionId,outputSchemaDigest,policyDigest";
+    expect(acceptedByPreviousReader(oldProfile)).toBe(true);
+    expect(acceptedByPreviousReader(profile)).toBe(false);
+    expect(parseProducerFindingPairProfile(oldProfile)).toEqual(oldProfile);
+    expect(parseProducerFindingPairProfile(profile)).toEqual(profile);
+    expect(() =>
+      parseProducerFindingPairProfile({ ...oldProfile, routePolicyVersion: 1 }),
+    ).toThrow();
+    expect(() =>
+      createReviewRunRuntimeSnapshotV7(oldBytes, oldProfile),
+    ).toThrow("gateway_v7_snapshot_invalid");
+    expect(() =>
+      createReviewRunRuntimeSnapshotV7(oldBytes, {
+        ...profile,
+        routePolicyDigest: "b".repeat(64),
+      }),
+    ).toThrow();
+    const forged = structuredClone(v7);
+    (forged.reviewerRoutes[0] as { normalization: string }).normalization =
+      "codex-subscription-v1";
+    expect(() =>
+      parseReviewRunRuntimeSnapshotV7(canonicalJson(forged)),
+    ).toThrow("gateway_v7_snapshot_invalid");
+  });
+
+  it("binds a V6 capability to the primary reviewer and allocation bounds", () => {
+    const base = parseReviewRunRuntimeSnapshot(canonicalJson(fixture()));
+    if (!base || base.snapshotVersion !== 4) throw new Error("v4 required");
+    const capability = {
+      extensionId: findingPairPlanContract.extensionId,
+      version: 1,
+      descriptorDigest: findingPairPlanDescriptorDigest,
+      executor: findingPairPlanContract.executor,
+      providerIndex: 0,
+      providerKind: "codex",
+      providerVoteIdentityHash: "0".repeat(64),
+      model: "model-0",
+      modelTransport: "account_gateway",
+      protocol: "openai-responses",
+      routeIdentityHash: "a".repeat(64),
+      maxDispatches: 1,
+      attemptBudget: 1,
+      maxPairs: 2,
+      maxPromptBytes: 8192,
+      maxResponseBytes: 8192,
+      maxOutputTokens: 500,
+      deadlineMs: 10000,
+      promptVersion: findingPairPlanContract.promptVersion,
+      policyDigest: "b".repeat(64),
+      outputSchemaDigest: "c".repeat(64),
+    };
+    const snapshot = createReviewRunRuntimeSnapshotV6(base, capability);
+    expect(parseReviewRunAdmissionSnapshot(canonicalJson(snapshot))).toEqual(
+      base,
+    );
+    const { nonPairMaxRequests, ...legacy } = snapshot;
+    expect(() =>
+      parseReviewRunAdmissionSnapshot(
+        canonicalJson({
+          ...legacy,
+          discoveryMaxRequests: nonPairMaxRequests,
+        }),
+      ),
+    ).toThrow();
+    for (const changed of [
+      { ...capability, providerIndex: 1 },
+      { ...capability, providerVoteIdentityHash: "f".repeat(64) },
+      { ...capability, model: "other" },
+      { ...capability, maxPromptBytes: 16385 },
+      { ...capability, maxResponseBytes: 16385 },
+      { ...capability, maxOutputTokens: 501 },
+    ])
+      expect(() => createReviewRunRuntimeSnapshotV6(base, changed)).toThrow();
+    expect(() =>
+      parseReviewRunAdmissionSnapshot(
+        canonicalJson({
+          ...snapshot,
+          pairCapability: { ...capability, policyDigest: 42 },
+        }),
+      ),
+    ).toThrow();
+  });
+  it("admits a strictly bounded V6 envelope only through the admission parser", () => {
+    const base = parseReviewRunRuntimeSnapshot(canonicalJson(fixture()));
+    if (!base || base.snapshotVersion !== 4) throw new Error("v4 required");
+    const v6 = createReviewRunRuntimeSnapshotV6(base);
+    expect(v6.totalRequests).toBe(8);
+    expect(v6.nonPairMaxRequests).toBe(7);
+    expect(v6.pairMaxRequests).toBe(1);
+    expect(parseReviewRunAdmissionSnapshot(canonicalJson(v6))).toEqual(base);
+    const { nonPairMaxRequests, ...legacy } = v6;
+    expect(
+      parseReviewRunAdmissionSnapshot(
+        canonicalJson({ ...legacy, discoveryMaxRequests: nonPairMaxRequests }),
+      ),
+    ).toEqual(base);
+    expect(() =>
+      parseReviewRunAdmissionSnapshot(
+        canonicalJson({ ...v6, discoveryMaxRequests: nonPairMaxRequests }),
+      ),
+    ).toThrow();
+    expect(() => parseReviewRunRuntimeSnapshot(canonicalJson(v6))).toThrow();
+    for (const changed of [
+      { ...v6, pairMaxRequests: 2 },
+      { ...v6, totalRequests: 9 },
+      { ...v6, allocationId: "other" },
+      { ...v6, extra: true },
+    ])
+      expect(() =>
+        parseReviewRunAdmissionSnapshot(canonicalJson(changed)),
+      ).toThrow();
+  });
   it("captures every exact reviewer while exporting only safe scheduling facts", () => {
     const raw = fixture();
     const parsed = parseReviewRunRuntimeSnapshot(canonicalJson(raw));

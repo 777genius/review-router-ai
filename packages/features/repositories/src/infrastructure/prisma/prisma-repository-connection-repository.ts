@@ -238,32 +238,46 @@ export class PrismaRepositoryConnectionRepository implements RepositoryConnectio
   ): Promise<readonly RepositoryConnectionSummary[]> {
     const repositories = await this.prisma.repositoryConnection.findMany({
       where: { workspaceId },
-      include: { reviewSchedulingPause: { select: { paused: true } } },
+      include: {
+        reviewSchedulingPause: { select: { paused: true, revision: true } },
+      },
       orderBy: [{ selected: "desc" }, { fullName: "asc" }],
     });
 
-    return repositories.map((repository) => ({
-      id: repository.id,
-      workspaceId: repository.workspaceId,
-      installationId: repository.installationId,
-      provider: repository.provider,
-      externalRepositoryId: repository.externalRepositoryId,
-      sourceBaseUrl: repository.sourceBaseUrl,
-      githubRepositoryId:
-        repository.githubRepositoryId?.toString() ??
-        repository.externalRepositoryId,
-      owner: repository.owner,
-      name: repository.name,
-      fullName: repository.fullName,
-      defaultBranch: repository.defaultBranch,
-      visibility: repository.visibility,
-      archived: repository.archived,
-      stargazersCount: repository.stargazersCount,
-      selected: repository.selected,
-      reviewsPaused: repository.reviewSchedulingPause?.paused === true,
-      setupStatus: repository.setupStatus,
-      lastSyncedAt: repository.lastSyncedAt,
-    }));
+    return repositories.map(
+      (repository): RepositoryConnectionSummary => ({
+        id: repository.id,
+        workspaceId: repository.workspaceId,
+        installationId: repository.installationId,
+        ...(repository.provider === "github"
+          ? {
+              provider: "github" as const,
+              githubRepositoryId: requireGitHubRepositoryId(
+                repository.githubRepositoryId,
+              ),
+            }
+          : {
+              provider: "gitlab" as const,
+              gitlabInstallationId: repository.gitlabInstallationId,
+            }),
+        externalRepositoryId: repository.externalRepositoryId,
+        sourceBaseUrl: repository.sourceBaseUrl,
+        owner: repository.owner,
+        name: repository.name,
+        fullName: repository.fullName,
+        defaultBranch: repository.defaultBranch,
+        visibility: repository.visibility,
+        archived: repository.archived,
+        stargazersCount: repository.stargazersCount,
+        selected: repository.selected,
+        reviewsPaused: repository.reviewSchedulingPause?.paused === true,
+        reviewPauseRevision: String(
+          repository.reviewSchedulingPause?.revision ?? 0n,
+        ),
+        setupStatus: repository.setupStatus,
+        lastSyncedAt: repository.lastSyncedAt,
+      }),
+    );
   }
 }
 
@@ -354,4 +368,9 @@ async function lockInstallationInventory(
   if (!installation)
     throw new Error(`GitHub installation not found: ${githubInstallationId}`);
   return installation;
+}
+
+function requireGitHubRepositoryId(value: bigint | null): string {
+  if (value === null) throw new Error("github_repository_identity_missing");
+  return value.toString();
 }

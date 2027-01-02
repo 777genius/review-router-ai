@@ -1,3 +1,4 @@
+import { uncertainPublicationReplayDecision } from "../services/publication-operation-replay-policy";
 import {
   type ReviewPublicationAttemptView,
   type ReviewPublicationGatewayObject,
@@ -58,26 +59,28 @@ type ReconciliationResult =
       readonly result: ReviewV2PublicationExecutionResult;
     };
 
-type PublicationOperationReconciliationDependencies = {
+type PublicationOperationReconciliationDependencies<Provider extends string> = {
   readonly attempts: ReviewPublicationAttemptQueryPort;
-  readonly freshness: ReviewV2PublicationFreshnessPort;
+  readonly freshness: ReviewV2PublicationFreshnessPort<Provider>;
   readonly compensation: ReviewV2PublicationCompensationPolicyPort;
   readonly operationCapabilities: ReviewV2OperationCapabilityIssuerPort;
-  readonly credentials: ReviewV2ScmCredentialAcquisitionPort;
+  readonly credentials: ReviewV2ScmCredentialAcquisitionPort<Provider>;
   readonly clock: ReviewV2PublicationClockPort;
 };
 
 /** Reconciles external inventory while keeping every credential session locally scoped. */
-export class ReconcileReviewPublicationOperation {
+export class ReconcileReviewPublicationOperation<
+  Provider extends string = ReviewV2ScmProvider,
+> {
   constructor(
-    private readonly dependencies: PublicationOperationReconciliationDependencies,
-    private readonly authority: PublicationExecutionAuthority,
+    private readonly dependencies: PublicationOperationReconciliationDependencies<Provider>,
+    private readonly authority: PublicationExecutionAuthority<Provider>,
     private readonly settlement: PublicationOperationSettlement,
     private readonly maxMarkerPages: number,
   ) {}
 
   async removeStalePendingReviewBeforeMutation(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly operation: ReviewPublicationOperation;
     readonly permit: ReviewPublicationPermitIdentity;
     readonly claim: ReviewPublicationClaimTerm;
@@ -235,7 +238,7 @@ export class ReconcileReviewPublicationOperation {
   }
 
   async reconcileBeforeRetry(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly view: ReviewPublicationAttemptView;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
@@ -328,21 +331,11 @@ export class ReconcileReviewPublicationOperation {
         };
       }
       if (!hasCurrentOperationObject(inventory, input.operation)) {
-        if (
-          input.operation.publicationKind ===
-            ReviewPublicationKind.PrDescription ||
-          input.operation.publicationKind ===
-            ReviewPublicationKind.ThreadReply ||
-          (input.command.provider === ReviewV2ScmProvider.GitLab &&
-            (input.operation.publicationKind ===
-              ReviewPublicationKind.Summary ||
-              input.operation.publicationKind ===
-                ReviewPublicationKind.SubmittedReview))
-        ) {
-          const gitlabUnknown =
-            input.command.provider === ReviewV2ScmProvider.GitLab &&
-            input.operation.publicationKind !==
-              ReviewPublicationKind.ThreadReply;
+        const replayDecision = uncertainPublicationReplayDecision(
+          input.command.provider,
+          input.operation,
+        );
+        if (replayDecision) {
           return {
             settled: true,
             result: await this.settlement.terminalizeOrRetry({
@@ -350,18 +343,7 @@ export class ReconcileReviewPublicationOperation {
               view: input.view,
               operation: input.operation,
               claim,
-              finalReason: gitlabUnknown
-                ? "gitlab_discussion_prior_write_unreconciled"
-                : input.operation.publicationKind ===
-                    ReviewPublicationKind.ThreadReply
-                  ? "verified_reply_prior_write_unreconciled"
-                  : "pr_description_prior_write_unreconciled",
-              lastErrorCode: gitlabUnknown
-                ? "gitlab_discussion_write_outcome_unknown"
-                : input.operation.publicationKind ===
-                    ReviewPublicationKind.ThreadReply
-                  ? "verified_reply_write_outcome_unknown"
-                  : "pr_description_write_outcome_unknown",
+              ...replayDecision,
             }),
           };
         }
@@ -412,7 +394,7 @@ export class ReconcileReviewPublicationOperation {
   }
 
   async reconcileAfterMutationFailure(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
     readonly capability: ReviewPublicationOperationCapabilityFacts;
@@ -482,7 +464,7 @@ export class ReconcileReviewPublicationOperation {
   }
 
   async settleInventory(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
     readonly capability: ReviewPublicationOperationCapabilityFacts;
@@ -730,7 +712,7 @@ export class ReconcileReviewPublicationOperation {
   }
 
   async handleStaleKnownEffect(input: {
-    readonly command: ReviewV2PublicationExecutionCommand;
+    readonly command: ReviewV2PublicationExecutionCommand<Provider>;
     readonly operation: ReviewPublicationOperation;
     readonly claim: ReviewPublicationClaimTerm;
     readonly permit: ReviewPublicationPermitIdentity;

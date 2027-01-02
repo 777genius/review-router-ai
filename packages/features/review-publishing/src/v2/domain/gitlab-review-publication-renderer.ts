@@ -27,12 +27,33 @@ export function renderCanonicalGitLabReviewPublication(
   input: Parameters<typeof renderCanonicalReviewPublication>[0],
   primitives: CanonicalReviewPublicationRenderingPrimitives,
 ) {
-  const rendered = renderCanonicalReviewPublication(input, primitives);
+  return adaptCanonicalGitLabReviewPublication(
+    {
+      rendered: renderCanonicalReviewPublication(input, primitives),
+      targetCommitId: input.targetCommitId,
+      inlineReviewChunks: input.source.inlineReviewChunks,
+    },
+    primitives,
+  );
+}
+
+/** Adapt a validated canonical result without rendering the projection again. */
+export function adaptCanonicalGitLabReviewPublication(
+  input: {
+    readonly rendered: ReturnType<typeof renderCanonicalReviewPublication>;
+    readonly targetCommitId: string;
+    readonly inlineReviewChunks: Parameters<
+      typeof renderCanonicalReviewPublication
+    >[0]["source"]["inlineReviewChunks"];
+  },
+  primitives: CanonicalReviewPublicationRenderingPrimitives,
+) {
+  const { rendered } = input;
   const summaryBody = escapeGitLabQuickActions(rendered.summary.body).trimEnd();
   const seenMarkers = new Set<string>();
   const inlineReviews = rendered.inlineReviews.flatMap(
     (chunk, chunkPosition) => {
-      const source = input.source.inlineReviewChunks[chunkPosition];
+      const source = input.inlineReviewChunks[chunkPosition];
       if (
         !source ||
         source.chunkIndex !== chunk.chunkIndex ||

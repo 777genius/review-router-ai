@@ -97,7 +97,7 @@ describe("ConnectSourceDialog", () => {
       within(dialog)
         .getByRole("link", { name: "Connect GitLab" })
         .getAttribute("href"),
-    ).toBe("/account/repositories");
+    ).toBe("/account/repositories?source=gitlab");
     expect(within(dialog).queryByText(/in development/i)).toBeNull();
     expect(document.body.innerHTML).not.toContain("/setup/gitlab");
   });

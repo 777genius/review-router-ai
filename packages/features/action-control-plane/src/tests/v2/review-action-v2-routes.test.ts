@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import * as preIssuer from "../../../../../protocol-review-action-v2/src/generated/review-action-v2-preissuer.js";
 import { describe, expect, it } from "vitest";
 import {
   reviewActionV2GoldenFixtures,
@@ -29,6 +30,42 @@ const runtime = {
 };
 
 describe("Review Action v2 route registrars", () => {
+  it("keeps issuance disabled and rejects older slots before invoking a handler", async () => {
+    const app = Fastify();
+    let calls = 0;
+    await registerReviewExecutionV2Routes(app, {
+      ...runtime,
+      issueRelatedTargetContext: {
+        capabilityEnabled: true,
+        execute: async () => {
+          calls++;
+          throw new Error("unexpected");
+        },
+      },
+    });
+    const id = ReviewActionV2OperationId.ReviewRelatedTargetContextIssueV1;
+    const fixture = reviewActionV2GoldenFixtures[id].request;
+    const old = await app.inject({
+      method: "POST",
+      url: "/api/action/v2/review-related-target-context/issue",
+      payload: {
+        ...fixture,
+        schemaDigest: preIssuer.reviewActionV2PublishedSchemaDigest,
+      },
+    });
+    expect(old.statusCode).toBe(403);
+    expect(old.json().error.errorCode).toBe("capability_disabled");
+    expect(calls).toBe(0);
+    const malformed = await app.inject({
+      method: "POST",
+      url: "/api/action/v2/review-related-target-context/issue",
+      payload: { ...fixture, extra: true },
+    });
+    expect(malformed.statusCode).toBe(400);
+    expect(calls).toBe(0);
+    await app.close();
+  });
+
   it("registers every published route while all v2 capabilities stay disabled", async () => {
     const app = Fastify();
     await registerReviewRunControlV2Routes(app, runtime);

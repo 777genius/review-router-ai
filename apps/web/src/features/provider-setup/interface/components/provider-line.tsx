@@ -1,9 +1,11 @@
 "use client";
 
+import { isGitLabReviewConfigurationCompatible } from "@reviewrouter/features-gitlab-integration/review-presentation";
 import { useCallback, useState } from "react";
 
 import type { ProviderIdentity } from "../../../provider-catalog/public";
 
+import type { ReviewProviderMode } from "@reviewrouter/features-review-config";
 import type { ProviderCredentialKind } from "@reviewrouter/features-review-config/workspace-provider-profile";
 import type { ProviderAuthMode } from "@reviewrouter/features-review-providers";
 import { reviewerNames } from "../../application/provider-setup-model";
@@ -22,6 +24,7 @@ export type ProviderLineSummary = Readonly<{
    * format, so no provider applies until they are saved again.
    */
   source: "repository" | "workspace" | "none" | "unreadable";
+  providerMode?: ReviewProviderMode;
   /** `unreadable` only: whose document is in the retired format. */
   retiredScope?: "workspace" | "repository";
   /** Complete ordered roster; profile retains the existing singleton adapter. */
@@ -61,7 +64,10 @@ export function ProviderLine({
     /** Stable repository disclosure when the compact trigger disappears. */
     compactReturnFocusId?: string;
   }>): React.ReactElement | null {
-  const copy = providerLineCopy(summary, dialog.target.kind);
+  const gitLab =
+    dialog.target.kind === "repository" &&
+    dialog.target.repository.provider === "gitlab";
+  const copy = providerLineCopy(summary, dialog.target.kind, gitLab);
   const [dialogOpen, setDialogOpen] = useState(false);
   const handleDialogOpenChange = useCallback(
     (open: boolean) => setDialogOpen(open),
@@ -71,6 +77,7 @@ export function ProviderLine({
   // report in its row; the provider is shown only when it differs or is broken.
   const hideCompactLine =
     compact &&
+    !gitLab &&
     dialog.target.kind === "repository" &&
     summary.source === "workspace" &&
     !copy.attention;
@@ -155,9 +162,29 @@ export function ProviderLine({
 export function providerLineCopy(
   summary: ProviderLineSummary,
   target: ProviderSetupDialogProps["target"]["kind"],
+  gitLab = false,
 ): LineCopy {
   const profiles =
     summary.profiles ?? (summary.profile ? [summary.profile] : []);
+  if (
+    gitLab &&
+    profiles.some(
+      (profile) =>
+        profile &&
+        !isGitLabReviewConfigurationCompatible({ providers: [profile] }),
+    )
+  ) {
+    return {
+      title:
+        summary.source === "workspace"
+          ? "Workspace default incompatible with GitLab"
+          : "Repository provider incompatible with GitLab",
+      short: "Choose a GitLab-compatible provider",
+      detail: `${reviewerNames(profiles)}. Managed GitLab reviews require Account Gateway for every reviewer.`,
+      action: "Choose provider",
+      attention: true,
+    };
+  }
   if (profiles.length > 1) {
     const names = reviewerNames(profiles);
     return {
@@ -167,8 +194,11 @@ export function providerLineCopy(
           : summary.source === "workspace"
             ? `Using workspace reviewers (${profiles.length})`
             : `Reviewers (${profiles.length})`,
-      short: `${profiles.length} reviewers`,
-      detail: names,
+      short: `${gitLab && summary.source === "workspace" ? "Default: " : ""}${profiles.length} reviewers`,
+      detail:
+        summary.providerMode === "fallback"
+          ? `${names}. Fallback order: the next reviewer is used only if the previous reviewer cannot finish.`
+          : names,
       action: "Edit reviewers",
       attention: profiles.some((profile) => profile === null),
     };
@@ -207,7 +237,10 @@ export function providerLineCopy(
     case "repository":
       return {
         title: `Provider: ${profile?.label ?? "unavailable"}`,
-        short: profile?.label ?? "Provider unavailable",
+        short:
+          profile && gitLab
+            ? reviewerNames([profile])
+            : (profile?.label ?? "Provider unavailable"),
         detail,
         action: "Change",
         attention: profile === null,
@@ -215,7 +248,7 @@ export function providerLineCopy(
     case "workspace":
       return {
         title: `Using workspace default: ${profile?.label ?? "unavailable"}`,
-        short: `Default: ${profile?.label ?? "unavailable"}`,
+        short: `Default: ${gitLab && profile ? reviewerNames([profile]) : (profile?.label ?? "unavailable")}`,
         detail,
         action: "Use a different provider",
         attention: profile === null,

@@ -1,11 +1,21 @@
+import { createReviewRunGatewayAuthority } from "./review-run-gateway-authority.js";
 import { GitLabApiInstances } from "./gitlab/gitlab-api-instances.js";
 import { readGitLabRuntimeTarget } from "./gitlab/gitlab-runtime-config-target.js";
 import { createReviewRunSourceRepositoryResolver } from "./review-run-source-repository.js";
 import { createGitLabReviewMetadataAccess } from "./gitlab/gitlab-review-metadata-access.js";
 import { createGitLabReviewLifecycleAccess } from "./gitlab/gitlab-review-lifecycle-access.js";
+import { createGitLabRelatedTargetContextIssuer } from "./gitlab/gitlab-related-target-context-issuer.js";
+import { createGitLabRelatedTargetContextHandler } from "./gitlab/gitlab-related-target-context-handler.js";
+import { createRelatedTargetAdmission } from "./review-related-target-admission.js";
+import { createRelatedTargetEvidenceGuard } from "./review-related-target-evidence-guard.js";
+import {
+  createRelatedTargetFreshAttachment,
+  createRelatedTargetAcceptedReadback,
+} from "./review-related-target-fresh-attachment.js";
 import {
   assertReviewIntentRolloutConfiguration,
   reviewActionV2IntentAdmissionRequiredEnv,
+  reviewActionV2IntentIngressEnabledEnv,
 } from "./review-v2-intent-rollout-configuration.js";
 export {
   assertReviewIntentRolloutConfiguration,
@@ -28,8 +38,8 @@ import { attestCompiledReviewActionV2ProducerContract } from "./review-action-v2
 import {
   validateReviewPublicationLifecycleVerification,
   lifecycleVerificationReviewProjectionPolicyVersion,
-  LiveReviewPublicationLifecycleStatus,
 } from "@reviewrouter/features-review-publishing/v2";
+import { createScmPublicationLifecycleRouter } from "./review-publication-lifecycle-routing.js";
 import {
   createReviewRunCompanionDispatchAdmission,
   assertLifecycleVerificationDispatchEvidence,
@@ -51,6 +61,7 @@ import type { ProviderConnectionCapabilitiesV3 } from "@agent-teams/account-gate
 import {
   createNativeGatewayRelayPolicySource,
   qualifiedGatewayRelayPolicy,
+  readNativeGatewayConsumerControl,
 } from "./native-gateway-relay-policy";
 import { PrismaProviderAccountRepository } from "@reviewrouter/features-provider-accounts";
 import { createProviderUsageActionSessionIssuer } from "./provider-usage-action-session.js";
@@ -84,9 +95,11 @@ import {
   createReviewRunProviderApiCheckout,
   createReviewRunModelRouteCheckout,
   type ReviewRunGatewayCheckout,
-  type ReviewRunGatewayCheckoutTarget,
-  type GitLabRuntimeConfigTarget,
 } from "./review-run-gateway-checkout.js";
+import {
+  createRelatedTargetCapabilityReader,
+  createRelatedTargetRequirementReader,
+} from "./review-related-target-capability.js";
 import {
   assertRelayProfilesApprovedForRuns,
   ProductionReviewRunRuntimeSnapshot,
@@ -211,6 +224,7 @@ import {
 import {
   GitHubReviewPublicationLifecycleAdapter,
   GitLabReviewPublicationLifecycleAdapter,
+  PrismaReviewThreadResolutionHistory,
   HmacReviewCommandLedgerVerifier,
   OctokitGitHubInstallationGraphqlClientFactory,
   resolveReviewCommandLedgerHmacSecret,
@@ -222,8 +236,6 @@ import {
   ProducerReleaseAttestationStatus,
   ScmProvider,
   ReviewProviderKind,
-  ReviewMutationLaneKind,
-  ReviewMutationMode,
   ReviewRunAuthorizationState as RunAuthorizationState,
   ReviewRunAuthorizationTokenResolutionStatus,
   ReviewSafetyDecisionKind,
@@ -231,6 +243,7 @@ import {
   ResolveReviewSafetyPolicy,
   ReviewTaskKind,
   canonicalJson,
+  findReviewRunV4DispatchRoute,
   getPrimaryReviewRunReviewer,
   getReviewRunReviewer,
   parseReviewRunRuntimeSnapshot,
@@ -249,7 +262,7 @@ import {
   composeProductionReviewRunAuthorizationPrerequisites,
   composeReviewRunControl,
   createPrismaReviewRunControlRepositories,
-  PrismaReviewSafetyQueryRepository,
+  PrismaLockedReviewRunPrincipalReader,
 } from "@reviewrouter/features-review-run-control/composition";
 import { reviewActionV2AbsoluteProtocolMaxima } from "./review-action-v2-protocol-policy.js";
 import {
@@ -257,10 +270,7 @@ import {
   resolveReviewRouterPublicApiUrl,
   resolveReviewRouterCodexRotatingActionRef,
 } from "@reviewrouter/platform-config";
-import {
-  acquireCurrentScopeGuards,
-  type PrismaClient,
-} from "@reviewrouter/platform-db";
+import type { PrismaClient } from "@reviewrouter/platform-db";
 import {
   ConfiguredCapabilityKeyRing,
   JoseRotatingCapabilityCodec,
@@ -269,6 +279,7 @@ import {
 import {
   ReviewActionV2ProtocolErrorCode,
   reviewActionV2ContractSlot,
+  relatedTargetAgentCapabilityDigestsV1,
 } from "@reviewrouter/protocol-review-action-v2";
 import { SystemClock } from "@reviewrouter/shared";
 import { ReviewActionV2ExecutionEvidenceCapabilityAdapter } from "./review-action-v2-execution-evidence-capabilities.js";
@@ -418,6 +429,60 @@ export type ReviewActionV2ProductionRoutes = Readonly<{
   snapshot: RegisterReviewSnapshotReadV2RoutesDependencies;
   publication: RegisterReviewPublicationRequestV2RoutesDependencies;
 }>;
+
+/**
+ * Prepares the GitLab related-target dependencies without registering routes.
+ * The same reader owns every verified principal and the SCM source is limited
+ * to GitLab. Do not bind these handlers to public routes until every paid
+ * dispatch and the publication effect have been verified end to end.
+ */
+export function createRelatedTargetGitLabComposition(
+  input: Omit<
+    Parameters<typeof createRelatedTargetEvidenceGuard>[0],
+    "enabled"
+  > & {
+    readonly lifecycle: ReturnType<typeof createGitLabReviewLifecycleAccess>;
+    readonly gitlabLiveLifecycle: Pick<
+      GitLabReviewPublicationLifecycleAdapter,
+      "resolveForReview"
+    >;
+  },
+) {
+  const { lifecycle, gitlabLiveLifecycle, ...dependencies } = input;
+  const history = new PrismaReviewThreadResolutionHistory(dependencies.prisma);
+  const sourceForProvider = (provider: "github" | "gitlab") =>
+    provider === "gitlab"
+      ? {
+          provider: "gitlab" as const,
+          resolveForReview:
+            gitlabLiveLifecycle.resolveForReview.bind(gitlabLiveLifecycle),
+        }
+      : null;
+  const evidenceGuard = createRelatedTargetEvidenceGuard({
+    ...dependencies,
+    enabled: true,
+  });
+  const common = {
+    ...dependencies,
+    enabled: true,
+    evidenceGuard,
+    sourceForProvider,
+    history,
+  };
+  return Object.freeze({
+    issueRelatedTargetContext: createGitLabRelatedTargetContextHandler(
+      createGitLabRelatedTargetContextIssuer({
+        ...dependencies,
+        enabled: true,
+        lifecycle,
+      }),
+    ),
+    relatedTargetAdmission: createRelatedTargetAdmission(common),
+    relatedTargetFreshAttachment: createRelatedTargetFreshAttachment(common),
+    relatedTargetAcceptedReadback: createRelatedTargetAcceptedReadback(common),
+    relatedTargetEvidenceGuard: evidenceGuard,
+  });
+}
 
 export function composeReviewActionV2ProductionRunControl(input: {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -769,7 +834,7 @@ export function composeReviewActionV2ProductionRoutes(input: {
     requestedIntents: requestedIntentStore,
     requestedIntentRequired:
       input.env[reviewActionV2IntentAdmissionRequiredEnv] === "1",
-    ...(input.env[reviewActionV2IntentAdmissionRequiredEnv] === "1"
+    ...(input.env[reviewActionV2IntentIngressEnabledEnv] === "1"
       ? {
           clock,
           requestedIntentAdmission: new ProductionHostedReviewPreleaseGate({
@@ -1109,23 +1174,23 @@ export function composeReviewActionV2ProductionRoutes(input: {
     executions: executionStore,
     capabilities,
     digest,
-    liveLifecycle: {
-      async resolve(scope) {
+    liveLifecycle: createScmPublicationLifecycleRouter({
+      github: githubLiveLifecycle,
+      ...(gitlabLiveLifecycle ? { gitlab: gitlabLiveLifecycle } : {}),
+      async provider(scope) {
         const repository = await prisma.repositoryConnection.findFirst({
           where: {
             id: scope.repositoryConnectionId,
             workspaceId: scope.workspaceId,
             scmRepositoryIdentityId: scope.scmRepositoryIdentityId,
+            selected: true,
+            archived: false,
           },
           select: { provider: true },
         });
-        if (repository?.provider === "gitlab")
-          return gitlabLiveLifecycle
-            ? gitlabLiveLifecycle.resolve(scope)
-            : { status: LiveReviewPublicationLifecycleStatus.Unavailable };
-        return githubLiveLifecycle.resolve(scope);
+        return repository?.provider ?? null;
       },
-    },
+    }),
     contextPolicy: contextReplay,
     now: () => clock.now(),
   });
@@ -1303,225 +1368,24 @@ export function composeReviewActionV2ProductionRoutes(input: {
     repositoryReleaseSelector,
     workflowInventory,
   });
-  // Use the same local identity/selection rules before SCM and inside the
-  // checkout-only protected confirmation; transaction readers never do HTTP.
-  const readCheckoutTarget = async (
-    reader: Pick<
-      PrismaClient,
-      "scmRepositoryIdentity" | "repositoryConnection"
-    >,
-    authorization: ReviewRunAuthorization,
-  ): Promise<ReviewRunGatewayCheckoutTarget | null> => {
-    const identity = await reader.scmRepositoryIdentity.findUnique({
-      where: { scmRepositoryIdentityId: authorization.scmRepositoryIdentityId },
-    });
-    if (
-      !identity ||
-      identity.provider !== "github" ||
-      identity.normalizedSourceBaseUrl !== "https://github.com" ||
-      identity.currentWorkspaceId !== authorization.workspaceId ||
-      identity.currentRepositoryConnectionId !==
-        authorization.repositoryConnectionId ||
-      !identity.boundAt ||
-      identity.unboundAt
-    )
-      return null;
-    // The older Action inventory mapper does not filter archived/selected
-    // rows. Enforce the saved SCM identity and current installation here.
-    const repository = await reader.repositoryConnection.findFirst({
-      where: {
-        id: authorization.repositoryConnectionId,
-        workspaceId: authorization.workspaceId,
-        scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
-        provider: "github",
-        sourceBaseUrl: "https://github.com",
-        githubRepositoryId: BigInt(identity.externalRepositoryId),
-        externalRepositoryId: identity.externalRepositoryId,
-        selected: true,
-        archived: false,
-        installation: {
-          is: { workspaceId: authorization.workspaceId, status: "active" },
-        },
-      },
-      select: {
-        fullName: true,
-        githubRepositoryId: true,
-        installation: { select: { githubInstallationId: true } },
-      },
-    });
-    if (!repository?.githubRepositoryId || !repository.installation)
-      return null;
-    return {
-      githubInstallationId:
-        repository.installation.githubInstallationId.toString(),
-      githubRepositoryId: repository.githubRepositoryId.toString(),
-      repositoryFullName: repository.fullName,
-    };
-  };
-  // One protected local confirmation for relay and SCM checkout. Keep the relay
-  // callback's checks/order unchanged; no network operation enters this guard.
-  const confirmAccountGatewayAuthority = async (
-    token: string,
-    authorization: ReviewRunAuthorization,
-    checkoutTarget?: ReviewRunGatewayCheckoutTarget,
-    gitlabTarget?: GitLabRuntimeConfigTarget,
-  ): Promise<boolean> => {
-    const verified = await prerequisites.tokens
-      .verify({ token, now: clock.now() })
-      .catch(() => undefined);
-    if (!verified) return false;
-    return prisma.$transaction(
-      async (tx) => {
-        await acquireCurrentScopeGuards(tx, [
-          {
-            scope: "repository",
-            mode: "shared",
-            workspaceId: authorization.workspaceId,
-            repositoryId: authorization.repositoryConnectionId,
-          },
-        ]);
-        const checkoutSnapshot =
-          checkoutTarget || gitlabTarget
-            ? parseReviewRunRuntimeSnapshot(
-                authorization.runtimeSnapshotCanonicalJson,
-              )
-            : null;
-        if (checkoutTarget) {
-          const original =
-            checkoutSnapshot?.snapshotVersion === 3
-              ? checkoutSnapshot.gateway
-              : null;
-          if (!checkoutSnapshot || (original && !original.limits)) return false;
-          // Checkout keeps connection-before-binding-before-authorization order;
-          // all following local reads use this transaction, without HTTP.
-          await tx.$queryRaw`SELECT "id" FROM "GitHubInstallation"
-            WHERE "githubInstallationId" = ${BigInt(checkoutTarget.githubInstallationId)} FOR SHARE`;
-          const lockedRepository = await tx.$queryRaw<
-            readonly { id: string }[]
-          >`
-            SELECT id FROM public.rr_review_run_checkout_repository_lock(
-              ${authorization.workspaceId}, ${authorization.repositoryConnectionId})`;
-          if (lockedRepository.length !== 1) return false;
-          if (original) {
-            await tx.$queryRaw`SELECT "id" FROM "ProviderAccountConnection"
-              WHERE "id" = ${original.connectionId} FOR SHARE`;
-            await tx.$queryRaw`SELECT "id" FROM "WorkspaceAccountBinding"
-              WHERE "id" = ${original.bindingId} AND "workspaceId" = ${authorization.workspaceId} FOR SHARE`;
-          }
-        }
-        if (gitlabTarget) {
-          if (!checkoutSnapshot || checkoutTarget) return false;
-          const lockedRepository = await tx.$queryRaw<
-            readonly { id: string }[]
-          >`
-            SELECT id FROM public.rr_review_run_checkout_repository_lock(
-              ${authorization.workspaceId}, ${authorization.repositoryConnectionId})`;
-          if (lockedRepository.length !== 1) return false;
-          await runtimeSnapshots.lockGatewaySelection(
-            tx,
-            authorization.workspaceId,
-            checkoutSnapshot,
-          );
-        }
-        // Row SHARE also protects against termination/sweep writers; acquire
-        // it only after scope guards, then reread on this connection.
-        await tx.$queryRaw`SELECT "authorizationId" FROM "ReviewRunAuthorization"
-        WHERE "authorizationId" = ${authorization.authorizationId} FOR SHARE`;
-        // Existing safety query adapter/resolver, with reads bound to this
-        // connection. No root queries or SCM/HTTP while guards are held.
-        const safetyQueries = new PrismaReviewSafetyQueryRepository({
-          reviewSafetyPolicy: tx.reviewSafetyPolicy,
-          reviewSafetyPolicySelector: tx.reviewSafetyPolicySelector,
-          reviewSafetyEmergencyControl: tx.reviewSafetyEmergencyControl,
-        });
-        const safety = new ResolveReviewSafetyPolicy({
-          clock,
-          digest,
-          policyQueries: safetyQueries,
-          emergencyQueries: safetyQueries,
-        });
-        const current = await tx.reviewRunAuthorization.findUnique({
-          where: { authorizationId: authorization.authorizationId },
-        });
-        const authority = await tx.reviewMutationAuthority.findUnique({
-          where: {
-            scmRepositoryIdentityId_laneKind: {
-              scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
-              laneKind: ReviewMutationLaneKind.HostedReviewRouterApp,
-            },
-          },
-        });
-        const release = await tx.producerRelease.findUnique({
-          where: { producerReleaseId: authorization.producerReleaseId },
-        });
-        const decision = await safety.resolveReviewSafetyPolicy({
-          decisionKind: ReviewSafetyDecisionKind.RunAuthorization,
-          target: safetyTarget(
-            authorization,
-            authorization.providerVoteLanes.map((lane) => ({
-              providerKind: lane.providerKind,
-              taskKind: ReviewTaskKind.CodeReview,
-            })),
-          ),
-        });
-        if (
-          checkoutTarget &&
-          (!checkoutSnapshot ||
-            canonicalJson(await readCheckoutTarget(tx, authorization)) !==
-              canonicalJson(checkoutTarget) ||
-            !(await runtimeSnapshots.isLive(
-              {
-                snapshot: checkoutSnapshot,
-                identity: authorization,
-                now: clock.now(),
-              },
-              tx,
-            )))
-        )
-          return false;
-        if (
-          gitlabTarget &&
-          (!checkoutSnapshot ||
-            canonicalJson(
-              await readGitLabRuntimeTarget(tx, authorization, input.env),
-            ) !== canonicalJson(gitlabTarget) ||
-            !(await runtimeSnapshots.isLive(
-              {
-                snapshot: checkoutSnapshot,
-                identity: authorization,
-                now: clock.now(),
-              },
-              tx,
-            )))
-        )
-          return false;
-        const times = await tx.$queryRaw<
-          readonly { now: Date }[]
-        >`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS "now"`;
-        const dbNow = times[0]?.now.getTime();
-        if (dbNow === undefined) return false;
-        const now = Math.max(dbNow, clock.now().getTime());
-        return (
-          current?.state === "active" &&
-          verified.authorizationId === authorization.authorizationId &&
-          current.version === authorization.version &&
-          current.runtimeSnapshotCanonicalJson ===
-            authorization.runtimeSnapshotCanonicalJson &&
-          Object.entries(reviewRunGatewayOwnedIdentity(authorization)).every(
-            ([key, value]) => Reflect.get(current, key) === value,
-          ) &&
-          now < verified.expiresAt.getTime() &&
-          now < current.expiresAt.getTime() &&
-          now < current.maxExpiresAt.getTime() &&
-          authority?.mode === ReviewMutationMode.V2Active &&
-          authority.epoch === authorization.mutationEpoch &&
-          release?.state === ProducerReleaseState.Registered &&
-          decision.effectAllowed
-        );
-      },
-      { isolationLevel: "ReadCommitted" },
-    );
-  };
+  const verifyWithMetadata = prerequisites.tokens.verifyWithMetadata?.bind(
+    prerequisites.tokens,
+  );
+  const v4CommandPrincipalReader = verifyWithMetadata
+    ? new PrismaLockedReviewRunPrincipalReader({ verifyWithMetadata })
+    : undefined;
+  const gatewayAuthority = createReviewRunGatewayAuthority({
+    prisma,
+    tokens: prerequisites.tokens,
+    clock,
+    digest,
+    runtimeSnapshots,
+    env: input.env,
+    safetyTarget,
+    ...(v4CommandPrincipalReader ? { v4CommandPrincipalReader } : {}),
+  });
+  const { readCheckoutTarget, confirmAccountGatewayAuthority } =
+    gatewayAuthority;
   const gatewayBindings = new PrismaReviewRunGatewayExecutionBinding(
     prisma,
     runtimeSnapshots,
@@ -1531,15 +1395,26 @@ export function composeReviewActionV2ProductionRoutes(input: {
   const modelDispatchAdmission = createReviewRunCompanionDispatchAdmission({
     prisma,
     verifyLease: (token, now) => capabilities.verifyLease(token, now),
-    async lockSelection(transaction, authorization) {
+    async lockSelection(transaction, authorization, routeIdentityHash) {
       const snapshot = parseReviewRunRuntimeSnapshot(
         authorization.runtimeSnapshotCanonicalJson,
       );
       if (!snapshot) return false;
-      const allocationId =
-        snapshot.snapshotVersion === 4
-          ? getPrimaryReviewRunReviewer(snapshot).transport.allocationId
-          : undefined;
+      let allocationId: string | undefined;
+      if (snapshot.snapshotVersion === 4) {
+        if (snapshot.modelDispatchCapabilities) {
+          if (!routeIdentityHash) return false;
+          const lane = findReviewRunV4DispatchRoute(
+            snapshot,
+            routeIdentityHash,
+          );
+          if (!lane) return false;
+          allocationId = lane.reviewer.transport.allocationId;
+        } else {
+          allocationId =
+            getPrimaryReviewRunReviewer(snapshot).transport.allocationId;
+        }
+      }
       if (snapshot.snapshotVersion === 4 || snapshot.gateway)
         await runtimeSnapshots.lockGatewaySelection(
           transaction,
@@ -1593,16 +1468,20 @@ export function composeReviewActionV2ProductionRoutes(input: {
         native: input.hostedRelay,
       })
     : undefined;
+  const nativeConsumerControl = readNativeGatewayConsumerControl(input.env);
   const accountGatewayConsumerControl = accountGatewayRelayPolicy
     ? createConsumerControlClient({
         role: "consumer-control",
         origin:
+          nativeConsumerControl?.origin ??
           accountGatewayControlOrigin ??
           requiredEnv(input.env, "REVIEW_ROUTER_ACCOUNT_GATEWAY_ORIGIN"),
-        token: requiredEnv(
-          input.env,
-          "REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER",
-        ),
+        token:
+          nativeConsumerControl?.token ??
+          requiredEnv(
+            input.env,
+            "REVIEW_ROUTER_ACCOUNT_GATEWAY_RUN_CONTROL_BEARER",
+          ),
         timeoutMs: Math.min(10000, accountGatewayRelayPolicy.requestTimeoutMs),
         responseBytes: accountModelCatalogResponseBytes,
       })
@@ -1860,6 +1739,10 @@ export function composeReviewActionV2ProductionRoutes(input: {
             clock,
           };
           return new GitLabReviewRunAuthorization({
+            onDenied: (reason) =>
+              input.logger?.warn("GitLab review authorization denied", {
+                reason,
+              }),
             facts,
             admission: new GitLabReviewSizeAdmission({
               ...facts,
@@ -1885,44 +1768,6 @@ export function composeReviewActionV2ProductionRoutes(input: {
             ),
           });
         })()
-      : undefined;
-  const gitlabGatewayRuntimeConfig =
-    gitlabReviewAuthorization && accountGatewayRelayPolicy
-      ? createGitLabReviewRunGatewayRuntimeConfig({
-          authorizations: runControl.authorizations,
-          bindings: gatewayBindings,
-          ...(readSelectedModelSettings ? { readSelectedModelSettings } : {}),
-          maxInFlight: Math.min(4, accountGatewayRelayPolicy.maxInFlight),
-          timeoutMs: Math.min(
-            30_000,
-            accountGatewayRelayPolicy.requestTimeoutMs,
-          ),
-          async resolveRepository(authorization) {
-            const target = await readGitLabRuntimeTarget(
-              prisma,
-              authorization,
-              input.env,
-            );
-            if (!target) return null;
-            const revision = await currentRevision.resolve(
-              authorizationScope(authorization),
-            );
-            if (
-              revision.status !== CurrentReviewRevisionStatus.Found ||
-              canonicalJson(revision.revision) !==
-                canonicalJson(authorizationRevision(authorization))
-            )
-              return null;
-            return target;
-          },
-          confirmAuthority: (token, authorization, target) =>
-            confirmAccountGatewayAuthority(
-              token,
-              authorization,
-              undefined,
-              target,
-            ),
-        })
       : undefined;
   const gitlabReviewMetadata =
     gitlabReviewAuthorization &&
@@ -1971,6 +1816,73 @@ export function composeReviewActionV2ProductionRoutes(input: {
           ),
         })
       : undefined;
+  const relatedTargetQualification = Object.freeze({
+    ocrCapabilityDigest: relatedTargetAgentCapabilityDigestsV1.ocr,
+    codexCapabilityDigest: relatedTargetAgentCapabilityDigestsV1.codex,
+  });
+  const relatedTargets =
+    v4CommandPrincipalReader && gitlabReviewLifecycle && gitlabLiveLifecycle
+      ? createRelatedTargetGitLabComposition({
+          prisma,
+          principalReader: v4CommandPrincipalReader,
+          authority: gatewayAuthority,
+          executionStore,
+          capabilities,
+          clock,
+          digest,
+          env: input.env,
+          lifecycle: gitlabReviewLifecycle,
+          gitlabLiveLifecycle,
+          qualifiedV2: relatedTargetQualification,
+        })
+      : undefined;
+  const gitlabGatewayRuntimeConfig =
+    gitlabReviewAuthorization && accountGatewayRelayPolicy
+      ? createGitLabReviewRunGatewayRuntimeConfig({
+          authorizations: runControl.authorizations,
+          bindings: gatewayBindings,
+          readRelatedTargetRequirement: createRelatedTargetRequirementReader({
+            releases: repositories.producerReleases,
+          }),
+          readRelatedTargetCapability: relatedTargets
+            ? createRelatedTargetCapabilityReader({
+                releases: repositories.producerReleases,
+                qualifiedV2: relatedTargetQualification,
+              })
+            : async () => undefined,
+          ...(readSelectedModelSettings ? { readSelectedModelSettings } : {}),
+          maxInFlight: Math.min(4, accountGatewayRelayPolicy.maxInFlight),
+          timeoutMs: Math.min(
+            30_000,
+            accountGatewayRelayPolicy.requestTimeoutMs,
+          ),
+          async resolveRepository(authorization) {
+            const target = await readGitLabRuntimeTarget(
+              prisma,
+              authorization,
+              input.env,
+            );
+            if (!target) return null;
+            const revision = await currentRevision.resolve(
+              authorizationScope(authorization),
+            );
+            if (
+              revision.status !== CurrentReviewRevisionStatus.Found ||
+              canonicalJson(revision.revision) !==
+                canonicalJson(authorizationRevision(authorization))
+            )
+              return null;
+            return target;
+          },
+          confirmAuthority: (token, authorization, target) =>
+            confirmAccountGatewayAuthority(
+              token,
+              authorization,
+              undefined,
+              target,
+            ),
+        })
+      : undefined;
   return Object.freeze({
     ...(gitlabReviewAuthorization ? { gitlabReviewAuthorization } : {}),
     ...(gitlabGatewayRuntimeConfig ? { gitlabGatewayRuntimeConfig } : {}),
@@ -2015,8 +1927,20 @@ export function composeReviewActionV2ProductionRoutes(input: {
     execution: composeReviewActionV2ExecutionRoutes({
       enabled: true,
       runtime: schemaBoundRuntime,
+      ...(relatedTargets
+        ? {
+            issueRelatedTargetContext: relatedTargets.issueRelatedTargetContext,
+          }
+        : {}),
       handlers: {
         ...common,
+        ...(relatedTargets
+          ? {
+              relatedTargetAdmission: relatedTargets.relatedTargetAdmission,
+              relatedTargetFreshAttachment:
+                relatedTargets.relatedTargetFreshAttachment,
+            }
+          : {}),
         readServerTime: input.runtime.readServerTime,
         executions,
         evidence,
@@ -2044,6 +1968,14 @@ export function composeReviewActionV2ProductionRoutes(input: {
       runtime: schemaBoundRuntime,
       handlers: {
         ...common,
+        ...(relatedTargets
+          ? {
+              relatedTargetEvidenceGuard:
+                relatedTargets.relatedTargetEvidenceGuard,
+              relatedTargetAcceptedReadback:
+                relatedTargets.relatedTargetAcceptedReadback,
+            }
+          : {}),
         evidence,
         observations: observationStore,
         contextReplay,
@@ -2666,7 +2598,7 @@ class ProductionReviewReusePolicyAdapter implements CurrentReviewReusePolicyPort
   }
 }
 
-class ProductionReviewExecutionAttemptFactsAdapter implements ReviewExecutionAttemptFactsPort {
+export class ProductionReviewExecutionAttemptFactsAdapter implements ReviewExecutionAttemptFactsPort {
   constructor(
     private readonly dependencies: Readonly<{
       executions: PrismaReviewExecutionStore;
@@ -3261,10 +3193,12 @@ function safetyTarget(
   };
 }
 
-function executionProviderTask(
+export function executionProviderTask(
   provider: ReviewExecutionProviderKind,
   task: ExecutionTaskKind,
 ) {
+  if (task === ExecutionTaskKind.FindingPairVerification)
+    throw new Error("review_pair_safety_policy_not_enabled");
   return {
     providerKind: provider as unknown as ReviewProviderKind,
     taskKind:
@@ -3327,6 +3261,8 @@ function executionEvidenceTask(task: ExecutionTaskKind): EvidenceTaskKind {
       return EvidenceTaskKind.LifecycleRevalidation;
     case ExecutionTaskKind.PrDescription:
       return EvidenceTaskKind.PrDescription;
+    case ExecutionTaskKind.FindingPairVerification:
+      throw new Error("review_pair_evidence_not_enabled");
   }
 }
 

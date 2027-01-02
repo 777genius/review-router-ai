@@ -179,13 +179,12 @@ async function readProjectRecords(
     },
     select: { workspaceId: true, userId: true },
   });
-  const repository = await prisma.repositoryConnection.findUnique({
+  const repository = await prisma.repositoryConnection.findFirst({
     where: {
-      provider_externalRepositoryId_sourceBaseUrl: {
-        provider: "gitlab",
-        externalRepositoryId: projectId,
-        sourceBaseUrl,
-      },
+      retiredAt: null,
+      provider: "gitlab",
+      externalRepositoryId: projectId,
+      sourceBaseUrl,
     },
     select: { workspaceId: true },
   });
@@ -225,6 +224,14 @@ async function recordNamespaceWorkspace(
         });
       }
       await assertGitLabWorkspaceActive(tx, workspaceId);
+      // An omitted field means the GitLab response did not report an avatar;
+      // keep the previous value. An explicit null clears a removed avatar.
+      if (namespace.avatarUrl !== undefined) {
+        await tx.workspace.update({
+          where: { id: workspaceId },
+          data: { gitLabNamespaceAvatarUrl: namespace.avatarUrl },
+        });
+      }
       return { workspaceId };
     },
     { isolationLevel: "ReadCommitted" },

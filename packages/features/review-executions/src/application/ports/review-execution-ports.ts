@@ -357,6 +357,34 @@ export interface ReviewExecutionQueryPort {
   ): Promise<ReviewInvocationLease | null>;
 }
 
+/** Server-internal only. The route constructs this context after authentication;
+ * it is never accepted from JSON. A guard failure rolls back the transaction. */
+export type ReviewExecutionLeaseInternalContext = Readonly<{
+  guard: Readonly<{
+    lock(transaction: unknown): Promise<
+      Readonly<{
+        validate(
+          transaction: unknown,
+          result: ReviewInvocationLeaseAcquireResult,
+        ): Promise<void>;
+        close(): void;
+      }>
+    >;
+  }>;
+}>;
+
+/** Private transaction-bound context; never populated from client input. */
+export type ReviewExecutionAttachmentInternalContext = Readonly<{
+  guard: Readonly<{
+    lock(transaction: unknown): Promise<
+      Readonly<{
+        validate(transaction: unknown): Promise<void>;
+        close(): void;
+      }>
+    >;
+  }>;
+}>;
+
 export interface ReviewExecutionCommandPort {
   prepareExecution(
     command: PrepareReviewExecutionCommand,
@@ -366,6 +394,7 @@ export interface ReviewExecutionCommandPort {
   ): Promise<ReviewExecutionAdmissionResult>;
   acquireLease(
     command: AcquireReviewInvocationLeaseCommand,
+    internal?: ReviewExecutionLeaseInternalContext,
   ): Promise<ReviewInvocationLeaseAcquireResult>;
   renewLease(
     command: RenewReviewInvocationLeaseCommand,
@@ -375,6 +404,7 @@ export interface ReviewExecutionCommandPort {
   ): Promise<ReviewInvocationLeaseTransitionResult>;
   attachObservation(
     command: AttachReviewObservationCommand,
+    internal?: ReviewExecutionAttachmentInternalContext,
   ): Promise<ReviewObservationAttachmentResult>;
   attachReusableObservation(
     command: AttachReusableReviewObservationCommand,

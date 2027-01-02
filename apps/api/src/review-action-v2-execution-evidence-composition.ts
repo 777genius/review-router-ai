@@ -5,6 +5,7 @@ import {
 import {
   type ReviewEvidenceCommitRequest,
   type ReviewEvidenceLookupRequest,
+  type ReviewRelatedTargetEvidenceReadbackV1Request,
   type ReviewExecutionFinalizeRequest,
   type ReviewExecutionObservationAdoptRequest,
   type ReviewExecutionObservationAttachRequest,
@@ -40,6 +41,7 @@ import {
 import {
   lookupEvidence,
   commitEvidence,
+  readRelatedTargetEvidence,
 } from "./review-action-v2-evidence-handlers.js";
 
 // API route assembly; operation handlers retain their owning validation and lifecycle.
@@ -61,6 +63,7 @@ export function composeReviewActionV2ExecutionRoutes(input: {
     "readServerTime" | "createRequestId"
   >;
   readonly handlers?: ReviewActionV2ExecutionHandlerDependencies;
+  readonly issueRelatedTargetContext?: RegisterReviewExecutionV2RoutesDependencies["issueRelatedTargetContext"];
 }): RegisterReviewExecutionV2RoutesDependencies {
   if (!input.enabled) return input.runtime;
   if (!input.handlers)
@@ -68,6 +71,9 @@ export function composeReviewActionV2ExecutionRoutes(input: {
   return {
     ...input.runtime,
     ...createReviewActionV2ExecutionHandlers(input.handlers),
+    ...(input.issueRelatedTargetContext
+      ? { issueRelatedTargetContext: input.issueRelatedTargetContext }
+      : {}),
   };
 }
 
@@ -153,6 +159,14 @@ export function createReviewActionV2EvidenceHandlers(
     lookup: enabled((request: ReviewEvidenceLookupRequest) =>
       lookupEvidence(request, d),
     ),
+    ...(d.relatedTargetAcceptedReadback
+      ? {
+          relatedTargetReadback: enabled(
+            (request: ReviewRelatedTargetEvidenceReadbackV1Request) =>
+              readRelatedTargetEvidence(request, d),
+          ),
+        }
+      : {}),
     commit: enabled((request: ReviewEvidenceCommitRequest) =>
       commitEvidence(request, d),
     ),

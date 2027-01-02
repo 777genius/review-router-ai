@@ -292,8 +292,12 @@ export async function validatePreparedManifest(
   slot: ReviewExecution["workSlots"][number],
   dependencies: Pick<CommonDependencies, "digest">,
   assignmentManifestCanonicalJson?: string | null,
+  allowRelatedTargetV2 = false,
 ) {
-  const manifest = parseManifest(request.manifestCanonicalJson);
+  const manifest = parseManifest(
+    request.manifestCanonicalJson,
+    allowRelatedTargetV2,
+  );
   assertCapturedReviewerManifest(authorization, slot, manifest);
   if (
     serializeProviderInvocationManifestCanonicalWireJson(manifest) !==

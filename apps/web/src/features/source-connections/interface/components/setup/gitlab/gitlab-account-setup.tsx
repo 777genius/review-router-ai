@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { presentGitLabReview } from "../../../../application/gitlab-review-presentation";
+import {
+  parseOutcome,
+  projectMergeRequestUrl,
+  type Outcome,
+  parseReviewStatus,
+  type ReviewStatus,
+} from "./gitlab-review-status";
 import { gitLabRunnerTagPattern } from "@reviewrouter/shared/scm";
 import { Button, LinkButton, TextField } from "@reviewrouter/ui";
 import {
   GitLabTargetNotes,
+  gitLabNamespaceOwnerRequired,
   parseTarget,
   type Target,
 } from "./gitlab-account-target";
@@ -13,12 +22,6 @@ import {
   gitLabPrivilegedRunnerWarning,
   gitLabRunnerWarning,
 } from "./gitlab-runner-warnings";
-
-type Outcome =
-  | { readonly mode: "skipped" }
-  | { readonly mode: "ci_config_path" | "already_configured" }
-  | { readonly mode: "protected_setup_ready" }
-  | { readonly mode: "setup_merge_request"; readonly mergeRequestUrl: string };
 
 type ProjectError =
   | "permission-required"
@@ -45,74 +48,11 @@ const projectErrors: Record<ProjectError, string> = {
     "Could not confirm this GitLab project. Check your connection and project permissions.",
 };
 
-function parseOutcome(
-  payload: unknown,
-  fullName: string,
-  origin: string,
-): Outcome {
-  if (
-    !payload ||
-    typeof payload !== "object" ||
-    !("result" in payload) ||
-    !payload.result ||
-    typeof payload.result !== "object" ||
-    !("mode" in payload.result)
-  )
-    throw new Error("invalid_result");
-  const result = payload.result;
-  if (result.mode === "skipped") {
-    if (!("installationId" in payload) || payload.installationId !== null)
-      throw new Error("invalid_result");
-    return { mode: "skipped" };
-  }
-  if (result.mode === "setup_merge_request") {
-    if (
-      !("installationId" in payload) ||
-      (payload.installationId !== null &&
-        (typeof payload.installationId !== "string" || !payload.installationId))
-    )
-      throw new Error("invalid_result");
-  } else if (
-    !("installationId" in payload) ||
-    typeof payload.installationId !== "string" ||
-    !payload.installationId
-  )
-    throw new Error("invalid_result");
-  if (result.mode === "ci_config_path" || result.mode === "already_configured")
-    return { mode: result.mode };
-  if (result.mode === "protected_setup_ready") return { mode: result.mode };
-  if (
-    result.mode !== "setup_merge_request" ||
-    !("mergeRequestUrl" in result) ||
-    typeof result.mergeRequestUrl !== "string"
-  )
-    throw new Error("invalid_result");
-  const url = new URL(result.mergeRequestUrl);
-  if (
-    url.origin !== origin ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    !decodeURIComponent(url.pathname).startsWith(
-      `/${fullName}/-/merge_requests/`,
-    ) ||
-    !/^[1-9][0-9]*\/?$/u.test(
-      decodeURIComponent(url.pathname).slice(
-        `/${fullName}/-/merge_requests/`.length,
-      ),
-    )
-  )
-    throw new Error("invalid_result");
-  return { mode: "setup_merge_request", mergeRequestUrl: url.href };
-}
-
 export function GitLabAccountSetup({
   projectId,
   instance,
 }: {
   readonly projectId: string;
-  /** A self-managed instance; GitLab.com when absent. */
   readonly instance?:
     | { readonly id: string; readonly baseUrl: string }
     | undefined;
@@ -167,13 +107,26 @@ export function GitLabAccountSetup({
           /[\p{Cc}]/u.test(value.fullName)
         )
           throw new Error("project_unavailable");
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
+          const initialStatus = parseReviewStatus(
+            "reviewStatus" in value ? value.reviewStatus : null,
+          );
+          if (initialStatus) {
+            setReviewStatus({ projectId, ...initialStatus });
+            setStatusAttempt(0);
+            setOutcome({
+              projectId,
+              value: { mode: "protected_setup_ready" },
+              initialStatus: initialStatus.status,
+            });
+          }
           setProject({
             kind: "ready",
             projectId,
             fullName: value.fullName,
             target: parseTarget("target" in value ? value.target : null),
           });
+        }
       } catch {
         if (!controller.signal.aborted)
           setProject({ kind: "error", code: "unavailable" });
@@ -200,14 +153,27 @@ export function GitLabAccountSetup({
   const [outcome, setOutcome] = useState<{
     projectId: string;
     value: Outcome;
+    initialStatus?: ReviewStatus["status"];
   } | null>(null);
   const currentError = error?.projectId === projectId ? error.message : null;
   const currentOutcome =
     outcome?.projectId === projectId ? outcome.value : null;
-  const [reviewStatus, setReviewStatus] = useState<{
-    projectId: string;
-    status: "active" | "pending" | "paused" | "needs_attention" | "unavailable";
-  } | null>(null);
+  const [reviewStatus, setReviewStatus] = useState<
+    (ReviewStatus & { projectId: string }) | null
+  >(null);
+  const exactRepositoryId =
+    reviewStatus?.projectId === projectId
+      ? reviewStatus.repositoryId
+      : undefined;
+  const projectSettingsHref =
+    project.kind === "ready" && project.projectId === projectId && target
+      ? `/dashboard?${new URLSearchParams({
+          workspace: target.workspaceSlug,
+          section: "repositories",
+          repository: project.fullName,
+          ...(exactRepositoryId ? { repository_id: exactRepositoryId } : {}),
+        })}`
+      : null;
   const [statusAttempt, setStatusAttempt] = useState(0);
   useEffect(() => {
     if (currentOutcome?.mode !== "protected_setup_ready") return;
@@ -223,42 +189,51 @@ export function GitLabAccountSetup({
           signal: controller.signal,
         });
         const payload: unknown = await response.json();
-        if (
-          !response.ok ||
-          !payload ||
-          typeof payload !== "object" ||
-          !("result" in payload) ||
-          !payload.result ||
-          typeof payload.result !== "object" ||
-          !("mode" in payload.result) ||
-          payload.result.mode !== "review_status" ||
-          !("status" in payload.result) ||
-          !["active", "pending", "paused", "needs_attention"].includes(
-            String(payload.result.status),
-          )
-        )
-          throw new Error("status_unavailable");
+        const status =
+          payload && typeof payload === "object" && "result" in payload
+            ? parseReviewStatus(payload.result)
+            : null;
+        if (!response.ok || !status) throw new Error("status_unavailable");
         if (controller.signal.aborted) return;
-        const status = payload.result.status as
-          | "active"
-          | "pending"
-          | "paused"
-          | "needs_attention";
-        setReviewStatus({ projectId, status });
-        if (status === "pending") timer = setTimeout(() => void check(), 5000);
+        setReviewStatus({ projectId, ...status });
+        if (status.status === "pending")
+          timer = setTimeout(() => void check(), 5000);
       } catch {
         if (!controller.signal.aborted)
-          setReviewStatus({ projectId, status: "unavailable" });
+          setReviewStatus({
+            projectId,
+            status: "unavailable",
+            presentation: presentGitLabReview({ setupStatus: "unknown" }),
+          });
       }
     };
-    void check();
+    if (statusAttempt === 0 && outcome?.initialStatus) {
+      if (outcome.initialStatus === "pending")
+        timer = setTimeout(() => void check(), 5000);
+    } else void check();
     return () => {
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [currentOutcome?.mode, installUrl, projectId, statusAttempt]);
+  }, [
+    currentOutcome?.mode,
+    outcome?.initialStatus,
+    installUrl,
+    projectId,
+    statusAttempt,
+  ]);
   const currentReviewStatus =
     reviewStatus?.projectId === projectId ? reviewStatus.status : "pending";
+  const lastReviewUrl =
+    project.kind === "ready" &&
+    project.projectId === projectId &&
+    reviewStatus?.projectId === projectId
+      ? projectMergeRequestUrl(
+          reviewStatus.lastReviewUrl,
+          project.fullName,
+          instance?.baseUrl ?? "https://gitlab.com",
+        )
+      : null;
   async function checkAccess(): Promise<void> {
     if (
       pending ||
@@ -340,8 +315,7 @@ export function GitLabAccountSetup({
         const messages: Record<string, string> = {
           gitlab_setup_consent_required:
             "Authorize GitLab setup on the repositories page first.",
-          gitlab_namespace_owner_required:
-            "An Owner of the top-level group needs to connect ReviewRouter first. After that you can connect this project yourself.",
+          gitlab_namespace_owner_required: gitLabNamespaceOwnerRequired,
           gitlab_project_namespace_unavailable:
             "GitLab did not show the top-level group of this project. Ask an Owner of that group to connect ReviewRouter first.",
           gitlab_project_already_connected:
@@ -355,7 +329,9 @@ export function GitLabAccountSetup({
           gitlab_project_selection_unavailable:
             "This project is unavailable, archived, or empty.",
           gitlab_project_variable_conflict:
-            "A ReviewRouter variable already exists in this project. Existing values were not changed.",
+            "Existing ReviewRouter project variables or publisher files need review. Ask the project owner to check the current setup before switching.",
+          gitlab_repository_installation_conflict:
+            "This project has an existing ReviewRouter installation. Ask the workspace owner to check it before switching to managed reviews.",
           gitlab_project_setup_existing_or_repair_required:
             "This project already has a setup or needs repair. No duplicate was created.",
           gitlab_project_setup_repair_required:
@@ -382,6 +358,8 @@ export function GitLabAccountSetup({
             "The protected branch changed during setup. Retry to use its current CI configuration.",
           gitlab_managed_branch_repair_required:
             "The ReviewRouter review branch needs repair before setup can continue.",
+          gitlab_branch_conflict:
+            "A branch with a ReviewRouter-managed name already exists. Ask the project owner to review the existing setup before continuing.",
           gitlab_managed_branch_update_required:
             "ReviewRouter is updating this project's review branch to the current runtime. Try again in a few minutes.",
           gitlab_runner_tag_invalid:
@@ -482,16 +460,32 @@ export function GitLabAccountSetup({
             hint="Set it before the first setup: the review job then runs only on runners with this tag."
           />
         ) : null}
-        <Button type="submit" disabled={pending || checkingAccess || blocked}>
-          {pending
-            ? "Checking setup…"
-            : currentOutcome?.mode === "setup_merge_request"
-              ? "Check merge and finish setup"
-              : currentOutcome?.mode === "protected_setup_ready" &&
-                  currentReviewStatus === "needs_attention"
-                ? "Recheck review setup"
-                : "Set up reviews"}
-        </Button>
+        {currentOutcome?.mode === "protected_setup_ready" &&
+        currentReviewStatus !== "needs_attention" ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending || checkingAccess}
+            onClick={() => setStatusAttempt((value) => value + 1)}
+          >
+            {currentReviewStatus === "unavailable" ||
+            reviewStatus?.presentation.reason ===
+              "configuration_status_unavailable"
+              ? "Check status again"
+              : "Check review status"}
+          </Button>
+        ) : (
+          <Button type="submit" disabled={pending || checkingAccess || blocked}>
+            {pending
+              ? "Checking setup…"
+              : currentOutcome?.mode === "setup_merge_request"
+                ? "Check merge and finish setup"
+                : currentOutcome?.mode === "protected_setup_ready" &&
+                    currentReviewStatus === "needs_attention"
+                  ? "Recheck review setup"
+                  : "Set up reviews"}
+          </Button>
+        )}
         {project.kind === "error" &&
         ["permission-required", "archived"].includes(project.code) ? (
           <Button
@@ -526,21 +520,55 @@ export function GitLabAccountSetup({
       ) : null}
       {currentOutcome?.mode === "protected_setup_ready" ? (
         <div className="flex flex-col items-start gap-3">
-          {target?.canManage ? (
+          {reviewStatus?.projectId === projectId &&
+          reviewStatus.presentation.reason === "configuration_required" ? (
+            projectSettingsHref ? (
+              <>
+                <p>
+                  Open this project in Repositories to check access and choose a
+                  review model. You can connect an account while choosing a
+                  provider.
+                </p>
+                {!exactRepositoryId ? (
+                  <p>If projects share a name, check their GitLab instance.</p>
+                ) : null}
+                <LinkButton href={projectSettingsHref}>
+                  Review project settings
+                </LinkButton>
+              </>
+            ) : (
+              <p>Open Repositories to check the project settings.</p>
+            )
+          ) : null}
+          {reviewStatus?.projectId === projectId &&
+          target &&
+          projectSettingsHref &&
+          [
+            "provider_incompatible",
+            "account_unavailable",
+            "configuration_resave_required",
+          ].includes(reviewStatus.presentation.reason) ? (
             <>
-              <p>Reviews need an AI provider in this workspace.</p>
-              <LinkButton
-                href={`/dashboard?workspace=${target.workspaceSlug}&section=providers`}
-              >
-                Set up an AI provider
+              {!exactRepositoryId ? (
+                <p>If projects share a name, check their GitLab instance.</p>
+              ) : null}
+              <LinkButton href={projectSettingsHref}>
+                Review project settings
               </LinkButton>
             </>
-          ) : (
-            <p>
-              Reviews need an AI provider in this workspace. Ask a workspace
-              admin to add one.
+          ) : null}
+          {reviewStatus?.projectId === projectId ? (
+            <p role="status">
+              {reviewStatus.presentation.label}.{" "}
+              {reviewStatus.presentation.detail}
             </p>
+          ) : (
+            <p role="status">Checking review readiness…</p>
           )}
+          {reviewStatus?.projectId === projectId &&
+          reviewStatus.presentation.runnerHelp ? (
+            <p>{reviewStatus.presentation.runnerHelp}</p>
+          ) : null}
           {instance ? (
             <>
               <p>{gitLabRunnerWarning}</p>
@@ -549,25 +577,10 @@ export function GitLabAccountSetup({
           ) : (
             <p>Automatic reviews currently require a GitLab-hosted runner.</p>
           )}
-          <p role="status">
-            {currentReviewStatus === "active"
-              ? "GitLab review setup is active."
-              : currentReviewStatus === "paused"
-                ? "GitLab reviews are paused for this workspace or repository."
-                : currentReviewStatus === "needs_attention"
-                  ? "GitLab review setup needs attention. Recheck review setup to refresh its connection, or check your GitLab project access."
-                  : currentReviewStatus === "unavailable"
-                    ? "Could not check GitLab review readiness."
-                    : "Protected GitLab setup is connected. ReviewRouter enables automatic reviews when the review service is ready."}
-          </p>
-          {currentReviewStatus === "unavailable" ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setStatusAttempt((value) => value + 1)}
-            >
-              Check status again
-            </Button>
+          {lastReviewUrl ? (
+            <LinkButton href={lastReviewUrl}>
+              Open last successful review
+            </LinkButton>
           ) : null}
         </div>
       ) : null}

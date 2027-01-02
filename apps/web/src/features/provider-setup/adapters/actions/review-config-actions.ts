@@ -1,5 +1,7 @@
 "use server";
 
+import { assertDashboardScmRepositoryConfigMutationAllowed as assertDashboardRepositoryConfigMutationAllowed } from "../../../repository/server";
+
 import {
   saveRepositoryReviewSettings,
   saveWorkspaceReviewSettings,
@@ -7,13 +9,13 @@ import {
 } from "@reviewrouter/features-review-config";
 import {
   assertDashboardMutationAllowed,
-  assertDashboardRepositoryConfigMutationAllowed,
   dashboardMutationAccessAuditMetadata,
 } from "../../../workspace-access/server";
 import { createDashboardRateLimitPolicy } from "../../../dashboard-mutations/server";
 import {
   assertDashboardEntitlement,
   assertGatewayReviewActorUnchanged,
+  assertDashboardRepositoryBindingUnchanged,
   assertRepositoryConfigMutable,
   loadDashboardRepository,
 } from "../../../repository/server";
@@ -220,6 +222,7 @@ async function saveRepositoryReviewSettingsMutation(
             repositoryId,
           });
           assertRepositoryConfigMutable(current);
+          assertDashboardRepositoryBindingUnchanged(repository, current);
           assertGatewayReviewActorUnchanged(
             actor,
             await assertDashboardRepositoryConfigMutationAllowed(

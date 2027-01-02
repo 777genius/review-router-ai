@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import {
@@ -7,6 +8,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { gitLabInstanceFromOperatorApiUrl } from "@reviewrouter/shared/scm";
 import { installGitLabConnectProjects } from "./gitlab-connect";
+import { PrismaGitLabInstallationInventory } from "./gitlab-installation-inventory";
 
 let prisma: PrismaClient;
 vi.mock("../../../../platform/database/prisma", () => ({
@@ -146,6 +148,12 @@ describe.skipIf(!databaseUrl)(
       await new Promise<void>((resolve) => server.close(() => resolve()));
       vi.unstubAllEnvs();
       if (prisma) {
+        await prisma.gitLabProjectProvisioning.deleteMany({
+          where: { workspaceId },
+        });
+        await prisma.gitLabUserAuthorization.deleteMany({
+          where: { userId, sourceBaseUrl },
+        });
         await prisma.workspace.deleteMany({ where: { id: workspaceId } });
         await prisma.gitLabInstance.deleteMany({
           where: { baseUrl: sourceBaseUrl },
@@ -205,13 +213,12 @@ describe.skipIf(!databaseUrl)(
       const installation = await prisma.gitLabInstallation.findUniqueOrThrow({
         where: { id: result.installationId },
       });
-      const repository = await prisma.repositoryConnection.findUniqueOrThrow({
+      const repository = await prisma.repositoryConnection.findFirstOrThrow({
         where: {
-          provider_externalRepositoryId_sourceBaseUrl: {
-            provider: "gitlab",
-            externalRepositoryId: projectId,
-            sourceBaseUrl,
-          },
+          retiredAt: null,
+          provider: "gitlab",
+          externalRepositoryId: projectId,
+          sourceBaseUrl,
         },
       });
       expect(installation).toMatchObject({
@@ -236,6 +243,121 @@ describe.skipIf(!databaseUrl)(
       for (const secret of [backendToken, installationToken, reviewToken]) {
         expect(persisted).not.toContain(secret);
         expect(JSON.stringify(result)).not.toContain(secret);
+      }
+
+      const movePath = (direction: "prepare" | "restore") =>
+        spawnSync(
+          "psql",
+          [
+            "-X",
+            databaseUrl!,
+            "-f",
+            "scripts/gitlab-basic-transition.sql",
+            "-v",
+            `direction=${direction}`,
+            "-v",
+            `instance=${sourceBaseUrl}`,
+            "-v",
+            `workspace=${workspaceId}`,
+            "-v",
+            `project=${projectId}`,
+            "-v",
+            `installation=${installation.id}`,
+            "-v",
+            `repository=${repository.id}`,
+          ],
+          { encoding: "utf8" },
+        );
+      const readInstallation = () =>
+        prisma.gitLabInstallation.findUniqueOrThrow({
+          where: { id: installation.id },
+        });
+
+      const sibling = await prisma.repositoryConnection.create({
+        data: {
+          workspaceId,
+          provider: "gitlab",
+          sourceBaseUrl,
+          externalRepositoryId: String(Number(projectId) + 1),
+          gitlabInstallationId: installation.id,
+          owner: prefix,
+          name: "sibling",
+          fullName: `${prefix}/sibling`,
+          defaultBranch: "main",
+          visibility: "private",
+        },
+      });
+      expect(movePath("prepare").stderr).toContain(
+        "gitlab_basic_transition_conflict",
+      );
+      expect((await readInstallation()).namespacePath).toBe(prefix);
+      await prisma.repositoryConnection.delete({ where: { id: sibling.id } });
+
+      for (const direction of ["prepare", "prepare", "restore"] as const) {
+        const moved = movePath(direction);
+        expect(moved.stderr).toBe("");
+        expect(moved.status).toBe(0);
+        expect((await readInstallation()).namespacePath).toBe(
+          direction === "prepare" ? fullName : prefix,
+        );
+        if (direction === "prepare")
+          await new PrismaGitLabInstallationInventory(
+            prisma,
+          ).assertProjectsNotOwned({
+            workspaceId,
+            sourceBaseUrl,
+            namespacePath: fullName,
+            projects: [{ projectId, fullName }],
+          });
+        expect(
+          await prisma.repositoryConnection.findUniqueOrThrow({
+            where: { id: repository.id },
+          }),
+        ).toEqual(repository);
+      }
+
+      const authorization = await prisma.gitLabUserAuthorization.create({
+        data: {
+          userId,
+          sourceBaseUrl,
+          clientId: "fixture-client",
+          externalUserId: "11",
+          login: "fixture-user",
+          scope: "api",
+          status: "active",
+          encryptedAccessToken: "fixture-ciphertext",
+          encryptedRefreshToken: "fixture-ciphertext",
+          accessTokenExpiresAt: new Date("2099-01-01"),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      });
+      const attemptId = randomUUID();
+      const receipt = await prisma.gitLabProjectProvisioning.create({
+        data: {
+          id: attemptId,
+          userId,
+          workspaceId,
+          sourceBaseUrl,
+          projectId,
+          authorizationId: authorization.id,
+          authorizationRevision: authorization.revision,
+          username: `reviewrouter_${attemptId.replaceAll("-", "")}`,
+          phase: "claimed",
+        },
+      });
+      try {
+        expect(movePath("prepare").stderr).toContain(
+          "gitlab_basic_transition_conflict",
+        );
+        expect((await readInstallation()).namespacePath).toBe(prefix);
+      } finally {
+        await prisma.gitLabProjectProvisioning.delete({
+          where: { id: receipt.id },
+        });
+        await prisma.gitLabUserAuthorization.delete({
+          where: { id: authorization.id },
+        });
       }
 
       const requestCount = requests.length;

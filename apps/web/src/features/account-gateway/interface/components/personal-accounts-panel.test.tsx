@@ -179,21 +179,21 @@ test("unions exact identities across independent pages and keeps sharing-only so
       managementApi={managementApi}
     />,
   );
-  expect(screen.getAllByRole("article", { name: "available" })).toHaveLength(1);
+  expect(screen.getAllByRole("row", { name: "available" })).toHaveLength(1);
   expect(
-    within(screen.getByRole("article", { name: "sharing-only" })).getByText(
+    within(screen.getByRole("row", { name: "sharing-only" })).getByText(
       "Connection details unavailable",
     ),
   ).toBeTruthy();
   fireEvent.click(
     screen.getByRole("button", { name: "Load more connection details" }),
   );
-  await screen.findByRole("article", { name: "management-only" });
+  await screen.findByRole("row", { name: "management-only" });
   fireEvent.click(
     screen.getByRole("button", { name: "Load more personal accounts" }),
   );
-  await screen.findByRole("article", { name: "source-page-2" });
-  expect(screen.getAllByRole("article")).toHaveLength(4);
+  await screen.findByRole("row", { name: "source-page-2" });
+  expect(screen.getAllByRole("rowheader")).toHaveLength(4);
   expect(managementApi.listGatewayAccounts).toHaveBeenCalledWith(
     "actor",
     "management-page-2",
@@ -202,10 +202,11 @@ test("unions exact identities across independent pages and keeps sharing-only so
     afterSourceId: "source-page-2",
     limit: 25,
   });
-  fireEvent.keyDown(screen.getByLabelText("Actions for available"), {
-    key: "ArrowDown",
-  });
-  fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+  fireEvent.click(
+    within(screen.getByRole("row", { name: "available" })).getByRole("button", {
+      name: "Rename",
+    }),
+  );
   const rename = await screen.findByRole("dialog", {
     name: "Rename · available",
   });

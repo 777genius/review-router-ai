@@ -188,6 +188,8 @@ export type DashboardMutationAccessSource =
   | { readonly source: "workspace_admin" }
   | {
       readonly source: "repo_manager";
+      readonly scmProvider?: "github" | "gitlab";
+      readonly gitlabGrant?: Readonly<{ id: string; revision: number }>;
       readonly capability: DashboardRepositoryCapability;
       readonly permission: string | null;
       readonly roleName: string | null;

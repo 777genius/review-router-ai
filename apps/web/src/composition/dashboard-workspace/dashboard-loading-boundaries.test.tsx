@@ -554,31 +554,41 @@ describe("dashboard server loading boundaries", () => {
     },
   );
 
-  it("renders reconnect after an ambiguous refresh without offering token replay", async () => {
-    spies.repositories.mockResolvedValueOnce([]);
-    const data = await loadDashboardSectionData(workspace, "policy", access);
-    const html = renderToStaticMarkup(
-      <WorkspaceCard
-        data={data}
-        mutationsEnabled
-        selectedSection="policy"
-        params={{}}
-        workspaceKey="acme"
-        appInstallUrl={null}
-        modelOptions={[]}
-        repositoryAccess={{
-          ...access,
-          status: "token_refresh_failed",
-          errorCode: "github_user_token_refresh_reauthorization_required",
-        }}
-      />,
-    );
-    expect(html).toContain("Reconnect GitHub");
-    expect(html).not.toMatch(/Refresh (?:GitHub )?access/);
-    expect(html).not.toContain(
+  it.each([
+    ["token_missing", undefined, "Connect GitHub"],
+    [
+      "token_refresh_failed",
       "github_user_token_refresh_reauthorization_required",
-    );
-  });
+      "Reconnect GitHub",
+    ],
+  ] as const)(
+    "renders the consent action for %s without offering a refresh",
+    async (status, errorCode, label) => {
+      spies.repositories.mockResolvedValueOnce([]);
+      const data = await loadDashboardSectionData(workspace, "policy", access);
+      const html = renderToStaticMarkup(
+        <WorkspaceCard
+          data={data}
+          mutationsEnabled
+          selectedSection="policy"
+          params={{}}
+          workspaceKey="acme"
+          appInstallUrl={null}
+          modelOptions={[]}
+          repositoryAccess={{
+            ...access,
+            status,
+            ...(errorCode ? { errorCode } : {}),
+          }}
+        />,
+      );
+      expect(html).toMatch(
+        new RegExp(`<a[^>]*href="/account/repositories"[^>]*>${label}</a>`),
+      );
+      expect(html).not.toMatch(/Refresh (?:GitHub )?access/);
+      if (errorCode) expect(html).not.toContain(errorCode);
+    },
+  );
 
   it("gives the same support action in the empty dashboard without exposing the internal cause", async () => {
     identity.scope.mockResolvedValueOnce({
@@ -1310,7 +1320,7 @@ describe("dashboard server loading boundaries", () => {
       expect(html).not.toContain(">Accounts</h2>");
       expect(html).toContain(">Providers</h2>");
       expect(html).toContain('aria-label="Providers"');
-      expect(html).toContain(">Connections</a>");
+      expect(html).toContain(">Accounts</a>");
       expect(html).toContain(">Review providers</a>");
       expect(html).toContain("/dashboard/setup?workspace=acme");
       expect(html).toContain("Choose providers and models for reviews");
@@ -1354,7 +1364,7 @@ describe("dashboard server loading boundaries", () => {
   );
 
   it.each(["github", "gitlab"] as const)(
-    "offers repository review pause only for supported GitHub repositories: %s",
+    "offers repository review pause for both SCM providers: %s",
     async (provider) => {
       spies.audit.mockResolvedValueOnce({
         reviewSchedulingPauses: [{ paused: true }],
@@ -1366,6 +1376,22 @@ describe("dashboard server loading boundaries", () => {
       );
       expect(loaded.reviewsPaused).toBe(true);
       const repository = loaded.repositories[0]!;
+      const { githubRepositoryId: _githubRepositoryId, ...commonRepository } =
+        repository;
+      const testRepository =
+        provider === "gitlab"
+          ? {
+              ...commonRepository,
+              provider: "gitlab" as const,
+              gitLabReviewSetupStatus: "active" as const,
+              sourceBaseUrl: "https://gitlab.com",
+            }
+          : {
+              ...commonRepository,
+              provider: "github" as const,
+              githubRepositoryId: _githubRepositoryId ?? "42",
+              sourceBaseUrl: "https://github.com",
+            };
       const html = renderToStaticMarkup(
         <QueryClientProvider client={new QueryClient()}>
           <WorkspaceCard
@@ -1373,14 +1399,9 @@ describe("dashboard server loading boundaries", () => {
               ...loaded,
               repositories: [
                 {
-                  ...repository,
-                  provider,
+                  ...testRepository,
                   name: "test",
                   setupStatus: "not_configured",
-                  sourceBaseUrl:
-                    provider === "gitlab"
-                      ? "https://gitlab.com"
-                      : "https://github.com",
                 },
               ],
             }}
@@ -1396,7 +1417,7 @@ describe("dashboard server loading boundaries", () => {
       );
       expect(
         html.includes('aria-label="Pause reviews for this repository"'),
-      ).toBe(provider === "github");
+      ).toBe(true);
       expect(html).toContain(repository.fullName);
     },
   );
@@ -1408,6 +1429,9 @@ describe("dashboard server loading boundaries", () => {
       access,
     );
     const repository = loaded.repositories[0]!;
+    const { githubRepositoryId: _githubRepositoryId, ...gitLabRepository } =
+      repository;
+    void _githubRepositoryId;
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
         <WorkspaceCard
@@ -1415,12 +1439,15 @@ describe("dashboard server loading boundaries", () => {
             ...loaded,
             repositories: [
               {
-                ...repository,
+                ...gitLabRepository,
                 provider: "gitlab",
                 externalRepositoryId: "42",
                 sourceBaseUrl: "https://gitlab.com",
                 setupStatus: "configured",
-                ...{ gitLabConnectedByViewer: true },
+                ...{
+                  gitLabConnectedByViewer: true,
+                  gitLabReviewSetupStatus: "active" as const,
+                },
               },
             ],
           }}
@@ -1434,13 +1461,12 @@ describe("dashboard server loading boundaries", () => {
         />
       </QueryClientProvider>,
     );
-    expect(html).toContain("CI setup recorded");
-    expect(html).toContain("Review not verified");
+    expect(html).not.toContain("Using workspace default: Claude");
     expect(html).toContain("Recheck GitLab setup");
     expect(html).toContain("projectId=42&amp;workspaceId=workspace-a");
-    expect(html).not.toContain(
-      'aria-label="Pause reviews for this repository"',
-    );
+    expect(html).toContain('aria-label="Pause reviews for this repository"');
+    expect(html).toContain("Edit settings");
+    expect(html).not.toContain("Install workflow");
     expect(html).not.toContain(
       "Choosing a provider for GitLab projects is not available yet",
     );

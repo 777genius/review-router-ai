@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 type GitHubAccountAvatarProps = {
   readonly avatarUrl?: string | null | undefined;
@@ -8,6 +8,7 @@ type GitHubAccountAvatarProps = {
   readonly size?: "sm" | "md" | "profile";
   readonly className?: string;
   readonly altText?: string | undefined;
+  readonly fallback?: ReactNode;
 };
 
 const sizeClasses = {
@@ -22,6 +23,7 @@ export function GitHubAccountAvatar({
   size = "sm",
   className = "",
   altText,
+  fallback,
 }: GitHubAccountAvatarProps): React.ReactElement | null {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   if (!avatarUrl) return null;
@@ -38,13 +40,15 @@ export function GitHubAccountAvatar({
         .join(" ")}
     >
       {brokenUrl === avatarUrl ? (
-        <span
-          role="img"
-          aria-label={label}
-          className="font-mono text-xs font-bold uppercase text-cyan-100"
-        >
-          {login.slice(0, 1)}
-        </span>
+        (fallback ?? (
+          <span
+            role="img"
+            aria-label={label}
+            className="font-mono text-xs font-bold uppercase text-cyan-100"
+          >
+            {login.slice(0, 1)}
+          </span>
+        ))
       ) : (
         <img
           src={avatarUrl}

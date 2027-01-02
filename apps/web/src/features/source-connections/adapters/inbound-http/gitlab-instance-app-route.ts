@@ -2,6 +2,7 @@ import {
   GitLabInstanceError,
   registerGitLabInstanceApp,
   resolveUserGitLabInstance,
+  gitLabInstanceId,
 } from "@reviewrouter/features-gitlab-integration";
 import { RateLimitExceededError } from "@reviewrouter/features-rate-limits";
 import { getPrisma } from "../../../../platform/database/prisma";
@@ -13,9 +14,14 @@ import {
   createGitLabInstanceFetch,
   gitLabInstancesConfiguration,
   PrismaGitLabInstanceRegistry,
+  findGitLabInstanceApp,
+  gitLabInstanceCallbackUrl,
 } from "../server/gitlab-instance-registry";
 
-const fields = ["url", "clientId", "clientSecret"] as const;
+import { registerGitLabPersonalApp } from "../../application/register-gitlab-personal-app";
+import { createGitLabAppRegistrationStore } from "../server/gitlab-personal-app-registration-store";
+
+const manualFields = ["url", "clientId", "clientSecret"] as const;
 
 function redirect(params: Record<string, string>): Response {
   const location = new URL(
@@ -47,6 +53,22 @@ async function readForm(request: Request): Promise<URLSearchParams> {
   const body = new URLSearchParams(
     await readBoundedRequestText(request, 4_096),
   );
+  const fields = body.has("registration")
+    ? [
+        "url",
+        "registration",
+        "token",
+        ...(body.get("registration") === "reconcile" &&
+        body.has("recoveryClientId")
+          ? ["recoveryClientId"]
+          : []),
+      ]
+    : manualFields;
+  if (
+    body.has("registration") &&
+    !["create", "reconcile"].includes(body.get("registration") ?? "")
+  )
+    throw new Error("gitlab_instance_request_refused");
   if (
     [...body.keys()].length !== fields.length ||
     fields.some((field) => body.getAll(field).length !== 1)
@@ -70,6 +92,43 @@ export async function handleGitLabInstanceAppPost(
     if (configuration === null) return new Response(null, { status: 404 });
     const prisma = getPrisma();
     const fetchImpl = createGitLabInstanceFetch(configuration);
+    if (form.has("registration")) {
+      await createDashboardRateLimitPolicy(
+        prisma,
+      ).assertGitLabInstanceCheckAllowed({ userId: actor.userId });
+      const instance = await resolveUserGitLabInstance(url, fetchImpl);
+      const instanceId = gitLabInstanceId(instance.baseUrl);
+      url = instance.baseUrl;
+      const existing = await findGitLabInstanceApp(prisma, {
+        instanceId,
+        userId: actor.userId,
+      });
+      if (existing) return redirect({ url, result: "registration_existing" });
+      const result = await registerGitLabPersonalApp(
+        {
+          baseUrl: url,
+          callbackUrl: gitLabInstanceCallbackUrl(url),
+          token: form.get("token")!,
+          ...(form.has("recoveryClientId")
+            ? { recoveryClientId: form.get("recoveryClientId")! }
+            : {}),
+          action: form.get("registration") as "create" | "reconcile",
+        },
+        {
+          fetch: fetchImpl,
+          store: createGitLabAppRegistrationStore(prisma, {
+            instanceId,
+            baseUrl: url,
+            ownerUserId: actor.userId,
+          }),
+          assertEnabled: () => {
+            if (gitLabInstancesConfiguration(actor.userId) === null)
+              throw new Error("gitlab_registration_disabled");
+          },
+        },
+      );
+      return redirect({ url, result });
+    }
     const saved = await registerGitLabInstanceApp(
       {
         url,

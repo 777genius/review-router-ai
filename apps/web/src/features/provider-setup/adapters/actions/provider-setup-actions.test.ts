@@ -43,7 +43,9 @@ vi.mock(
   "../../../repository/adapters/server/dashboard-repository-guards",
   () => ({
     assertDashboardEntitlement: mocks.entitlement,
+    assertDashboardScmRepositoryConfigMutationAllowed: vi.fn(),
     assertGatewayReviewActorUnchanged: vi.fn(),
+    assertDashboardRepositoryBindingUnchanged: vi.fn(),
     assertRepositoryConfigMutable: vi.fn(),
     loadDashboardRepository: mocks.loadRepository,
   }),

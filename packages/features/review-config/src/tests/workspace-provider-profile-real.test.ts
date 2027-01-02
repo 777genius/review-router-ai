@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import {
   createPrismaClient,
   type PrismaClient,
@@ -10,6 +10,20 @@ import {
   listWorkspaceProviderProfiles,
   renameWorkspaceProviderProfile,
 } from "../application/use-cases/manage-workspace-provider-profiles";
+import {
+  parseReviewConfigurationStrict,
+  resolveEffectiveReviewConfigurations,
+  saveReviewConfiguration,
+} from "../index";
+import {
+  PrismaReviewConfigurationRepository,
+  PrismaReviewPolicyHeadReader,
+} from "../composition";
+import {
+  systemPolicyWriteFixture,
+  workspacePolicyDocumentFixture,
+  workspacePolicyFixture,
+} from "./current-policy-fixture";
 import { providerProfileIdentityKey } from "../domain/workspace-provider-profile";
 import { PrismaWorkspaceProviderProfileRepository } from "../infrastructure/prisma/prisma-workspace-provider-profile-repository";
 
@@ -604,5 +618,113 @@ databaseTests("WorkspaceProviderProfile PostgreSQL storage", () => {
         },
       }),
     ).rejects.toThrow();
+  });
+
+  it("keeps GitHub and GitLab workspace defaults isolated through save and reload", async () => {
+    const gitlab = await prisma.gitLabInstallation.create({
+      data: {
+        workspaceId: workspaceB,
+        namespacePath: prefix,
+        sourceKind: "group",
+      },
+    });
+    const repositoryB = `${prefix}-repo-b`;
+    await prisma.repositoryConnection.create({
+      data: {
+        id: repositoryB,
+        workspaceId: workspaceB,
+        provider: "gitlab",
+        sourceBaseUrl: gitlab.sourceBaseUrl,
+        gitlabInstallationId: gitlab.id,
+        externalRepositoryId: String(randomInt(1, 2 ** 47)),
+        owner: prefix,
+        name: "gitlab",
+        fullName: `${prefix}/gitlab`,
+        defaultBranch: "main",
+        visibility: "private",
+      },
+    });
+    const configurations = new PrismaReviewConfigurationRepository(
+      prisma,
+      undefined,
+      false,
+      undefined,
+    );
+    const save = (
+      workspaceId: string,
+      bindingId: string,
+      model: string,
+      expectedVersion: number | null,
+    ) => {
+      const target = { scope: "workspace", workspaceId } as const;
+      const configuration = parseReviewConfigurationStrict({
+        ...workspacePolicyFixture,
+        providers: [
+          {
+            ...workspacePolicyFixture.providers[0],
+            authMode: "codex_account_gateway",
+            kind: "codex",
+            gatewayBindingId: bindingId,
+            gatewayProfileRef: "profile-ref-1",
+            model,
+          },
+        ],
+      });
+      return saveReviewConfiguration(
+        {
+          target,
+          expectedVersion,
+          ...systemPolicyWriteFixture(configuration, target),
+        },
+        { configurations },
+      );
+    };
+    const read = (workspaceId: string, repositoryId: string) =>
+      resolveEffectiveReviewConfigurations(
+        { workspaceId, repositoryIds: [repositoryId] },
+        { policyHeads: new PrismaReviewPolicyHeadReader(prisma) },
+      ).then(({ repositories }) => repositories.get(repositoryId));
+
+    await save(workspaceB, bindingB, "gpt-5.6-sol", null);
+    const before = await read(workspaceB, repositoryB);
+    expect(before).toMatchObject({
+      status: "ready",
+      config: {
+        providers: [{ model: "gpt-5.6-sol", gatewayBindingId: bindingB }],
+      },
+    });
+    expect(await read(workspaceA, repositoryA)).toMatchObject({
+      status: "provider_selection_required",
+    });
+
+    const saved = await save(workspaceA, bindingA, "gpt-5.5", null);
+    expect(await read(workspaceA, repositoryA)).toMatchObject({
+      status: "ready",
+      config: { providers: [{ model: "gpt-5.5", gatewayBindingId: bindingA }] },
+    });
+    expect(await read(workspaceB, repositoryB)).toEqual(before);
+
+    if (before?.status !== "ready")
+      throw new Error("fixture configuration missing");
+    const foreignIds = before.selections.map(({ profileId }) => profileId);
+    const foreignPolicy = workspacePolicyDocumentFixture(
+      before.config,
+      foreignIds,
+    );
+    await expect(
+      saveReviewConfiguration(
+        {
+          target: { scope: "workspace", workspaceId: workspaceA },
+          expectedVersion: saved.version,
+          policy: foreignPolicy,
+        },
+        { configurations },
+      ),
+    ).rejects.toThrow("review_provider_profile_unavailable");
+    expect(await read(workspaceA, repositoryA)).toMatchObject({
+      version: saved.version,
+      config: { providers: [{ model: "gpt-5.5", gatewayBindingId: bindingA }] },
+    });
+    expect(await read(workspaceB, repositoryB)).toEqual(before);
   });
 });
