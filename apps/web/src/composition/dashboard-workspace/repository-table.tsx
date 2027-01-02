@@ -31,6 +31,7 @@ import { PROVIDER_SETUP_MAX_REPOSITORIES } from "../../features/provider-setup/p
 import { RepositorySessionSourceSelector } from "../../features/hosted-account-pool/ui";
 import { latestInstallationPerAccount } from "../../features/source-connections/public";
 import { SourceProviderLogo } from "../../features/provider-catalog/ui";
+import { getScmProviderPort } from "../scm-provider-registry";
 import { RepositoryReviewControls } from "./repository-review-controls";
 import { repositoryProviderContext } from "./workspace-provider-summaries";
 import { RepositorySetupProgressPanel } from "./repository-setup-progress";
@@ -83,7 +84,7 @@ export function RepositoryTable({
     directConfigRepositoryIds === null ||
     directConfigRepositoryIds.has(repositoryId);
   const hasManagedSetup = (repository: (typeof repositories)[number]) =>
-    repository.provider !== "gitlab" ||
+    !getScmProviderPort(repository.provider).capabilities.namespaceWorkspaces ||
     (repository.gitLabReviewSetupStatus !== undefined &&
       repository.gitLabReviewSetupStatus !== "unknown");
   const supportsSettings = (repository: (typeof repositories)[number]) =>
@@ -258,7 +259,8 @@ export function RepositoryTable({
                     allowOrganizationSecrets:
                       directConfigRepositoryIds === null,
                     canManageCredentials:
-                      repository.provider === "github" &&
+                      getScmProviderPort(repository.provider).capabilities
+                        .enterpriseInstallation &&
                       mutationsEnabled &&
                       repository.selected &&
                       !repository.archived,
@@ -303,19 +305,11 @@ export function RepositoryTable({
                       <div className="repository-setup-row-header grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           <span
-                            title={`${
-                              repository.provider === "gitlab"
-                                ? "GitLab"
-                                : "GitHub"
-                            } repository`}
+                            title={`${getScmProviderPort(repository.provider).label} repository`}
                             className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-cyan-200/15 bg-cyan-300/[0.07]"
                           >
                             <SourceProviderLogo
-                              provider={
-                                repository.provider === "gitlab"
-                                  ? "gitlab"
-                                  : "github"
-                              }
+                              provider={repository.provider}
                               className="h-3.5 w-3.5"
                             />
                           </span>
