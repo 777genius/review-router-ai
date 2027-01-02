@@ -39,10 +39,12 @@ export async function fetchOnboardingStatus(
   input: Readonly<{
     workspaceId: string;
     testPullRequest: OnboardingTrackedTestPullRequest | null;
+    preview?: boolean;
     signal?: AbortSignal;
   }>,
 ): Promise<OnboardingSnapshot> {
   const query = new URLSearchParams({ workspaceId: input.workspaceId });
+  if (input.preview) query.set("preview", "1");
   if (input.testPullRequest) {
     query.set("repositoryId", input.testPullRequest.repositoryId);
     query.set("pullRequestNumber", String(input.testPullRequest.number));

@@ -27,6 +27,7 @@ export type LoadOnboardingSnapshotQuery = Readonly<{
   workspaceId: string;
   testRepositoryId?: string | null;
   testPullRequestNumber?: number | null;
+  preview?: boolean;
 }>;
 
 function activeSelectedRepositories(
@@ -274,6 +275,9 @@ export async function loadOnboardingSnapshot(
         }
       : null;
   const canManageProviders = data.canSetDefaultProvider === true;
+  const previewMode =
+    query.preview === true &&
+    process.env.REVIEW_ROUTER_ONBOARDING_PREVIEW === "1";
 
   return buildOnboardingSnapshot({
     workspaceId,
@@ -282,7 +286,7 @@ export async function loadOnboardingSnapshot(
     repositoryCount: visibleRepositories.length,
     readyProviderRepositoryCount: readyProviderRepositoryIds.size,
     readyRepositoryCount: readyRepositoryIds.size,
-    hasPublishedReview: hasPublishedReview,
+    hasPublishedReview: previewMode ? false : hasPublishedReview,
     blockedRepositoryCount,
     repositoryTarget,
     providerOptions,

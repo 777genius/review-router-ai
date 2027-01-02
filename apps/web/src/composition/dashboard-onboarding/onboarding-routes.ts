@@ -47,6 +47,7 @@ export async function handleOnboardingStatusGet(
       workspaceId,
       testRepositoryId: repositoryId,
       testPullRequestNumber: pullRequestNumber,
+      preview: params.get("preview") === "1",
     });
     if (!snapshot)
       return NextResponse.json({ error: "onboarding_not_found" }, { status: 404 });

@@ -3,6 +3,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardOnboardingProgress } from "./dashboard-onboarding-progress";
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
 import { buildOnboardingSnapshot } from "../../application/onboarding-view-model";
 
 vi.mock("embla-carousel-react", () => ({

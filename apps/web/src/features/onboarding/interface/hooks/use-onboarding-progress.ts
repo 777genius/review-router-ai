@@ -90,7 +90,7 @@ export function useOnboardingDismissed(workspaceId: string) {
 
 export function useOnboardingStatus(
   workspaceId: string,
-  options: Readonly<{ enabled?: boolean }> = {},
+  options: Readonly<{ enabled?: boolean; preview?: boolean }> = {},
 ) {
   const queryClient = useQueryClient();
   const [pointer, setPointer] = useOnboardingTestPullRequest(workspaceId);
@@ -100,8 +100,9 @@ export function useOnboardingStatus(
       workspaceId,
       pointer?.repositoryId ?? null,
       pointer?.number ?? null,
+      options.preview === true,
     ],
-    [workspaceId, pointer?.repositoryId, pointer?.number],
+    [workspaceId, pointer?.repositoryId, pointer?.number, options.preview],
   );
   const query = useQuery({
     queryKey,
@@ -109,6 +110,7 @@ export function useOnboardingStatus(
       fetchOnboardingStatus({
         workspaceId,
         testPullRequest: pointer,
+        preview: options.preview === true,
         signal,
       }),
     enabled: options.enabled !== false,

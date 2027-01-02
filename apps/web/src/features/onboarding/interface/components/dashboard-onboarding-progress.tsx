@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import useEmblaCarousel from "embla-carousel-react";
 import {
   Badge,
@@ -317,9 +318,11 @@ function OnboardingCarousel({
 export function DashboardOnboardingProgress({
   workspaceId,
 }: DashboardOnboardingProgressProps): React.ReactElement | null {
+  const searchParams = useSearchParams();
+  const preview = searchParams.get("onboarding") === "preview";
   const [dismissed, dismiss] = useOnboardingDismissed(workspaceId);
   const { query, refresh, createTestPullRequest, pointer, setPointer } =
-    useOnboardingStatus(workspaceId, { enabled: !dismissed });
+    useOnboardingStatus(workspaceId, { enabled: !dismissed, preview });
   const [creating, setCreating] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
