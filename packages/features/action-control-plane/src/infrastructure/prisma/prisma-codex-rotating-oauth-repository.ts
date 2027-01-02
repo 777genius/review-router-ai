@@ -1,3 +1,4 @@
+import { isGithubProvider } from "@reviewrouter/shared/scm";
 import {
   assertAutomaticRuntimeDatabaseRecoveryWitness,
   assertLockedWorkflowAdmissionMatches,
@@ -2650,7 +2651,7 @@ function requireGitHubRepositoryContext(
   repository: CodexRotatingRepositoryContextRow,
 ): GitHubCodexRotatingRepositoryContextRow {
   if (
-    repository.provider !== "github" ||
+    !isGithubProvider(repository.provider) ||
     !repository.githubRepositoryId ||
     !repository.installation
   ) {

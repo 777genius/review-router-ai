@@ -1,3 +1,4 @@
+import { isGitLabProvider, isGithubProvider } from "@reviewrouter/shared/scm";
 import { assertDashboardScmRepositoryConfigMutationAllowed as assertDashboardRepositoryConfigMutationAllowed } from "../../../repository/server";
 import {
   savedProfileBindingIds,
@@ -143,7 +144,7 @@ export async function loadProviderSetupView(input: {
           repository.id,
           admin
             ? "direct_config"
-            : repository.provider === "gitlab"
+            : isGitLabProvider(repository.provider)
               ? await gitlabCapability(
                   prisma,
                   workspaceId,
@@ -229,7 +230,7 @@ export async function loadProviderSetupView(input: {
         version: head?.version ?? null,
         execution: policy?.execution ?? {},
         rotatingAvailable:
-          repository.provider === "github" &&
+          isGithubProvider(repository.provider) &&
           isCodexRotatingOAuthAllowedForRepository(repository.fullName),
       };
     }),
@@ -255,7 +256,7 @@ async function githubCapability(
   },
 ): Promise<ProviderRepositoryCapability | null> {
   if (
-    repository.provider !== "github" ||
+    !isGithubProvider(repository.provider) ||
     !repository.githubRepositoryId ||
     !repository.installation
   )

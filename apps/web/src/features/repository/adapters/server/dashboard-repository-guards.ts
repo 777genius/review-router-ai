@@ -1,3 +1,4 @@
+import { isGithubProvider } from "@reviewrouter/shared/scm";
 import { PrismaAuditLogRepository } from "@reviewrouter/features-audit-log/composition";
 import {
   assertWorkspaceFeatureEntitlement,
@@ -124,7 +125,7 @@ export async function loadDashboardRepository(input: {
       throw new Error("repository_not_found");
     scmRepositoryIdentityVersion = identity.version;
   }
-  if (repository.provider === "github") {
+  if (isGithubProvider(repository.provider)) {
     if (
       !repository.githubRepositoryId ||
       !repository.installation ||
@@ -167,8 +168,9 @@ export async function loadDashboardGitHubRepository(
   input: Parameters<typeof loadDashboardRepository>[0],
 ): Promise<DashboardGitHubRepository> {
   const repository = await loadDashboardRepository(input);
-  if (repository.provider !== "github") throw new Error("repository_not_found");
-  return repository;
+  if (!isGithubProvider(repository.provider))
+    throw new Error("repository_not_found");
+  return repository as DashboardGitHubRepository;
 }
 
 /** Reject authorization results obtained for an earlier repository binding. */
@@ -193,11 +195,14 @@ export function assertDashboardRepositoryBindingUnchanged(
     original.selected !== current.selected ||
     original.archived !== current.archived ||
     original.installation.status !== current.installation.status ||
-    (original.provider === "github" &&
-      current.provider === "github" &&
-      (original.githubRepositoryId !== current.githubRepositoryId ||
-        original.installation.githubInstallationId !==
-          current.installation.githubInstallationId))
+    (isGithubProvider(original.provider) &&
+      isGithubProvider(current.provider) &&
+      ((original as DashboardGitHubRepository).githubRepositoryId !==
+        (current as DashboardGitHubRepository).githubRepositoryId ||
+        (original.installation as { githubInstallationId: bigint })
+          .githubInstallationId !==
+          (current.installation as { githubInstallationId: bigint })
+            .githubInstallationId))
   )
     throw new Error("repository_binding_changed");
 }

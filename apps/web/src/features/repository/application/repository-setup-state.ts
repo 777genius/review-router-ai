@@ -1,3 +1,4 @@
+import { isGithubProvider } from "@reviewrouter/shared/scm";
 import type {
   GatewayAuthorizationState,
   RepositorySetupStepId,
@@ -55,7 +56,7 @@ export function isRepositoryAvailableForSetup(repository: {
   readonly archived: boolean;
 }): boolean {
   return (
-    repository.provider === "github" &&
+    isGithubProvider(repository.provider) &&
     repository.selected &&
     !repository.archived
   );

@@ -1,3 +1,4 @@
+import { isGithubProvider } from "@reviewrouter/shared/scm";
 import { Badge, LinkButton } from "@reviewrouter/ui";
 import {
   getDashboardMutationStatus,
@@ -74,7 +75,7 @@ export async function AccountOverviewPage(): Promise<React.ReactElement | null> 
           {facts.map((entry) => {
             const state = describeAccountSourceStatus(
               entry,
-              entry.provider === "github" ? githubConnection.state : null,
+              isGithubProvider(entry.provider) ? githubConnection.state : null,
             );
             return (
               <AccountRow

@@ -1,3 +1,4 @@
+import { isGitLabProvider, isGithubProvider } from "@reviewrouter/shared/scm";
 import { isGatewayReviewV2RepositoryReady } from "../../features/account-gateway/server";
 import { RepositorySkillsDialog } from "../../features/review-skills/ui";
 import { ReviewPauseControl } from "../../features/provider-setup/ui";
@@ -88,7 +89,7 @@ export function RepositoryTable({
     (repository.gitLabReviewSetupStatus !== undefined &&
       repository.gitLabReviewSetupStatus !== "unknown");
   const supportsSettings = (repository: (typeof repositories)[number]) =>
-    repository.provider === "gitlab"
+    isGitLabProvider(repository.provider)
       ? repository.selected &&
         !repository.archived &&
         hasManagedSetup(repository)
@@ -290,7 +291,7 @@ export function RepositoryTable({
                         defaultChecked={isSelectedRepository}
                         className="repository-setup-disclosure peer sr-only"
                       />
-                      {repository.provider === "github" &&
+                      {isGithubProvider(repository.provider) &&
                       repository.setupStatus === "setup_pr_open" ? (
                         <RepositorySetupStatusRefresher
                           confirmSetupPullRequestMerged={
@@ -318,7 +319,7 @@ export function RepositoryTable({
                             repositoryUrl={repositoryUrl}
                             className="min-w-0 break-words text-sm font-semibold leading-snug text-cyan-50 sm:text-[0.95rem]"
                           />
-                          {repository.provider === "github" ? (
+                          {isGithubProvider(repository.provider) ? (
                             <RepositoryStarsBadge
                               stargazersCount={repository.stargazersCount}
                             />
@@ -352,7 +353,7 @@ export function RepositoryTable({
                           {repository.archived ? (
                             <Badge tone="warning">Archived</Badge>
                           ) : null}
-                          {repository.provider === "gitlab" ? (
+                          {isGitLabProvider(repository.provider) ? (
                             <label
                               htmlFor={setupDisclosureId}
                               title={`Review settings for ${repository.fullName}`}
@@ -384,7 +385,7 @@ export function RepositoryTable({
                         className="hidden peer-checked:block"
                         data-repository-setup-panel
                       >
-                        {repository.provider === "gitlab" ? (
+                        {isGitLabProvider(repository.provider) ? (
                           <div className="space-y-4 border-t border-cyan-200/10 pt-4">
                             <GitLabRepositoryDetails
                               repository={repository}
@@ -458,7 +459,7 @@ export function RepositoryTable({
                                 repository.id,
                               )}
                             />
-                            {repository.provider === "github" ? (
+                            {isGithubProvider(repository.provider) ? (
                               <ReviewPauseControl
                                 key={`${workspace.id}:${repository.id}`}
                                 workspaceId={workspace.id}
@@ -474,7 +475,7 @@ export function RepositoryTable({
                           </div>
                         )}
                       </div>
-                      {repository.provider === "gitlab" ? (
+                      {isGitLabProvider(repository.provider) ? (
                         hasManagedReviews ? (
                           <RepositoryReviewControls
                             workspaceId={workspace.id}

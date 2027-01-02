@@ -19,7 +19,8 @@
     "@prisma/client": "7.9.0",
     "@reviewrouter/platform-db": "workspace:*",
     "fastify": "^5.10.0",
-    "zod": "^4.4.2"
+    "zod": "^4.4.2",
+    "@reviewrouter/shared": "workspace:*"
   },
   "scripts": {
     "build": "node ../../../scripts/local-checks/compiler-cli.ts --native -p tsconfig.build.json",

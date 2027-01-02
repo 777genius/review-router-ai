@@ -1,3 +1,4 @@
+import { isGitLabProvider } from "@reviewrouter/shared/scm";
 import {
   gitLabReviewConfigurationState,
   presentGitLabReview,
@@ -197,7 +198,8 @@ export function resolveDashboardRepositoryReadiness<
     });
     const healthView = describeRepositoryHealth(readiness.healthStatus);
     const gitLabPresentation =
-      repository.provider === "gitlab" && repository.gitLabReviewSetupStatus
+      isGitLabProvider(repository.provider) &&
+      repository.gitLabReviewSetupStatus
         ? presentGitLabReview({
             setupStatus: repository.gitLabReviewSetupStatus,
             setupIssue: repository.gitLabReviewPresentation?.setupIssue,
@@ -219,39 +221,38 @@ export function resolveDashboardRepositoryReadiness<
       repository: gitLabPresentation
         ? { ...repository, gitLabReviewPresentation: gitLabPresentation }
         : repository,
-      state:
-        repository.provider === "gitlab"
-          ? !repository.selected || repository.archived
-            ? "unavailable"
-            : gitLabPresentation
-              ? gitLabPresentation.status === "needs_attention" ||
-                gitLabPresentation.status === "paused"
-                ? "attention"
-                : gitLabPresentation.status === "pending"
-                  ? "setting_up"
-                  : gitLabPresentation.status === "verified"
-                    ? "ready"
-                    : "unverified"
-              : repository.setupStatus === "needs_attention" ||
-                  repository.setupNeedsAttention
-                ? "attention"
-                : repository.setupStatus === "setup_pr_open"
-                  ? "setting_up"
-                  : repository.setupStatus === "configured"
-                    ? "unverified"
-                    : "not_set_up"
-          : repositorySetupState({
-              available: isRepositoryAvailableForSetup(repository),
-              step: readiness.step,
-              healthDanger: healthView.tone === "danger",
-              healthBlocksReview: healthView.blocksReview,
-              setupNeedsAttention: repository.setupNeedsAttention,
-              gatewayAuthorization: readiness.gatewayAuthorization,
-              gatewayAccountsRead: input.gatewayAccounts?.status === "ok",
-              setupStarted:
-                repository.workflowProvisioning != null ||
-                repository.setupStatus !== "not_configured",
-            }),
+      state: isGitLabProvider(repository.provider)
+        ? !repository.selected || repository.archived
+          ? "unavailable"
+          : gitLabPresentation
+            ? gitLabPresentation.status === "needs_attention" ||
+              gitLabPresentation.status === "paused"
+              ? "attention"
+              : gitLabPresentation.status === "pending"
+                ? "setting_up"
+                : gitLabPresentation.status === "verified"
+                  ? "ready"
+                  : "unverified"
+            : repository.setupStatus === "needs_attention" ||
+                repository.setupNeedsAttention
+              ? "attention"
+              : repository.setupStatus === "setup_pr_open"
+                ? "setting_up"
+                : repository.setupStatus === "configured"
+                  ? "unverified"
+                  : "not_set_up"
+        : repositorySetupState({
+            available: isRepositoryAvailableForSetup(repository),
+            step: readiness.step,
+            healthDanger: healthView.tone === "danger",
+            healthBlocksReview: healthView.blocksReview,
+            setupNeedsAttention: repository.setupNeedsAttention,
+            gatewayAuthorization: readiness.gatewayAuthorization,
+            gatewayAccountsRead: input.gatewayAccounts?.status === "ok",
+            setupStarted:
+              repository.workflowProvisioning != null ||
+              repository.setupStatus !== "not_configured",
+          }),
     };
   });
 }

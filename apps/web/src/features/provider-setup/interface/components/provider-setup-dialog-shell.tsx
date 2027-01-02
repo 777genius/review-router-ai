@@ -1,5 +1,6 @@
 "use client";
 
+import { isGitLabProvider } from "@reviewrouter/shared/scm";
 import {
   useCallback,
   useEffect,
@@ -226,7 +227,7 @@ function ProviderSetupDialogBody({
   });
   const completion = useProviderSetupCompletion(workspaceId);
   const repository = target.kind === "repository" ? target.repository : null;
-  const gitLab = repository?.provider === "gitlab";
+  const gitLab = isGitLabProvider(repository?.provider);
   const [step, setStep] = useState<
     "provider" | "credentials" | "results" | "workspace_saved"
   >(

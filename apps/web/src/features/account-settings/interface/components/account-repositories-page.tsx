@@ -1,3 +1,4 @@
+import { isGithubProvider } from "@reviewrouter/shared/scm";
 import Link from "next/link";
 import {
   Badge,
@@ -151,7 +152,7 @@ export async function AccountRepositoriesPage({
             ))}
           </TabsList>
           {facts.map((entry) => {
-            const github = entry.provider === "github";
+            const github = isGithubProvider(entry.provider);
             const state = describeAccountSourceStatus(
               entry,
               github ? githubConnection.state : null,

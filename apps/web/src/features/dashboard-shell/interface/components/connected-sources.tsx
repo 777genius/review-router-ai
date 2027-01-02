@@ -1,3 +1,4 @@
+import { isGithubProvider } from "@reviewrouter/shared/scm";
 import { LinkButton } from "@reviewrouter/ui";
 import { SourceProviderLogo } from "../../../provider-catalog/ui";
 import {
@@ -85,7 +86,7 @@ function SourceRow({
         <SourceProviderLogo
           provider={provider}
           className={
-            provider === "github"
+            isGithubProvider(provider)
               ? "size-4 shrink-0 [html:not([data-theme=light])_&]:invert"
               : "size-4 shrink-0"
           }

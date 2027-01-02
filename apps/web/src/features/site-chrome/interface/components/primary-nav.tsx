@@ -17,7 +17,7 @@ import GooeyNav from "../../../../../vendor/react-bits/gooey-nav";
 import { LinkButton } from "@reviewrouter/ui";
 import { GitHubAccountAvatar } from "./github-account-avatar";
 import { GitHubSignOutButton } from "../../../auth/ui";
-import { sourceProviderName } from "../../../provider-catalog/ui";
+import { scmProviderLabel } from "@reviewrouter/shared/scm";
 import { isDashboardOperatorPreviewPath } from "../../application/dashboard-preview-path";
 import { headerIconControlClass, softFocusClass } from "./header-control";
 
@@ -286,5 +286,5 @@ function MobileProfileBlock({
 }
 
 function providerLabel(provider: "github" | "gitlab"): string {
-  return sourceProviderName(provider);
+  return scmProviderLabel(provider);
 }

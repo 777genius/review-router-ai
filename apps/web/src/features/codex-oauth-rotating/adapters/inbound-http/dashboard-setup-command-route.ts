@@ -1,3 +1,4 @@
+import { isGithubProvider } from "@reviewrouter/shared/scm";
 import { NextResponse } from "next/server";
 import { assertDashboardRepositoryMutationAllowed } from "../../../workspace-access/server";
 import { getPrisma } from "../../../../platform/database/prisma";
@@ -47,7 +48,7 @@ export async function handleDashboardSetupCommandPost(
       throw new Error("repository_not_found");
     }
     if (
-      repository.provider !== "github" ||
+      !isGithubProvider(repository.provider) ||
       !repository.githubRepositoryId ||
       !repository.installation
     ) {

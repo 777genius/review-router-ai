@@ -1,3 +1,4 @@
+import { isGitLabProvider } from "@reviewrouter/shared/scm";
 import {
   inspectConfiguredRuntimeMigrationTarget,
   resolveWorkflowPublicApiUrl,
@@ -341,7 +342,7 @@ export async function loadDashboardSectionData(
       : new Map();
   const presentedRepositories = visibleRepositories.map((repository) => {
     if (
-      repository.provider !== "gitlab" ||
+      !isGitLabProvider(repository.provider) ||
       !("gitLabReviewSetupStatus" in repository)
     )
       return repository;

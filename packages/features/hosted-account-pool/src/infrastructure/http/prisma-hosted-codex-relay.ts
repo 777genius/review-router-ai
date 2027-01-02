@@ -1,3 +1,4 @@
+import { isGithubProvider } from "@reviewrouter/shared/scm";
 import { createHash } from "node:crypto";
 import { Readable, Transform } from "node:stream";
 import type { PrismaClient } from "@prisma/client";
@@ -135,7 +136,7 @@ export class PrismaHostedCodexRelayAuthorization implements HostedCodexRelayAuth
       runtimeGate.authzEpoch !== stored.runtimeAuthzEpoch ||
       binding.repository.archived ||
       !binding.repository.selected ||
-      binding.repository.provider !== "github" ||
+      !isGithubProvider(binding.repository.provider) ||
       binding.repository.githubRepositoryId === null ||
       binding.repository.installation === null ||
       binding.repository.installation.status !== "active" ||

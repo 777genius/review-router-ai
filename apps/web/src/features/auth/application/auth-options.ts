@@ -1,3 +1,4 @@
+import { isGithubProvider, isGitLabProvider } from "@reviewrouter/shared/scm";
 import type { NextAuthOptions } from "next-auth";
 import { randomUUID } from "node:crypto";
 import GitHubProvider from "next-auth/providers/github";
@@ -40,9 +41,11 @@ export const authOptions: NextAuthOptions = {
   providers: buildAuthProviders(),
   events: {
     async signIn(message) {
+      const account = message.account;
       if (
-        message.account?.provider !== "github" &&
-        message.account?.provider !== "gitlab"
+        !account ||
+        (!isGithubProvider(account.provider) &&
+          !isGitLabProvider(account.provider))
       ) {
         return;
       }
@@ -50,7 +53,7 @@ export const authOptions: NextAuthOptions = {
       const users = new PrismaUserRepository(prisma);
       const memberships = new PrismaWorkspaceMembershipRepository(prisma);
 
-      if (message.account.provider === "github") {
+      if (isGithubProvider(account.provider)) {
         await linkGitHubIdentity(parseNextAuthGitHubProfile(message.profile), {
           users,
           memberships,
@@ -74,10 +77,11 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, profile, account }) {
       if (
         profile &&
-        (account?.provider === "github" || account?.provider === "gitlab")
+        (isGithubProvider(account?.provider) ||
+          isGitLabProvider(account?.provider))
       )
         token.scmSessionId = randomUUID();
-      if (account?.provider === "github" && profile) {
+      if (isGithubProvider(account?.provider) && profile) {
         const identity = parseNextAuthGitHubProfile(profile);
         token.sourceProvider = "github";
         token.externalUserId = identity.githubUserId;
@@ -87,7 +91,7 @@ export const authOptions: NextAuthOptions = {
         token.githubLogin = identity.githubLogin;
         token.githubAvatarUrl = identity.avatarUrl ?? null;
       }
-      if (account?.provider === "gitlab" && profile) {
+      if (isGitLabProvider(account?.provider) && profile) {
         const identity = parseNextAuthGitLabProfile(profile);
         token.sourceProvider = "gitlab";
         token.externalUserId = identity.externalUserId;

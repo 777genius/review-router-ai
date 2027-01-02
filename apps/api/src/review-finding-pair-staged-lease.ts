@@ -1,3 +1,4 @@
+import { isGitLabProvider, isGithubProvider } from "@reviewrouter/shared/scm";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { PrismaReviewExecutionStore } from "@reviewrouter/features-review-executions/composition";
@@ -160,14 +161,12 @@ export function createStagedFindingPairLease(
     const identity = await input.prisma.scmRepositoryIdentity.findUnique({
       where: { scmRepositoryIdentityId: authorization.scmRepositoryIdentityId },
     });
-    const github =
-      identity?.provider === "github"
-        ? await input.authority.readCheckoutTarget(input.prisma, authorization)
-        : null;
-    const gitlab =
-      identity?.provider === "gitlab"
-        ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
-        : null;
+    const github = isGithubProvider(identity?.provider)
+      ? await input.authority.readCheckoutTarget(input.prisma, authorization)
+      : null;
+    const gitlab = isGitLabProvider(identity?.provider)
+      ? await readGitLabRuntimeTarget(input.prisma, authorization, input.env)
+      : null;
     if ((!github && !gitlab) || (github && gitlab)) return denied();
     const preparedIdentity = await input.capabilities.prepareIdentity();
     const result = await input.prisma.$transaction(

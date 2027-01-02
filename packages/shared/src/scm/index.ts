@@ -91,6 +91,12 @@ export {
   type GitLabThrottleSleep,
 } from "./gitlab-throttle-retry";
 export {
+  isGitLabProvider,
+  isGithubProvider,
+  scmProviderCapability,
+  scmProviderLabel,
+} from "./provider-guards";
+export {
   reviewRouterWorkflowPath,
   managedCodexWorkflowPath,
 } from "./review-workflow";

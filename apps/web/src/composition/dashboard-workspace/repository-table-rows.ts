@@ -1,3 +1,4 @@
+import { isGitLabProvider } from "@reviewrouter/shared/scm";
 import type { RepositorySearchIndexItem } from "../../features/repository/ui";
 import {
   buildRepositorySearchText,
@@ -106,7 +107,7 @@ export function buildRepositoryTableRows({
       visibility: row.repository.visibility,
       state: row.state,
       setupProgressStep: row.setupProgressStep,
-      ...(row.repository.provider === "gitlab"
+      ...(isGitLabProvider(row.repository.provider)
         ? { providerStatus: gitLabRepositoryStatus(row.repository) }
         : {}),
       stargazersCount: row.repository.stargazersCount,

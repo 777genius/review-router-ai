@@ -1,5 +1,6 @@
 "use client";
 
+import { isGitLabProvider, isGithubProvider } from "@reviewrouter/shared/scm";
 import { useRouter } from "next/navigation";
 import { Children, useEffect, useMemo, useState } from "react";
 import {
@@ -512,7 +513,7 @@ function RepositorySummaryRow({
             repositoryUrl={item.sourceUrl}
             className="min-w-0 break-words text-sm font-semibold leading-snug text-cyan-50 sm:text-[0.95rem]"
           />
-          {item.provider === "github" ? (
+          {isGithubProvider(item.provider) ? (
             <RepositoryStarsBadge stargazersCount={item.stargazersCount} />
           ) : null}
         </div>
@@ -527,7 +528,7 @@ function RepositorySummaryRow({
             aria-label={`Open setup/settings for ${item.fullName}`}
             className={[
               repositorySetupStepPillClassName(
-                item.provider === "github" &&
+                isGithubProvider(item.provider) &&
                   item.setupProgressStep === "ready",
               ),
               "disabled:cursor-wait disabled:opacity-70",
@@ -535,7 +536,7 @@ function RepositorySummaryRow({
           >
             {pending ? (
               "Opening..."
-            ) : item.provider === "gitlab" ? (
+            ) : isGitLabProvider(item.provider) ? (
               (item.providerStatus ?? "View GitLab setup")
             ) : (
               <RepositorySetupStepPillBody step={item.setupProgressStep} />

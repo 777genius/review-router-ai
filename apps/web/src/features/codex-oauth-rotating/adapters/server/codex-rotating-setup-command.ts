@@ -1,3 +1,4 @@
+import { isGithubProvider } from "@reviewrouter/shared/scm";
 import type { PrismaClient } from "@reviewrouter/platform-db";
 import type { CodexRotatingInstallerArgument } from "@reviewrouter/features-provider-setup";
 import {
@@ -82,7 +83,10 @@ export async function issueCodexRotatingSetupForRepository(input: {
 export function assertCodexRotatingSetupRepository(
   repository: CodexRotatingSetupRepository,
 ): void {
-  if (repository.provider !== "github" || !repository.githubRepositoryId) {
+  if (
+    !isGithubProvider(repository.provider) ||
+    !repository.githubRepositoryId
+  ) {
     throw new Error("repository_not_found");
   }
   if (!repository.selected) throw new Error("repository_not_selected");

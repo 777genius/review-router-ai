@@ -1,5 +1,6 @@
 "use server";
 
+import { isGitLabProvider } from "@reviewrouter/shared/scm";
 import { assertDashboardScmRepositoryConfigMutationAllowed as assertDashboardRepositoryConfigMutationAllowed } from "../../../repository/server";
 
 import { z } from "zod";
@@ -587,8 +588,8 @@ function batchAuthority(
   authorized: Awaited<ReturnType<typeof authorizeRepositories>>,
 ) {
   return (
-    authorized.allowed.find(
-      ({ repository }) => repository.provider === "gitlab",
+    authorized.allowed.find(({ repository }) =>
+      isGitLabProvider(repository.provider),
     ) ?? authorized.allowed[0]
   );
 }

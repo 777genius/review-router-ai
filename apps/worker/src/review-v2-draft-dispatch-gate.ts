@@ -1,3 +1,4 @@
+import { isGitLabProvider } from "@reviewrouter/shared/scm";
 import type { ReviewRequestedIntent } from "@reviewrouter/features-review-executions";
 import {
   ReviewRequestEligibilityStatus,
@@ -79,7 +80,7 @@ export function createProviderDraftDispatchGate(dependencies: {
     const input = { intent, ...(signal ? { signal } : {}) };
     const provider = await dependencies.provider(input);
     signal?.throwIfAborted();
-    return provider === "gitlab"
+    return isGitLabProvider(provider)
       ? dependencies.gitlab(input)
       : dependencies.github(intent, signal);
   };

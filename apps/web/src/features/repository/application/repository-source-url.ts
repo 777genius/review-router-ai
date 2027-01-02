@@ -1,3 +1,4 @@
+import { isGitLabProvider } from "@reviewrouter/shared/scm";
 import { safeGitHubDashboardLink } from "./safe-dashboard-link";
 
 type DashboardRepositorySource = {
@@ -9,7 +10,7 @@ type DashboardRepositorySource = {
 export function repositorySourceUrl(
   repository: DashboardRepositorySource,
 ): string | null {
-  if (repository.provider === "gitlab") {
+  if (isGitLabProvider(repository.provider)) {
     return gitLabRepositoryUrl(repository.fullName, repository.sourceBaseUrl);
   }
 

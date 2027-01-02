@@ -1,3 +1,4 @@
+import { isGitLabProvider, isGithubProvider } from "@reviewrouter/shared/scm";
 import {
   assessMergeRisk,
   formatMergeRiskReason,
@@ -200,7 +201,7 @@ export function renderFindingsSummaryMarkdown(input: {
     }),
   );
   const banner =
-    input.target?.provider === "github" &&
+    isGithubProvider(input.target?.provider) &&
     (input.reviewState === "complete" || input.reviewState === "incomplete")
       ? renderRiskBanner(input.bannerBaseUrl, merge, security)
       : "";
@@ -461,13 +462,13 @@ function renderLocation(
   if (!sha || !/^[a-f0-9]{40}$/i.test(sha)) return fallback;
   const base = safeHttpsBase(
     input.sourceBaseUrl ??
-      (target.provider === "github" ? "https://github.com" : ""),
+      (isGithubProvider(target.provider) ? "https://github.com" : ""),
   );
   const parts = target.repositoryFullName.split("/");
   if (
     !base ||
     parts.some((part) => !part || part === "." || part === "..") ||
-    (target.provider === "github" && parts.length !== 2)
+    (isGithubProvider(target.provider) && parts.length !== 2)
   )
     return fallback;
   const pathParts = location.filePath.split("/");
@@ -476,7 +477,7 @@ function renderLocation(
   const path = pathParts.map(encodeURIComponent).join("/");
   const repo = parts.map(encodeURIComponent).join("/");
   const line = location.newLine ?? location.oldLine;
-  const url = `${base}/${repo}/${target.provider === "gitlab" ? "-/blob" : "blob"}/${sha}/${path}${line ? `#L${line}` : ""}`;
+  const url = `${base}/${repo}/${isGitLabProvider(target.provider) ? "-/blob" : "blob"}/${sha}/${path}${line ? `#L${line}` : ""}`;
   return `[${escapeMarkdownInline(label)}](<${url}>)`;
 }
 

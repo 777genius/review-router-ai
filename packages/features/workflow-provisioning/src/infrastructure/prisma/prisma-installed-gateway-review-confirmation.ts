@@ -1,3 +1,4 @@
+import { isGithubProvider } from "@reviewrouter/shared/scm";
 import { App } from "@octokit/app";
 import { request as githubRequest } from "@octokit/request";
 import { createHash, randomUUID } from "node:crypto";
@@ -110,7 +111,7 @@ export function createInstalledGatewayReviewConfirmation(input: {
         });
         if (
           !identity ||
-          identity.provider !== "github" ||
+          !isGithubProvider(identity.provider) ||
           identity.currentWorkspaceId !== command.workspaceId ||
           identity.currentRepositoryConnectionId !== command.repositoryId ||
           identity.externalRepositoryId !== repository.externalRepositoryId ||

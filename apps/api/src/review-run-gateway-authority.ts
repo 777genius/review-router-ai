@@ -1,3 +1,4 @@
+import { isGithubProvider, isGitLabProvider } from "@reviewrouter/shared/scm";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { acquireCurrentScopeGuards } from "@reviewrouter/platform-db";
@@ -90,7 +91,7 @@ export function createReviewRunGatewayAuthority(
     });
     if (
       !identity ||
-      identity.provider !== "github" ||
+      !isGithubProvider(identity.provider) ||
       identity.normalizedSourceBaseUrl !== "https://github.com" ||
       identity.currentWorkspaceId !== authorization.workspaceId ||
       identity.currentRepositoryConnectionId !==
@@ -598,14 +599,12 @@ export function createReviewRunGatewayAuthority(
           scmRepositoryIdentityId: authorization.scmRepositoryIdentityId,
         },
       });
-      const github =
-        identity?.provider === "github"
-          ? await readCheckoutTarget(prisma, authorization)
-          : null;
-      const gitlab =
-        identity?.provider === "gitlab"
-          ? await readGitLabRuntimeTarget(prisma, authorization, input.env)
-          : null;
+      const github = isGithubProvider(identity?.provider)
+        ? await readCheckoutTarget(prisma, authorization)
+        : null;
+      const gitlab = isGitLabProvider(identity?.provider)
+        ? await readGitLabRuntimeTarget(prisma, authorization, input.env)
+        : null;
       if ((!github && !gitlab) || signal.aborted) return null;
       return await prisma.$transaction(
         async (tx) => {
